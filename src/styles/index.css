@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --color-workspace: #f6f6fb;
+  --color-light-surface: #ffffff;
+  --color-light-surface-subtle: #f4f5fa;
+  --color-dark-card: #111216;
+  --color-primary-text: #18191d;
+  --color-secondary-text: #6e717d;
+  --color-border: #eaebf2;
+
+  --color-mint: #c7f2d9;
+  --color-on-mint: #105231;
+  --color-soft-blue: #dce7ff;
+  --color-on-soft-blue: #1e3a8a;
+  --color-pink: #fce0ee;
+  --color-on-pink: #7a1b47;
+  --color-yellow: #fef3b2;
+  --color-on-yellow: #6c4a05;
+  --color-lavender: #e5dfff;
+  --color-on-lavender: #4b2697;
+
+  --color-green: #22c55e;
+  --color-error: #ef4444;
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.material-symbols-outlined {
+  font-variation-settings:
+    "FILL" 0,
+    "wght" 400,
+    "GRAD" 0,
+    "opsz" 20;
+  line-height: 1;
+  user-select: none;
+}
+
+.font-headline-lg {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.font-headline-md {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.font-title-md {
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.font-body-md {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  font-weight: 400;
+}
+
+.font-body-sm {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  font-weight: 400;
+}
+
+.font-label-sm {
+  font-size: 0.71875rem;
+  line-height: 1.3;
+  font-weight: 500;
+}
+
+.font-stat-lg {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.font-stat-lg-mobile {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.font-code {
+  font-family: var(--font-mono);
+}
