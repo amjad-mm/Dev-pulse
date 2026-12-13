@@ -129,13 +129,15 @@ export function AppLayout() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top White Header */}
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-light-surface px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="relative flex items-center">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-light-surface px-4 sm:px-5">
+          <div className="flex flex-1 min-w-0 items-center gap-2.5">
+            <div className="relative flex flex-1 max-w-64 sm:max-w-80 min-w-0 items-center">
               <span className="material-symbols-outlined pointer-events-none absolute left-3 text-[17px] text-secondary-text">
                 search
               </span>
               <input
+                id="global-header-search"
+                name="globalSearch"
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -145,21 +147,12 @@ export function AppLayout() {
                   }
                 }}
                 placeholder="Search questions, challenges, jobs..."
-                className="h-9 w-64 rounded-full border border-border bg-light-surface-subtle pl-9 pr-4 text-[12.5px] text-primary-text placeholder:text-secondary-text focus:border-primary-text focus:outline-none sm:w-80"
+                className="h-9 w-full flex-1 max-w-64 min-w-0 rounded-full border border-border bg-light-surface-subtle pl-9 pr-4 text-[12.5px] text-primary-text placeholder:text-secondary-text focus:border-primary-text focus:outline-none sm:max-w-80"
               />
             </div>
-
-            <button
-              type="button"
-              onClick={() => navigate('/career-hub')}
-              className="hidden h-9 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3.5 text-[12.5px] font-medium text-primary-text transition-colors hover:bg-light-surface-subtle sm:inline-flex"
-            >
-              <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
-              <span>AI Assistant</span>
-            </button>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={() => pushToast('Light workspace theme active')}

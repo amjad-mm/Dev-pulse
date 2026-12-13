@@ -1,0 +1,9 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Build & cache outputs
+.vite/
+dist/
+*.tsbuildinfo

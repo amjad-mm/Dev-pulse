@@ -1,0 +1,41 @@
+{
+  "defaultRegion": "all-india",
+  "regions": [
+    {
+      "id": "all-india",
+      "label": "All India",
+      "subtitle": "Pan-India Tech Corridors & Tier-1/2 Hubs",
+      "geojsonPath": "/geo/india-states.geojson",
+      "status": "active",
+      "center": [82.75, 22.0],
+      "scale": 27
+    },
+    {
+      "id": "south-india",
+      "label": "South India",
+      "subtitle": "KL · KA · TN · TS · AP · GA",
+      "geojsonPath": "/geo/south-india-states.geojson",
+      "status": "active",
+      "center": [78.6, 13.8],
+      "scale": 56
+    },
+    {
+      "id": "kerala",
+      "label": "Kerala",
+      "subtitle": "14 Districts · Infopark, Technopark, Cyberpark",
+      "geojsonPath": "/geo/kerala-districts.geojson",
+      "status": "active",
+      "center": [76.35, 10.45],
+      "scale": 165
+    },
+    {
+      "id": "global",
+      "label": "Global",
+      "subtitle": "Remote & International Tech Hubs",
+      "geojsonPath": "",
+      "status": "coming_soon",
+      "center": [0, 20],
+      "scale": 10
+    }
+  ]
+}

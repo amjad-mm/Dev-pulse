@@ -12,7 +12,7 @@ export type RouteKey =
 
 export type ArenaSubView = 'overview' | 'hub' | 'typing' | 'coding' | 'sql' | 'leaderboard';
 export type CommunityTab = 'feed' | 'opportunities' | 'projects' | 'my-projects';
-export type CareerTab = 'jobs' | 'resume-analyzer' | 'applications';
+export type CareerTab = 'jobs' | 'job-map' | 'resume-analyzer' | 'applications';
 
 export interface ArenaTestCase {
   label: string;
@@ -146,16 +146,23 @@ export interface JobListing {
   id: string;
   title: string;
   company: string;
+  companyId?: string;
+  logoUrl?: string;
+  websiteUrl?: string;
   initials: string;
   companyLine: string;
   avatarText: string;
   avatarTone: PastelTone;
   location: string;
+  hubName?: string;
+  lat?: number;
+  lng?: number;
   remote: boolean;
   workMode: 'Remote' | 'Hybrid' | 'On-site';
   type: 'Internship' | 'Full-Time' | 'Trainee';
   employmentType: 'Internship' | 'Full-Time' | 'Trainee';
   typeTone: 'mint' | 'soft-blue' | 'lavender';
+  itDomain?: string;
   salaryRange: string;
   compensation: string;
   postedAgo: string;
@@ -165,7 +172,11 @@ export interface JobListing {
   summary: string;
   description: string;
   requirements: string[];
+  hrEmail?: string;
+  hrPhone?: string;
   saved: boolean;
+  source?: 'seed' | 'map';
+  applyUrl?: string;
 }
 
 export interface JobApplication {
