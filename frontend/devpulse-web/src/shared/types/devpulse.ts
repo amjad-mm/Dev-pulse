@@ -166,7 +166,7 @@ export interface JobListing {
   salaryRange: string;
   compensation: string;
   postedAgo: string;
-  matchScore: number;
+  matchScore: number | null;
   skills: string[];
   requiredSkills: string[];
   summary: string;
@@ -188,7 +188,7 @@ export interface JobApplication {
   appliedAt: string;
   appliedDate: string;
   nextStep: string;
-  stage: 'Applied' | 'Shortlisted' | 'Interview' | 'Offer';
+  stage: 'Applied' | 'Shortlisted' | 'Interview' | 'Offer' | 'Rejected';
 }
 
 export interface ProfileBadge {

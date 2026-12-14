@@ -1,5 +1,9 @@
 import type { EnrichedJob } from '@/features/job-map/types/job';
-import { classifyJobDomain } from '@/features/job-map/constants/it-domains';
+import {
+  classifyJobDomain,
+  computeJobSkillMatchPct,
+  extractRealTechStack,
+} from '@/features/job-map/constants/it-domains';
 import type { JobListing, PastelTone } from '@/shared/types/devpulse';
 import {
   formatCityDistrict,
@@ -32,6 +36,7 @@ function pickAvatarTone(companyId: string): PastelTone {
 export function mapEnrichedJobToListing(
   job: EnrichedJob,
   saved = false,
+  userProfile?: { skills?: string[]; resumeText?: string },
 ): JobListing {
   const initials = getCompanyInitials(job.company.name);
   const workMode = WORK_MODE_DISPLAY[job.workMode];
@@ -43,6 +48,7 @@ export function mapEnrichedJobToListing(
     : 'Full-Time';
   const location = formatCityDistrict(job.company.city, job.company.district);
   const compensation = job.salaryRange || 'Not disclosed';
+  const realSkills = extractRealTechStack(job.title, job.techStack);
   const summary =
     job.qualifications.length > 0
       ? `${job.company.hubName} • ${job.qualifications[0]}`
@@ -50,10 +56,18 @@ export function mapEnrichedJobToListing(
   const requirements =
     job.qualifications.length > 0
       ? job.qualifications
-      : job.techStack.map((skill) => `Hands-on experience with ${skill}`);
+      : realSkills.map((skill) => `Hands-on experience with ${skill}`);
   const safeLogoUrl = toSafeHttpUrl(job.company.logoUrl);
   const safeWebsiteUrl = toSafeHttpUrl(job.company.websiteUrl);
   const safeApplyUrl = toSafeHttpUrl(job.applyUrl);
+  const computedMatchScore = userProfile
+    ? computeJobSkillMatchPct(
+        realSkills,
+        job.title,
+        userProfile.skills ?? [],
+        userProfile.resumeText ?? '',
+      )
+    : job.matchPct;
 
   return {
     id: job.id,
@@ -75,13 +89,13 @@ export function mapEnrichedJobToListing(
     type: employmentType,
     employmentType,
     typeTone: isInternship ? 'soft-blue' : 'mint',
-    itDomain: classifyJobDomain(job.title, job.techStack, job.itDomain, summary),
+    itDomain: classifyJobDomain(job.title, realSkills, job.itDomain, summary),
     salaryRange: compensation,
     compensation,
     postedAgo: job.postedLabel,
-    matchScore: Math.min(98, Math.max(68, 72 + job.relevanceScore * 2)),
-    skills: job.techStack,
-    requiredSkills: job.techStack,
+    matchScore: computedMatchScore,
+    skills: realSkills,
+    requiredSkills: realSkills,
     summary,
     description: summary,
     requirements,

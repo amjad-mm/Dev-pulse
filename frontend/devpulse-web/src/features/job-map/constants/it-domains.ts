@@ -33,6 +33,7 @@ export const IT_DOMAIN_OPTIONS: ReadonlyArray<ITDomainOption> = [
     shortLabel: 'Full-Stack',
     keywords: [
       'full-stack',
+      'full stack',
       'fullstack',
       'next.js',
       'react',
@@ -58,7 +59,10 @@ export const IT_DOMAIN_OPTIONS: ReadonlyArray<ITDomainOption> = [
       'spring boot',
       'node.js',
       '.net',
+      'dotnet',
       'asp.net',
+      'c#',
+      'entity framework',
       'java',
       'graphql',
       'microservices',
@@ -129,6 +133,8 @@ export const IT_DOMAIN_OPTIONS: ReadonlyArray<ITDomainOption> = [
       'azure',
       'ci/cd',
       'linux',
+      'system administrator',
+      'sysadmin',
     ],
   },
   {
@@ -184,6 +190,7 @@ export const IT_DOMAIN_OPTIONS: ReadonlyArray<ITDomainOption> = [
     shortLabel: 'UI / UX',
     keywords: [
       'ui/ux',
+      'uiux',
       'ui',
       'ux',
       'product designer',
@@ -225,16 +232,236 @@ const DOMAIN_LOOKUP = new Map<ITDomainId, ITDomainOption>(
 );
 
 const NON_IT_TITLE_RE =
-  /\b(accountant|accounting|chartered accountant|sales executive|business development|telecaller|bpo|customer care|hr executive|human resources|recruiter|talent acquisition|receptionist|cashier|nurse|pharmacist|doctor|delivery|driver|chef|housekeeping|store manager|branch manager|office assistant|data entry)\b/i;
+  /\b(business development|legal|llb|company secretary|counsel|sales|hr|human resources|recruiter|talent acquisition|accountant|accounting|chartered accountant|accounts receivable|ar associate|telecaller|bpo|customer support|customer care|client services|procurement|office admin|office assistant|marketing executive|affiliate marketing|marketing\s*&\s*growth|partnerships manager|growth lead|content writer|receptionist|cashier|nurse|pharmacist|doctor|delivery|driver|chef|housekeeping|store manager|branch manager|data entry)\b/i;
+
+const EXPLICIT_ENGINEERING_TITLE_RE =
+  /\b(software|developer|engineer|devops|data scientist|ml|ai\/ml|machine learning|qa|sdet|cybersecurity|appsec|ui\/ux|ui-ux|full-?stack|frontend|front-end|backend|back-end|programmer|architect|tech lead|sysadmin|system administrator)\b/i;
 
 const GENERIC_IT_SIGNAL_RE =
-  /\b(software|developer|engineer|programmer|architect|tech lead|coding|git|sql|python|javascript|typescript|java|react|node)\b/i;
+  /\b(software|developer|engineer|programmer|architect|tech lead|coding|git|sql|python|javascript|typescript|java|react|node|dotnet|\.net|devops|cloud|cybersecurity|ui\/ux)\b/i;
+
+const NON_REACT_STACK_TITLE_RE =
+  /\b(dotnet|\.net|asp\.net|c#|java|spring|python|django|fastapi|flask|flutter|android|ios|swift|kotlin|golang|php|laravel|ruby|rails|rust|c\+\+|sap|salesforce)\b/i;
+
+const REACT_OR_WEB_TITLE_RE =
+  /\b(react|full[- ]?stack|fullstack|front[- ]?end|frontend|mern|web)\b/i;
+
+const TITLE_STACK_EXTRACTORS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
+  { pattern: /(?:^|[^a-z0-9])(?:\.net|asp\.net|dotnet)\b/i, label: '.NET' },
+  { pattern: /(?:^|[^a-z0-9])c#(?=$|[^a-z0-9])/i, label: 'C#' },
+  { pattern: /\bpython\b/i, label: 'Python' },
+  { pattern: /\bdjango\b/i, label: 'Django' },
+  { pattern: /\bfastapi\b/i, label: 'FastAPI' },
+  { pattern: /\bflask\b/i, label: 'Flask' },
+  { pattern: /\b(?:postgresql|postgres)\b/i, label: 'PostgreSQL' },
+  { pattern: /\bmysql\b/i, label: 'MySQL' },
+  { pattern: /\bsql\b/i, label: 'SQL' },
+  { pattern: /\bjava\b/i, label: 'Java' },
+  { pattern: /\bspring(?:\s*boot)?\b/i, label: 'Spring Boot' },
+  { pattern: /\bjavascript\b/i, label: 'JavaScript' },
+  { pattern: /\btypescript\b/i, label: 'TypeScript' },
+  { pattern: /\breact\s+native\b/i, label: 'React Native' },
+  { pattern: /\breact(?:\.?js)?\b/i, label: 'React' },
+  { pattern: /\bnext\.?js\b/i, label: 'Next.js' },
+  { pattern: /\bnode\.?js\b/i, label: 'Node.js' },
+  { pattern: /\bangular\b/i, label: 'Angular' },
+  { pattern: /\bvue(?:\.?js)?\b/i, label: 'Vue' },
+  { pattern: /\bflutter\b/i, label: 'Flutter' },
+  { pattern: /\bkotlin\b/i, label: 'Kotlin' },
+  { pattern: /\bswift\b/i, label: 'Swift' },
+  { pattern: /\bandroid\b/i, label: 'Android' },
+  { pattern: /\bios\b/i, label: 'iOS' },
+  { pattern: /\baws\b/i, label: 'AWS' },
+  { pattern: /\bazure\b/i, label: 'Azure' },
+  { pattern: /\bgcp\b/i, label: 'GCP' },
+  { pattern: /\bdocker\b/i, label: 'Docker' },
+  { pattern: /\bkubernetes\b/i, label: 'Kubernetes' },
+  { pattern: /\bterraform\b/i, label: 'Terraform' },
+  { pattern: /\bci\/cd\b/i, label: 'CI/CD' },
+  { pattern: /\bdevops\b/i, label: 'DevOps' },
+  { pattern: /\blinux\b/i, label: 'Linux' },
+  { pattern: /\b(?:ai\/ml|machine learning)\b/i, label: 'AI/ML' },
+  { pattern: /\bllm\b/i, label: 'LLM' },
+  { pattern: /\bappsec\b/i, label: 'AppSec' },
+  { pattern: /\bcybersecurity\b/i, label: 'Cybersecurity' },
+  { pattern: /\bplaywright\b/i, label: 'Playwright' },
+  { pattern: /\bselenium\b/i, label: 'Selenium' },
+  { pattern: /\bcypress\b/i, label: 'Cypress' },
+  { pattern: /\bsdet\b/i, label: 'SDET' },
+  { pattern: /\bqa\b/i, label: 'QA' },
+  { pattern: /\bfigma\b/i, label: 'Figma' },
+  { pattern: /\bui\/?ux\b/i, label: 'UI/UX' },
+  { pattern: /(?:^|[^a-z0-9])c\+\+(?=$|[^a-z0-9])/i, label: 'C++' },
+  { pattern: /\brust\b/i, label: 'Rust' },
+  { pattern: /\bgolang\b/i, label: 'Go' },
+  { pattern: /\bmongodb\b/i, label: 'MongoDB' },
+  { pattern: /\bredis\b/i, label: 'Redis' },
+  { pattern: /\bgraphql\b/i, label: 'GraphQL' },
+];
+
+const STACK_LABEL_NORMALIZATION: Record<string, string> = {
+  dotnet: '.NET',
+  '.net': '.NET',
+  'asp.net': 'ASP.NET',
+  uiux: 'UI/UX',
+  'ui-ux': 'UI/UX',
+  'ui/ux': 'UI/UX',
+  adobexd: 'Adobe XD',
+  uxresearch: 'UX Research',
+  'ai/ml': 'AI/ML',
+  nodejs: 'Node.js',
+  nextjs: 'Next.js',
+};
+
+const SKILL_ALIAS_CANONICAL: Record<string, string> = {
+  '.net': 'dotnet',
+  dotnet: 'dotnet',
+  'asp.net': 'dotnet',
+  'asp.net core': 'dotnet',
+  'c#': 'csharp',
+  csharp: 'csharp',
+  sql: 'sql',
+  postgresql: 'sql',
+  postgres: 'sql',
+  mysql: 'sql',
+  sqlite: 'sql',
+  javascript: 'javascript',
+  js: 'javascript',
+  typescript: 'typescript',
+  ts: 'typescript',
+  react: 'react',
+  reactjs: 'react',
+  'react.js': 'react',
+  'next.js': 'nextjs',
+  nextjs: 'nextjs',
+  'node.js': 'nodejs',
+  nodejs: 'nodejs',
+  node: 'nodejs',
+  python: 'python',
+  fastapi: 'fastapi',
+  django: 'django',
+  flask: 'flask',
+  java: 'java',
+  'spring boot': 'springboot',
+  springboot: 'springboot',
+  'ai/ml': 'aiml',
+  ai: 'aiml',
+  ml: 'aiml',
+  llm: 'aiml',
+  'machine learning': 'aiml',
+  'ui/ux': 'uiux',
+  uiux: 'uiux',
+  'ui-ux': 'uiux',
+  'ci/cd': 'cicd',
+  cicd: 'cicd',
+  kubernetes: 'kubernetes',
+  k8s: 'kubernetes',
+  'c++': 'cpp',
+  golang: 'go',
+};
+
+function normalizeStackLabel(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  return STACK_LABEL_NORMALIZATION[trimmed.toLowerCase()] ?? trimmed;
+}
+
+function canonicalizeSkill(skill: string): string {
+  const clean = skill.trim().toLowerCase();
+  if (!clean) return '';
+  return SKILL_ALIAS_CANONICAL[clean] ?? clean;
+}
+
+/**
+ * Extracts real tech stack tags from persisted `techStack` + explicit title keywords.
+ * Never injects fake `['React']` fallbacks when `techStack` is empty or mismatched.
+ */
+export function extractRealTechStack(
+  title: string,
+  rawTechStack: ReadonlyArray<string>,
+): string[] {
+  const result: string[] = [];
+  const seen = new Set<string>();
+
+  const pushTag = (tag: string) => {
+    const normalized = normalizeStackLabel(tag);
+    if (!normalized) return;
+    const key = normalized.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(normalized);
+  };
+
+  for (const extractor of TITLE_STACK_EXTRACTORS) {
+    if (extractor.pattern.test(title)) {
+      if (extractor.label === 'React' && /\breact\s+native\b/i.test(title)) {
+        continue;
+      }
+      pushTag(extractor.label);
+    }
+  }
+
+  const cleanedRaw = rawTechStack.map(normalizeStackLabel).filter(Boolean);
+  const isSuspiciousReactFallback =
+    cleanedRaw.length === 1 &&
+    cleanedRaw[0].toLowerCase() === 'react' &&
+    NON_REACT_STACK_TITLE_RE.test(title) &&
+    !REACT_OR_WEB_TITLE_RE.test(title);
+
+  if (!isSuspiciousReactFallback) {
+    for (const tag of cleanedRaw) {
+      pushTag(tag);
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Computes an honest skill match percentage (0-100) strictly from overlapping real
+ * skills between the user's skills/resume and the job's real stack/title.
+ * Returns `null` when the user has no skills/resume, the job has no stack, or overlap is 0.
+ */
+export function computeJobSkillMatchPct(
+  jobSkills: ReadonlyArray<string>,
+  jobTitle: string,
+  userSkills: ReadonlyArray<string>,
+  resumeText = '',
+): number | null {
+  const realJobSkills = extractRealTechStack(jobTitle, jobSkills);
+  if (realJobSkills.length === 0) return null;
+
+  const cleanedUserSkills = userSkills.map((s) => s.trim()).filter(Boolean);
+  const cleanedResume = resumeText.trim();
+  if (cleanedUserSkills.length === 0 && !cleanedResume) return null;
+
+  const userCanonSet = new Set(
+    cleanedUserSkills.map(canonicalizeSkill).filter(Boolean),
+  );
+  const userRawSet = new Set(cleanedUserSkills.map((s) => s.toLowerCase()));
+
+  let hits = 0;
+  for (const jobSkill of realJobSkills) {
+    const lower = jobSkill.toLowerCase();
+    const canon = canonicalizeSkill(jobSkill);
+    if (userRawSet.has(lower) || (canon && userCanonSet.has(canon))) {
+      hits += 1;
+      continue;
+    }
+    if (cleanedResume && keywordToBoundaryRegex(jobSkill).test(cleanedResume)) {
+      hits += 1;
+    }
+  }
+
+  if (hits === 0) return null;
+  return Math.min(100, Math.round((hits / realJobSkills.length) * 100));
+}
 
 export function getITDomainLabel(
   id: ITDomainId | ClassifiedITDomainId,
   compact = false,
 ): string {
-  if (id === 'other') return 'Other';
+  if (id === 'other') return 'IT Role';
   const opt = DOMAIN_LOOKUP.get(id);
   if (!opt) return 'All IT';
   return compact ? opt.shortLabel : opt.label;
@@ -255,7 +482,8 @@ export function classifyJobDomain(
     return explicitDomain;
   }
 
-  const stackText = techStack.join(' ');
+  const realStack = extractRealTechStack(title, techStack);
+  const stackText = realStack.join(' ');
   const haystack = `${title} ${stackText} ${summary}`;
 
   // Check more specific specialized domains before broad web/backend buckets
@@ -281,7 +509,7 @@ export function classifyJobDomain(
     let score = 0;
     for (const pattern of patterns) {
       if (pattern.test(title)) score += 4;
-      else if (techStack.some((s) => pattern.test(s))) score += 2;
+      else if (realStack.some((s) => pattern.test(s))) score += 2;
       else if (pattern.test(haystack)) score += 1;
     }
     if (score > bestScore) {
@@ -299,10 +527,13 @@ export function isNonITRole(
   summary = '',
   explicitDomain?: ITDomainId | ClassifiedITDomainId | null,
 ): boolean {
-  const domain = classifyJobDomain(title, techStack, explicitDomain, summary);
+  if (NON_IT_TITLE_RE.test(title) && !EXPLICIT_ENGINEERING_TITLE_RE.test(title)) {
+    return true;
+  }
+  const realStack = extractRealTechStack(title, techStack);
+  const domain = classifyJobDomain(title, realStack, explicitDomain, summary);
   if (domain !== 'other') return false;
-  if (NON_IT_TITLE_RE.test(title)) return true;
-  if (techStack.length === 0 && !GENERIC_IT_SIGNAL_RE.test(`${title} ${summary}`)) {
+  if (realStack.length === 0 && !GENERIC_IT_SIGNAL_RE.test(`${title} ${summary}`)) {
     return true;
   }
   return false;
@@ -321,19 +552,17 @@ export function matchesITDomainAndQuery(
   selectedDomain: ITDomainId,
   searchQuery = '',
 ): boolean {
+  if (isNonITRole(job.title, job.techStack, job.summary ?? '', job.itDomain)) {
+    return false;
+  }
+
+  const realStack = extractRealTechStack(job.title, job.techStack);
   const resolvedDomain = classifyJobDomain(
     job.title,
-    job.techStack,
+    realStack,
     job.itDomain,
     job.summary,
   );
-
-  if (
-    resolvedDomain === 'other' &&
-    isNonITRole(job.title, job.techStack, job.summary ?? '', job.itDomain)
-  ) {
-    return false;
-  }
 
   if (selectedDomain !== 'all' && resolvedDomain !== selectedDomain) {
     return false;
@@ -346,7 +575,7 @@ export function matchesITDomainAndQuery(
     resolvedDomain === 'other' ? null : DOMAIN_LOOKUP.get(resolvedDomain);
   const domainText = domainMeta
     ? `${domainMeta.label} ${domainMeta.shortLabel}`.toLowerCase()
-    : 'other';
+    : 'it role';
 
   return (
     job.title.toLowerCase().includes(q) ||
@@ -354,6 +583,6 @@ export function matchesITDomainAndQuery(
     (job.city?.toLowerCase().includes(q) ?? false) ||
     (job.hubName?.toLowerCase().includes(q) ?? false) ||
     domainText.includes(q) ||
-    job.techStack.some((s) => s.toLowerCase().includes(q))
+    realStack.some((s) => s.toLowerCase().includes(q))
   );
 }

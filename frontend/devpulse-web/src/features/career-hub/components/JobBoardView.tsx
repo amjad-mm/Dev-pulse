@@ -17,6 +17,8 @@ import { CompanyLogo } from '@/components/ui/CompanyLogo';
 import { HoverNeonAIButton } from '@/components/ui/HoverNeonAIButton';
 import {
   classifyJobDomain,
+  computeJobSkillMatchPct,
+  extractRealTechStack,
   getITDomainLabel,
   IT_DOMAIN_OPTIONS,
   type ITDomainId,
@@ -42,6 +44,7 @@ interface JobBoardViewProps {
   jobs: JobListing[];
   applications: JobApplication[];
   userSkills: string[];
+  resumeText?: string;
   trackedJobIds: Set<string>;
   liveLoading: boolean;
   liveError: string | null;
@@ -79,6 +82,7 @@ const STAGE_BADGE: Record<JobApplication['stage'], string> = {
   Shortlisted: 'border border-emerald-200/70 bg-emerald-50 text-emerald-700',
   Interview: 'border border-amber-200/70 bg-amber-50 text-amber-800',
   Offer: 'border border-emerald-200/70 bg-emerald-50 text-emerald-700',
+  Rejected: 'border border-rose-200/70 bg-rose-50 text-rose-700',
 };
 
 const EXPERIENCE_OPTIONS: ReadonlyArray<{ id: ExperienceFilter; label: string }> = [
@@ -95,12 +99,13 @@ const WORK_MODE_OPTIONS: ReadonlyArray<{ id: WorkModeFilter; label: string }> = 
   { id: 'Remote', label: 'Remote' },
 ];
 
-function computeSmartMatchScore(job: JobListing, userSkills: string[]): number {
-  if (userSkills.length === 0) return job.matchScore;
-  const userSet = new Set(userSkills.map((s) => s.toLowerCase()));
-  const hits = job.skills.filter((s) => userSet.has(s.toLowerCase())).length;
-  if (hits === 0) return job.matchScore;
-  return Math.min(98, Math.max(job.matchScore, 74 + hits * 6));
+function computeSmartMatchScore(
+  job: JobListing,
+  realSkills: string[],
+  userSkills: string[],
+  resumeText = '',
+): number | null {
+  return computeJobSkillMatchPct(realSkills, job.title, userSkills, resumeText);
 }
 
 function matchesExperienceFilter(
@@ -125,6 +130,7 @@ export function JobBoardView({
   jobs,
   applications,
   userSkills,
+  resumeText = '',
   trackedJobIds,
   liveLoading,
   liveError,
@@ -188,21 +194,29 @@ export function JobBoardView({
         nearMe && typeof job.lat === 'number' && typeof job.lng === 'number'
           ? haversineKm(nearMe.lat, nearMe.lng, job.lat, job.lng)
           : undefined;
-      const computedMatch = computeSmartMatchScore(job, userSkills);
+      const realSkills = extractRealTechStack(job.title, job.skills);
+      const computedMatch = computeSmartMatchScore(
+        job,
+        realSkills,
+        userSkills,
+        resumeText,
+      );
       const resolvedDomain = classifyJobDomain(
         job.title,
-        job.skills,
-        job.itDomain as ITDomainId | undefined,
+        realSkills,
+        undefined,
         job.summary,
       );
       return {
         ...job,
+        skills: realSkills,
+        requiredSkills: realSkills,
         distanceKm,
         computedMatch,
         resolvedDomain,
       };
     });
-  }, [jobs, nearMe, userSkills]);
+  }, [jobs, nearMe, userSkills, resumeText]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -271,7 +285,7 @@ export function JobBoardView({
         return false;
       }
 
-      if (smartMatchActive && job.computedMatch < 85) {
+      if (smartMatchActive && (job.computedMatch === null || job.computedMatch <= 0)) {
         return false;
       }
 
@@ -279,15 +293,17 @@ export function JobBoardView({
     });
 
     list.sort((a, b) => {
-      if (smartMatchActive && b.computedMatch !== a.computedMatch) {
-        return b.computedMatch - a.computedMatch;
+      const matchA = a.computedMatch ?? -1;
+      const matchB = b.computedMatch ?? -1;
+      if (smartMatchActive && matchB !== matchA) {
+        return matchB - matchA;
       }
       if (nearMe) {
         const da = a.distanceKm ?? Number.POSITIVE_INFINITY;
         const db = b.distanceKm ?? Number.POSITIVE_INFINITY;
         if (Math.abs(da - db) > 2) return da - db;
       }
-      return b.computedMatch - a.computedMatch;
+      return matchB - matchA;
     });
 
     return list;
@@ -645,7 +661,7 @@ export function JobBoardView({
           ) : (
             filteredJobs.map((job) => {
               const isTracked = trackedJobIds.has(job.id);
-              const domainLabel = getITDomainLabel(job.resolvedDomain, true);
+              const domainLabel = getITDomainLabel(job.resolvedDomain, false);
               const visibleSkills = job.skills.slice(0, 4);
               const extraSkillsCount = Math.max(0, job.skills.length - 4);
 
@@ -694,11 +710,13 @@ export function JobBoardView({
                           >
                             {job.compensation}
                           </span>
-                          <span
-                            className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
-                          >
-                            {job.computedMatch}% Match
-                          </span>
+                          {job.computedMatch !== null && job.computedMatch > 0 && (
+                            <span
+                              className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
+                            >
+                              {job.computedMatch}% Match
+                            </span>
+                          )}
                           <span
                             className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${getPastelChipClass(
                               job.type,
@@ -945,11 +963,14 @@ export function JobBoardView({
                   >
                     {selectedJob.compensation}
                   </span>
-                  <span
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${PASTEL_PILL_CLASSES.mint}`}
-                  >
-                    {selectedJob.computedMatch}% Stack Match
-                  </span>
+                  {selectedJob.computedMatch !== null &&
+                    selectedJob.computedMatch > 0 && (
+                      <span
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${PASTEL_PILL_CLASSES.mint}`}
+                      >
+                        {selectedJob.computedMatch}% Stack Match
+                      </span>
+                    )}
                   <span
                     className={`rounded-full px-3 py-1 text-xs font-medium ${getPastelChipClass(
                       selectedJob.workMode,
@@ -967,33 +988,37 @@ export function JobBoardView({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {selectedJob.skills.map((skill) => (
-                  <span
-                    key={skill}
-                    className={`rounded-full px-3 py-1 text-xs font-medium ${getPastelChipClass(
-                      skill,
-                    )}`}
-                  >
-                    {skill}
-                  </span>
-                ))}
-              </div>
+              {selectedJob.skills.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedJob.skills.map((skill) => (
+                    <span
+                      key={skill}
+                      className={`rounded-full px-3 py-1 text-xs font-medium ${getPastelChipClass(
+                        skill,
+                      )}`}
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               <p className="text-sm text-slate-600 leading-relaxed">
                 {selectedJob.summary}
               </p>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-800">
-                  Key Qualifications
-                </h3>
-                <ul className="list-disc pl-4 space-y-1.5 text-sm text-slate-600 leading-relaxed">
-                  {selectedJob.requirements.map((req, idx) => (
-                    <li key={idx}>{req}</li>
-                  ))}
-                </ul>
-              </div>
+              {selectedJob.requirements.length > 0 && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-800">
+                    Key Qualifications
+                  </h3>
+                  <ul className="list-disc pl-4 space-y-1.5 text-sm text-slate-600 leading-relaxed">
+                    {selectedJob.requirements.map((req, idx) => (
+                      <li key={idx}>{req}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {(selectedJob.hrEmail || selectedJob.hrPhone) && (
                 <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">

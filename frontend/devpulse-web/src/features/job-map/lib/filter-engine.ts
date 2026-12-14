@@ -1,5 +1,10 @@
 import { matchPlaceByQuery } from "../constants/india-places";
-import { matchesITDomainAndQuery } from "../constants/it-domains";
+import {
+  computeJobSkillMatchPct,
+  extractRealTechStack,
+  isNonITRole,
+  matchesITDomainAndQuery,
+} from "../constants/it-domains";
 import { isWithinRegionBounds } from "../constants/regions";
 import type { MapFilterState } from "../types/filter";
 import type {
@@ -66,8 +71,9 @@ export function filterAndRankJobs(
 } {
   const companyMap = new Map(companies.map((c) => [c.id, c]));
   const activeCenter = resolveSearchCenter(filters);
+  const preferredStacks = userProfile?.preferredStacks ?? [];
   const preferredStacksLower = new Set(
-    (userProfile?.preferredStacks ?? []).map((s) => s.toLowerCase())
+    preferredStacks.map((s) => s.toLowerCase())
   );
   const preferredCityLower = userProfile?.preferredCity?.trim().toLowerCase() ?? "";
 
@@ -78,6 +84,11 @@ export function filterAndRankJobs(
   for (const job of jobs) {
     const company = companyMap.get(job.companyId);
     if (!company) continue;
+
+    const realTechStack = extractRealTechStack(job.title, job.techStack);
+    if (isNonITRole(job.title, realTechStack, "", job.itDomain)) {
+      continue;
+    }
 
     if (
       !isWithinRegionBounds(
@@ -119,7 +130,7 @@ export function filterAndRankJobs(
     const domainMatch = matchesITDomainAndQuery(
       {
         title: job.title,
-        techStack: job.techStack,
+        techStack: realTechStack,
         companyName: company.name,
         city: company.city,
         hubName: company.hubName,
@@ -130,7 +141,7 @@ export function filterAndRankJobs(
     if (!domainMatch) continue;
 
     if (filters.techStacks.length > 0) {
-      const jobStacksLower = new Set(job.techStack.map((s) => s.toLowerCase()));
+      const jobStacksLower = new Set(realTechStack.map((s) => s.toLowerCase()));
       const hasStack = filters.techStacks.some((s) =>
         jobStacksLower.has(s.toLowerCase())
       );
@@ -145,16 +156,23 @@ export function filterAndRankJobs(
       continue;
     }
 
+    const matchPct = computeJobSkillMatchPct(
+      realTechStack,
+      job.title,
+      preferredStacks,
+      userProfile?.resumeText ?? ""
+    );
+
     // Personalization score from userProfile
-    const stackMatchCount = job.techStack.reduce((acc, stack) => {
+    const stackMatchCount = realTechStack.reduce((acc, stack) => {
       return preferredStacksLower.has(stack.toLowerCase()) ? acc + 1 : acc;
     }, 0);
     const cityMatch =
       preferredCityLower.length > 0 &&
       (company.city.toLowerCase().includes(preferredCityLower) ||
         company.hubName.toLowerCase().includes(preferredCityLower));
-    const matchesUserProfile = stackMatchCount > 0 || cityMatch;
-    const relevanceScore = stackMatchCount * 10 + (cityMatch ? 5 : 0);
+    const matchesUserProfile = (matchPct !== null && matchPct > 0) || stackMatchCount > 0 || cityMatch;
+    const relevanceScore = (matchPct ?? 0) + (cityMatch ? 5 : 0);
 
     if (filters.recommendedOnly && !matchesUserProfile) {
       continue;
@@ -162,9 +180,11 @@ export function filterAndRankJobs(
 
     enriched.push({
       ...job,
+      techStack: realTechStack,
       company,
       matchesUserProfile,
       relevanceScore,
+      matchPct,
       distanceKm,
     });
   }

@@ -75,7 +75,7 @@ export function JobDetailContent({
   const tracked = isTracked ? isTracked(job.id) : false;
   const activeStackSet = new Set(activeStacks.map((s) => s.toLowerCase()));
   const hasContactInfo = Boolean(job.hrEmail || job.hrPhone);
-  const matchPct = Math.min(98, Math.max(76, 76 + job.relevanceScore));
+  const matchPct = job.matchPct;
   const safeApplyUrl = toSafeHttpUrl(job.applyUrl);
   const locationLabel = formatCityDistrict(pin.company.city, pin.company.district);
 
@@ -176,9 +176,11 @@ export function JobDetailContent({
                 Salary: Not disclosed
               </span>
             )}
-            <span className="inline-flex items-center rounded-full bg-[#DCFCE7] px-2.5 py-1 text-xs font-semibold text-[#166534]">
-              {matchPct}% Stack Match
-            </span>
+            {matchPct !== null && matchPct > 0 && (
+              <span className="inline-flex items-center rounded-full bg-[#DCFCE7] px-2.5 py-1 text-xs font-semibold text-[#166534]">
+                {matchPct}% Stack Match
+              </span>
+            )}
             <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600">
               {EXP_LABEL[job.experienceLevel]}
             </span>

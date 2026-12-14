@@ -40,10 +40,6 @@ const MODE_SHORT: Record<EnrichedJob['workMode'], string> = {
   remote: 'Remote',
 };
 
-function getMatchPercentage(job: EnrichedJob): number {
-  return Math.min(98, Math.max(76, 76 + job.relevanceScore));
-}
-
 export function HubDirectoryPanel({
   hubTitle,
   jobs,
@@ -166,7 +162,7 @@ export function HubDirectoryPanel({
           </div>
         ) : (
           visibleJobs.map((job) => {
-            const matchPct = getMatchPercentage(job);
+            const matchPct = job.matchPct;
             const allTags = [
               EXP_SHORT[job.experienceLevel],
               ...job.techStack,
@@ -207,11 +203,13 @@ export function HubDirectoryPanel({
                       {job.salaryRange}
                     </span>
                   )}
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
-                  >
-                    {matchPct}% Match
-                  </span>
+                  {matchPct !== null && matchPct > 0 && (
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
+                    >
+                      {matchPct}% Match
+                    </span>
+                  )}
                 </div>
 
                 {/* Stack tags (Max 4 + N) + Details -> trigger */}
