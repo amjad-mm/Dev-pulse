@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { isValidUuid, sanitizeUuid, toSafeHttpUrl } from '@/utils/career-safety';
+import { extractRealTechStack } from '../constants/it-domains';
 import type { MapFilterState } from '../types/filter';
 import type {
   CompanyInfo,
@@ -284,6 +285,431 @@ export async function submitIssueReportInSupabase(
         err instanceof Error
           ? err.message
           : 'Network error while submitting issue report.',
+    };
+  }
+}
+
+export type SyncedApplicationStage =
+  | 'Applied'
+  | 'Shortlisted'
+  | 'Interview'
+  | 'Offer'
+  | 'Rejected';
+
+const VALID_SYNC_STAGES = new Set<SyncedApplicationStage>([
+  'Applied',
+  'Shortlisted',
+  'Interview',
+  'Offer',
+  'Rejected',
+]);
+
+export interface SyncedBookmarkRecord {
+  jobId: string;
+  vacancy?: JobVacancy;
+  company?: CompanyInfo;
+}
+
+export interface SyncedApplicationRecord {
+  id: string;
+  jobId: string;
+  role: string;
+  company: string;
+  stage: SyncedApplicationStage;
+  appliedDate: string;
+}
+
+function unwrapJoinedRow<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
+}
+
+function formatAppliedDate(isoTimestamp: string | null | undefined): string {
+  if (!isoTimestamp) return 'Recently';
+  const ts = Date.parse(isoTimestamp);
+  if (Number.isNaN(ts)) return 'Recently';
+  const diffDays = Math.floor((Date.now() - ts) / 86_400_000);
+  if (diffDays <= 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  return new Date(ts).toLocaleDateString('en-IN', {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export async function fetchUserJobBookmarksFromSupabase(): Promise<{
+  signedIn: boolean;
+  jobIds: string[];
+  records: SyncedBookmarkRecord[];
+}> {
+  const client = getSupabaseBrowserClient();
+  if (!client) return { signedIn: false, jobIds: [], records: [] };
+
+  try {
+    const { data: authData, error: authError } = await client.auth.getUser();
+    const userId = authData.user?.id;
+    if (authError || !userId) {
+      return { signedIn: false, jobIds: [], records: [] };
+    }
+
+    const { data, error } = await client
+      .from('user_job_bookmarks')
+      .select(
+        `
+        job_id,
+        created_at,
+        jobs (
+          id,
+          company_id,
+          title,
+          tech_stack,
+          experience_level,
+          work_mode,
+          salary_range,
+          qualifications,
+          application_steps,
+          hr_email,
+          hr_phone,
+          apply_url,
+          application_deadline,
+          created_at,
+          flag_count,
+          is_demo,
+          companies (
+            id,
+            name,
+            slug,
+            logo_url,
+            logo_glyph,
+            website_url,
+            hub_name,
+            city,
+            district,
+            address,
+            lat,
+            lng,
+            is_demo
+          )
+        )
+      `,
+      )
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+
+    if (error || !data) {
+      return { signedIn: true, jobIds: [], records: [] };
+    }
+
+    const jobIds: string[] = [];
+    const records: SyncedBookmarkRecord[] = [];
+
+    for (const row of data as Array<Record<string, unknown>>) {
+      const rawJobId = typeof row.job_id === 'string' ? row.job_id : '';
+      if (!isValidUuid(rawJobId)) continue;
+      jobIds.push(rawJobId);
+
+      const jobRow = unwrapJoinedRow(
+        row.jobs as Record<string, unknown> | Array<Record<string, unknown>> | null,
+      );
+      const companyRow = jobRow
+        ? unwrapJoinedRow(
+            jobRow.companies as
+              | Record<string, unknown>
+              | Array<Record<string, unknown>>
+              | null,
+          )
+        : null;
+
+      if (jobRow && companyRow && typeof jobRow.title === 'string') {
+        const company: CompanyInfo = {
+          id: String(companyRow.id ?? jobRow.company_id ?? ''),
+          name: String(companyRow.name ?? 'Partner Company'),
+          slug: String(companyRow.slug ?? ''),
+          logoUrl: toSafeHttpUrl(
+            typeof companyRow.logo_url === 'string' ? companyRow.logo_url : null,
+          ),
+          websiteUrl: toSafeHttpUrl(
+            typeof companyRow.website_url === 'string'
+              ? companyRow.website_url
+              : null,
+          ),
+          logoGlyph: normalizeLogoGlyph(
+            typeof companyRow.logo_glyph === 'string'
+              ? companyRow.logo_glyph
+              : null,
+          ),
+          hubName: String(companyRow.hub_name ?? 'India'),
+          city: String(companyRow.city ?? ''),
+          district: String(companyRow.district ?? ''),
+          address: String(companyRow.address ?? ''),
+          lat: Number(companyRow.lat ?? 10.0),
+          lng: Number(companyRow.lng ?? 76.3),
+          isDemo: Boolean(companyRow.is_demo),
+        };
+
+        const rawStack = Array.isArray(jobRow.tech_stack)
+          ? jobRow.tech_stack.map(String)
+          : [];
+        const vacancy: JobVacancy = {
+          id: rawJobId,
+          companyId: company.id,
+          title: jobRow.title,
+          techStack: extractRealTechStack(jobRow.title, rawStack),
+          experienceLevel:
+            (jobRow.experience_level as ExperienceLevel) ?? '1_3_yrs',
+          workMode: (jobRow.work_mode as WorkMode) ?? 'onsite',
+          salaryRange:
+            typeof jobRow.salary_range === 'string' ? jobRow.salary_range : null,
+          qualifications: Array.isArray(jobRow.qualifications)
+            ? jobRow.qualifications.map(String)
+            : [],
+          applicationSteps: Array.isArray(jobRow.application_steps)
+            ? jobRow.application_steps.map(String)
+            : [],
+          hrEmail: typeof jobRow.hr_email === 'string' ? jobRow.hr_email : '',
+          hrPhone: typeof jobRow.hr_phone === 'string' ? jobRow.hr_phone : '',
+          applyUrl:
+            toSafeHttpUrl(
+              typeof jobRow.apply_url === 'string' ? jobRow.apply_url : null,
+            ) ?? '',
+          applicationDeadline:
+            typeof jobRow.application_deadline === 'string'
+              ? jobRow.application_deadline
+              : null,
+          postedLabel: formatPostedLabel(
+            typeof jobRow.created_at === 'string' ? jobRow.created_at : null,
+          ),
+          isDemo: Boolean(jobRow.is_demo),
+          flagCount:
+            typeof jobRow.flag_count === 'number' ? jobRow.flag_count : 0,
+        };
+
+        records.push({ jobId: rawJobId, vacancy, company });
+      } else {
+        records.push({ jobId: rawJobId });
+      }
+    }
+
+    return { signedIn: true, jobIds, records };
+  } catch {
+    return { signedIn: false, jobIds: [], records: [] };
+  }
+}
+
+export async function setJobBookmarkInSupabase(
+  jobId: string,
+  saved: boolean,
+): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  const cleanJobId = sanitizeUuid(jobId);
+  if (!cleanJobId) return { ok: false, skipped: true };
+
+  const client = getSupabaseBrowserClient();
+  if (!client) return { ok: false, skipped: true };
+
+  try {
+    const { data: authData, error: authError } = await client.auth.getUser();
+    const userId = authData.user?.id;
+    if (authError || !userId) {
+      return { ok: false, skipped: true };
+    }
+
+    if (saved) {
+      const { error } = await client
+        .from('user_job_bookmarks')
+        .upsert(
+          { user_id: userId, job_id: cleanJobId },
+          { onConflict: 'user_id,job_id' },
+        );
+      if (error) return { ok: false, error: error.message };
+    } else {
+      const { error } = await client
+        .from('user_job_bookmarks')
+        .delete()
+        .eq('user_id', userId)
+        .eq('job_id', cleanJobId);
+      if (error) return { ok: false, error: error.message };
+    }
+
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Unable to sync bookmark.',
+    };
+  }
+}
+
+export async function fetchUserJobApplicationsFromSupabase(): Promise<{
+  signedIn: boolean;
+  applications: SyncedApplicationRecord[];
+}> {
+  const client = getSupabaseBrowserClient();
+  if (!client) return { signedIn: false, applications: [] };
+
+  try {
+    const { data: authData, error: authError } = await client.auth.getUser();
+    const userId = authData.user?.id;
+    if (authError || !userId) {
+      return { signedIn: false, applications: [] };
+    }
+
+    const { data, error } = await client
+      .from('user_job_applications')
+      .select(
+        `
+        id,
+        job_id,
+        stage,
+        created_at,
+        jobs (
+          id,
+          title,
+          companies (
+            name
+          )
+        )
+      `,
+      )
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+
+    if (error || !data) {
+      return { signedIn: true, applications: [] };
+    }
+
+    const applications: SyncedApplicationRecord[] = [];
+    for (const row of data as Array<Record<string, unknown>>) {
+      const id = typeof row.id === 'string' ? row.id : '';
+      const jobId = typeof row.job_id === 'string' ? row.job_id : '';
+      const rawStage = typeof row.stage === 'string' ? row.stage : 'Applied';
+      if (!isValidUuid(id) || !isValidUuid(jobId)) continue;
+
+      const stage: SyncedApplicationStage = VALID_SYNC_STAGES.has(
+        rawStage as SyncedApplicationStage,
+      )
+        ? (rawStage as SyncedApplicationStage)
+        : 'Applied';
+
+      const jobRow = unwrapJoinedRow(
+        row.jobs as Record<string, unknown> | Array<Record<string, unknown>> | null,
+      );
+      const companyRow = jobRow
+        ? unwrapJoinedRow(
+            jobRow.companies as
+              | Record<string, unknown>
+              | Array<Record<string, unknown>>
+              | null,
+          )
+        : null;
+
+      applications.push({
+        id,
+        jobId,
+        role:
+          jobRow && typeof jobRow.title === 'string'
+            ? jobRow.title
+            : 'IT Role',
+        company:
+          companyRow && typeof companyRow.name === 'string'
+            ? companyRow.name
+            : 'Partner Company',
+        stage,
+        appliedDate: formatAppliedDate(
+          typeof row.created_at === 'string' ? row.created_at : null,
+        ),
+      });
+    }
+
+    return { signedIn: true, applications };
+  } catch {
+    return { signedIn: false, applications: [] };
+  }
+}
+
+export async function upsertJobApplicationInSupabase(
+  jobId: string,
+  stage: SyncedApplicationStage = 'Applied',
+): Promise<{ ok: boolean; skipped?: boolean; id?: string; error?: string }> {
+  const cleanJobId = sanitizeUuid(jobId);
+  if (!cleanJobId) return { ok: false, skipped: true };
+
+  const client = getSupabaseBrowserClient();
+  if (!client) return { ok: false, skipped: true };
+
+  try {
+    const { data: authData, error: authError } = await client.auth.getUser();
+    const userId = authData.user?.id;
+    if (authError || !userId) {
+      return { ok: false, skipped: true };
+    }
+
+    const { data, error } = await client
+      .from('user_job_applications')
+      .upsert(
+        {
+          user_id: userId,
+          job_id: cleanJobId,
+          stage,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id,job_id' },
+      )
+      .select('id')
+      .single();
+
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return {
+      ok: true,
+      id: data && typeof data.id === 'string' ? data.id : undefined,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error ? err.message : 'Unable to save application.',
+    };
+  }
+}
+
+export async function updateJobApplicationStageInSupabase(
+  jobId: string,
+  stage: SyncedApplicationStage,
+): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  const cleanJobId = sanitizeUuid(jobId);
+  if (!cleanJobId) return { ok: false, skipped: true };
+
+  const client = getSupabaseBrowserClient();
+  if (!client) return { ok: false, skipped: true };
+
+  try {
+    const { data: authData, error: authError } = await client.auth.getUser();
+    const userId = authData.user?.id;
+    if (authError || !userId) {
+      return { ok: false, skipped: true };
+    }
+
+    const { error } = await client
+      .from('user_job_applications')
+      .update({
+        stage,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', userId)
+      .eq('job_id', cleanJobId);
+
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Unable to update application stage.',
     };
   }
 }

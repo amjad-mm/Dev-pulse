@@ -58,6 +58,7 @@ export interface EnrichedJob extends JobVacancy {
   company: CompanyInfo;
   matchesUserProfile: boolean;
   relevanceScore: number;
+  matchPct: number | null;
   distanceKm?: number;
 }
 
@@ -84,4 +85,5 @@ export interface HubCluster {
 export interface UserProfilePreference {
   preferredStacks: string[];
   preferredCity?: string;
+  resumeText?: string;
 }

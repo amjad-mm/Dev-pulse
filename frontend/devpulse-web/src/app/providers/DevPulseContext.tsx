@@ -1,5 +1,22 @@
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
+import { mapEnrichedJobToListing } from '@/features/career-hub/lib/map-job-adapter';
+import {
+  fetchUserJobApplicationsFromSupabase,
+  fetchUserJobBookmarksFromSupabase,
+  getSupabaseBrowserClient,
+  setJobBookmarkInSupabase,
+  updateJobApplicationStageInSupabase,
+  upsertJobApplicationInSupabase,
+} from '@/features/job-map/lib/supabase-client';
 import {
   ARENA_CHALLENGES,
   INITIAL_DEVPULSE_STATE,
@@ -93,6 +110,7 @@ const VALID_STAGES = new Set<JobApplication['stage']>([
   'Shortlisted',
   'Interview',
   'Offer',
+  'Rejected',
 ]);
 
 function loadInitialState(): DevPulseState {
@@ -183,6 +201,97 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }, 3000);
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    const syncCareerHubFromSupabase = async () => {
+      const [bookmarksRes, appsRes] = await Promise.all([
+        fetchUserJobBookmarksFromSupabase(),
+        fetchUserJobApplicationsFromSupabase(),
+      ]);
+      if (!active) return;
+
+      if (bookmarksRes.signedIn) {
+        const bookmarkedSet = new Set(bookmarksRes.jobIds);
+        setState((prev) => {
+          const existingMap = new Map(prev.jobs.map((j) => [j.id, j]));
+          const updatedExisting = prev.jobs.map((job) =>
+            job.source === 'map'
+              ? { ...job, saved: bookmarkedSet.has(job.id) }
+              : job,
+          );
+          const missingListings: JobListing[] = [];
+          for (const rec of bookmarksRes.records) {
+            if (existingMap.has(rec.jobId) || !rec.vacancy || !rec.company) {
+              continue;
+            }
+            missingListings.push(
+              mapEnrichedJobToListing(
+                {
+                  ...rec.vacancy,
+                  company: rec.company,
+                  matchesUserProfile: false,
+                  relevanceScore: 0,
+                  matchPct: null,
+                },
+                true,
+                {
+                  skills: prev.profile.skills,
+                  resumeText: prev.profile.resumeText,
+                },
+              ),
+            );
+          }
+          const nextJobs = [...updatedExisting, ...missingListings];
+          persistSavedMapJobs(nextJobs);
+          return { ...prev, jobs: nextJobs };
+        });
+      }
+
+      if (appsRes.signedIn) {
+        const syncedApps: JobApplication[] = appsRes.applications.map((a) => ({
+          id: a.id,
+          jobId: a.jobId,
+          role: a.role,
+          jobTitle: a.role,
+          company: a.company,
+          appliedAt: a.appliedDate,
+          appliedDate: a.appliedDate,
+          nextStep:
+            a.stage === 'Rejected'
+              ? 'Application closed'
+              : 'Application under review',
+          stage: a.stage,
+        }));
+        setState((prev) => {
+          persistApplications(syncedApps);
+          return { ...prev, applications: syncedApps };
+        });
+      }
+    };
+
+    void syncCareerHubFromSupabase();
+
+    const client = getSupabaseBrowserClient();
+    const authSub = client?.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        void syncCareerHubFromSupabase();
+      } else if (event === 'SIGNED_OUT') {
+        const fallback = loadInitialState();
+        setState((prev) => ({
+          ...prev,
+          jobs: fallback.jobs,
+          applications: fallback.applications,
+        }));
+      }
+    });
+
+    return () => {
+      active = false;
+      authSub?.data.subscription.unsubscribe();
+    };
+  }, []);
+
   const setRoute = useCallback(
     (route: RouteKey) => {
       navigate(`/${route}`);
@@ -214,6 +323,8 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   const toggleSaveJob = useCallback((jobId: string) => {
+    const existing = stateRef.current.jobs.find((j) => j.id === jobId);
+    const nextSaved = existing ? !existing.saved : false;
     setState((prev) => {
       const nextJobs = prev.jobs.map((job) =>
         job.id === jobId ? { ...job, saved: !job.saved } : job,
@@ -221,6 +332,9 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       persistSavedMapJobs(nextJobs);
       return { ...prev, jobs: nextJobs };
     });
+    if (existing) {
+      void setJobBookmarkInSupabase(jobId, nextSaved);
+    }
   }, []);
 
   const upsertExternalJob = useCallback((job: JobListing) => {
@@ -252,6 +366,11 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         persistSavedMapJobs(nextJobs);
         return { ...prev, jobs: nextJobs };
       });
+      void setJobBookmarkInSupabase(job.id, nowSaved).then((res) => {
+        if (!res.skipped && !res.ok && res.error) {
+          pushToast(`Could not sync bookmark: ${res.error}`);
+        }
+      });
       pushToast(nowSaved ? 'Saved to Career Hub!' : 'Removed from Saved Roles');
     },
     [pushToast],
@@ -262,6 +381,7 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (stateRef.current.applications.some((a) => a.jobId === job.id)) {
         return;
       }
+      const tempId = `app-${Date.now()}`;
       setState((prev) => {
         const isTrackedNow = prev.applications.some((a) => a.jobId === job.id);
         const existingJob = prev.jobs.find((j) => j.id === job.id);
@@ -273,7 +393,7 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           return existingJob ? prev : { ...prev, jobs: nextJobs };
         }
         const newApp: JobApplication = {
-          id: `app-${Date.now()}`,
+          id: tempId,
           jobId: job.id,
           role: job.title,
           jobTitle: job.title,
@@ -291,6 +411,19 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           applications: nextApplications,
         };
       });
+      void upsertJobApplicationInSupabase(job.id, 'Applied').then((res) => {
+        if (res.ok && res.id) {
+          setState((prev) => {
+            const nextApplications = prev.applications.map((a) =>
+              a.id === tempId ? { ...a, id: res.id! } : a,
+            );
+            persistApplications(nextApplications);
+            return { ...prev, applications: nextApplications };
+          });
+        } else if (!res.skipped && !res.ok && res.error) {
+          pushToast(`Could not sync application: ${res.error}`);
+        }
+      });
       pushToast('Added to Application Tracker!');
     },
     [pushToast],
@@ -305,12 +438,13 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (!hasJob) {
         return;
       }
+      const tempId = `app-${Date.now()}`;
       setState((prev) => {
         if (prev.applications.some((a) => a.jobId === jobId)) return prev;
         const job = prev.jobs.find((j) => j.id === jobId);
         if (!job) return prev;
         const newApp: JobApplication = {
-          id: `app-${Date.now()}`,
+          id: tempId,
           jobId: job.id,
           role: job.title,
           jobTitle: job.title,
@@ -324,6 +458,19 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         persistApplications(nextApplications);
         return { ...prev, applications: nextApplications };
       });
+      void upsertJobApplicationInSupabase(jobId, 'Applied').then((res) => {
+        if (res.ok && res.id) {
+          setState((prev) => {
+            const nextApplications = prev.applications.map((a) =>
+              a.id === tempId ? { ...a, id: res.id! } : a,
+            );
+            persistApplications(nextApplications);
+            return { ...prev, applications: nextApplications };
+          });
+        } else if (!res.skipped && !res.ok && res.error) {
+          pushToast(`Could not sync application: ${res.error}`);
+        }
+      });
       pushToast('Application submitted!');
     },
     [pushToast],
@@ -331,6 +478,7 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const updateApplicationStage = useCallback(
     (appId: string, stage: JobApplication['stage']) => {
+      const targetApp = stateRef.current.applications.find((a) => a.id === appId);
       setState((prev) => {
         const nextApplications = prev.applications.map((a) =>
           a.id === appId ? { ...a, stage } : a,
@@ -341,6 +489,15 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           applications: nextApplications,
         };
       });
+      if (targetApp) {
+        void updateJobApplicationStageInSupabase(targetApp.jobId, stage).then(
+          (res) => {
+            if (!res.skipped && !res.ok && res.error) {
+              pushToast(`Could not update stage in database: ${res.error}`);
+            }
+          },
+        );
+      }
       pushToast(`Application moved to ${stage}`);
     },
     [pushToast],

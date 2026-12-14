@@ -113,8 +113,14 @@ export const CareerHubView: React.FC = () => {
         priorityLocation.nearMe?.label.split(",")[0]?.trim() ||
         state.profile.location.split(",")[0]?.trim() ||
         undefined,
+      resumeText: state.profile.resumeText,
     }),
-    [state.profile.skills, state.profile.location, priorityLocation.nearMe],
+    [
+      state.profile.skills,
+      state.profile.location,
+      state.profile.resumeText,
+      priorityLocation.nearMe,
+    ],
   );
 
   const savedJobIds = useMemo(
@@ -279,6 +285,7 @@ export const CareerHubView: React.FC = () => {
           jobs={allAvailableJobs}
           applications={state.applications}
           userSkills={state.profile.skills}
+          resumeText={state.profile.resumeText}
           trackedJobIds={trackedJobIds}
           liveLoading={liveLoading}
           liveError={liveError}

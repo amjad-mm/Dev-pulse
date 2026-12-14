@@ -27,6 +27,7 @@ const STAGE_STYLE: Record<JobApplication['stage'], string> = {
   Shortlisted: 'border-emerald-200/70 bg-emerald-50 text-emerald-700',
   Interview: 'border-amber-200/70 bg-amber-50 text-amber-800',
   Offer: 'border-emerald-200/70 bg-emerald-50 text-emerald-700',
+  Rejected: 'border-rose-200/70 bg-rose-50 text-rose-700',
 };
 
 function buildPrepJobContext(
@@ -161,7 +162,9 @@ export function ApplicationTrackerView({
     for (const app of applications) {
       if (app.stage === 'Applied') applied += 1;
       else if (app.stage === 'Interview') interview += 1;
-      else shortlistedOrOffer += 1;
+      else if (app.stage === 'Shortlisted' || app.stage === 'Offer') {
+        shortlistedOrOffer += 1;
+      }
     }
     return { applied, interview, shortlistedOrOffer };
   }, [applications]);
@@ -306,6 +309,7 @@ export function ApplicationTrackerView({
                         <option value="Shortlisted">Shortlisted</option>
                         <option value="Interview">Interview</option>
                         <option value="Offer">Offer</option>
+                        <option value="Rejected">Rejected</option>
                       </select>
 
                       <HoverNeonAIButton
