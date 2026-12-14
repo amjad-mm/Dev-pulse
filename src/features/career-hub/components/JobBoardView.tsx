@@ -330,6 +330,8 @@ export function JobBoardView({
     setSavedOnly(false);
     setSearchQuery('');
     setSmartMatchActive(false);
+    if (nearMe) onClearNearMe();
+    if (activePlaceChip) onTogglePlaceChip(activePlaceChip);
   };
 
   return (

@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useState,
   type ButtonHTMLAttributes,
   type MouseEvent,
   type ReactNode,
@@ -42,7 +41,6 @@ export function HoverNeonAIButton({
   ...props
 }: HoverNeonAIButtonProps) {
   const isDisabled = Boolean(disabled || loading);
-  const [glowing, setGlowing] = useState(false);
 
   const handleMouseMove = useCallback(
     (e: MouseEvent<HTMLButtonElement>) => {
@@ -52,16 +50,14 @@ export function HoverNeonAIButton({
         const my = e.clientY - rect.top;
         e.currentTarget.style.setProperty('--mx', `${mx.toFixed(1)}px`);
         e.currentTarget.style.setProperty('--my', `${my.toFixed(1)}px`);
-        if (!glowing) setGlowing(true);
       }
       onMouseMove?.(e);
     },
-    [isDisabled, glowing, onMouseMove],
+    [isDisabled, onMouseMove],
   );
 
   const handleMouseLeave = useCallback(
     (e: MouseEvent<HTMLButtonElement>) => {
-      setGlowing(false);
       onMouseLeave?.(e);
     },
     [onMouseLeave],
@@ -71,7 +67,6 @@ export function HoverNeonAIButton({
     <button
       type={type}
       disabled={isDisabled}
-      data-glow={glowing && !isDisabled ? 'true' : 'false'}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       className={cn(

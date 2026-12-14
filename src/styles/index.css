@@ -166,12 +166,12 @@
   filter: blur(7px);
 }
 
-.ai-neon-btn:not(:disabled)[data-glow="true"] .ai-neon-ring,
+.ai-neon-btn:not(:disabled):hover .ai-neon-ring,
 .ai-neon-btn:not(:disabled):focus-visible .ai-neon-ring {
   opacity: 1;
 }
 
-.ai-neon-btn:not(:disabled)[data-glow="true"] .ai-neon-aura,
+.ai-neon-btn:not(:disabled):hover .ai-neon-aura,
 .ai-neon-btn:not(:disabled):focus-visible .ai-neon-aura {
   opacity: 0.45;
 }

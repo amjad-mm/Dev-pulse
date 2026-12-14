@@ -42,18 +42,7 @@ const PASTEL_MONOGRAM_TILES = [
 function isPortalAggregatorLogoUrl(url?: string | null): boolean {
   if (!url) return false;
   try {
-    const parsed = new URL(url);
-    const host = parsed.hostname.toLowerCase();
-    // Avoid Google favicon proxy redirects (t0.gstatic.com timeouts / portal icons)
-    if (
-      (host === 'www.google.com' || host === 'google.com') &&
-      parsed.pathname.startsWith('/s2/favicons')
-    ) {
-      return true;
-    }
-    if (host.endsWith('.gstatic.com') || host === 'gstatic.com') {
-      return true;
-    }
+    const host = new URL(url).hostname.toLowerCase();
     return PORTAL_AGGREGATOR_DOMAINS.some(
       (domain) => host === domain || host.endsWith(`.${domain}`),
     );
