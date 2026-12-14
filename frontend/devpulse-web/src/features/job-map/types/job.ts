@@ -46,7 +46,7 @@ export interface JobVacancy {
   qualifications: string[];
   applicationSteps: string[];
   hrEmail: string;
-  hrPhone: string;
+  hrPhone?: string | null;
   applyUrl: string;
   applicationDeadline: string | null;
   postedLabel: string;

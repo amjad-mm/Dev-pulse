@@ -632,6 +632,7 @@ export function JobMapPortal({
 
           <HoverNeonAIButton
             aria-pressed={effectiveFilters.recommendedOnly}
+            active={effectiveFilters.recommendedOnly}
             onClick={() => {
               const next = !effectiveFilters.recommendedOnly;
               toggleRecommendedOnly();
@@ -641,11 +642,6 @@ export function JobMapPortal({
                   : 'Showing all matching hubs',
               );
             }}
-            className={
-              effectiveFilters.recommendedOnly
-                ? 'ring-1 ring-slate-900'
-                : undefined
-            }
           >
             {effectiveFilters.recommendedOnly
               ? 'AI Smart Match · On'

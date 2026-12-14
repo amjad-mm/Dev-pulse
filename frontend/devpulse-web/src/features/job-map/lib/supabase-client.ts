@@ -92,6 +92,16 @@ function normalizeLogoGlyph(value: string | null | undefined): LogoGlyphKind {
   return 'voxel';
 }
 
+/**
+ * Strips empty / "nan" / "null" placeholder values coming out of text columns.
+ */
+function sanitizeContactValue(value: string | null | undefined): string {
+  if (!value) return '';
+  const trimmed = value.trim();
+  if (!trimmed || /^(nan|null|undefined|none)$/i.test(trimmed)) return '';
+  return trimmed;
+}
+
 interface SearchJobsRpcRow {
   job_id: string;
   company_id: string;
@@ -198,7 +208,7 @@ export async function fetchActiveJobsViaPostgis(
       qualifications: row.qualifications ?? [],
       applicationSteps: row.application_steps ?? [],
       hrEmail: row.hr_email ?? '',
-      hrPhone: row.hr_phone ?? '',
+      hrPhone: sanitizeContactValue(row.hr_phone),
       applyUrl: toSafeHttpUrl(row.apply_url) ?? '',
       applicationDeadline: row.application_deadline,
       postedLabel: formatPostedLabel(row.created_at),
@@ -467,7 +477,9 @@ export async function fetchUserJobBookmarksFromSupabase(): Promise<{
             ? jobRow.application_steps.map(String)
             : [],
           hrEmail: typeof jobRow.hr_email === 'string' ? jobRow.hr_email : '',
-          hrPhone: typeof jobRow.hr_phone === 'string' ? jobRow.hr_phone : '',
+          hrPhone: sanitizeContactValue(
+            typeof jobRow.hr_phone === 'string' ? jobRow.hr_phone : null,
+          ),
           applyUrl:
             toSafeHttpUrl(
               typeof jobRow.apply_url === 'string' ? jobRow.apply_url : null,

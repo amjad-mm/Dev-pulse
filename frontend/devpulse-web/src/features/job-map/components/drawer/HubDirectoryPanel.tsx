@@ -178,7 +178,7 @@ export function HubDirectoryPanel({
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
                     <CompanyLogo
-                      companyName={job.company.name}
+                      name={job.company.name}
                       logoUrl={job.company.logoUrl}
                       size="md"
                     />

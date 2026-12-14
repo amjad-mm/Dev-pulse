@@ -1,98 +1,58 @@
-import {
-  useCallback,
-  type ButtonHTMLAttributes,
-  type MouseEvent,
-  type ReactNode,
-} from 'react';
-import { Sparkles } from 'lucide-react';
-import { cn } from '@/utils/cn';
+import React from 'react';
 
 export interface HoverNeonAIButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement> {
-  children: ReactNode;
-  size?: 'sm' | 'md';
+  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  size?: 'sm' | 'md' | 'lg';
   fullWidth?: boolean;
+  active?: boolean;
+  showIcon?: boolean;
   loading?: boolean;
-  hideIcon?: boolean;
-  icon?: ReactNode;
+  loadingText?: string;
 }
 
-const SIZE_CLASSES: Record<'sm' | 'md', string> = {
-  sm: 'h-9 px-4 text-sm',
-  md: 'h-10 px-5 text-sm',
+const SIZE_CLASSES: Record<NonNullable<HoverNeonAIButtonProps['size']>, string> = {
+  sm: 'px-3.5 py-2 text-xs',
+  md: 'px-4 py-2.5 text-[13px]',
+  lg: 'px-5 py-3 text-sm',
 };
 
-/**
- * Crisp white AI action pill with a cursor-tracking radial edge-spotlight
- * rendered in DevPulse's pastel palette (#34D399, #38BDF8, #A78BFA, #F472B6, #FBBF24).
- */
-export function HoverNeonAIButton({
+export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
   children,
+  className = '',
   size = 'md',
   fullWidth = false,
+  active = false,
   loading = false,
-  hideIcon = false,
-  icon,
+  loadingText,
   disabled,
   type = 'button',
-  className,
-  onMouseMove,
-  onMouseLeave,
   ...props
-}: HoverNeonAIButtonProps) {
-  const isDisabled = Boolean(disabled || loading);
-
-  const handleMouseMove = useCallback(
-    (e: MouseEvent<HTMLButtonElement>) => {
-      if (!isDisabled) {
-        const rect = e.currentTarget.getBoundingClientRect();
-        const mx = e.clientX - rect.left;
-        const my = e.clientY - rect.top;
-        e.currentTarget.style.setProperty('--mx', `${mx.toFixed(1)}px`);
-        e.currentTarget.style.setProperty('--my', `${my.toFixed(1)}px`);
-      }
-      onMouseMove?.(e);
-    },
-    [isDisabled, onMouseMove],
-  );
-
-  const handleMouseLeave = useCallback(
-    (e: MouseEvent<HTMLButtonElement>) => {
-      onMouseLeave?.(e);
-    },
-    [onMouseLeave],
-  );
+}) => {
+  // Strip any accidental bg-gradient or colored bg utility passed by callers
+  const cleanClassName = className
+    .split(/\s+/)
+    .filter((c) => c && !c.startsWith('bg-') && !c.startsWith('from-') && !c.startsWith('via-') && !c.startsWith('to-'))
+    .join(' ');
 
   return (
     <button
       type={type}
-      disabled={isDisabled}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      className={cn(
-        'ai-neon-btn inline-flex items-center justify-center rounded-full border border-slate-200 bg-white font-medium text-slate-900 transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer shrink-0',
-        SIZE_CLASSES[size],
-        fullWidth && 'w-full',
-        className,
-      )}
+      disabled={disabled || loading}
+      data-active={active ? 'true' : 'false'}
+      className={`ai-mode-btn ${fullWidth ? 'w-full' : ''} ${cleanClassName}`.trim()}
       {...props}
     >
-      <span aria-hidden="true" className="ai-neon-aura" />
-      <span aria-hidden="true" className="ai-neon-ring" />
-      <span aria-hidden="true" className="ai-neon-fill" />
-      <span className="relative z-10 inline-flex items-center justify-center gap-2 whitespace-nowrap">
-        {!hideIcon &&
-          (icon ?? (
-            <Sparkles
-              className={cn(
-                'h-4 w-4 shrink-0 text-slate-800',
-                loading && 'animate-pulse',
-              )}
-              aria-hidden="true"
-            />
-          ))}
-        <span>{children}</span>
+      <span className={`ai-mode-btn-inner ${SIZE_CLASSES[size]}`}>
+        {loading && (
+          <span
+            aria-hidden="true"
+            className="h-3.5 w-3.5 rounded-full border-2 border-slate-300 border-t-slate-900 animate-spin"
+          />
+        )}
+        <span>{loading && loadingText ? loadingText : children}</span>
       </span>
     </button>
   );
-}
+};
+
+export default HoverNeonAIButton;

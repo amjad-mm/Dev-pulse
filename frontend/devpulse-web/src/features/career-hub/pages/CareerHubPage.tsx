@@ -151,9 +151,19 @@ export const CareerHubView: React.FC = () => {
       mapUserProfile,
     );
     return ranked.jobs.map((job) =>
-      mapEnrichedJobToListing(job, savedJobIds.has(job.id)),
+      mapEnrichedJobToListing(job, savedJobIds.has(job.id), {
+        skills: state.profile.skills,
+        resumeText: state.profile.resumeText,
+      }),
     );
-  }, [liveCompanies, rawLiveJobs, savedJobIds, mapUserProfile]);
+  }, [
+    liveCompanies,
+    rawLiveJobs,
+    savedJobIds,
+    mapUserProfile,
+    state.profile.skills,
+    state.profile.resumeText,
+  ]);
 
   const allAvailableJobs = useMemo(() => {
     const seen = new Set(mappedLiveJobs.map((j) => j.id));
@@ -231,20 +241,11 @@ export const CareerHubView: React.FC = () => {
   return (
     <div className="flex flex-col gap-5 overflow-x-clip">
       {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-headline-lg text-slate-900">Career Hub</h1>
-          <p className="text-sm text-slate-500">
-            Bridgeon partner roles, live India &amp; Kerala jobs, and resume tools.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setCareerTab("applications")}
-          className="h-10 inline-flex items-center justify-center rounded-full border border-slate-200 bg-white text-slate-900 px-5 text-sm font-medium hover:bg-slate-50 shrink-0 cursor-pointer"
-        >
-          My Applications ({state.applications.length})
-        </button>
+      <div>
+        <h1 className="font-headline-lg text-slate-900">Career Hub</h1>
+        <p className="text-sm text-slate-500">
+          Bridgeon partner roles, live India &amp; Kerala jobs, and resume tools.
+        </p>
       </div>
 
       {/* Sub-Tabs */}
@@ -254,10 +255,15 @@ export const CareerHubView: React.FC = () => {
       >
         {(
           [
-            { id: "jobs", label: "Job Board" },
-            { id: "job-map", label: "3D Job Map" },
-            { id: "resume-analyzer", label: "AI Resume Analyzer" },
-            { id: "applications", label: "Application Tracker" },
+            { id: "jobs", label: "Job Board", count: 0 },
+            { id: "job-map", label: "3D Job Map", count: 0 },
+            { id: "saved", label: "Saved", count: savedJobIds.size },
+            { id: "resume-analyzer", label: "Resume & Email", count: 0 },
+            {
+              id: "applications",
+              label: "Applications",
+              count: state.applications.length,
+            },
           ] as const
         ).map((tab) => {
           const active = careerTab === tab.id;
@@ -267,23 +273,33 @@ export const CareerHubView: React.FC = () => {
               type="button"
               aria-current={active ? "page" : undefined}
               onClick={() => setCareerTab(tab.id)}
-              className={`rounded-full px-4 py-2 text-sm font-medium transition-colors inline-flex items-center cursor-pointer ${
+              className={`rounded-full px-4 py-2 text-sm font-medium transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
                 active
                   ? "bg-[#111827] text-white"
                   : "bg-white text-slate-600 border border-slate-200 hover:text-slate-900"
               }`}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              {tab.count > 0 && (
+                <span
+                  className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
             </button>
           );
         })}
       </nav>
 
-      {/* Subview 1: Job Board */}
-      {careerTab === "jobs" && (
+      {/* Subview 1: Job Board / Saved Roles */}
+      {(careerTab === "jobs" || careerTab === "saved") && (
         <JobBoardView
           jobs={allAvailableJobs}
-          applications={state.applications}
           userSkills={state.profile.skills}
           resumeText={state.profile.resumeText}
           trackedJobIds={trackedJobIds}
@@ -309,8 +325,8 @@ export const CareerHubView: React.FC = () => {
           onToggleBookmark={handleBoardToggleBookmark}
           onAnalyzeResume={handleBoardAnalyzeResume}
           onTrackApplication={handleBoardTrackApplication}
-          onOpenApplications={() => setCareerTab("applications")}
           onToast={pushToast}
+          onlySaved={careerTab === "saved"}
         />
       )}
 

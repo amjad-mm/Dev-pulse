@@ -754,7 +754,7 @@ export function ResumeAnalyzerView({
                   <div className="flex items-center gap-3">
                     {targetContext && (
                       <CompanyLogo
-                        companyName={targetContext.company}
+                        name={targetContext.company}
                         logoUrl={targetJob?.logoUrl}
                         size="sm"
                       />
@@ -858,6 +858,10 @@ export function ResumeAnalyzerView({
                     placeholder="Paste your skills, projects, experience, and education..."
                     className="w-full rounded-xl border border-slate-200 bg-white p-3.5 font-code text-sm text-slate-900 leading-relaxed focus:border-slate-900 focus:outline-none"
                   />
+                  <p className="text-xs text-slate-500">
+                    Tip: Paste your skills, projects, or upload a .pdf/.txt resume
+                    (at least 40 characters) for accurate alignment feedback.
+                  </p>
                 </div>
               </div>
             </div>

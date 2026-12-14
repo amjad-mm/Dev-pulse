@@ -8,6 +8,7 @@ export type ITDomainId =
   | 'cloud-devops'
   | 'cybersecurity'
   | 'qa-sdet'
+  | 'it-support'
   | 'embedded'
   | 'ui-ux';
 
@@ -166,6 +167,25 @@ export const IT_DOMAIN_OPTIONS: ReadonlyArray<ITDomainOption> = [
       'automation test',
       'quality assurance',
       'test engineer',
+      'software tester',
+      'tester',
+      'testing',
+    ],
+  },
+  {
+    id: 'it-support',
+    label: 'IT Support & Systems',
+    shortLabel: 'IT Support',
+    keywords: [
+      'technical support',
+      'it support',
+      'helpdesk',
+      'help desk',
+      'service desk',
+      'desktop support',
+      'application support',
+      'system administrator',
+      'systems engineer',
     ],
   },
   {
@@ -245,6 +265,12 @@ const NON_REACT_STACK_TITLE_RE =
 
 const REACT_OR_WEB_TITLE_RE =
   /\b(react|full[- ]?stack|fullstack|front[- ]?end|frontend|mern|web)\b/i;
+
+const TITLE_QA_SDET_RE =
+  /\b(qa|sdet|software tester|tester|testing|test engineer|quality assurance|automation test)\b/i;
+
+const TITLE_IT_SUPPORT_RE =
+  /\b(technical support|it support|helpdesk|help desk|service desk|desktop support|application support)\b/i;
 
 const TITLE_STACK_EXTRACTORS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
   { pattern: /(?:^|[^a-z0-9])(?:\.net|asp\.net|dotnet)\b/i, label: '.NET' },
@@ -429,16 +455,32 @@ export function computeJobSkillMatchPct(
   resumeText = '',
 ): number | null {
   const realJobSkills = extractRealTechStack(jobTitle, jobSkills);
-  if (realJobSkills.length === 0) return null;
+  if (realJobSkills.length < 2) return null;
 
   const cleanedUserSkills = userSkills.map((s) => s.trim()).filter(Boolean);
   const cleanedResume = resumeText.trim();
   if (cleanedUserSkills.length === 0 && !cleanedResume) return null;
 
+  const resumeTermKeys = new Set<string>();
+  if (cleanedResume) {
+    for (const extractor of TITLE_STACK_EXTRACTORS) {
+      if (extractor.pattern.test(cleanedResume)) {
+        const canonical = canonicalizeSkill(extractor.label);
+        if (canonical) resumeTermKeys.add(canonical);
+      }
+    }
+  }
+
   const userCanonSet = new Set(
     cleanedUserSkills.map(canonicalizeSkill).filter(Boolean),
   );
   const userRawSet = new Set(cleanedUserSkills.map((s) => s.toLowerCase()));
+
+  const combinedUserTerms = new Set<string>([
+    ...userCanonSet,
+    ...resumeTermKeys,
+  ]);
+  if (combinedUserTerms.size < 2) return null;
 
   let hits = 0;
   for (const jobSkill of realJobSkills) {
@@ -478,6 +520,14 @@ export function classifyJobDomain(
   explicitDomain?: ITDomainId | ClassifiedITDomainId | null,
   summary = '',
 ): ClassifiedITDomainId {
+  // Strong title signals always win over noisy/mis-tagged source domains.
+  if (TITLE_IT_SUPPORT_RE.test(title)) {
+    return 'it-support';
+  }
+  if (TITLE_QA_SDET_RE.test(title)) {
+    return 'qa-sdet';
+  }
+
   if (explicitDomain && explicitDomain !== 'all') {
     return explicitDomain;
   }
@@ -490,6 +540,7 @@ export function classifyJobDomain(
   const priorityOrder: Array<Exclude<ITDomainId, 'all'>> = [
     'cybersecurity',
     'qa-sdet',
+    'it-support',
     'embedded',
     'mobile',
     'ai-ml',

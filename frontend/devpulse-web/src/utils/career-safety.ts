@@ -45,6 +45,27 @@ export function toSafeHttpUrl(url: string | null | undefined): string | undefine
 }
 
 /**
+ * Builds a safe `mailto:` application link for the HR contact on a listing.
+ * Returns null when the HR email is missing or not a valid address.
+ */
+export function buildDirectApplyMailto(params: {
+  hrEmail?: string | null;
+  jobTitle: string;
+  companyName: string;
+}): string | null {
+  const email = (params.hrEmail ?? '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  const subject = encodeURIComponent(
+    `Application for ${params.jobTitle} —${params.companyName}`,
+  );
+  const body = encodeURIComponent(
+    `Hi Hiring Team,\n\nI am interested in the ${params.jobTitle} role at${params.companyName}. Please find my resume attached for your review.\n\nBest regards,`,
+  );
+  // IMPORTANT: Never percent-encode '@' in recipient email
+  return `mailto:${email}?subject=${subject}&body=${body}`;
+}
+
+/**
  * Computes 2-letter uppercase initials for a company name, ignoring common legal suffixes.
  */
 export function getCompanyInitials(name: string): string {

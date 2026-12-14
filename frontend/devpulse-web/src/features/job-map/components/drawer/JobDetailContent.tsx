@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  ArrowUpRight,
   Bookmark,
   Check,
   Copy,
@@ -12,7 +11,11 @@ import {
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/ui/CompanyLogo';
 import { SilentIssueReportControl } from '@/features/career-hub/components/SilentIssueReportControl';
-import { formatCityDistrict, toSafeHttpUrl } from '@/utils/career-safety';
+import {
+  buildDirectApplyMailto,
+  formatCityDistrict,
+  toSafeHttpUrl,
+} from '@/utils/career-safety';
 import type { CompanyPin, EnrichedJob } from '../../types/job';
 
 interface JobDetailContentProps {
@@ -74,9 +77,21 @@ export function JobDetailContent({
   const bookmarked = isBookmarked(job.id);
   const tracked = isTracked ? isTracked(job.id) : false;
   const activeStackSet = new Set(activeStacks.map((s) => s.toLowerCase()));
-  const hasContactInfo = Boolean(job.hrEmail || job.hrPhone);
   const matchPct = job.matchPct;
+  const directApplyMailto = buildDirectApplyMailto({
+    hrEmail: job.hrEmail,
+    jobTitle: job.title,
+    companyName: pin.company.name,
+  });
+  const hrPhone = job.hrPhone?.trim() || null;
+  const telHref = hrPhone ? `tel:${hrPhone.replace(/[^\d+]/g, '')}` : null;
   const safeApplyUrl = toSafeHttpUrl(job.applyUrl);
+  const safeCompanyWebsiteUrl = toSafeHttpUrl(pin.company.websiteUrl);
+  const officialPortal = safeApplyUrl
+    ? { url: safeApplyUrl, label: 'Official Site ↗' }
+    : safeCompanyWebsiteUrl
+      ? { url: safeCompanyWebsiteUrl, label: 'Company Website ↗' }
+      : null;
   const locationLabel = formatCityDistrict(pin.company.city, pin.company.district);
 
   const handleCopy = async (value: string, field: 'email' | 'phone') => {
@@ -98,7 +113,7 @@ export function JobDetailContent({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <CompanyLogo
-              companyName={pin.company.name}
+              name={pin.company.name}
               logoUrl={pin.company.logoUrl}
               size="lg"
             />
@@ -246,8 +261,8 @@ export function JobDetailContent({
           </div>
         )}
 
-        {/* Direct HR Contact card */}
-        {hasContactInfo && (
+        {/* Direct HR Contact + Guaranteed Apply Actions */}
+        {(job.hrEmail || hrPhone) && (
           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
             <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
               <h5 className="text-xs font-semibold text-slate-800">
@@ -261,7 +276,7 @@ export function JobDetailContent({
                   <div className="min-w-0">
                     <p className="text-xs text-slate-400">Email</p>
                     <p className="truncate font-mono text-xs font-medium text-slate-900 flex items-center gap-1.5 mt-0.5">
-                      <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
                       <span className="truncate">{job.hrEmail}</span>
                     </p>
                   </div>
@@ -286,18 +301,34 @@ export function JobDetailContent({
                 </div>
               )}
 
-              {job.hrPhone && (
+              {directApplyMailto && (
+                <div className="px-3.5 py-2.5">
+                  <a
+                    href={directApplyMailto}
+                    onClick={() => onApplyClick?.(job)}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#111827] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1F2937] transition-colors"
+                  >
+                    <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Apply via Email</span>
+                  </a>
+                </div>
+              )}
+
+              {hrPhone && telHref && (
                 <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
                   <div className="min-w-0">
                     <p className="text-xs text-slate-400">Phone</p>
-                    <p className="truncate font-mono text-xs font-medium text-slate-900 flex items-center gap-1.5 mt-0.5">
-                      <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      <span className="truncate">{job.hrPhone}</span>
-                    </p>
+                    <a
+                      href={telHref}
+                      className="truncate font-mono text-xs font-medium text-slate-900 flex items-center gap-1.5 mt-0.5 underline-offset-2 hover:text-[#1d4ed8] hover:underline"
+                    >
+                      <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                      <span className="truncate">{hrPhone}</span>
+                    </a>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleCopy(job.hrPhone, 'phone')}
+                    onClick={() => handleCopy(hrPhone, 'phone')}
                     aria-label="Copy HR phone number"
                     className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
@@ -371,17 +402,40 @@ export function JobDetailContent({
           </button>
         </div>
 
-        {safeApplyUrl && (
+        {officialPortal ? (
           <a
-            href={safeApplyUrl}
+            href={officialPortal.url}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => onApplyClick?.(job)}
             className="flex w-full items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
           >
-            <span>Apply Externally</span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{officialPortal.label}</span>
           </a>
+        ) : directApplyMailto ? (
+          <a
+            href={directApplyMailto}
+            onClick={() => onApplyClick?.(job)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#111827] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F2937] transition-colors"
+          >
+            <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Apply via Email</span>
+          </a>
+        ) : telHref ? (
+          <a
+            href={telHref}
+            className="flex w-full items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+          >
+            <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Call HR</span>
+          </a>
+        ) : (
+          <span
+            aria-disabled="true"
+            className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-slate-400"
+          >
+            Direct Contact Unavailable — Report Issue
+          </span>
         )}
       </div>
     </div>

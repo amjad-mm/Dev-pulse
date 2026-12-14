@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, RefreshCw, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { CompanyLogo } from '@/components/ui/CompanyLogo';
 import { HoverNeonAIButton } from '@/components/ui/HoverNeonAIButton';
 import {
@@ -258,7 +258,7 @@ export function ApplicationTrackerView({
                   >
                     <div className="flex items-start gap-3.5 min-w-0">
                       <CompanyLogo
-                        companyName={app.company}
+                        name={app.company}
                         logoUrl={matchedJob?.logoUrl}
                         size="md"
                       />
@@ -314,8 +314,8 @@ export function ApplicationTrackerView({
 
                       <HoverNeonAIButton
                         size="sm"
+                        active={isSelected}
                         onClick={() => handleOpenPrep(app)}
-                        className={isSelected ? 'ring-1 ring-slate-900' : undefined}
                       >
                         AI Prep
                       </HoverNeonAIButton>
@@ -436,14 +436,6 @@ export function ApplicationTrackerView({
               <HoverNeonAIButton
                 fullWidth
                 loading={loadingPrep}
-                icon={
-                  <RefreshCw
-                    className={`h-4 w-4 text-slate-800 ${
-                      loadingPrep ? 'animate-spin' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                }
                 onClick={handleGenerateMore}
               >
                 {loadingPrep ? 'Generating Questions...' : 'Generate More Questions'}
