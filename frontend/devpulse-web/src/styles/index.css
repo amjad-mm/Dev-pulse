@@ -97,3 +97,88 @@
 .font-code {
   font-family: var(--font-mono);
 }
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.ai-neon-btn {
+  position: relative;
+  isolation: isolate;
+  background-color: #ffffff;
+  --mx: 50%;
+  --my: 50%;
+}
+
+.ai-neon-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: #ffffff;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ai-neon-ring,
+.ai-neon-aura {
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background: linear-gradient(
+    120deg,
+    #34d399 0%,
+    #38bdf8 25%,
+    #a78bfa 50%,
+    #f472b6 75%,
+    #fbbf24 100%
+  );
+  -webkit-mask-image: radial-gradient(
+    88px circle at var(--mx) var(--my),
+    #000 0%,
+    rgba(0, 0, 0, 0.72) 40%,
+    rgba(0, 0, 0, 0.16) 72%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    88px circle at var(--mx) var(--my),
+    #000 0%,
+    rgba(0, 0, 0, 0.72) 40%,
+    rgba(0, 0, 0, 0.16) 72%,
+    transparent 100%
+  );
+}
+
+.ai-neon-ring {
+  inset: -1.75px;
+  z-index: 1;
+}
+
+.ai-neon-aura {
+  inset: -4px;
+  z-index: 0;
+  filter: blur(7px);
+}
+
+.ai-neon-btn:not(:disabled):hover .ai-neon-ring,
+.ai-neon-btn:not(:disabled):focus-visible .ai-neon-ring {
+  opacity: 1;
+}
+
+.ai-neon-btn:not(:disabled):hover .ai-neon-aura,
+.ai-neon-btn:not(:disabled):focus-visible .ai-neon-aura {
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-neon-ring,
+  .ai-neon-aura {
+    transition: opacity 120ms ease;
+  }
+}

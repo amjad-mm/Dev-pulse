@@ -1,34 +1,66 @@
-import React, { useMemo, useState } from "react";
+import React, {
+  Component,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useDevPulse } from "@/app/providers/DevPulseContext";
-import type { JobApplication, JobListing } from "../types";
+import type { EnrichedJob, UserProfilePreference } from "@/features/job-map";
+import type { ITDomainId } from "@/features/job-map/constants/it-domains";
+import { filterAndRankJobs } from "@/features/job-map/lib/filter-engine";
+import { parseFiltersFromSearchParams } from "@/features/job-map/lib/url-sync";
+import { DEFAULT_FILTER_STATE } from "@/features/job-map/types/filter";
+import { ApplicationTrackerView } from "../components/ApplicationTrackerView";
+import { JobBoardView } from "../components/JobBoardView";
+import { ResumeAnalyzerView } from "../components/ResumeAnalyzerView";
+import { useLiveBoardJobs } from "../hooks/useLiveBoardJobs";
+import { usePriorityLocation } from "../hooks/usePriorityLocation";
+import { mapEnrichedJobToListing } from "../lib/map-job-adapter";
+import type { JobListing } from "../types";
 
-const AVATAR_TONE: Record<JobListing["avatarTone"], string> = {
-  lavender: "bg-lavender text-on-lavender",
-  "soft-blue": "bg-soft-blue text-on-soft-blue",
-  pink: "bg-pink text-on-pink",
-  yellow: "bg-yellow text-on-yellow",
-  mint: "bg-mint text-on-mint",
-};
+const LazyJobMapPortal = React.lazy(() =>
+  import("@/features/job-map").then((mod) => ({ default: mod.JobMapPortal })),
+);
 
-const TYPE_TONE: Record<JobListing["typeTone"], string> = {
-  mint: "bg-mint text-on-mint",
-  "soft-blue": "bg-soft-blue text-on-soft-blue",
-  lavender: "bg-lavender text-on-lavender",
-};
+class MapTabErrorBoundary extends Component<
+  { children: React.ReactNode },
+  { hasError: boolean; message: string }
+> {
+  state = { hasError: false, message: "" };
 
-const STAGE_CLASS: Record<JobApplication["stage"], string> = {
-  Applied: "bg-light-surface-subtle text-primary-text border border-border",
-  Shortlisted: "bg-soft-blue text-on-soft-blue",
-  Interview: "bg-lavender text-on-lavender",
-  Offer: "bg-mint text-on-mint",
-};
+  static getDerivedStateFromError(error: Error) {
+    return {
+      hasError: true,
+      message: error?.message || "Unable to load 3D Job Map.",
+    };
+  }
 
-interface ResumeAnalysisResult {
-  matchScore: number;
-  summary: string;
-  matchedSkills: string[];
-  missingSkills: string[];
-  actionItems: string[];
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex h-full w-full items-center justify-center bg-white p-6 text-center">
+          <div className="max-w-sm rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="font-headline-md text-slate-900">
+              Could not initialize 3D Job Map
+            </h2>
+            <p className="mt-2 font-body-sm text-slate-600">
+              {this.state.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false, message: "" })}
+              className="mt-4 h-9 rounded-full bg-[#111827] px-4 font-body-sm text-white hover:opacity-90 cursor-pointer"
+            >
+              Retry Map
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 export const CareerHubView: React.FC = () => {
@@ -37,530 +69,316 @@ export const CareerHubView: React.FC = () => {
     careerTab,
     setCareerTab,
     toggleSaveJob,
+    upsertExternalJob,
+    toggleSaveExternalJob,
+    trackExternalApplication,
     applyToJob,
     updateApplicationStage,
+    pushToast,
   } = useDevPulse();
 
-  const [roleFilter, setRoleFilter] = useState<
-    "all" | "internships" | "full-time" | "remote" | "react-dotnet"
-  >("all");
-  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [jobSource, setJobSource] = useState<"all" | "bridgeon">("all");
+  const [selectedDomain, setSelectedDomain] = useState<ITDomainId>(() => {
+    if (typeof window === "undefined") return "all";
+    return parseFiltersFromSearchParams(window.location.search).itDomain;
+  });
+  const [isMapFullscreen, setIsMapFullscreen] = useState(false);
+  const [targetRoleId, setTargetRoleId] = useState<string>("");
 
-  // Resume Analyzer state
-  const [resumeText, setResumeText] = useState(state.profile.resumeText);
-  const [targetRoleId, setTargetRoleId] = useState(state.jobs[0]?.id || "job-1");
-  const [analyzing, setAnalyzing] = useState(false);
-  const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [analysisResult, setAnalysisResult] = useState<ResumeAnalysisResult | null>(null);
+  const priorityLocation = usePriorityLocation();
 
-  const filteredJobs = useMemo(() => {
-    return state.jobs.filter((job) => {
-      if (roleFilter === "internships") return job.type === "Internship" || job.type === "Trainee";
-      if (roleFilter === "full-time") return job.type === "Full-Time";
-      if (roleFilter === "remote") return job.remote;
-      if (roleFilter === "react-dotnet") {
-        return job.skills.some((s) => ["React", ".NET 8", "TypeScript", "Tailwind"].includes(s));
-      }
-      return true;
-    });
-  }, [state.jobs, roleFilter]);
-
-  const savedCount = state.jobs.filter((j) => j.saved).length;
-  const selectedJob = state.jobs.find((j) => j.id === selectedJobId) || null;
-  const targetJob = state.jobs.find((j) => j.id === targetRoleId) || state.jobs[0];
-
-  const handleAnalyzeResume = async () => {
-    if (!resumeText.trim() || analyzing) return;
-    setAnalyzing(true);
-    setAnalysisError(null);
-    try {
-      const res = await fetch("/api/ai/resume-analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          resumeText,
-          targetRole: targetJob?.title || "Frontend React Intern",
-          jobDescription: targetJob
-            ? `${targetJob.summary} Required: ${targetJob.requirements.join("; ")}`
-            : "",
-        }),
-      });
-      const data = (await res.json()) as ResumeAnalysisResult & { error?: string };
-      if (!res.ok || data.error) {
-        setAnalysisError(data.error || "Unable to analyze resume.");
-      } else {
-        setAnalysisResult(data);
-      }
-    } catch {
-      setAnalysisError("Network error while analyzing resume.");
-    } finally {
-      setAnalyzing(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || careerTab === "job-map") return;
+    const params = new URLSearchParams(window.location.search);
+    if (selectedDomain && selectedDomain !== "all") {
+      params.set("domain", selectedDomain);
+    } else {
+      params.delete("domain");
     }
-  };
+    const qs = params.toString();
+    const nextSearch = qs ? `?${qs}` : "";
+    if (nextSearch !== window.location.search) {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${nextSearch}`,
+      );
+    }
+  }, [selectedDomain, careerTab]);
+
+  const mapUserProfile = useMemo<UserProfilePreference>(
+    () => ({
+      preferredStacks: state.profile.skills,
+      preferredCity:
+        priorityLocation.nearMe?.label.split(",")[0]?.trim() ||
+        state.profile.location.split(",")[0]?.trim() ||
+        undefined,
+    }),
+    [state.profile.skills, state.profile.location, priorityLocation.nearMe],
+  );
+
+  const savedJobIds = useMemo(
+    () => new Set(state.jobs.filter((j) => j.saved).map((j) => j.id)),
+    [state.jobs],
+  );
+
+  const trackedJobIds = useMemo(
+    () => new Set(state.applications.map((a) => a.jobId)),
+    [state.applications],
+  );
+
+  const {
+    companies: liveCompanies,
+    jobs: rawLiveJobs,
+    loading: liveLoading,
+    error: liveError,
+    refetch: refetchLiveJobs,
+  } = useLiveBoardJobs(careerTab !== "job-map");
+
+  const mappedLiveJobs = useMemo(() => {
+    if (rawLiveJobs.length === 0) return [];
+    const ranked = filterAndRankJobs(
+      liveCompanies,
+      rawLiveJobs,
+      DEFAULT_FILTER_STATE,
+      savedJobIds,
+      mapUserProfile,
+    );
+    return ranked.jobs.map((job) =>
+      mapEnrichedJobToListing(job, savedJobIds.has(job.id)),
+    );
+  }, [liveCompanies, rawLiveJobs, savedJobIds, mapUserProfile]);
+
+  const allAvailableJobs = useMemo(() => {
+    const seen = new Set(mappedLiveJobs.map((j) => j.id));
+    const extras = state.jobs.filter((j) => !seen.has(j.id));
+    return [...mappedLiveJobs, ...extras];
+  }, [mappedLiveJobs, state.jobs]);
+
+  useEffect(() => {
+    if (allAvailableJobs.length === 0) return;
+    if (!targetRoleId || !allAvailableJobs.some((j) => j.id === targetRoleId)) {
+      setTargetRoleId(allAvailableJobs[0].id);
+    }
+  }, [allAvailableJobs, targetRoleId]);
+
+  const handleMapToggleBookmark = useCallback(
+    (job: EnrichedJob) => {
+      const listing = mapEnrichedJobToListing(job, savedJobIds.has(job.id));
+      toggleSaveExternalJob(listing);
+    },
+    [savedJobIds, toggleSaveExternalJob],
+  );
+
+  const handleMapAnalyzeResume = useCallback(
+    (job: EnrichedJob) => {
+      const listing = mapEnrichedJobToListing(job, savedJobIds.has(job.id));
+      upsertExternalJob(listing);
+      setTargetRoleId(listing.id);
+      setIsMapFullscreen(false);
+      setCareerTab("resume-analyzer");
+    },
+    [savedJobIds, upsertExternalJob, setCareerTab],
+  );
+
+  const handleMapTrackApplication = useCallback(
+    (job: EnrichedJob) => {
+      const listing = mapEnrichedJobToListing(job, savedJobIds.has(job.id));
+      trackExternalApplication(listing);
+    },
+    [savedJobIds, trackExternalApplication],
+  );
+
+  const handleBoardToggleBookmark = useCallback(
+    (job: JobListing) => {
+      if (job.source === "map") {
+        toggleSaveExternalJob(job);
+      } else {
+        toggleSaveJob(job.id);
+      }
+    },
+    [toggleSaveExternalJob, toggleSaveJob],
+  );
+
+  const handleBoardAnalyzeResume = useCallback(
+    (job: JobListing) => {
+      if (job.source === "map") {
+        upsertExternalJob(job);
+      }
+      setTargetRoleId(job.id);
+      setCareerTab("resume-analyzer");
+    },
+    [upsertExternalJob, setCareerTab],
+  );
+
+  const handleBoardTrackApplication = useCallback(
+    (job: JobListing) => {
+      if (job.source === "map") {
+        trackExternalApplication(job);
+      } else {
+        applyToJob(job.id);
+      }
+    },
+    [trackExternalApplication, applyToJob],
+  );
 
   return (
-    <main className="flex-1 p-4 sm:p-6 flex flex-col gap-5">
+    <div className="flex flex-col gap-5 overflow-x-clip">
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-headline-lg text-primary-text">Career Hub</h1>
-          <p className="font-body-sm text-secondary-text">
-            Discover Bridgeon partner internships, full-time roles, and prepare your resume.
+          <h1 className="font-headline-lg text-slate-900">Career Hub</h1>
+          <p className="text-sm text-slate-500">
+            Bridgeon partner roles, live India &amp; Kerala jobs, and resume tools.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setCareerTab("applications")}
-            className="h-9 inline-flex items-center justify-center gap-1.5 rounded-full border border-border bg-light-surface text-primary-text px-4 font-body-sm hover:bg-light-surface-subtle shrink-0"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              fact_check
-            </span>
-            <span>My Applications ({state.applications.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCareerTab("resume-analyzer")}
-            className="h-9 inline-flex items-center justify-center gap-1.5 rounded-full bg-dark-card text-white px-4 font-body-sm hover:bg-[#202124] shrink-0"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              document_scanner
-            </span>
-            <span>AI Resume Analyzer</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setCareerTab("applications")}
+          className="h-10 inline-flex items-center justify-center rounded-full border border-slate-200 bg-white text-slate-900 px-5 text-sm font-medium hover:bg-slate-50 shrink-0 cursor-pointer"
+        >
+          My Applications ({state.applications.length})
+        </button>
       </div>
 
-      {/* Sub-Tabs + Quick Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <nav aria-label="Career Hub sections" className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { id: "jobs", label: "Job Board" },
-              { id: "resume-analyzer", label: "AI Resume Analyzer" },
-              { id: "applications", label: "Application Tracker" },
-            ] as const
-          ).map((tab) => {
-            const active = careerTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-current={active ? "page" : undefined}
-                onClick={() => setCareerTab(tab.id)}
-                className={`rounded-full px-4 py-1.5 font-label-sm transition-colors ${
-                  active
-                    ? "bg-dark-card text-white"
-                    : "bg-light-surface text-secondary-text border border-border hover:text-primary-text"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        {careerTab === "jobs" && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: "all", label: `All Roles (${state.jobs.length})`, cls: "bg-light-surface-subtle text-primary-text border border-border" },
-                { id: "internships", label: "Internships", cls: "bg-lavender text-on-lavender" },
-                { id: "full-time", label: "Full-Time", cls: "bg-mint text-on-mint" },
-                { id: "remote", label: "Remote", cls: "bg-soft-blue text-on-soft-blue" },
-                { id: "react-dotnet", label: "React & .NET", cls: "bg-pink text-on-pink" },
-              ] as const
-            ).map((f) => {
-              const active = roleFilter === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setRoleFilter(f.id)}
-                  className={`font-label-sm rounded-full px-3 py-1 transition-colors ${
-                    active ? "bg-dark-card text-white" : f.cls
-                  }`}
-                >
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      {/* Sub-Tabs */}
+      <nav
+        aria-label="Career Hub sections"
+        className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3.5"
+      >
+        {(
+          [
+            { id: "jobs", label: "Job Board" },
+            { id: "job-map", label: "3D Job Map" },
+            { id: "resume-analyzer", label: "AI Resume Analyzer" },
+            { id: "applications", label: "Application Tracker" },
+          ] as const
+        ).map((tab) => {
+          const active = careerTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-current={active ? "page" : undefined}
+              onClick={() => setCareerTab(tab.id)}
+              className={`rounded-full px-4 py-2 text-sm font-medium transition-colors inline-flex items-center cursor-pointer ${
+                active
+                  ? "bg-[#111827] text-white"
+                  : "bg-white text-slate-600 border border-slate-200 hover:text-slate-900"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Subview 1: Job Board */}
       {careerTab === "jobs" && (
-        <>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <article className="lg:col-span-8 rounded-2xl bg-dark-card text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex flex-col gap-1.5">
-                <span className="font-label-sm bg-yellow text-on-yellow rounded-full px-2.5 py-0.5 self-start">
-                  Bridgeon Placement Drive
-                </span>
-                <h2 className="font-headline-md text-white">
-                  Check your resume alignment before applying
-                </h2>
-                <p className="font-body-sm text-white/80 max-w-xl">
-                  Upload or paste your latest CV and compare it against any Bridgeon partner job
-                  description for tailored skill gap feedback.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCareerTab("resume-analyzer")}
-                className="h-9 inline-flex items-center justify-center gap-1.5 rounded-full bg-mint text-on-mint px-4 font-body-sm hover:opacity-90 shrink-0"
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  auto_awesome
-                </span>
-                <span>Analyze Resume</span>
-              </button>
-            </article>
-
-            <div className="lg:col-span-4 grid grid-cols-2 gap-3">
-              <div className="rounded-2xl border border-border bg-lavender/40 p-4 flex flex-col justify-between">
-                <span className="font-label-sm text-secondary-text">Active Applications</span>
-                <div className="flex items-baseline justify-between mt-2">
-                  <span className="font-stat-lg text-primary-text tabular-nums">
-                    {state.applications.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setCareerTab("applications")}
-                    className="font-label-sm text-primary-text underline"
-                  >
-                    Track
-                  </button>
-                </div>
-              </div>
-              <div className="rounded-2xl border border-border bg-soft-blue/50 p-4 flex flex-col justify-between">
-                <span className="font-label-sm text-secondary-text">Saved Roles</span>
-                <div className="flex items-baseline justify-between mt-2">
-                  <span className="font-stat-lg text-primary-text tabular-nums">{savedCount}</span>
-                  <span className="font-label-sm text-secondary-text">2 closing soon</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <section aria-label="Open opportunities" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
-            {filteredJobs.map((job) => {
-              const applied = state.applications.some((a) => a.jobId === job.id);
-              return (
-                <article
-                  key={job.id}
-                  className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col justify-between gap-4 h-full"
-                >
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`w-10 h-10 rounded-xl font-headline-md inline-flex items-center justify-center shrink-0 ${AVATAR_TONE[job.avatarTone]}`}
-                        >
-                          {job.initials}
-                        </span>
-                        <div>
-                          <h2 className="font-title-md text-primary-text">{job.title}</h2>
-                          <p className="font-body-sm text-secondary-text">{job.companyLine}</p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => toggleSaveJob(job.id)}
-                        aria-label={`Save ${job.title}`}
-                        className="p-1.5 rounded-full border border-border text-primary-text hover:bg-light-surface-subtle"
-                      >
-                        <span
-                          className="material-symbols-outlined text-[17px]"
-                          style={job.saved ? { fontVariationSettings: "'FILL' 1" } : undefined}
-                          aria-hidden="true"
-                        >
-                          bookmark
-                        </span>
-                      </button>
-                    </div>
-
-                    <p className="font-body-sm text-secondary-text">{job.summary}</p>
-
-                    <div className="flex flex-wrap gap-1.5">
-                      <span className={`font-label-sm rounded-full px-2.5 py-0.5 ${TYPE_TONE[job.typeTone]}`}>
-                        {job.type}
-                      </span>
-                      {job.skills.map((skill) => (
-                        <span
-                          key={skill}
-                          className="font-label-sm bg-light-surface-subtle text-primary-text border border-border rounded-full px-2.5 py-0.5"
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
-                    <div>
-                      <p className="font-title-md text-primary-text tabular-nums">{job.compensation}</p>
-                      <p className="font-label-sm text-secondary-text">{job.postedAgo}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedJobId(job.id)}
-                      className="h-9 inline-flex items-center justify-center rounded-full bg-dark-card text-white px-4 font-body-sm hover:bg-[#202124]"
-                    >
-                      {applied ? "Applied ✓" : "View Role"}
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </section>
-        </>
+        <JobBoardView
+          jobs={allAvailableJobs}
+          applications={state.applications}
+          userSkills={state.profile.skills}
+          trackedJobIds={trackedJobIds}
+          liveLoading={liveLoading}
+          liveError={liveError}
+          onRetryLiveJobs={refetchLiveJobs}
+          jobSource={jobSource}
+          onChangeJobSource={setJobSource}
+          selectedDomain={selectedDomain}
+          onChangeDomain={setSelectedDomain}
+          nearMe={priorityLocation.nearMe}
+          interestedPlaces={priorityLocation.interestedPlaces}
+          activePlaceChip={priorityLocation.activePlaceChip}
+          locating={priorityLocation.locating}
+          locationError={priorityLocation.locationError}
+          onConnectBrowserLocation={priorityLocation.connectBrowserLocation}
+          onSelectNearMePlace={priorityLocation.setNearMePlace}
+          onChangeNearMeRadius={priorityLocation.setNearMeRadius}
+          onClearNearMe={priorityLocation.clearNearMe}
+          onTogglePlaceChip={priorityLocation.togglePlaceChip}
+          onAddInterestedPlace={priorityLocation.addInterestedPlace}
+          onRemoveInterestedPlace={priorityLocation.removeInterestedPlace}
+          onToggleBookmark={handleBoardToggleBookmark}
+          onAnalyzeResume={handleBoardAnalyzeResume}
+          onTrackApplication={handleBoardTrackApplication}
+          onOpenApplications={() => setCareerTab("applications")}
+          onToast={pushToast}
+        />
       )}
 
-      {/* Subview 2: AI Resume Analyzer */}
-      {careerTab === "resume-analyzer" && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <section className="xl:col-span-7 rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-headline-md text-primary-text">Resume &amp; Target Role</h2>
-                <p className="font-body-sm text-secondary-text">
-                  Loaded from {state.profile.resumeFileName} • edit or paste updated text anytime
-                </p>
-              </div>
-              <select
-                value={targetRoleId}
-                onChange={(e) => setTargetRoleId(e.target.value)}
-                aria-label="Target partner role"
-                className="rounded-full bg-light-surface-subtle border border-border px-3.5 py-1.5 font-body-sm text-primary-text"
-              >
-                {state.jobs.map((j) => (
-                  <option key={j.id} value={j.id}>
-                    {j.title} — {j.companyLine.split("•")[0].trim()}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <textarea
-              rows={12}
-              value={resumeText}
-              onChange={(e) => setResumeText(e.target.value)}
-              className="w-full rounded-xl bg-light-surface-subtle border border-border p-4 font-code text-xs text-primary-text leading-relaxed focus:outline-none focus:ring-2 focus:ring-lavender"
-            />
-
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-label-sm text-secondary-text">
-                Comparing against {targetJob?.title} requirements
-              </span>
-              <button
-                type="button"
-                disabled={analyzing}
-                onClick={handleAnalyzeResume}
-                className="h-9 inline-flex items-center gap-1.5 rounded-full bg-dark-card text-white px-5 font-body-sm hover:opacity-90 disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  auto_awesome
-                </span>
-                {analyzing ? "Analyzing with AI..." : "Run AI Alignment Check"}
-              </button>
-            </div>
-
-            {analysisError && (
-              <div className="rounded-xl border border-error/30 bg-error/10 text-error p-3.5 font-body-sm">
-                {analysisError}
-              </div>
-            )}
-          </section>
-
-          <aside className="xl:col-span-5 rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-4">
-            <h2 className="font-headline-md text-primary-text">Alignment Feedback</h2>
-
-            {!analysisResult ? (
-              <div className="rounded-xl bg-light-surface-subtle border border-dashed border-border p-6 text-center flex flex-col items-center gap-2">
-                <span className="material-symbols-outlined text-[28px] text-secondary-text" aria-hidden="true">
-                  document_scanner
-                </span>
-                <p className="font-title-md text-primary-text">Ready to scan your CV</p>
-                <p className="font-body-sm text-secondary-text">
-                  Select a target Bridgeon partner role and click &ldquo;Run AI Alignment Check&rdquo;
-                  to get matched skills, gaps, and bullet improvements.
-                </p>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-4">
-                <div className="rounded-2xl bg-lavender/50 p-4 flex items-center justify-between">
-                  <div>
-                    <span className="font-label-sm text-on-lavender">Role Alignment Score</span>
-                    <p className="font-stat-lg text-on-lavender tabular-nums">
-                      {analysisResult.matchScore}%
+      {/* Subview 2: 3D Job Map (65/35 Split-View — Lazy-loaded so 0 KB Three.js loads on Job Board) */}
+      {careerTab === "job-map" && (
+        <section
+          aria-label="Interactive 2.5D India and Kerala Job Map"
+          className={
+            isMapFullscreen
+              ? "fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-white"
+              : "relative w-full min-h-[430px] lg:h-[calc(100vh-226px)] lg:min-h-[560px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs"
+          }
+        >
+          <MapTabErrorBoundary>
+            <Suspense
+              fallback={
+                <div
+                  className="flex h-full min-h-[420px] w-full items-center justify-center bg-[#EEF2F6] text-slate-600"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="h-9 w-9 rounded-full border-2 border-slate-300 border-t-[#111827] animate-spin" />
+                    <p className="text-xs font-medium text-slate-800">
+                      Loading 3D All-India &amp; Kerala Job Map…
                     </p>
                   </div>
-                  <span className="font-label-sm bg-white text-[#202124] rounded-full px-3 py-1">
-                    {targetJob?.title}
-                  </span>
                 </div>
-
-                <p className="font-body-sm text-primary-text">{analysisResult.summary}</p>
-
-                <div>
-                  <h3 className="font-title-md text-primary-text mb-1.5">Matched Skills</h3>
-                  <div className="flex flex-wrap gap-1.5">
-                    {analysisResult.matchedSkills.map((s) => (
-                      <span
-                        key={s}
-                        className="font-label-sm bg-mint text-on-mint rounded-full px-2.5 py-0.5"
-                      >
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="font-title-md text-primary-text mb-1.5">Gaps to Strengthen</h3>
-                  <div className="flex flex-wrap gap-1.5">
-                    {analysisResult.missingSkills.map((s) => (
-                      <span
-                        key={s}
-                        className="font-label-sm bg-pink text-on-pink rounded-full px-2.5 py-0.5"
-                      >
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="font-title-md text-primary-text mb-1.5">Recommended Updates</h3>
-                  <ul className="flex flex-col gap-1.5 font-body-sm text-secondary-text list-disc pl-4">
-                    {analysisResult.actionItems.map((item, i) => (
-                      <li key={i}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-          </aside>
-        </div>
+              }
+            >
+              <LazyJobMapPortal
+                userProfile={mapUserProfile}
+                externalBookmarkedIds={savedJobIds}
+                trackedJobIds={trackedJobIds}
+                isFullscreen={isMapFullscreen}
+                onToggleFullscreen={() => setIsMapFullscreen((prev) => !prev)}
+                onToggleBookmarkJob={handleMapToggleBookmark}
+                onAnalyzeResume={handleMapAnalyzeResume}
+                onTrackApplication={handleMapTrackApplication}
+                onToast={pushToast}
+                priorityLocation={priorityLocation}
+                selectedDomain={selectedDomain}
+                onChangeDomain={setSelectedDomain}
+                jobSource={jobSource}
+                onChangeJobSource={setJobSource}
+              />
+            </Suspense>
+          </MapTabErrorBoundary>
+        </section>
       )}
 
-      {/* Subview 3: Application Tracker */}
+      {/* Subview 3: AI Resume Analyzer & CV/HR Email Studio */}
+      {careerTab === "resume-analyzer" && (
+        <ResumeAnalyzerView
+          profile={state.profile}
+          jobs={allAvailableJobs}
+          jobsLoading={liveLoading}
+          jobsError={liveError}
+          onRetryJobs={refetchLiveJobs}
+          targetRoleId={targetRoleId}
+          onChangeTargetRoleId={setTargetRoleId}
+          onToast={pushToast}
+        />
+      )}
+
+      {/* Subview 4: Application Tracker & AI Technical Prep Drawer */}
       {careerTab === "applications" && (
-        <div className="rounded-2xl border border-border bg-light-surface overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[680px]">
-            <thead>
-              <tr className="border-b border-border bg-light-surface-subtle font-label-sm text-secondary-text">
-                <th className="py-3 px-4">Role</th>
-                <th className="py-3 px-4">Company</th>
-                <th className="py-3 px-4">Applied</th>
-                <th className="py-3 px-4">Stage</th>
-                <th className="py-3 px-4">Next Step</th>
-                <th className="py-3 px-4 text-right">Update Stage</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border font-body-sm">
-              {state.applications.map((app) => (
-                <tr key={app.id} className="hover:bg-light-surface-subtle/50">
-                  <td className="py-3.5 px-4 font-medium text-primary-text">{app.role}</td>
-                  <td className="py-3.5 px-4 text-secondary-text">{app.company}</td>
-                  <td className="py-3.5 px-4 text-secondary-text tabular-nums">{app.appliedDate}</td>
-                  <td className="py-3.5 px-4">
-                    <span className={`font-label-sm rounded-full px-2.5 py-0.5 ${STAGE_CLASS[app.stage]}`}>
-                      {app.stage}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 text-secondary-text">{app.nextStep}</td>
-                  <td className="py-3.5 px-4 text-right">
-                    <select
-                      aria-label={`Stage for ${app.role}`}
-                      value={app.stage}
-                      onChange={(e) =>
-                        updateApplicationStage(app.id, e.target.value as JobApplication["stage"])
-                      }
-                      className="rounded-full bg-light-surface-subtle border border-border px-3 py-1 font-label-sm text-primary-text"
-                    >
-                      <option value="Applied">Applied</option>
-                      <option value="Shortlisted">Shortlisted</option>
-                      <option value="Interview">Interview</option>
-                      <option value="Offer">Offer</option>
-                    </select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ApplicationTrackerView
+          applications={state.applications}
+          jobs={allAvailableJobs}
+          studentSkills={state.profile.skills}
+          onUpdateStage={updateApplicationStage}
+          onToast={pushToast}
+        />
       )}
-
-      {/* Job Detail Modal */}
-      {selectedJob && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dark-card/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-light-surface border border-border p-6 flex flex-col gap-4 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span
-                  className={`w-11 h-11 rounded-xl font-headline-md inline-flex items-center justify-center shrink-0 ${AVATAR_TONE[selectedJob.avatarTone]}`}
-                >
-                  {selectedJob.initials}
-                </span>
-                <div>
-                  <h2 className="font-headline-md text-primary-text">{selectedJob.title}</h2>
-                  <p className="font-body-sm text-secondary-text">
-                    {selectedJob.companyLine} • {selectedJob.compensation}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedJobId(null)}
-                className="w-8 h-8 rounded-full border border-border inline-flex items-center justify-center"
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  close
-                </span>
-              </button>
-            </div>
-
-            <p className="font-body-md text-primary-text">{selectedJob.summary}</p>
-
-            <div className="rounded-xl bg-light-surface-subtle border border-border p-4 flex flex-col gap-2">
-              <h3 className="font-title-md text-primary-text">Role Requirements</h3>
-              <ul className="list-disc pl-4 font-body-sm text-secondary-text flex flex-col gap-1">
-                {selectedJob.requirements.map((req, idx) => (
-                  <li key={idx}>{req}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setTargetRoleId(selectedJob.id);
-                  setSelectedJobId(null);
-                  setCareerTab("resume-analyzer");
-                }}
-                className="h-9 flex-1 rounded-full border border-border bg-light-surface text-primary-text font-body-sm hover:bg-light-surface-subtle"
-              >
-                Check Resume Match
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  applyToJob(selectedJob.id);
-                  setSelectedJobId(null);
-                }}
-                className="h-9 flex-1 rounded-full bg-dark-card text-white font-body-sm hover:opacity-90"
-              >
-                Apply Now
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </main>
+    </div>
   );
 };

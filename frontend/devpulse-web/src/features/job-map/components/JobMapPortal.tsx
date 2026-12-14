@@ -1,0 +1,932 @@
+import '../styles/tokens.css';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Maximize2,
+  Minimize2,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { HoverNeonAIButton } from '@/components/ui/HoverNeonAIButton';
+import { PriorityLocationBar } from '@/features/career-hub/components/PriorityLocationBar';
+import {
+  type NearMeLocation,
+  usePriorityLocation,
+} from '@/features/career-hub/hooks/usePriorityLocation';
+import { matchPlaceByQuery } from '../constants/india-places';
+import type { ITDomainId } from '../constants/it-domains';
+import { isWithinRegionBounds, REGION_CONFIGS } from '../constants/regions';
+import { useAnalytics } from '../hooks/use-analytics';
+import { useBookmarks } from '../hooks/use-bookmarks';
+import { useJobFilters } from '../hooks/use-job-filters';
+import { useJobsData } from '../hooks/use-jobs-data';
+import { computeHubBeacons } from '../lib/clustering';
+import { haversineKm } from '../lib/filter-engine';
+import { createRegionProjection, latLngToWorld } from '../lib/geo-projection';
+import type {
+  EnrichedJob,
+  HubCluster,
+  RegionId,
+  UserProfilePreference,
+} from '../types/job';
+import { DesktopJobDrawer } from './drawer/DesktopJobDrawer';
+import { HubDirectoryPanel } from './drawer/HubDirectoryPanel';
+import { MobileJobSheet } from './drawer/MobileJobSheet';
+import { FilterPanel } from './layout/FilterPanel';
+import { type CameraGoal, JobMapCanvas } from './map/JobMapCanvas';
+import { MapControlsHud } from './map/MapControlsHud';
+
+export interface PriorityLocationControls {
+  nearMe: NearMeLocation | null;
+  interestedPlaces: string[];
+  activePlaceChip: string | null;
+  locating: boolean;
+  locationError: string | null;
+  connectBrowserLocation: () => Promise<NearMeLocation | null>;
+  setNearMePlace: (
+    label: string,
+    lat: number,
+    lng: number,
+    radiusKm?: number,
+  ) => void;
+  setNearMeRadius: (radiusKm: number) => void;
+  clearNearMe: () => void;
+  togglePlaceChip: (place: string) => void;
+  setActivePlaceChip: (place: string | null) => void;
+  addInterestedPlace: (place: string) => void;
+  removeInterestedPlace: (place: string) => void;
+}
+
+export interface JobMapPortalProps {
+  userProfile?: UserProfilePreference;
+  externalBookmarkedIds?: Set<string>;
+  trackedJobIds?: Set<string>;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
+  onToggleBookmarkJob?: (job: EnrichedJob) => void;
+  onAnalyzeResume?: (job: EnrichedJob) => void;
+  onTrackApplication?: (job: EnrichedJob) => void;
+  onToast?: (message: string) => void;
+  priorityLocation?: PriorityLocationControls;
+  selectedDomain?: ITDomainId;
+  onChangeDomain?: (domain: ITDomainId) => void;
+  jobSource?: 'all' | 'bridgeon';
+  onChangeJobSource?: (source: 'all' | 'bridgeon') => void;
+}
+
+export function JobMapPortal({
+  userProfile,
+  externalBookmarkedIds,
+  trackedJobIds,
+  isFullscreen: controlledFullscreen,
+  onToggleFullscreen,
+  onToggleBookmarkJob,
+  onAnalyzeResume,
+  onTrackApplication,
+  onToast,
+  priorityLocation: externalPriorityLocation,
+  selectedDomain: externalSelectedDomain,
+  onChangeDomain: externalOnChangeDomain,
+  jobSource: externalJobSource,
+  onChangeJobSource: externalOnChangeJobSource,
+}: JobMapPortalProps) {
+  const internalPriorityLocation = usePriorityLocation();
+  const priorityLoc = externalPriorityLocation ?? internalPriorityLocation;
+
+  const {
+    filters,
+    setCityQuery,
+    selectCenterLocation,
+    setRadiusKm,
+    setItDomain,
+    toggleStack,
+    setExperienceLevel,
+    setWorkMode,
+    toggleRecommendedOnly,
+    setRegion,
+    clearCity,
+    resetAllFilters,
+  } = useJobFilters();
+
+  // Keep internal filter domain in sync when controlled by CareerHubPage
+  useEffect(() => {
+    if (
+      externalSelectedDomain &&
+      externalSelectedDomain !== filters.itDomain
+    ) {
+      setItDomain(externalSelectedDomain);
+    }
+  }, [externalSelectedDomain, filters.itDomain, setItDomain]);
+
+  const activeDomain = externalSelectedDomain ?? filters.itDomain;
+  const handleChangeDomain = useCallback(
+    (domain: ITDomainId) => {
+      setItDomain(domain);
+      externalOnChangeDomain?.(domain);
+    },
+    [setItDomain, externalOnChangeDomain],
+  );
+
+  const isRemoteChipActive =
+    priorityLoc.activePlaceChip?.trim().toLowerCase() === 'remote';
+
+  const effectiveFilters = useMemo(() => {
+    const nearMe = priorityLoc.nearMe;
+    return {
+      ...filters,
+      itDomain: activeDomain,
+      workMode: isRemoteChipActive ? 'remote' : filters.workMode,
+      ...(nearMe && !isRemoteChipActive
+        ? {
+            cityQuery: nearMe.label,
+            centerLat: nearMe.lat,
+            centerLng: nearMe.lng,
+            radiusKm: nearMe.radiusKm,
+            radiusEnabled: true,
+          }
+        : {}),
+    };
+  }, [filters, activeDomain, priorityLoc.nearMe, isRemoteChipActive]);
+
+  const {
+    bookmarkedIds: localBookmarkedIds,
+    toggleBookmark: toggleLocalBookmark,
+  } = useBookmarks();
+
+  const effectiveBookmarkedIds = externalBookmarkedIds ?? localBookmarkedIds;
+  const isBookmarked = useCallback(
+    (jobId: string) => effectiveBookmarkedIds.has(jobId),
+    [effectiveBookmarkedIds],
+  );
+  const isTracked = useCallback(
+    (jobId: string) => Boolean(trackedJobIds?.has(jobId)),
+    [trackedJobIds],
+  );
+
+  const [internalJobSource, setInternalJobSource] = useState<'all' | 'bridgeon'>('all');
+  const activeJobSource = externalJobSource ?? internalJobSource;
+  const handleChangeJobSource = useCallback(
+    (source: 'all' | 'bridgeon') => {
+      setInternalJobSource(source);
+      externalOnChangeJobSource?.(source);
+    },
+    [externalOnChangeJobSource],
+  );
+
+  const [internalFullscreen, setInternalFullscreen] = useState(false);
+  const isFullscreen = controlledFullscreen ?? internalFullscreen;
+  const handleToggleFullscreen = useCallback(() => {
+    if (onToggleFullscreen) {
+      onToggleFullscreen();
+    } else {
+      setInternalFullscreen((prev) => !prev);
+    }
+  }, [onToggleFullscreen]);
+
+  const {
+    jobs: filteredRegionJobs,
+    companyPins,
+    activeCenter,
+    isLoading: jobsLoading,
+    error: jobsError,
+    refreshJobs,
+  } = useJobsData(effectiveFilters, effectiveBookmarkedIds, userProfile);
+
+  const { trackEvent } = useAnalytics();
+
+  const regionConfig = REGION_CONFIGS[effectiveFilters.region];
+  const projection = useMemo(
+    () => createRegionProjection(regionConfig),
+    [regionConfig],
+  );
+
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectedHubId, setSelectedHubId] = useState<string | null>(null);
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(
+    null,
+  );
+  const [selectedJobIndex, setSelectedJobIndex] = useState(0);
+  const [directorySearch, setDirectorySearch] = useState('');
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [cameraGoal, setCameraGoal] = useState<CameraGoal | null>(null);
+  const [zoomStepRequest, setZoomStepRequest] = useState<{
+    delta: number;
+    nonce: number;
+  } | null>(null);
+  const [svgZoom, setSvgZoom] = useState(1);
+  const [scaleKmLabel, setScaleKmLabel] = useState(() =>
+    effectiveFilters.region === 'kerala' ? '50 km' : '250 km',
+  );
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (filtersOpen) {
+        setFiltersOpen(false);
+      } else if (selectedCompanyId) {
+        setSelectedCompanyId(null);
+      } else {
+        handleToggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isFullscreen, filtersOpen, selectedCompanyId, handleToggleFullscreen]);
+
+  // Sort jobs nearby-first when Near Me is active and filter by Bridgeon partner source when active
+  const jobs = useMemo(() => {
+    const nearMe = priorityLoc.nearMe;
+    const sourceFiltered =
+      activeJobSource === 'bridgeon'
+        ? filteredRegionJobs.filter((j) =>
+            /bridgeon|google|vodafone|tcs|zoho|ibs/i.test(j.company.name),
+          )
+        : filteredRegionJobs;
+    if (!nearMe) return sourceFiltered;
+    return [...sourceFiltered]
+      .map((job) => ({
+        ...job,
+        distanceKm: haversineKm(
+          nearMe.lat,
+          nearMe.lng,
+          job.company.lat,
+          job.company.lng,
+        ),
+      }))
+      .sort((a, b) => {
+        const da = a.distanceKm ?? Number.POSITIVE_INFINITY;
+        const db = b.distanceKm ?? Number.POSITIVE_INFINITY;
+        if (Math.abs(da - db) > 2) return da - db;
+        return b.relevanceScore - a.relevanceScore;
+      });
+  }, [filteredRegionJobs, priorityLoc.nearMe, activeJobSource]);
+
+  const hubs = useMemo(
+    () => computeHubBeacons(companyPins, effectiveFilters.region),
+    [companyPins, effectiveFilters.region],
+  );
+
+  const selectedHub = useMemo(
+    () => hubs.find((h) => h.id === selectedHubId) ?? null,
+    [hubs, selectedHubId],
+  );
+
+  const directoryJobs = useMemo(() => {
+    let baseJobs = jobs;
+    if (selectedHub) {
+      const hubCompanyIds = new Set(selectedHub.pins.map((p) => p.company.id));
+      baseJobs = baseJobs.filter((j) => hubCompanyIds.has(j.companyId));
+    }
+    const chip = priorityLoc.activePlaceChip?.trim().toLowerCase() ?? '';
+    if (chip && chip !== 'remote') {
+      baseJobs = baseJobs.filter((j) => {
+        const hay =
+          `${j.company.city} ${j.company.district} ${j.company.hubName}`.toLowerCase();
+        return hay.includes(chip);
+      });
+    }
+    return baseJobs;
+  }, [jobs, selectedHub, priorityLoc.activePlaceChip]);
+
+  const selectedPin = useMemo(
+    () =>
+      companyPins.find((p) => p.company.id === selectedCompanyId) ?? null,
+    [companyPins, selectedCompanyId],
+  );
+
+  const focusCoordinates = useCallback(
+    (
+      lat: number,
+      lng: number,
+      distance = 4.2,
+      targetRegionId?: RegionId,
+    ) => {
+      const proj = targetRegionId
+        ? createRegionProjection(REGION_CONFIGS[targetRegionId])
+        : projection;
+      const [tx, , tz] = latLngToWorld(proj, lat, lng);
+      setCameraGoal({
+        position: [
+          tx - distance * 0.34,
+          distance * 0.72,
+          tz + distance * 0.66,
+        ],
+        target: [tx, 0, tz],
+        nonce: Date.now(),
+      });
+    },
+    [projection],
+  );
+
+  const ensureRegionCoversPoint = useCallback(
+    (lat: number, lng: number): RegionId => {
+      if (isWithinRegionBounds(lat, lng, effectiveFilters.region)) {
+        return effectiveFilters.region;
+      }
+      if (isWithinRegionBounds(lat, lng, 'south-india')) {
+        setRegion('south-india');
+        return 'south-india';
+      }
+      setRegion('all-india');
+      return 'all-india';
+    },
+    [effectiveFilters.region, setRegion],
+  );
+
+  const handleSelectCluster = useCallback(
+    (cluster: HubCluster) => {
+      if (
+        priorityLoc.activePlaceChip &&
+        priorityLoc.activePlaceChip.toLowerCase() !== 'remote'
+      ) {
+        priorityLoc.setActivePlaceChip(null);
+      }
+      setSelectedHubId(cluster.id);
+      setSelectedCompanyId(null);
+      focusCoordinates(
+        cluster.lat,
+        cluster.lng,
+        effectiveFilters.region === 'kerala' ? 5.8 : 6.8,
+      );
+      if (isMobileViewport) {
+        setMobileSheetOpen(true);
+      }
+    },
+    [
+      priorityLoc,
+      focusCoordinates,
+      effectiveFilters.region,
+      isMobileViewport,
+    ],
+  );
+
+  const handleSelectJobFromDirectory = useCallback(
+    (job: EnrichedJob) => {
+      const pin = companyPins.find((p) => p.company.id === job.companyId);
+      if (!pin) return;
+      const jobIdx = Math.max(
+        0,
+        pin.jobs.findIndex((j) => j.id === job.id),
+      );
+      setSelectedCompanyId(pin.company.id);
+      setSelectedJobIndex(jobIdx);
+      focusCoordinates(pin.company.lat, pin.company.lng, 3.8);
+      if (isMobileViewport) {
+        setMobileSheetOpen(true);
+      }
+      trackEvent('job_view', {
+        companyId: pin.company.id,
+        jobId: job.id,
+        metadata: { title: job.title, city: pin.company.city },
+      });
+    },
+    [companyPins, focusCoordinates, isMobileViewport, trackEvent],
+  );
+
+  const handleSelectRegion = useCallback(
+    (nextRegion: RegionId) => {
+      if (nextRegion === 'global') return;
+      setRegion(nextRegion);
+      setSelectedHubId(null);
+      setSelectedCompanyId(null);
+      const nextCfg = REGION_CONFIGS[nextRegion];
+      setCameraGoal({
+        position: nextCfg.defaultCameraPos,
+        target: nextCfg.defaultTarget,
+        resetToRegionDefault: true,
+        nonce: Date.now(),
+      });
+      setSvgZoom(1);
+    },
+    [setRegion],
+  );
+
+  const handleResetView = useCallback(() => {
+    setCameraGoal({
+      position: regionConfig.defaultCameraPos,
+      target: regionConfig.defaultTarget,
+      resetToRegionDefault: true,
+      nonce: Date.now(),
+    });
+    setSvgZoom(1);
+  }, [regionConfig]);
+
+  const handleCenterNearMe = useCallback(() => {
+    const nearMe = priorityLoc.nearMe;
+    if (!nearMe) return;
+    const targetReg = ensureRegionCoversPoint(nearMe.lat, nearMe.lng);
+    const dist = targetReg === 'kerala' ? 6.4 : 7.6;
+    focusCoordinates(nearMe.lat, nearMe.lng, dist, targetReg);
+  }, [priorityLoc.nearMe, ensureRegionCoversPoint, focusCoordinates]);
+
+  const handlePlaceChipExtra = useCallback(
+    (place: string | null) => {
+      setSelectedCompanyId(null);
+      if (!place) {
+        setSelectedHubId(null);
+        return;
+      }
+      const placeLow = place.trim().toLowerCase();
+      if (placeLow === 'remote') {
+        setSelectedHubId(null);
+        return;
+      }
+
+      const matchedPlace = matchPlaceByQuery(place);
+      if (matchedPlace) {
+        const reg = ensureRegionCoversPoint(matchedPlace.lat, matchedPlace.lng);
+        const targetHub = hubs.find(
+          (h) =>
+            h.label.toLowerCase().includes(placeLow) ||
+            h.hubName.toLowerCase().includes(placeLow) ||
+            h.pins.some((p) => {
+              const hay =
+                `${p.company.city} ${p.company.district} ${p.company.hubName}`.toLowerCase();
+              return hay.includes(placeLow);
+            }),
+        );
+        setSelectedHubId(targetHub ? targetHub.id : null);
+        focusCoordinates(
+          matchedPlace.lat,
+          matchedPlace.lng,
+          reg === 'kerala' ? 5.8 : 6.8,
+          reg,
+        );
+      } else {
+        setSelectedHubId(null);
+      }
+    },
+    [ensureRegionCoversPoint, focusCoordinates, hubs],
+  );
+
+  const handleNearMeExtra = useCallback(
+    (loc: NearMeLocation) => {
+      const targetReg = ensureRegionCoversPoint(loc.lat, loc.lng);
+      const dist = targetReg === 'kerala' ? 6.4 : 7.6;
+      focusCoordinates(loc.lat, loc.lng, dist, targetReg);
+    },
+    [ensureRegionCoversPoint, focusCoordinates],
+  );
+
+  const handleCameraDistanceChange = useCallback(
+    (distance: number) => {
+      if (effectiveFilters.region === 'all-india') {
+        if (distance < 4.5) setScaleKmLabel('25 km');
+        else if (distance < 7.5) setScaleKmLabel('100 km');
+        else setScaleKmLabel('250 km');
+      } else if (effectiveFilters.region === 'south-india') {
+        if (distance < 4.5) setScaleKmLabel('20 km');
+        else if (distance < 7.5) setScaleKmLabel('75 km');
+        else setScaleKmLabel('150 km');
+      } else {
+        if (distance < 4.8) setScaleKmLabel('10 km');
+        else if (distance < 7.2) setScaleKmLabel('25 km');
+        else setScaleKmLabel('50 km');
+      }
+    },
+    [effectiveFilters.region],
+  );
+
+  const handleToggleBookmark = useCallback(
+    (job: EnrichedJob) => {
+      if (onToggleBookmarkJob) {
+        onToggleBookmarkJob(job);
+      } else {
+        toggleLocalBookmark(job.id);
+      }
+      trackEvent('bookmark_toggle', { jobId: job.id });
+    },
+    [onToggleBookmarkJob, toggleLocalBookmark, trackEvent],
+  );
+
+  const handleSilentReportToast = useCallback(
+    (message: string) => {
+      onToast?.(message);
+    },
+    [onToast],
+  );
+
+  const ringCenter = useMemo(() => {
+    if (priorityLoc.nearMe) {
+      return {
+        lat: priorityLoc.nearMe.lat,
+        lng: priorityLoc.nearMe.lng,
+        label: priorityLoc.nearMe.label,
+      };
+    }
+    return activeCenter;
+  }, [priorityLoc.nearMe, activeCenter]);
+
+  const showProximityRing = Boolean(
+    priorityLoc.nearMe || (effectiveFilters.radiusEnabled && activeCenter),
+  );
+  const activeRadiusKm =
+    priorityLoc.nearMe?.radiusKm ?? effectiveFilters.radiusKm;
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (activeJobSource !== 'all') count += 1;
+    if (activeDomain !== 'all') count += 1;
+    if (effectiveFilters.experienceLevel) count += 1;
+    if (effectiveFilters.workMode) count += 1;
+    if (effectiveFilters.techStacks.length > 0) count += 1;
+    if (effectiveFilters.cityQuery) count += 1;
+    return count;
+  }, [
+    activeJobSource,
+    activeDomain,
+    effectiveFilters.experienceLevel,
+    effectiveFilters.workMode,
+    effectiveFilters.techStacks.length,
+    effectiveFilters.cityQuery,
+  ]);
+
+  const hubTitle =
+    priorityLoc.activePlaceChip && !isRemoteChipActive
+      ? `${priorityLoc.activePlaceChip} Roles`
+      : selectedHub
+        ? `${selectedHub.label} Hub`
+        : `${regionConfig.label} Hubs`;
+  const searchPlaceholder = selectedHub
+    ? `Search ${selectedHub.label} roles, companies...`
+    : 'Search roles, companies, skills...';
+
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden bg-white">
+      {/* Single-Row Unified Map Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 bg-white px-4 py-3">
+        {/* Left: Search + Compact Location Popover */}
+        <div className="flex flex-1 min-w-[220px] flex-wrap items-center gap-2.5">
+          <div className="relative flex flex-1 min-w-[180px] max-w-sm items-center">
+            <Search
+              className="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              id="job-map-search"
+              name="jobMapSearch"
+              type="search"
+              value={directorySearch}
+              onChange={(e) => setDirectorySearch(e.target.value)}
+              placeholder={searchPlaceholder}
+              aria-label="Search roles, companies, or skills"
+              className="h-10 w-full rounded-full border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <PriorityLocationBar
+            nearMe={priorityLoc.nearMe}
+            interestedPlaces={priorityLoc.interestedPlaces}
+            activePlaceChip={priorityLoc.activePlaceChip}
+            locating={priorityLoc.locating}
+            locationError={priorityLoc.locationError}
+            onConnectBrowserLocation={priorityLoc.connectBrowserLocation}
+            onSelectNearMePlace={priorityLoc.setNearMePlace}
+            onChangeNearMeRadius={priorityLoc.setNearMeRadius}
+            onClearNearMe={priorityLoc.clearNearMe}
+            onTogglePlaceChip={priorityLoc.togglePlaceChip}
+            onAddInterestedPlace={priorityLoc.addInterestedPlace}
+            onRemoveInterestedPlace={priorityLoc.removeInterestedPlace}
+            onSelectPlaceChipExtra={handlePlaceChipExtra}
+            onNearMeConnectedExtra={handleNearMeExtra}
+          />
+        </div>
+
+        {/* Right: Filters (N) + AI Smart Match + Fullscreen */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((prev) => !prev)}
+            aria-expanded={filtersOpen}
+            className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              filtersOpen || activeFilterCount > 0
+                ? 'border-[#111827] bg-[#111827] text-white'
+                : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {activeFilterCount > 0
+                ? `Filters (${activeFilterCount})`
+                : 'Filters'}
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${
+                filtersOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          <HoverNeonAIButton
+            aria-pressed={effectiveFilters.recommendedOnly}
+            onClick={() => {
+              const next = !effectiveFilters.recommendedOnly;
+              toggleRecommendedOnly();
+              onToast?.(
+                next
+                  ? 'AI Smart Match enabled — highlighting matched hubs'
+                  : 'Showing all matching hubs',
+              );
+            }}
+            className={
+              effectiveFilters.recommendedOnly
+                ? 'ring-1 ring-slate-900'
+                : undefined
+            }
+          >
+            {effectiveFilters.recommendedOnly
+              ? 'AI Smart Match · On'
+              : 'AI Smart Match'}
+          </HoverNeonAIButton>
+
+          <button
+            type="button"
+            onClick={handleToggleFullscreen}
+            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Expand Fullscreen'}
+            title={isFullscreen ? 'Exit Fullscreen' : 'Expand Fullscreen'}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-800 hover:bg-[#111827] hover:text-white hover:border-[#111827] transition-colors cursor-pointer"
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Exit</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Expand</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* 65/35 Split-View Body (Map Left 65% / Live Hub Directory Right 35%) */}
+      <div className="relative flex flex-1 min-h-0 flex-col lg:flex-row overflow-hidden">
+        {/* Left 65% Interactive 3D Map */}
+        <div className="relative w-full lg:w-[65%] h-[340px] sm:h-[400px] lg:h-full min-h-0 bg-[#EEF2F6]">
+          <JobMapCanvas
+            region={regionConfig}
+            hubs={hubs}
+            selectedHubId={selectedHubId}
+            activeCenter={ringCenter}
+            radiusEnabled={showProximityRing}
+            radiusKm={activeRadiusKm}
+            cameraGoal={cameraGoal}
+            zoomStepRequest={zoomStepRequest}
+            svgZoom={svgZoom}
+            onSvgZoomChange={setSvgZoom}
+            onSelectCluster={handleSelectCluster}
+            onCameraDistanceChange={handleCameraDistanceChange}
+          />
+
+          {/* Floating Filters Drawer */}
+          {filtersOpen && (
+            <FilterPanel
+              open={filtersOpen}
+              filters={effectiveFilters}
+              jobSource={activeJobSource}
+              matchingRolesCount={jobs.length}
+              hasUserProfile={Boolean(userProfile)}
+              onClose={() => setFiltersOpen(false)}
+              onChangeJobSource={handleChangeJobSource}
+              onCityChange={(val) => {
+                setCityQuery(val);
+                const matched = matchPlaceByQuery(val);
+                if (matched) {
+                  const targetRegion = ensureRegionCoversPoint(
+                    matched.lat,
+                    matched.lng,
+                  );
+                  focusCoordinates(matched.lat, matched.lng, 4.0, targetRegion);
+                }
+              }}
+              onSelectHub={(label, lat, lng) => {
+                const targetRegion = ensureRegionCoversPoint(lat, lng);
+                selectCenterLocation(label, lat, lng);
+                focusCoordinates(lat, lng, 4.0, targetRegion);
+              }}
+              onClearCity={() => {
+                clearCity();
+                if (priorityLoc.nearMe) {
+                  priorityLoc.clearNearMe();
+                }
+              }}
+              onRadiusChange={(km) => {
+                setRadiusKm(km);
+                if (priorityLoc.nearMe) {
+                  priorityLoc.setNearMeRadius(km);
+                }
+              }}
+              onSelectDomain={handleChangeDomain}
+              onToggleStack={(stack) => {
+                toggleStack(stack);
+                trackEvent('filter_apply', {
+                  metadata: { type: 'stack', value: stack },
+                });
+              }}
+              onSelectExperience={(exp) => {
+                setExperienceLevel(exp);
+                trackEvent('filter_apply', {
+                  metadata: { type: 'exp', value: exp },
+                });
+              }}
+              onSelectWorkMode={(mode) => {
+                if (isRemoteChipActive && mode === 'remote') {
+                  priorityLoc.setActivePlaceChip(null);
+                  setWorkMode(null);
+                } else {
+                  if (isRemoteChipActive) {
+                    priorityLoc.setActivePlaceChip(null);
+                  }
+                  setWorkMode(mode);
+                }
+                trackEvent('filter_apply', {
+                  metadata: { type: 'mode', value: mode },
+                });
+              }}
+              onToggleRecommended={toggleRecommendedOnly}
+              onResetAll={() => {
+                resetAllFilters();
+                handleChangeJobSource('all');
+                handleChangeDomain('all');
+                priorityLoc.clearNearMe();
+                priorityLoc.setActivePlaceChip(null);
+                setSelectedHubId(null);
+                setSelectedCompanyId(null);
+                setDirectorySearch('');
+                setCameraGoal({
+                  position: REGION_CONFIGS['all-india'].defaultCameraPos,
+                  target: REGION_CONFIGS['all-india'].defaultTarget,
+                  resetToRegionDefault: true,
+                  nonce: Date.now(),
+                });
+                setSvgZoom(1);
+              }}
+            />
+          )}
+
+          {/* Map Controls HUD */}
+          <MapControlsHud
+            activeRegion={effectiveFilters.region}
+            scaleKmLabel={scaleKmLabel}
+            hasNearMeCenter={Boolean(priorityLoc.nearMe)}
+            onSelectRegion={handleSelectRegion}
+            onZoomIn={() => {
+              setZoomStepRequest({ delta: -2.2, nonce: Date.now() });
+              setSvgZoom((z) => Math.min(2.6, z + 0.35));
+            }}
+            onZoomOut={() => {
+              setZoomStepRequest({ delta: 2.2, nonce: Date.now() });
+              setSvgZoom((z) => Math.max(0.8, z - 0.35));
+            }}
+            onCenterNearMe={handleCenterNearMe}
+            onResetView={handleResetView}
+          />
+        </div>
+
+        {/* Right 35% Live Hub Directory (Desktop) */}
+        <aside
+          aria-label="Live hub directory"
+          className="hidden lg:flex lg:w-[35%] h-full min-h-0 flex-col border-l border-slate-200 bg-white"
+        >
+          <HubDirectoryPanel
+            hubTitle={hubTitle}
+            searchPlaceholder={searchPlaceholder}
+            jobs={directoryJobs}
+            isLoading={jobsLoading}
+            error={jobsError}
+            onRetry={refreshJobs}
+            isHubSelected={Boolean(selectedHub)}
+            searchQuery={directorySearch}
+            selectedDomain={activeDomain}
+            onSearchChange={setDirectorySearch}
+            onChangeDomain={handleChangeDomain}
+            onClearHubSelection={() => {
+              setSelectedHubId(null);
+              if (
+                priorityLoc.activePlaceChip &&
+                !isRemoteChipActive
+              ) {
+                priorityLoc.setActivePlaceChip(null);
+              }
+              handleResetView();
+            }}
+            onSelectJob={handleSelectJobFromDirectory}
+          />
+        </aside>
+
+        {/* Mobile Stacked Directory Trigger Bar (< 1024px) */}
+        <div className="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-slate-900">
+              {hubTitle} · {directoryJobs.length}{' '}
+              {directoryJobs.length === 1 ? 'Role' : 'Roles'}
+            </p>
+            <p className="truncate text-xs text-slate-500">
+              Tap a hub pillar or open the directory
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileSheetOpen(true)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#111827] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+          >
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Browse Roles</span>
+          </button>
+        </div>
+
+        {/* Desktop Slide-Over Job Details Drawer */}
+        {!isMobileViewport && (
+          <DesktopJobDrawer
+            pin={selectedPin}
+            hubCluster={selectedHub}
+            selectedJobIndex={selectedJobIndex}
+            activeStacks={effectiveFilters.techStacks}
+            isBookmarked={isBookmarked}
+            isTracked={isTracked}
+            onBackToHub={() => setSelectedCompanyId(null)}
+            onSelectJobIndex={setSelectedJobIndex}
+            onToggleBookmark={handleToggleBookmark}
+            onAnalyzeResume={onAnalyzeResume}
+            onTrackApplication={onTrackApplication}
+            onSilentReportToast={handleSilentReportToast}
+            onApplyClick={(job) => {
+              trackEvent('apply_click', {
+                companyId: job.companyId,
+                jobId: job.id,
+                metadata: { title: job.title },
+              });
+            }}
+            onClose={() => setSelectedCompanyId(null)}
+          />
+        )}
+
+        {/* Mobile Vaul Draggable Directory + Details Bottom Sheet (< 1024px) */}
+        {isMobileViewport && (
+          <MobileJobSheet
+            open={mobileSheetOpen}
+            pin={selectedPin}
+            hubTitle={hubTitle}
+            searchPlaceholder={searchPlaceholder}
+            directoryJobs={directoryJobs}
+            isLoading={jobsLoading}
+            error={jobsError}
+            onRetry={refreshJobs}
+            isHubSelected={Boolean(selectedHub)}
+            searchQuery={directorySearch}
+            selectedDomain={activeDomain}
+            selectedJobIndex={selectedJobIndex}
+            activeStacks={effectiveFilters.techStacks}
+            isBookmarked={isBookmarked}
+            isTracked={isTracked}
+            onSearchChange={setDirectorySearch}
+            onChangeDomain={handleChangeDomain}
+            onClearHubSelection={() => {
+              setSelectedHubId(null);
+              if (
+                priorityLoc.activePlaceChip &&
+                !isRemoteChipActive
+              ) {
+                priorityLoc.setActivePlaceChip(null);
+              }
+              handleResetView();
+            }}
+            onSelectJobFromDirectory={handleSelectJobFromDirectory}
+            onBackToDirectory={() => setSelectedCompanyId(null)}
+            onSelectJobIndex={setSelectedJobIndex}
+            onToggleBookmark={handleToggleBookmark}
+            onAnalyzeResume={onAnalyzeResume}
+            onTrackApplication={onTrackApplication}
+            onSilentReportToast={handleSilentReportToast}
+            onApplyClick={(job) => {
+              trackEvent('apply_click', {
+                companyId: job.companyId,
+                jobId: job.id,
+                metadata: { title: job.title },
+              });
+            }}
+            onClose={() => {
+              setMobileSheetOpen(false);
+              setSelectedCompanyId(null);
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

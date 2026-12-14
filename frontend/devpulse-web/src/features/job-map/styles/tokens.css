@@ -1,0 +1,21 @@
+:root {
+  --jm-bg-canvas: #eef2f6;
+  --jm-surface: #ffffff;
+  --jm-surface-muted: #f4f5fa;
+  --jm-surface-hover: #f8fafc;
+  --jm-border: #e2e8f0;
+  --jm-border-strong: #cbd5e1;
+  --jm-text-primary: #111827;
+  --jm-text-secondary: #4b5563;
+  --jm-text-muted: #6b7280;
+  --jm-accent: #111827;
+  --jm-accent-hover: #1f2937;
+  --jm-mint-bg: #dcfce7;
+  --jm-mint-text: #166534;
+  --jm-shadow-float: 0 10px 30px -8px rgba(17, 24, 39, 0.12), 0 2px 8px -2px rgba(17, 24, 39, 0.06);
+}
+
+.jm-scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--jm-border-strong) transparent;
+}

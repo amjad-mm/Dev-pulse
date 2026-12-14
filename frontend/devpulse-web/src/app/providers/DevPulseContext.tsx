@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ARENA_CHALLENGES,
@@ -12,6 +12,7 @@ import type {
   CommunityTab,
   DevPulseState,
   JobApplication,
+  JobListing,
   LeaderboardEntry,
   LearningQuestion,
   RouteKey,
@@ -61,6 +62,9 @@ interface DevPulseContextValue {
   pushToast: (message: string) => void;
   completeChallenge: (challengeId: string, bonusXp?: number) => void;
   toggleSaveJob: (jobId: string) => void;
+  upsertExternalJob: (job: JobListing) => void;
+  toggleSaveExternalJob: (job: JobListing) => void;
+  trackExternalApplication: (job: JobListing) => void;
   applyToJob: (jobId: string) => void;
   updateApplicationStage: (appId: string, stage: JobApplication['stage']) => void;
   togglePostLike: (postId: string) => void;
@@ -81,9 +85,90 @@ interface DevPulseContextValue {
 
 const DevPulseContext = createContext<DevPulseContextValue | null>(null);
 
+const SAVED_MAP_JOBS_KEY = 'devpulse_saved_map_jobs_v1';
+const APPLICATIONS_KEY = 'devpulse_applications_v1';
+
+const VALID_STAGES = new Set<JobApplication['stage']>([
+  'Applied',
+  'Shortlisted',
+  'Interview',
+  'Offer',
+]);
+
+function loadInitialState(): DevPulseState {
+  if (typeof window === 'undefined') return INITIAL_DEVPULSE_STATE;
+  let jobs = INITIAL_DEVPULSE_STATE.jobs;
+  let applications = INITIAL_DEVPULSE_STATE.applications;
+
+  try {
+    const raw = window.localStorage.getItem(SAVED_MAP_JOBS_KEY);
+    if (raw) {
+      const savedMapJobs = JSON.parse(raw) as JobListing[];
+      if (Array.isArray(savedMapJobs) && savedMapJobs.length > 0) {
+        const existingIds = new Set(jobs.map((j) => j.id));
+        const extras = savedMapJobs
+          .filter((j) => j && typeof j.id === 'string' && !existingIds.has(j.id))
+          .map((j) => ({ ...j, saved: true, source: 'map' as const }));
+        if (extras.length > 0) {
+          jobs = [...jobs, ...extras];
+        }
+      }
+    }
+  } catch {
+    // Ignore invalid storage payload
+  }
+
+  try {
+    const rawApps = window.localStorage.getItem(APPLICATIONS_KEY);
+    if (rawApps) {
+      const parsedApps = JSON.parse(rawApps) as JobApplication[];
+      if (Array.isArray(parsedApps)) {
+        applications = parsedApps.filter(
+          (a) =>
+            a &&
+            typeof a.id === 'string' &&
+            typeof a.jobId === 'string' &&
+            typeof a.role === 'string' &&
+            typeof a.company === 'string' &&
+            VALID_STAGES.has(a.stage),
+        );
+      }
+    }
+  } catch {
+    // Ignore invalid storage payload
+  }
+
+  return {
+    ...INITIAL_DEVPULSE_STATE,
+    jobs,
+    applications,
+  };
+}
+
+function persistSavedMapJobs(jobs: JobListing[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const mapSaved = jobs.filter((j) => j.source === 'map' && j.saved);
+    window.localStorage.setItem(SAVED_MAP_JOBS_KEY, JSON.stringify(mapSaved));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function persistApplications(applications: JobApplication[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(APPLICATIONS_KEY, JSON.stringify(applications));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
-  const [state, setState] = useState<DevPulseState>(INITIAL_DEVPULSE_STATE);
+  const [state, setState] = useState<DevPulseState>(loadInitialState);
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const [arenaSubView, setArenaSubView] = useState<ArenaSubView>('overview');
   const [selectedChallengeId, setSelectedChallengeId] = useState<string>(ARENA_CHALLENGES[0].id);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
@@ -129,14 +214,97 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   const toggleSaveJob = useCallback((jobId: string) => {
-    setState((prev) => ({
-      ...prev,
-      jobs: prev.jobs.map((job) => (job.id === jobId ? { ...job, saved: !job.saved } : job)),
-    }));
+    setState((prev) => {
+      const nextJobs = prev.jobs.map((job) =>
+        job.id === jobId ? { ...job, saved: !job.saved } : job,
+      );
+      persistSavedMapJobs(nextJobs);
+      return { ...prev, jobs: nextJobs };
+    });
   }, []);
+
+  const upsertExternalJob = useCallback((job: JobListing) => {
+    setState((prev) => {
+      const existing = prev.jobs.find((j) => j.id === job.id);
+      if (existing) {
+        return {
+          ...prev,
+          jobs: prev.jobs.map((j) =>
+            j.id === job.id ? { ...job, saved: existing.saved } : j,
+          ),
+        };
+      }
+      return { ...prev, jobs: [...prev.jobs, { ...job, saved: false }] };
+    });
+  }, []);
+
+  const toggleSaveExternalJob = useCallback(
+    (job: JobListing) => {
+      const existing = stateRef.current.jobs.find((j) => j.id === job.id);
+      const nowSaved = existing ? !existing.saved : true;
+      setState((prev) => {
+        const cur = prev.jobs.find((j) => j.id === job.id);
+        const nextJobs = cur
+          ? prev.jobs.map((j) =>
+              j.id === job.id ? { ...j, saved: !cur.saved } : j,
+            )
+          : [...prev.jobs, { ...job, saved: true }];
+        persistSavedMapJobs(nextJobs);
+        return { ...prev, jobs: nextJobs };
+      });
+      pushToast(nowSaved ? 'Saved to Career Hub!' : 'Removed from Saved Roles');
+    },
+    [pushToast],
+  );
+
+  const trackExternalApplication = useCallback(
+    (job: JobListing) => {
+      if (stateRef.current.applications.some((a) => a.jobId === job.id)) {
+        return;
+      }
+      setState((prev) => {
+        const isTrackedNow = prev.applications.some((a) => a.jobId === job.id);
+        const existingJob = prev.jobs.find((j) => j.id === job.id);
+        const nextJobs = existingJob
+          ? prev.jobs
+          : [...prev.jobs, { ...job, saved: false }];
+
+        if (isTrackedNow) {
+          return existingJob ? prev : { ...prev, jobs: nextJobs };
+        }
+        const newApp: JobApplication = {
+          id: `app-${Date.now()}`,
+          jobId: job.id,
+          role: job.title,
+          jobTitle: job.title,
+          company: job.company,
+          appliedAt: 'Just now',
+          appliedDate: 'Just now',
+          nextStep: 'Application under review',
+          stage: 'Applied',
+        };
+        const nextApplications = [newApp, ...prev.applications];
+        persistApplications(nextApplications);
+        return {
+          ...prev,
+          jobs: nextJobs,
+          applications: nextApplications,
+        };
+      });
+      pushToast('Added to Application Tracker!');
+    },
+    [pushToast],
+  );
 
   const applyToJob = useCallback(
     (jobId: string) => {
+      if (stateRef.current.applications.some((a) => a.jobId === jobId)) {
+        return;
+      }
+      const hasJob = stateRef.current.jobs.some((j) => j.id === jobId);
+      if (!hasJob) {
+        return;
+      }
       setState((prev) => {
         if (prev.applications.some((a) => a.jobId === jobId)) return prev;
         const job = prev.jobs.find((j) => j.id === jobId);
@@ -152,7 +320,9 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           nextStep: 'Application under review',
           stage: 'Applied',
         };
-        return { ...prev, applications: [newApp, ...prev.applications] };
+        const nextApplications = [newApp, ...prev.applications];
+        persistApplications(nextApplications);
+        return { ...prev, applications: nextApplications };
       });
       pushToast('Application submitted!');
     },
@@ -161,10 +331,16 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const updateApplicationStage = useCallback(
     (appId: string, stage: JobApplication['stage']) => {
-      setState((prev) => ({
-        ...prev,
-        applications: prev.applications.map((a) => (a.id === appId ? { ...a, stage } : a)),
-      }));
+      setState((prev) => {
+        const nextApplications = prev.applications.map((a) =>
+          a.id === appId ? { ...a, stage } : a,
+        );
+        persistApplications(nextApplications);
+        return {
+          ...prev,
+          applications: nextApplications,
+        };
+      });
       pushToast(`Application moved to ${stage}`);
     },
     [pushToast],
@@ -449,6 +625,9 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       pushToast,
       completeChallenge,
       toggleSaveJob,
+      upsertExternalJob,
+      toggleSaveExternalJob,
+      trackExternalApplication,
       applyToJob,
       updateApplicationStage,
       togglePostLike,
@@ -477,6 +656,9 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       pushToast,
       completeChallenge,
       toggleSaveJob,
+      upsertExternalJob,
+      toggleSaveExternalJob,
+      trackExternalApplication,
       applyToJob,
       updateApplicationStage,
       togglePostLike,
