@@ -1,2 +1,19 @@
 export { LearningHubView as LearningHubPage } from './pages/LearningHubPage';
-export type { LearningQuestion, TechCategory } from './types';
+export { learningHubService } from './services';
+export type { LearningHubService } from './services';
+export type {
+  CreateLearningAnswerInput,
+  CreateLearningQuestionInput,
+  LearningActor,
+  LearningAnswer,
+  LearningDifficulty,
+  LearningHubMutationResult,
+  LearningHubSnapshot,
+  LearningHubStorageNotice,
+  LearningProfile,
+  LearningQuestion,
+  LearningStackTone,
+  LearningTopic,
+  SetLearningAnswerAcceptedInput,
+  TechCategory,
+} from './types';

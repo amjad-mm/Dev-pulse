@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { geoMercator, geoPath } from 'd3-geo';
 import type { RegionConfig } from '../../constants/regions';
 import {
@@ -6,8 +6,20 @@ import {
   extractProjectedPolygons,
   type GeoFeatureCollection,
   loadRegionGeoJson,
+  sanitizeMainlandGeoData,
 } from '../../lib/landmass-bounds';
-import type { HubCluster } from '../../types/job';
+import {
+  getHubBreakdown,
+  type HubSignalBreakdownItem,
+  MAP_SIGNALS,
+  type MapSignalKey,
+} from '../../lib/job-signals';
+import {
+  clampMapZoom,
+  MAP_SVG_ZOOM_STEP,
+  wheelZoomScale,
+} from '../../lib/map-zoom';
+import type { HubCluster, MapLod, RegionId } from '../../types/job';
 
 interface KeralaSvgFallbackMapProps {
   region: RegionConfig;
@@ -17,8 +29,81 @@ interface KeralaSvgFallbackMapProps {
   radiusEnabled: boolean;
   radiusKm: number;
   zoom: number;
+  activeSignal: MapSignalKey;
   onZoomChange: (zoom: number) => void;
   onSelectCluster?: (cluster: HubCluster) => void;
+  lod?: MapLod;
+}
+
+interface BreakdownChipLayout {
+  key: string;
+  label: string;
+  dotBg: string;
+  x: number;
+  width: number;
+}
+
+interface BreakdownCardLayout {
+  width: number;
+  height: number;
+  rows: BreakdownChipLayout[][];
+}
+
+const SVG_WIDTH = 900;
+const SVG_HEIGHT = 760;
+/** Lifts mainland framing so the southern tip clears the bottom region switcher. */
+const SVG_VERTICAL_SHIFT: Partial<Record<RegionId, number>> = {
+  'all-india': -28,
+  'south-india': -28,
+};
+const CARD_PADDING = 12;
+const CARD_MAX_WIDTH = 240;
+const CHIP_GAP = 10;
+const CHIP_ROW_HEIGHT = 15;
+
+function buildBreakdownCardLayout(
+  title: string,
+  breakdown: HubSignalBreakdownItem[],
+): BreakdownCardLayout {
+  const rows: BreakdownChipLayout[][] = [];
+  let row: BreakdownChipLayout[] = [];
+  let rowWidth = 0;
+
+  for (const item of breakdown.slice(0, 5)) {
+    const label = `${item.count} ${item.label}`;
+    const width = label.length * 5.3 + 12;
+    if (
+      row.length > 0 &&
+      rowWidth + CHIP_GAP + width > CARD_MAX_WIDTH - CARD_PADDING * 2
+    ) {
+      rows.push(row);
+      row = [];
+      rowWidth = 0;
+    }
+    row.push({
+      key: item.key,
+      label,
+      dotBg: item.dotBg,
+      x: CARD_PADDING + rowWidth,
+      width,
+    });
+    rowWidth += width + CHIP_GAP;
+  }
+
+  if (row.length > 0) rows.push(row);
+
+  const titleWidth = title.length * 6.1 + CARD_PADDING * 2;
+  const chipsWidth = rows.reduce((max, current) => {
+    const last = current[current.length - 1];
+    if (!last) return max;
+    return Math.max(max, last.x + last.width + CARD_PADDING);
+  }, 0);
+
+  return {
+    width: Math.max(150, Math.min(CARD_MAX_WIDTH, Math.max(titleWidth, chipsWidth))),
+    height: CARD_PADDING + 14 + rows.length * CHIP_ROW_HEIGHT + 6,
+    rows,
+  };
 }
 
 export function KeralaSvgFallbackMap({
@@ -29,10 +114,38 @@ export function KeralaSvgFallbackMap({
   radiusEnabled,
   radiusKm,
   zoom,
+  activeSignal,
   onZoomChange,
   onSelectCluster,
+  lod = 'detail',
 }: KeralaSvgFallbackMapProps) {
   const [geoData, setGeoData] = useState<GeoFeatureCollection | null>(null);
+  const [hoveredHubId, setHoveredHubId] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const zoomRef = useRef(zoom);
+
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1;
+      const scale = wheelZoomScale(event.deltaY * unit, event.ctrlKey);
+      const nextZoom = clampMapZoom(zoomRef.current * scale);
+      if (Math.abs(nextZoom - zoomRef.current) < 0.0005) return;
+      zoomRef.current = nextZoom;
+      onZoomChange(nextZoom);
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, [onZoomChange]);
 
   useEffect(() => {
     let active = true;
@@ -44,19 +157,25 @@ export function KeralaSvgFallbackMap({
     };
   }, [region.geojsonPath]);
 
-  const width = 900;
-  const height = 760;
-
   const projection = useMemo(
     () =>
       geoMercator()
         .center(region.center)
         .scale(region.svgScale * zoom)
-        .translate([width / 2, height / 2]),
-    [region.center, region.svgScale, zoom],
+        .translate([
+          SVG_WIDTH / 2,
+          SVG_HEIGHT / 2 + (SVG_VERTICAL_SHIFT[region.id] ?? 0),
+        ]),
+    [region.center, region.id, region.svgScale, zoom],
   );
 
   const pathGenerator = useMemo(() => geoPath(projection), [projection]);
+
+  // Islands (Andaman/Nicobar, Lakshadweep) never appear on the SVG fallback.
+  const visibleFeatures = useMemo(
+    () => sanitizeMainlandGeoData(geoData)?.features ?? [],
+    [geoData],
+  );
 
   const svgPolygons = useMemo(
     () => extractProjectedPolygons(geoData, projection, 'svg'),
@@ -75,15 +194,46 @@ export function KeralaSvgFallbackMap({
     return { cx: centerPt[0], cy: centerPt[1], r: rPx };
   }, [radiusEnabled, activeCenter, projection, radiusKm]);
 
+  const activeSignalColor =
+    activeSignal === 'all'
+      ? null
+      : MAP_SIGNALS.find((meta) => meta.key === activeSignal)?.color ?? null;
+
+  const hubBreakdowns = useMemo(() => {
+    const map = new Map<string, HubSignalBreakdownItem[]>();
+    for (const cluster of hubs) {
+      map.set(
+        cluster.id,
+        getHubBreakdown(cluster.pins.flatMap((pin) => pin.jobs)),
+      );
+    }
+    return map;
+  }, [hubs]);
+
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#EEF2F6]">
+    <div
+      ref={containerRef}
+      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#F1F5F9]"
+      style={{ overscrollBehavior: 'contain', touchAction: 'none' }}
+    >
       <svg
-        viewBox={`0 0 ${width} ${height}`}
+        viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
         className="h-full w-full max-h-[88dvh] max-w-[1100px] select-none"
         role="img"
         aria-label={`${region.label} 2.5D job map`}
       >
         <defs>
+          <linearGradient
+            id="india-alabaster-ice"
+            x1="0"
+            y1="0"
+            x2="0"
+            y2="1"
+          >
+            <stop offset="0%" stopColor="#F8FAFC" />
+            <stop offset="100%" stopColor="#DBEAFE" />
+          </linearGradient>
+
           <filter id="slab-shadow" x="-15%" y="-15%" width="130%" height="130%">
             <feDropShadow
               dx="4"
@@ -93,30 +243,41 @@ export function KeralaSvgFallbackMap({
               floodOpacity="0.14"
             />
           </filter>
+
+          <filter id="pill-shadow" x="-25%" y="-25%" width="150%" height="170%">
+            <feDropShadow
+              dx="0"
+              dy="3"
+              stdDeviation="4"
+              floodColor="#0f172a"
+              floodOpacity="0.16"
+            />
+          </filter>
         </defs>
 
-        {/* Extruded 2.5D base silhouette */}
+        {/* Extruded 2.5D side wall silhouette */}
         {geoData && (
-          <g transform="translate(6, 12)" opacity="0.32">
-            {geoData.features.map((feat, idx) => (
+          <g transform="translate(6, 12)" opacity="0.9">
+            {visibleFeatures.map((feat, idx) => (
               <path
                 key={`base-${idx}`}
                 d={pathGenerator(feat as GeoJSON.Feature) ?? ''}
-                fill="#94a3b8"
+                fill="#CBD5E1"
               />
             ))}
           </g>
         )}
 
-        {/* Matte-white landmass slab */}
+        {/* Alabaster-to-ice gradient landmass slab + crisp state borders */}
         {geoData && (
           <g filter="url(#slab-shadow)">
-            {geoData.features.map((feat, idx) => (
+            {visibleFeatures.map((feat, idx) => (
               <path
                 key={`dist-${idx}`}
                 d={pathGenerator(feat as GeoJSON.Feature) ?? ''}
-                fill="#ffffff"
-                stroke="#94a3b8"
+                fill="url(#india-alabaster-ice)"
+                stroke="#94A3B8"
+                strokeOpacity={0.5}
                 strokeWidth={1.15}
               />
             ))}
@@ -143,7 +304,7 @@ export function KeralaSvgFallbackMap({
           </g>
         )}
 
-        {/* Dark-charcoal 2.5D Hexagonal Beacon Pillars + Floating White Pill Labels */}
+        {/* Beacons: neutral Slate-Indigo in All view, exact signal colour when filtered */}
         {hubs.map((cluster) => {
           const pt = projection([cluster.lng, cluster.lat]);
           if (!pt) return null;
@@ -151,56 +312,201 @@ export function KeralaSvgFallbackMap({
             svgPolygons.length > 0
               ? clampPointToLandmass(pt[0], pt[1], pt[0], pt[1], svgPolygons, 16)
               : pt;
+
           const isSel = selectedHubId === cluster.id;
-          const pillarH = Math.min(76, Math.max(28, 22 + Math.sqrt(cluster.totalRoles) * 14));
+          const isHov = hoveredHubId === cluster.id;
+          const isHigh = cluster.priorityTier === 'high';
+          const breakdown = hubBreakdowns.get(cluster.id) ?? [];
+          const hasClosingSoon = breakdown.some(
+            (item) => item.key === 'closing_soon',
+          );
+          const shouldPulse = isSel || isHov || hasClosingSoon;
+          const showLabel = lod === 'detail' || isHigh || isSel || isHov;
+          const discR = isSel ? 13 : isHigh ? 11.5 : 9;
+
+          const selectedNeutral = isSel && !activeSignalColor;
+          const discColor = selectedNeutral
+            ? '#10b981'
+            : activeSignalColor ?? '#334155';
+          const haloColor = selectedNeutral
+            ? '#10b981'
+            : activeSignalColor ?? '#64748b';
+          const innerColor = activeSignalColor
+            ? '#ffffff'
+            : selectedNeutral
+              ? '#6ee7b7'
+              : '#94a3b8';
+
           const pillLabel = `${cluster.label} · ${cluster.totalRoles}`;
           const pillW = Math.max(82, pillLabel.length * 7.2 + 18);
+          const roleLabel = `${cluster.totalRoles} ${
+            cluster.totalRoles === 1 ? 'role' : 'roles'
+          }`;
+          const showBreakdown = isHov || isSel;
+          const card = showBreakdown
+            ? buildBreakdownCardLayout(`${cluster.label} · ${roleLabel}`, breakdown)
+            : null;
 
           return (
             <g
               key={cluster.id}
               transform={`translate(${px}, ${py})`}
-              className="cursor-pointer"
+              className="cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+              role="button"
+              tabIndex={0}
+              aria-label={`${cluster.label}, ${cluster.totalRoles} open roles`}
               onClick={() => onSelectCluster?.(cluster)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onSelectCluster?.(cluster);
+                }
+              }}
+              onMouseEnter={() => setHoveredHubId(cluster.id)}
+              onMouseLeave={() =>
+                setHoveredHubId((prev) => (prev === cluster.id ? null : prev))
+              }
+              onFocus={() => setHoveredHubId(cluster.id)}
+              onBlur={() =>
+                setHoveredHubId((prev) => (prev === cluster.id ? null : prev))
+              }
             >
-              {/* Soft ground pad */}
-              <ellipse cx={0} cy={2} rx={14} ry={6} fill="rgba(15, 23, 42, 0.15)" />
-
-              {/* Left & right isometric faces of dark hex pillar */}
-              <polygon
-                points={`-9,0 0,4 0,${-pillarH + 4} -9,${-pillarH}`}
-                fill={isSel ? '#0f172a' : '#1e293b'}
-              />
-              <polygon
-                points={`0,4 9,0 9,${-pillarH} 0,${-pillarH + 4}`}
-                fill={isSel ? '#1e293b' : '#334155'}
-              />
-              <polygon
-                points={`0,${-pillarH - 4} 9,${-pillarH} 0,${-pillarH + 4} -9,${-pillarH}`}
-                fill={isSel ? '#16a34a' : '#475569'}
+              {/* Soft ground shadow */}
+              <ellipse
+                cx={0}
+                cy={3}
+                rx={discR * 1.7}
+                ry={discR * 0.62}
+                fill="rgba(15, 23, 42, 0.14)"
               />
 
-              {/* Floating white pill label above pillar */}
-              <g transform={`translate(${-pillW / 2}, ${-pillarH - 34})`}>
-                <rect
-                  width={pillW}
-                  height={24}
-                  rx={12}
-                  fill={isSel ? '#111827' : '#ffffff'}
-                  stroke={isSel ? '#111827' : '#cbd5e1'}
-                  strokeWidth={1}
+              {/* Halo — only hovered, selected or closing-soon pins animate */}
+              <circle
+                cx={0}
+                cy={0}
+                r={discR * 1.45}
+                fill="none"
+                stroke={haloColor}
+                strokeWidth={2}
+                opacity={shouldPulse ? 0.45 : 0.24}
+              >
+                {shouldPulse && (
+                  <>
+                    <animate
+                      attributeName="r"
+                      values={`${discR * 1.4};${discR * 2.1};${discR * 1.4}`}
+                      dur={isSel || hasClosingSoon ? '2.2s' : '3.4s'}
+                      repeatCount="indefinite"
+                    />
+                    <animate
+                      attributeName="opacity"
+                      values="0.45;0.08;0.45"
+                      dur={isSel || hasClosingSoon ? '2.2s' : '3.4s'}
+                      repeatCount="indefinite"
+                    />
+                  </>
+                )}
+              </circle>
+
+              {/* Low-profile layered disc */}
+              <circle cx={0} cy={0} r={discR} fill={discColor} />
+              <circle
+                cx={0}
+                cy={0}
+                r={discR * 0.55}
+                fill={innerColor}
+                fillOpacity={activeSignalColor ? 0.92 : 1}
+              />
+              {isSel && activeSignalColor && (
+                <circle
+                  cx={0}
+                  cy={0}
+                  r={discR + 2.4}
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth={2}
                 />
-                <text
-                  x={pillW / 2}
-                  y={15.5}
-                  textAnchor="middle"
-                  fontSize={11}
-                  fontWeight={600}
-                  fill={isSel ? '#ffffff' : '#0f172a'}
+              )}
+
+              {/* Floating count pill or honest hover/selection breakdown card */}
+              {card ? (
+                <g
+                  transform={`translate(${-card.width / 2}, ${
+                    -discR - 30 - card.height
+                  })`}
+                  filter="url(#pill-shadow)"
                 >
-                  {pillLabel}
-                </text>
-              </g>
+                  <rect
+                    width={card.width}
+                    height={card.height}
+                    rx={10}
+                    fill="#ffffff"
+                    stroke="#CBD5E1"
+                    strokeWidth={1}
+                  />
+                  <text
+                    x={CARD_PADDING}
+                    y={CARD_PADDING + 9}
+                    fontSize={10.5}
+                    fontWeight={700}
+                    fill="#0f172a"
+                  >
+                    {cluster.label} · {roleLabel}
+                  </text>
+                  {card.rows.map((row, rowIdx) => (
+                    <g
+                      key={`row-${rowIdx}`}
+                      transform={`translate(0, ${
+                        CARD_PADDING + 18 + rowIdx * CHIP_ROW_HEIGHT
+                      })`}
+                    >
+                      {row.map((chip) => (
+                        <g key={chip.key} transform={`translate(${chip.x}, 0)`}>
+                          <circle cx={3} cy={-3} r={2.5} fill={chip.dotBg} />
+                          <text
+                            x={8}
+                            y={0}
+                            fontSize={9.5}
+                            fontWeight={600}
+                            fill="#475569"
+                          >
+                            {chip.label}
+                          </text>
+                        </g>
+                      ))}
+                    </g>
+                  ))}
+                </g>
+              ) : (
+                showLabel && (
+                  <g transform={`translate(${-pillW / 2}, ${-discR - 32})`}>
+                    <rect
+                      width={pillW}
+                      height={24}
+                      rx={12}
+                      fill={isSel ? '#10b981' : '#ffffff'}
+                      stroke={isSel ? '#10b981' : '#CBD5E1'}
+                      strokeWidth={1}
+                    />
+                    <circle
+                      cx={10}
+                      cy={12}
+                      r={3}
+                      fill={isSel ? '#ffffff' : activeSignalColor ?? '#334155'}
+                    />
+                    <text
+                      x={pillW / 2 + 5}
+                      y={15.5}
+                      textAnchor="middle"
+                      fontSize={11}
+                      fontWeight={600}
+                      fill={isSel ? '#ffffff' : '#0f172a'}
+                    >
+                      {pillLabel}
+                    </text>
+                  </g>
+                )
+              )}
             </g>
           );
         })}
@@ -210,7 +516,7 @@ export function KeralaSvgFallbackMap({
       <div className="absolute bottom-3 right-3 z-20 flex gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm lg:hidden">
         <button
           type="button"
-          onClick={() => onZoomChange(Math.min(2.6, zoom + 0.35))}
+          onClick={() => onZoomChange(clampMapZoom(zoom + MAP_SVG_ZOOM_STEP))}
           aria-label="Zoom in"
           className="h-7 w-7 rounded-full text-xs font-semibold hover:bg-slate-100 cursor-pointer"
         >
@@ -218,7 +524,7 @@ export function KeralaSvgFallbackMap({
         </button>
         <button
           type="button"
-          onClick={() => onZoomChange(Math.max(0.8, zoom - 0.35))}
+          onClick={() => onZoomChange(clampMapZoom(zoom - MAP_SVG_ZOOM_STEP))}
           aria-label="Zoom out"
           className="h-7 w-7 rounded-full text-xs font-semibold hover:bg-slate-100 cursor-pointer"
         >

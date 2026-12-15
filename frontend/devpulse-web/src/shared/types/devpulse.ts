@@ -12,7 +12,12 @@ export type RouteKey =
 
 export type ArenaSubView = 'overview' | 'hub' | 'typing' | 'coding' | 'sql' | 'leaderboard';
 export type CommunityTab = 'feed' | 'opportunities' | 'projects' | 'my-projects';
-export type CareerTab = 'jobs' | 'job-map' | 'resume-analyzer' | 'applications';
+export type CareerTab =
+  | 'jobs'
+  | 'job-map'
+  | 'saved'
+  | 'resume-analyzer'
+  | 'applications';
 
 export interface ArenaTestCase {
   label: string;
@@ -115,14 +120,14 @@ export interface JobListing {
   salaryRange: string;
   compensation: string;
   postedAgo: string;
-  matchScore: number | null;
+  matchScore?: number | null;
   skills: string[];
   requiredSkills: string[];
   summary: string;
   description: string;
   requirements: string[];
   hrEmail?: string;
-  hrPhone?: string;
+  hrPhone?: string | null;
   saved: boolean;
   source?: 'seed' | 'map';
   applyUrl?: string;

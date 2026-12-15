@@ -23,12 +23,15 @@ interface FilterPanelProps {
   jobSource: 'all' | 'bridgeon';
   matchingRolesCount: number;
   hasUserProfile: boolean;
+  /** Signed-in user's saved profile city, offered as a one-click hint. */
+  profileCity?: string | null;
   onClose: () => void;
   onChangeJobSource: (source: 'all' | 'bridgeon') => void;
   onCityChange: (value: string) => void;
   onSelectHub: (label: string, lat: number, lng: number) => void;
   onClearCity: () => void;
   onRadiusChange: (km: number) => void;
+  onToggleRadius: () => void;
   onSelectDomain: (domain: ITDomainId) => void;
   onToggleStack: (stack: string) => void;
   onSelectExperience: (exp: ExperienceLevel | null) => void;
@@ -37,13 +40,17 @@ interface FilterPanelProps {
   onResetAll: () => void;
 }
 
-const QUICK_HUB_CHIPS = [
-  INDIA_PLACES.find((p) => p.name === 'Bengaluru')!,
-  INDIA_PLACES.find((p) => p.name === 'Hyderabad')!,
-  INDIA_PLACES.find((p) => p.name === 'Pune')!,
-  INDIA_PLACES.find((p) => p.name === 'Kochi')!,
-  INDIA_PLACES.find((p) => p.name === 'Thiruvananthapuram')!,
-];
+const QUICK_HUB_CHIPS: IndiaPlace[] = [
+  'Kochi',
+  'Kozhikode',
+  'Bengaluru',
+  'Hyderabad',
+  'Chennai',
+  'Pune',
+  'Delhi NCR',
+]
+  .map((name) => INDIA_PLACES.find((p) => p.name === name))
+  .filter((p): p is IndiaPlace => Boolean(p));
 
 interface PhotonPlace {
   name: string;
@@ -119,12 +126,14 @@ export function FilterPanel({
   jobSource,
   matchingRolesCount,
   hasUserProfile,
+  profileCity = null,
   onClose,
   onChangeJobSource,
   onCityChange,
   onSelectHub,
   onClearCity,
   onRadiusChange,
+  onToggleRadius,
   onSelectDomain,
   onToggleStack,
   onSelectExperience,
@@ -207,6 +216,10 @@ export function FilterPanel({
 
   const sliderPercent = ((filters.radiusKm - 5) / (100 - 5)) * 100;
   const regionLabel = REGION_CONFIGS[filters.region].label;
+  const profileCityLabel = profileCity?.trim() || '';
+  const nearProfilePlace = profileCityLabel
+    ? matchPlaceByQuery(profileCityLabel)
+    : null;
 
   const handlePickPlace = (place: Pick<IndiaPlace, 'name' | 'lat' | 'lng'>) => {
     const display =
@@ -311,7 +324,7 @@ export function FilterPanel({
                   }
                 }
               }}
-              placeholder="Bengaluru, Kochi, Pune, Manjeri…"
+              placeholder="Search city (e.g. Kochi, Bengaluru)"
               className="w-full rounded-xl border border-[var(--jm-border)] bg-[var(--jm-surface)] py-2.5 pl-9 pr-8 text-sm text-[var(--jm-text-primary)] placeholder:text-[var(--jm-text-muted)] focus:border-[var(--jm-accent)] focus:outline-none"
             />
             {filters.cityQuery && (
@@ -416,6 +429,28 @@ export function FilterPanel({
           )}
 
           <div className="mt-2 flex flex-wrap gap-1.5">
+            {profileCityLabel && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (nearProfilePlace) {
+                    handlePickPlace({
+                      name: profileCityLabel,
+                      lat: nearProfilePlace.lat,
+                      lng: nearProfilePlace.lng,
+                    });
+                  } else {
+                    onCityChange(profileCityLabel);
+                    setLocationFocused(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                title={`Use ${profileCityLabel} from your saved profile`}
+              >
+                <MapPin className="h-3 w-3" aria-hidden="true" />
+                <span>Near {profileCityLabel}</span>
+              </button>
+            )}
             {QUICK_HUB_CHIPS.map((place) => {
               const display =
                 place.name === 'Thiruvananthapuram' ? 'Trivandrum' : place.name;
@@ -443,38 +478,85 @@ export function FilterPanel({
           </div>
         </div>
 
-        {/* Radius Slider */}
+        {/* Radius Filter: explicit ON/OFF toggle (default OFF) */}
         <div>
-          <div className="flex items-center justify-between mb-3">
-            <label
-              htmlFor="jm-radius-slider"
-              className="text-xs font-semibold text-[var(--jm-text-primary)]"
-            >
-              Radius
-            </label>
-            <span className="rounded-full bg-[var(--jm-accent)] px-2.5 py-0.5 text-xs font-semibold text-white">
-              {filters.radiusKm} km
-            </span>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="block text-xs font-semibold text-[var(--jm-text-primary)]">
+                Radius Filter
+              </span>
+              <span className="mt-0.5 block text-xs text-[var(--jm-text-muted)]">
+                {filters.radiusEnabled
+                  ? 'Filter roles around your city'
+                  : 'Off · matching by city / hub'}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {filters.radiusEnabled && (
+                <span className="rounded-full bg-[var(--jm-accent)] px-2.5 py-0.5 text-xs font-semibold text-white tabular-nums">
+                  {filters.radiusKm} km
+                </span>
+              )}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={filters.radiusEnabled}
+                aria-label="Toggle radius filter"
+                onClick={onToggleRadius}
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  filters.radiusEnabled
+                    ? 'bg-[var(--jm-accent)]'
+                    : 'bg-[var(--jm-border-strong)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                    filters.radiusEnabled
+                      ? 'translate-x-4.5'
+                      : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
 
-          <div className="relative flex items-center">
-            <input
-              id="jm-radius-slider"
-              type="range"
-              min={5}
-              max={100}
-              step={5}
-              value={filters.radiusKm}
-              onChange={(e) => onRadiusChange(Number(e.target.value))}
-              style={{
-                background: `linear-gradient(to right, var(--jm-accent) 0%, var(--jm-accent) ${sliderPercent}%, var(--jm-border) ${sliderPercent}%, var(--jm-border) 100%)`,
-              }}
-              className="h-1.5 w-full appearance-none rounded-full cursor-pointer accent-[var(--jm-accent)]"
-            />
-          </div>
-          <div className="mt-1.5 flex justify-between text-xs text-[var(--jm-text-muted)]">
-            <span>5 km</span>
-            <span>100 km</span>
+          <div
+            aria-hidden={!filters.radiusEnabled}
+            className={`grid transition-all duration-300 ease-out ${
+              filters.radiusEnabled
+                ? 'mt-3 grid-rows-[1fr] opacity-100'
+                : 'mt-0 grid-rows-[0fr] opacity-0'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="relative flex items-center">
+                <input
+                  id="jm-radius-slider"
+                  type="range"
+                  min={5}
+                  max={100}
+                  step={5}
+                  value={filters.radiusKm}
+                  disabled={!filters.radiusEnabled}
+                  tabIndex={filters.radiusEnabled ? 0 : -1}
+                  aria-label="Radius distance in kilometres"
+                  onChange={(e) => onRadiusChange(Number(e.target.value))}
+                  style={{
+                    background: `linear-gradient(to right, var(--jm-accent) 0%, var(--jm-accent) ${sliderPercent}%, var(--jm-border) ${sliderPercent}%, var(--jm-border) 100%)`,
+                  }}
+                  className="h-1.5 w-full appearance-none rounded-full cursor-pointer accent-[var(--jm-accent)] disabled:cursor-default"
+                />
+              </div>
+              <div className="mt-1.5 flex justify-between text-xs text-[var(--jm-text-muted)]">
+                <span>5 km</span>
+                <span>100 km</span>
+              </div>
+              {filters.centerLat === null && (
+                <p className="mt-2 text-xs leading-snug text-[var(--jm-text-muted)]">
+                  Pick a city or use Near Me
+                </p>
+              )}
+            </div>
           </div>
         </div>
 
@@ -586,16 +668,16 @@ export function FilterPanel({
           </div>
         </div>
 
-        {/* Recommended for Me toggle */}
+        {/* Best Fit for Me toggle */}
         <div className="flex shrink-0 items-center justify-between rounded-xl border border-[var(--jm-border)] bg-[var(--jm-surface-hover)] px-3.5 py-3">
           <div className="pr-3 min-w-0">
             <div className="text-sm font-semibold text-[var(--jm-text-primary)]">
-              AI Smart Match Only
+              {hasUserProfile ? 'Best Fit Only' : 'Best Fit Ranking'}
             </div>
             <p className="mt-1 text-xs leading-snug text-[var(--jm-text-muted)]">
               {hasUserProfile
                 ? 'Prioritize roles matching your skills & city'
-                : 'Highlight roles matching top stacks'}
+                : 'Rank top verified roles with direct HR contacts'}
             </p>
           </div>
           <button
@@ -622,7 +704,7 @@ export function FilterPanel({
       {/* Footer CTA */}
       <div className="flex items-center justify-between border-t border-[var(--jm-border)] px-5 py-3.5">
         <span className="text-xs text-[var(--jm-text-muted)]">
-          {filters.radiusEnabled && filters.cityQuery
+          {filters.radiusEnabled && filters.centerLat !== null
             ? `Within ${filters.radiusKm} km`
             : `${regionLabel} hubs`}
         </span>

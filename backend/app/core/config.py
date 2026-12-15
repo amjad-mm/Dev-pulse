@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
+    # Development-only authentication bypass. When enabled, requests that send
+    # the `X-Dev-Auth: 1` header (the Vite dev server does) are resolved to a
+    # single local development user. It is ignored in production and defaults
+    # to disabled so protected APIs remain locked down by default.
+    DEV_AUTH_BYPASS: bool = False
+    DEV_AUTH_USER_EMAIL: str = "dev@devpulse.dev"
+    DEV_AUTH_USER_NAME: str = "DevPulse Developer"
+
     # AI Integration
     AI_PROVIDER: str = "openai"
     AI_API_KEY: str = "your-ai-api-key-placeholder"

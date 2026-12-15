@@ -71,6 +71,212 @@ export function getOrCreateSessionHash(): string {
   }
 }
 
+/**
+ * Reads the signed-in user's saved city from `public.profiles` so the Career
+ * Hub can offer a `Near <city>` shortcut without ever force-filtering jobs.
+ */
+export async function fetchUserProfileCityFromSupabase(): Promise<string | null> {
+  const client = getSupabaseBrowserClient();
+  if (!client || typeof window === 'undefined') return null;
+  try {
+    const { data: authData, error: authError } = await client.auth.getUser();
+    if (authError || !authData.user) return null;
+    const { data, error } = await client
+      .from('profiles')
+      .select('city')
+      .eq('id', authData.user.id)
+      .maybeSingle();
+    if (error || !data) return null;
+    const raw = typeof data.city === 'string' ? data.city.trim() : '';
+    if (!raw) return null;
+    return raw.split(',')[0]?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+const SAVED_RESUME_STORAGE_KEY = 'devpulse_saved_resume_v1';
+
+export type SavedResumeSource = 'profile' | 'local' | 'none';
+
+export interface SavedProfileResume {
+  text: string;
+  fileName: string | null;
+  source: SavedResumeSource;
+}
+
+function readLocalSavedResume(): { text: string; fileName: string | null } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SAVED_RESUME_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { text?: unknown; fileName?: unknown };
+    const text = typeof parsed?.text === 'string' ? parsed.text.trim() : '';
+    if (!text) return null;
+    const fileName =
+      typeof parsed?.fileName === 'string' && parsed.fileName.trim()
+        ? parsed.fileName.trim()
+        : null;
+    return { text, fileName };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Loads the user's saved resume from `public.user_resumes` when signed in,
+ * falling back to the device-local copy (`devpulse_saved_resume_v1`) when
+ * logged out.
+ */
+export async function fetchSavedProfileResume(): Promise<SavedProfileResume> {
+  const client = getSupabaseBrowserClient();
+  if (client) {
+    try {
+      const { data: authData, error: authError } = await client.auth.getUser();
+      const userId = authData.user?.id;
+      if (!authError && userId) {
+        const { data, error } = await client
+          .from('user_resumes')
+          .select('resume_text, resume_filename')
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (!error && data) {
+          const text =
+            typeof data.resume_text === 'string' ? data.resume_text.trim() : '';
+          if (text) {
+            const fileName =
+              typeof data.resume_filename === 'string' &&
+              data.resume_filename.trim()
+                ? data.resume_filename.trim()
+                : null;
+            return { text, fileName, source: 'profile' };
+          }
+        }
+      }
+    } catch {
+      // Fall through to the local copy below.
+    }
+  }
+
+  const local = readLocalSavedResume();
+  if (local) return { ...local, source: 'local' };
+  return { text: '', fileName: null, source: 'none' };
+}
+
+function writeLocalSavedResume(text: string, fileName: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      SAVED_RESUME_STORAGE_KEY,
+      JSON.stringify({ text, fileName }),
+    );
+  } catch {
+    // Ignore storage quota / privacy-mode failures.
+  }
+}
+
+function clearLocalSavedResume(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(SAVED_RESUME_STORAGE_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+/**
+ * Persists the resume to private `public.user_resumes` when signed in and
+ * clears any device-local copy so shared devices do not retain PII. Only uses
+ * the device-local fallback when signed out or when the remote save fails.
+ */
+export async function saveProfileResume(payload: {
+  text: string;
+  fileName: string | null;
+}): Promise<'profile' | 'local'> {
+  const text = payload.text.trim();
+  const fileName = payload.fileName?.trim() || null;
+
+  const client = getSupabaseBrowserClient();
+  if (client) {
+    try {
+      const { data: authData, error: authError } = await client.auth.getUser();
+      const userId = authData.user?.id;
+      if (!authError && userId) {
+        const { error } = await client
+          .from('user_resumes')
+          .upsert(
+            {
+              user_id: userId,
+              resume_text: text,
+              resume_filename: fileName,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'user_id' },
+          );
+        if (!error) {
+          clearLocalSavedResume();
+          return 'profile';
+        }
+      }
+    } catch {
+      // Fall through to the device-local fallback below.
+    }
+  }
+
+  writeLocalSavedResume(text, fileName);
+  return 'local';
+}
+
+const DEMO_CANDIDATE_IDENTITY_RE = /arjun\s*menon|arjun-menon/i;
+
+/**
+ * Resolves the signed-in user's real name from Supabase Auth / `profiles`.
+ * Returns an empty string for anonymous visitors so the AI reads the candidate
+ * name directly from the submitted resume text instead of a demo identity.
+ */
+export async function fetchAuthenticatedCandidateName(): Promise<string> {
+  const client = getSupabaseBrowserClient();
+  if (!client || typeof window === 'undefined') return '';
+  try {
+    const { data: authData, error: authError } = await client.auth.getUser();
+    const user = authData.user;
+    if (authError || !user) return '';
+
+    const metaName =
+      typeof user.user_metadata?.full_name === 'string'
+        ? user.user_metadata.full_name
+        : typeof user.user_metadata?.name === 'string'
+          ? user.user_metadata.name
+          : '';
+    const trimmedMetaName = metaName.trim();
+    if (
+      trimmedMetaName &&
+      !DEMO_CANDIDATE_IDENTITY_RE.test(trimmedMetaName)
+    ) {
+      return trimmedMetaName;
+    }
+
+    const { data, error } = await client
+      .from('profiles')
+      .select('full_name')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (error || !data) return '';
+    const fullName =
+      typeof data.full_name === 'string' ? data.full_name.trim() : '';
+    if (
+      !fullName ||
+      fullName === 'DevPulse Member' ||
+      DEMO_CANDIDATE_IDENTITY_RE.test(fullName)
+    ) {
+      return '';
+    }
+    return fullName;
+  } catch {
+    return '';
+  }
+}
+
 export function formatPostedLabel(isoTimestamp: string | null | undefined): string {
   if (!isoTimestamp) return 'Recently';
   const ts = Date.parse(isoTimestamp);
@@ -90,6 +296,16 @@ function normalizeLogoGlyph(value: string | null | undefined): LogoGlyphKind {
     return value as LogoGlyphKind;
   }
   return 'voxel';
+}
+
+/**
+ * Strips empty / "nan" / "null" placeholder values coming out of text columns.
+ */
+function sanitizeContactValue(value: string | null | undefined): string {
+  if (!value) return '';
+  const trimmed = value.trim();
+  if (!trimmed || /^(nan|null|undefined|none)$/i.test(trimmed)) return '';
+  return trimmed;
 }
 
 interface SearchJobsRpcRow {
@@ -198,7 +414,7 @@ export async function fetchActiveJobsViaPostgis(
       qualifications: row.qualifications ?? [],
       applicationSteps: row.application_steps ?? [],
       hrEmail: row.hr_email ?? '',
-      hrPhone: row.hr_phone ?? '',
+      hrPhone: sanitizeContactValue(row.hr_phone),
       applyUrl: toSafeHttpUrl(row.apply_url) ?? '',
       applicationDeadline: row.application_deadline,
       postedLabel: formatPostedLabel(row.created_at),
@@ -467,7 +683,9 @@ export async function fetchUserJobBookmarksFromSupabase(): Promise<{
             ? jobRow.application_steps.map(String)
             : [],
           hrEmail: typeof jobRow.hr_email === 'string' ? jobRow.hr_email : '',
-          hrPhone: typeof jobRow.hr_phone === 'string' ? jobRow.hr_phone : '',
+          hrPhone: sanitizeContactValue(
+            typeof jobRow.hr_phone === 'string' ? jobRow.hr_phone : null,
+          ),
           applyUrl:
             toSafeHttpUrl(
               typeof jobRow.apply_url === 'string' ? jobRow.apply_url : null,

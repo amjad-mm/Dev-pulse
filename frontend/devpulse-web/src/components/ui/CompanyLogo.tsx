@@ -1,224 +1,159 @@
-import { useEffect, useState } from 'react';
-import { cn } from '@/utils/cn';
-import { getCompanyInitials, toSafeHttpUrl } from '@/utils/career-safety';
+import React, { useMemo, useState } from 'react';
 
 export interface CompanyLogoProps {
-  companyName: string;
+  name: string;
   logoUrl?: string | null;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
 
-const SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
-  sm: 'h-8 w-8 rounded-lg text-[11px]',
-  md: 'h-10 w-10 rounded-xl text-xs',
-  lg: 'h-11 w-11 rounded-xl text-[13px]',
+const SIZE_MAP = {
+  sm: 'h-9 w-9 text-xs rounded-xl',
+  md: 'h-11 w-11 text-xs rounded-xl',
+  lg: 'h-12 w-12 text-sm rounded-2xl',
 };
 
-const PORTAL_AGGREGATOR_DOMAINS = [
+const TINTS = [
+  'bg-indigo-50 text-indigo-700 border-indigo-100',
+  'bg-emerald-50 text-emerald-700 border-emerald-100',
+  'bg-amber-50 text-amber-800 border-amber-100',
+  'bg-sky-50 text-sky-700 border-sky-100',
+  'bg-rose-50 text-rose-700 border-rose-100',
+  'bg-violet-50 text-violet-700 border-violet-100',
+];
+
+const MARKETING_TAGLINE_LEAD_RE =
+  /\b(innovating|shaping|building|leading|empowering|transforming|redefining|creating|driving|delivering|crafting)\b.*$/i;
+
+/** Known boilerplate taglines that get appended after the real company name. */
+const KNOWN_TAGLINE_RE =
+  /\b(?:digital\s+evolution\s+strategies|innovating\s+the\s+future|shaping\s+the\s+future)\b.*$/i;
+
+/** Keeps the legal suffix (Pvt Ltd / Private Limited / LLP) and drops trailing copy. */
+const LEGAL_SUFFIX_TRAILER_RE =
+  /\b(Pvt\.?\s*Ltd\.?|Private\s+Limited|LLP)\s+.+$/i;
+
+/**
+ * Strips marketing taglines ("Innovating the future", "| Best IT company in
+ * Kerala", " - Shaping the future", "Digital Evolution Strategies") so only the
+ * company name plus its legal suffix is displayed.
+ */
+export function cleanCompanyName(raw: string): string {
+  const base = (raw || 'Company').replace(/\s+/g, ' ').trim();
+  if (!base) return 'Company';
+
+  const withoutPipe = base.split(/\s+[|•·]\s+/)[0]?.trim() || base;
+  const withoutDash =
+    withoutPipe.split(/\s+[–—]\s+|\s+-\s+/)[0]?.trim() || withoutPipe;
+  const withoutKnownTagline =
+    withoutDash.replace(KNOWN_TAGLINE_RE, '').trim() || withoutDash;
+  const withoutTagline =
+    withoutKnownTagline.replace(MARKETING_TAGLINE_LEAD_RE, '').trim() ||
+    withoutKnownTagline;
+  const withLegalSuffixOnly = withoutTagline
+    .replace(LEGAL_SUFFIX_TRAILER_RE, '$1')
+    .trim();
+  const cleaned = (withLegalSuffixOnly || withoutTagline || base)
+    .replace(/[\s|•·–—,-]+$/g, '')
+    .trim();
+
+  return cleaned || base;
+}
+
+function getInitials(name: string): string {
+  const words = cleanCompanyName(name)
+    .replace(/\b(pvt|private|ltd|limited|llp|inc|solutions|technologies|technology|software|india|p)\b/gi, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (name || 'CO').slice(0, 2).toUpperCase();
+}
+
+const BLOCKED_LOGO_HOST_FRAGMENTS = [
+  'zohorecruit',
+  'myworkdayjobs',
+  'naukri.com',
+  'indeed.com',
   'infopark.in',
   'technopark.in',
   'cyberparks.in',
-  'naukri.com',
-  'indeed.com',
-  'linkedin.com',
-  'myworkdayjobs.com',
-  'ripplehire.com',
-  'zohorecruit.com',
-  'zohorecruit.in',
-  'appcast.io',
-  'jobvite.com',
-  'avature.net',
 ] as const;
 
-const PASTEL_MONOGRAM_TILES = [
-  'border-pink-200/70 bg-pink-50 text-pink-700',
-  'border-violet-200/70 bg-violet-50 text-violet-700',
-  'border-sky-200/70 bg-sky-50 text-sky-700',
-  'border-emerald-200/70 bg-emerald-50 text-emerald-700',
-  'border-amber-200/70 bg-amber-50 text-amber-800',
-] as const;
-
-function isPortalAggregatorLogoUrl(url?: string | null): boolean {
-  if (!url) return false;
-  try {
-    const host = new URL(url).hostname.toLowerCase();
-    return PORTAL_AGGREGATOR_DOMAINS.some(
-      (domain) => host === domain || host.endsWith(`.${domain}`),
-    );
-  } catch {
-    return true;
+function isSafeLogoUrl(url?: string | null): string | null {
+  if (!url) return null;
+  const s = url.trim();
+  if (!s || /^(nan|null|none|undefined)$/i.test(s)) return null;
+  if (!/^https?:\/\//i.test(s)) return null;
+  const lower = s.toLowerCase();
+  // Reject tiny Google/DuckDuckGo generic 16px favicon fallbacks
+  if (lower.includes('sz=16')) return null;
+  // Reject favicon-style micro icons — they render as unreadable specks.
+  if (lower.includes('favicon') || lower.includes('apple-touch-icon')) {
+    return null;
   }
+  if (
+    lower.includes('logiology') &&
+    /(?:favicon|icon|16|24|32)/.test(lower)
+  ) {
+    return null;
+  }
+  // Reject third-party job portals and icon farms — fall back to pastel monograms
+  if (BLOCKED_LOGO_HOST_FRAGMENTS.some((fragment) => lower.includes(fragment))) {
+    return null;
+  }
+  return s;
 }
 
-function getPastelMonogramTileClass(companyName: string): string {
-  const normalized = companyName.trim().toLowerCase();
-  let hash = 0;
-  for (let i = 0; i < normalized.length; i += 1) {
-    hash = (hash * 31 + normalized.charCodeAt(i)) >>> 0;
-  }
-  return PASTEL_MONOGRAM_TILES[hash % PASTEL_MONOGRAM_TILES.length];
-}
+export const CompanyLogo: React.FC<CompanyLogoProps> = ({
+  name,
+  logoUrl,
+  size = 'md',
+  className = '',
+}) => {
+  const safeUrl = useMemo(() => isSafeLogoUrl(logoUrl), [logoUrl]);
+  const [failed, setFailed] = useState(false);
 
-function renderPartnerBrandMark(companyName: string) {
-  const key = companyName.trim().toLowerCase();
+  const initials = useMemo(() => getInitials(name), [name]);
+  const tintClass = useMemo(() => {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+    return TINTS[hash % TINTS.length];
+  }, [name]);
 
-  if (key.includes('bridgeon')) {
+  if (!safeUrl || failed) {
     return (
-      <div className="flex h-full w-full items-center justify-center rounded-[inherit] bg-[#111827] text-white">
-        <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
-          <path
-            d="M8.5 8L4.5 12L8.5 16M15.5 8L19.5 12L15.5 16M13.2 6.5L10.8 17.5"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+      <div
+        aria-label={cleanCompanyName(name)}
+        className={`shrink-0 inline-flex items-center justify-center border font-semibold tracking-tight select-none ${SIZE_MAP[size]} ${tintClass} ${className}`.trim()}
+      >
+        {initials}
       </div>
     );
   }
 
-  if (key === 'google' || key.startsWith('google ')) {
-    return (
-      <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-        <path
-          fill="#4285F4"
-          d="M21.6 12.23c0-.72-.06-1.41-.18-2.08H12v3.94h5.38a4.6 4.6 0 0 1-1.99 3.02v2.51h3.22c1.89-1.74 2.99-4.3 2.99-7.39Z"
-        />
-        <path
-          fill="#34A853"
-          d="M12 22c2.7 0 4.96-.9 6.61-2.43l-3.22-2.51c-.9.6-2.04.96-3.39.96-2.6 0-4.81-1.76-5.6-4.12H3.07v2.59A10 10 0 0 0 12 22Z"
-        />
-        <path
-          fill="#FBBC05"
-          d="M6.4 13.9A6 6 0 0 1 6.08 12c0-.66.12-1.3.32-1.9V7.51H3.07A10 10 0 0 0 2 12c0 1.61.39 3.14 1.07 4.49l3.33-2.59Z"
-        />
-        <path
-          fill="#EA4335"
-          d="M12 5.98c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.95 2.99 14.7 2 12 2A10 10 0 0 0 3.07 7.51L6.4 10.1c.79-2.36 3-4.12 5.6-4.12Z"
-        />
-      </svg>
-    );
-  }
-
-  if (key.includes('vodafone')) {
-    return (
-      <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-        <circle cx="12" cy="12" r="9.5" fill="#E60000" />
-        <path
-          d="M13.3 6.2c-2.6.6-4.5 2.9-4.5 5.6 0 3.2 2.4 5.5 5.4 5.5 2.5 0 4.4-1.8 4.4-4.1 0-2.1-1.5-3.6-3.5-3.6-.7 0-1.3.2-1.8.5.1-1.6.9-2.8 2.3-3.4l-2.3-.5Z"
-          fill="#FFFFFF"
-        />
-      </svg>
-    );
-  }
-
-  if (key === 'tcs' || key.includes('tata consultancy')) {
-    return (
-      <svg viewBox="0 0 36 20" className="h-4 w-7" aria-hidden="true">
-        <text
-          x="18"
-          y="14.5"
-          textAnchor="middle"
-          fontFamily="Plus Jakarta Sans, Inter, sans-serif"
-          fontSize="12.5"
-          fontWeight="800"
-          letterSpacing="-0.5"
-          fill="#0F4C81"
-        >
-          tcs
-        </text>
-        <circle cx="31.5" cy="5.5" r="2" fill="#EC4899" />
-      </svg>
-    );
-  }
-
-  if (key.includes('zoho')) {
-    return (
-      <svg viewBox="0 0 28 16" className="h-4 w-6" aria-hidden="true">
-        <rect x="1.5" y="4" width="6" height="8" rx="1.4" stroke="#E11D48" strokeWidth="1.5" fill="none" />
-        <rect x="7.8" y="3" width="6" height="8" rx="1.4" stroke="#16A34A" strokeWidth="1.5" fill="none" />
-        <rect x="14.1" y="4" width="6" height="8" rx="1.4" stroke="#0284C7" strokeWidth="1.5" fill="none" />
-        <rect x="20.4" y="3" width="6" height="8" rx="1.4" stroke="#D97706" strokeWidth="1.5" fill="none" />
-      </svg>
-    );
-  }
-
-  if (key.includes('ibs')) {
-    return (
-      <svg viewBox="0 0 36 20" className="h-4 w-7" aria-hidden="true">
-        <rect x="2" y="3.5" width="32" height="13" rx="3.5" fill="#E0F2FE" />
-        <text
-          x="18"
-          y="13.5"
-          textAnchor="middle"
-          fontFamily="Plus Jakarta Sans, Inter, sans-serif"
-          fontSize="10.5"
-          fontWeight="800"
-          fill="#0369A1"
-        >
-          ibs
-        </text>
-      </svg>
-    );
-  }
-
-  return null;
-}
-
-/**
- * Renders cached Supabase company logos with object-contain padding inside a clean
- * rounded white tile, local crisp brand SVGs for key partners, and a deterministic
- * soft-pastel monogram fallback when an image is unavailable, fails, or points to
- * an aggregator/portal icon URL.
- */
-export function CompanyLogo({
-  companyName,
-  logoUrl,
-  size = 'md',
-  className,
-}: CompanyLogoProps) {
-  const [imgFailed, setImgFailed] = useState(false);
-
-  const normalizedUrl = toSafeHttpUrl(logoUrl);
-
-  useEffect(() => {
-    setImgFailed(false);
-  }, [normalizedUrl]);
-
-  const partnerBrand = renderPartnerBrandMark(companyName);
-  const isPortalIcon = isPortalAggregatorLogoUrl(normalizedUrl);
-  const showImage = Boolean(normalizedUrl && !isPortalIcon && !imgFailed);
-  const usePastelMonogram = !showImage && !partnerBrand;
-
   return (
     <div
-      className={cn(
-        'flex shrink-0 items-center justify-center overflow-hidden border select-none',
-        usePastelMonogram
-          ? getPastelMonogramTileClass(companyName)
-          : 'border-slate-200 bg-white',
-        SIZE_CLASSES[size],
-        className,
-      )}
-      aria-label={`${companyName} logo`}
+      className={`shrink-0 inline-flex items-center justify-center overflow-hidden border border-slate-200/80 bg-white p-1.5 ${SIZE_MAP[size]} ${className}`.trim()}
     >
-      {showImage ? (
-        <img
-          src={normalizedUrl}
-          alt={`${companyName} logo`}
-          loading="lazy"
-          onError={() => setImgFailed(true)}
-          className="h-full w-full object-contain p-1.5"
-        />
-      ) : partnerBrand ? (
-        partnerBrand
-      ) : (
-        <span className="font-semibold tracking-tight">
-          {getCompanyInitials(companyName)}
-        </span>
-      )}
+      <img
+        src={safeUrl}
+        alt={`${cleanCompanyName(name)} logo`}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        className="h-full w-full object-contain"
+        onError={() => setFailed(true)}
+        onLoad={(e) => {
+          const img = e.currentTarget;
+          if (img.naturalWidth < 48 || img.naturalHeight < 48) {
+            setFailed(true);
+          }
+        }}
+      />
     </div>
   );
-}
+};
+
+export default CompanyLogo;

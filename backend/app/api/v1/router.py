@@ -12,6 +12,7 @@ from app.modules.community.router import router as community_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.learning_hub.router import router as learning_hub_router
 from app.modules.notifications.router import router as notifications_router
+from app.modules.projects.router import router as projects_router
 from app.modules.users.router import router as users_router
 
 api_v1_router = APIRouter()
@@ -33,6 +34,7 @@ api_v1_router.include_router(dashboard_router)
 api_v1_router.include_router(learning_hub_router)
 api_v1_router.include_router(arena_router)
 api_v1_router.include_router(community_router)
+api_v1_router.include_router(projects_router)
 api_v1_router.include_router(career_hub_router)
 api_v1_router.include_router(notifications_router)
 api_v1_router.include_router(admin_router)

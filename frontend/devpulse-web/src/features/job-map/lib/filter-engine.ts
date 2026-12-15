@@ -58,6 +58,51 @@ function resolveSearchCenter(
   return null;
 }
 
+function hasValidEmail(value?: string | null): boolean {
+  const trimmed = (value ?? "").trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+}
+
+function hasPhoneNumber(value?: string | null): boolean {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed || /^(nan|null|undefined|none)$/i.test(trimmed)) return false;
+  return /\d/.test(trimmed);
+}
+
+function isSafeHttpUrl(value?: string | null): boolean {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Fallback ordering for "Best Fit" when there is no resume/skills signal:
+ * surface roles with verified, directly actionable hiring contacts first.
+ */
+function computeVerifiedRoleScore(
+  job: JobVacancy,
+  company: CompanyInfo
+): number {
+  let score = 0;
+  if (hasValidEmail(job.hrEmail)) score += 4;
+  if (hasPhoneNumber(job.hrPhone)) score += 2;
+  if (isSafeHttpUrl(job.applyUrl) || isSafeHttpUrl(company.websiteUrl)) {
+    score += 2;
+  }
+  if (
+    job.experienceLevel === "fresher_intern" ||
+    /fresher|intern|trainee|junior/i.test(job.title)
+  ) {
+    score += 2;
+  }
+  return score;
+}
+
 export function filterAndRankJobs(
   companies: CompanyInfo[],
   jobs: JobVacancy[],
@@ -76,6 +121,12 @@ export function filterAndRankJobs(
     preferredStacks.map((s) => s.toLowerCase())
   );
   const preferredCityLower = userProfile?.preferredCity?.trim().toLowerCase() ?? "";
+  // "Best Fit" must only filter by skill match when the user actually supplied
+  // skills or a resume; otherwise it falls back to ranking top verified roles.
+  const hasUserMatchSignal =
+    preferredStacks.some((s) => s.trim().length > 0) ||
+    (userProfile?.resumeText ?? "").trim().length > 0;
+  const applyRecommendedOnly = filters.recommendedOnly && hasUserMatchSignal;
 
   const normalizedQuery = filters.cityQuery.trim().toLowerCase();
 
@@ -114,16 +165,22 @@ export function filterAndRankJobs(
         company.lat,
         company.lng
       );
-      if (filters.radiusEnabled && distanceKm > filters.radiusKm) {
+    }
+
+    if (filters.radiusEnabled && activeCenter) {
+      // Radius filter is explicitly ON: keep only jobs inside the selected radius.
+      if (distanceKm !== undefined && distanceKm > filters.radiusKm) {
         continue;
       }
     } else if (normalizedQuery) {
+      // Radius filter is OFF: match by city / hub / company text instead.
+      const cityTerm = normalizedQuery.split(",")[0]?.trim() || normalizedQuery;
       const textHit =
-        company.city.toLowerCase().includes(normalizedQuery) ||
-        company.district.toLowerCase().includes(normalizedQuery) ||
-        company.hubName.toLowerCase().includes(normalizedQuery) ||
-        company.name.toLowerCase().includes(normalizedQuery) ||
-        job.title.toLowerCase().includes(normalizedQuery);
+        company.city.toLowerCase().includes(cityTerm) ||
+        company.district.toLowerCase().includes(cityTerm) ||
+        company.hubName.toLowerCase().includes(cityTerm) ||
+        company.name.toLowerCase().includes(cityTerm) ||
+        job.title.toLowerCase().includes(cityTerm);
       if (!textHit) continue;
     }
 
@@ -171,10 +228,13 @@ export function filterAndRankJobs(
       preferredCityLower.length > 0 &&
       (company.city.toLowerCase().includes(preferredCityLower) ||
         company.hubName.toLowerCase().includes(preferredCityLower));
-    const matchesUserProfile = (matchPct !== null && matchPct > 0) || stackMatchCount > 0 || cityMatch;
-    const relevanceScore = (matchPct ?? 0) + (cityMatch ? 5 : 0);
+    const matchesUserProfile =
+      (matchPct !== null && matchPct > 0) ||
+      stackMatchCount > 0 ||
+      (hasUserMatchSignal && cityMatch);
+    const relevanceScore = (matchPct ?? 0) + (hasUserMatchSignal && cityMatch ? 5 : 0);
 
-    if (filters.recommendedOnly && !matchesUserProfile) {
+    if (applyRecommendedOnly && !matchesUserProfile) {
       continue;
     }
 
@@ -190,7 +250,12 @@ export function filterAndRankJobs(
   }
 
   enriched.sort((a, b) => {
-    if (filters.recommendedOnly && b.relevanceScore !== a.relevanceScore) {
+    if (filters.recommendedOnly && !hasUserMatchSignal) {
+      const verifiedDiff =
+        computeVerifiedRoleScore(b, b.company) -
+        computeVerifiedRoleScore(a, a.company);
+      if (verifiedDiff !== 0) return verifiedDiff;
+    } else if (applyRecommendedOnly && b.relevanceScore !== a.relevanceScore) {
       return b.relevanceScore - a.relevanceScore;
     }
     if (a.distanceKm !== undefined && b.distanceKm !== undefined) {

@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
-  ArrowUpRight,
   Bookmark,
   Check,
   ChevronDown,
   Copy,
+  Globe,
   Mail,
   MapPin,
   Phone,
@@ -13,7 +12,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { CompanyLogo } from '@/components/ui/CompanyLogo';
+import { CompanyLogo, cleanCompanyName } from '@/components/ui/CompanyLogo';
 import { HoverNeonAIButton } from '@/components/ui/HoverNeonAIButton';
 import {
   classifyJobDomain,
@@ -25,8 +24,8 @@ import {
   matchesITDomainAndQuery,
 } from '@/features/job-map/constants/it-domains';
 import { haversineKm } from '@/features/job-map/lib/filter-engine';
-import type { JobApplication, JobListing } from '@/shared/types/devpulse';
-import { toSafeHttpUrl } from '@/utils/career-safety';
+import type { JobListing } from '@/shared/types/devpulse';
+import { buildDirectApplyMailto, toSafeHttpUrl } from '@/utils/career-safety';
 import { cn } from '@/utils/cn';
 import type { NearMeLocation } from '../hooks/usePriorityLocation';
 import {
@@ -42,7 +41,6 @@ type WorkModeFilter = 'all' | 'Onsite' | 'Hybrid' | 'Remote';
 
 interface JobBoardViewProps {
   jobs: JobListing[];
-  applications: JobApplication[];
   userSkills: string[];
   resumeText?: string;
   trackedJobIds: Set<string>;
@@ -73,17 +71,12 @@ interface JobBoardViewProps {
   onToggleBookmark: (job: JobListing) => void;
   onAnalyzeResume: (job: JobListing) => void;
   onTrackApplication: (job: JobListing) => void;
-  onOpenApplications: () => void;
   onToast: (message: string) => void;
+  /** Opens Prep Kit so the user can add a resume for personalized matching. */
+  onOpenPrepKit?: () => void;
+  /** Saved-tab mode: shows only bookmarked roles with a dedicated empty state. */
+  onlySaved?: boolean;
 }
-
-const STAGE_BADGE: Record<JobApplication['stage'], string> = {
-  Applied: 'border border-sky-200/70 bg-sky-50 text-sky-700',
-  Shortlisted: 'border border-emerald-200/70 bg-emerald-50 text-emerald-700',
-  Interview: 'border border-amber-200/70 bg-amber-50 text-amber-800',
-  Offer: 'border border-emerald-200/70 bg-emerald-50 text-emerald-700',
-  Rejected: 'border border-rose-200/70 bg-rose-50 text-rose-700',
-};
 
 const EXPERIENCE_OPTIONS: ReadonlyArray<{ id: ExperienceFilter; label: string }> = [
   { id: 'all', label: 'All Levels' },
@@ -99,6 +92,17 @@ const WORK_MODE_OPTIONS: ReadonlyArray<{ id: WorkModeFilter; label: string }> = 
   { id: 'Remote', label: 'Remote' },
 ];
 
+function isValidEmail(value?: string | null): boolean {
+  const trimmed = (value ?? '').trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+}
+
+function sanitizeContactValue(value?: string | null): string | null {
+  const trimmed = (value ?? '').trim();
+  if (!trimmed || /^(nan|null|undefined|none)$/i.test(trimmed)) return null;
+  return trimmed;
+}
+
 function computeSmartMatchScore(
   job: JobListing,
   realSkills: string[],
@@ -106,6 +110,23 @@ function computeSmartMatchScore(
   resumeText = '',
 ): number | null {
   return computeJobSkillMatchPct(realSkills, job.title, userSkills, resumeText);
+}
+
+/**
+ * Fallback ordering for "Best Fit" when there is no resume/skills signal:
+ * surface roles with verified, directly actionable hiring contacts first.
+ */
+function computeVerifiedRoleScore(job: JobListing): number {
+  let score = 0;
+  if (isValidEmail(job.hrEmail)) score += 4;
+  if (sanitizeContactValue(job.hrPhone)) score += 2;
+  if (toSafeHttpUrl(job.applyUrl)) score += 2;
+  if (
+    /fresher|intern|trainee|junior/i.test(`${job.title} ${job.type}`)
+  ) {
+    score += 2;
+  }
+  return score;
 }
 
 function matchesExperienceFilter(
@@ -128,7 +149,6 @@ function matchesExperienceFilter(
 
 export function JobBoardView({
   jobs,
-  applications,
   userSkills,
   resumeText = '',
   trackedJobIds,
@@ -154,8 +174,9 @@ export function JobBoardView({
   onToggleBookmark,
   onAnalyzeResume,
   onTrackApplication,
-  onOpenApplications,
   onToast,
+  onOpenPrepKit,
+  onlySaved = false,
 }: JobBoardViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [savedOnly, setSavedOnly] = useState(false);
@@ -163,6 +184,7 @@ export function JobBoardView({
   const [workModeFilter, setWorkModeFilter] = useState<WorkModeFilter>('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [smartMatchActive, setSmartMatchActive] = useState(false);
+  const [bestFitHintDismissed, setBestFitHintDismissed] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<'email' | 'phone' | null>(null);
 
@@ -187,6 +209,16 @@ export function JobBoardView({
   }, [filtersOpen]);
 
   const savedJobs = useMemo(() => jobs.filter((j) => j.saved), [jobs]);
+
+  // "Best Fit" is only honest when the user supplied real skills or a resume.
+  // Without a signal it ranks top verified roles instead of hiding everything.
+  const hasMatchSignal = useMemo(
+    () =>
+      userSkills.some((skill) => skill.trim().length > 0) ||
+      resumeText.trim().length > 0,
+    [userSkills, resumeText],
+  );
+  const effectiveSmartMatch = smartMatchActive && hasMatchSignal;
 
   const enrichedJobs = useMemo(() => {
     return jobs.map((job) => {
@@ -213,6 +245,7 @@ export function JobBoardView({
         requiredSkills: realSkills,
         distanceKm,
         computedMatch,
+        verifiedScore: computeVerifiedRoleScore(job),
         resolvedDomain,
       };
     });
@@ -232,7 +265,7 @@ export function JobBoardView({
     const placeFilter = activePlaceChip?.trim().toLowerCase() ?? '';
 
     const list = enrichedJobs.filter((job) => {
-      if (savedOnly && !job.saved) return false;
+      if ((onlySaved || savedOnly) && !job.saved) return false;
 
       if (jobSource === 'bridgeon') {
         const isPartner =
@@ -285,7 +318,10 @@ export function JobBoardView({
         return false;
       }
 
-      if (smartMatchActive && (job.computedMatch === null || job.computedMatch <= 0)) {
+      if (
+        effectiveSmartMatch &&
+        (job.computedMatch === null || job.computedMatch <= 0)
+      ) {
         return false;
       }
 
@@ -295,7 +331,11 @@ export function JobBoardView({
     list.sort((a, b) => {
       const matchA = a.computedMatch ?? -1;
       const matchB = b.computedMatch ?? -1;
-      if (smartMatchActive && matchB !== matchA) {
+      if (smartMatchActive && !hasMatchSignal) {
+        if (b.verifiedScore !== a.verifiedScore) {
+          return b.verifiedScore - a.verifiedScore;
+        }
+      } else if (effectiveSmartMatch && matchB !== matchA) {
         return matchB - matchA;
       }
       if (nearMe) {
@@ -310,6 +350,7 @@ export function JobBoardView({
   }, [
     enrichedJobs,
     savedOnly,
+    onlySaved,
     jobSource,
     workModeFilter,
     experienceFilter,
@@ -317,6 +358,8 @@ export function JobBoardView({
     selectedDomain,
     searchQuery,
     smartMatchActive,
+    hasMatchSignal,
+    effectiveSmartMatch,
     nearMe,
   ]);
 
@@ -324,7 +367,24 @@ export function JobBoardView({
     () => enrichedJobs.find((j) => j.id === selectedJobId) ?? null,
     [enrichedJobs, selectedJobId],
   );
+  const selectedDirectApplyMailto = selectedJob
+    ? buildDirectApplyMailto({
+        hrEmail: selectedJob.hrEmail,
+        jobTitle: selectedJob.title,
+        companyName: selectedJob.company,
+      })
+    : null;
+  const selectedHrPhone = sanitizeContactValue(selectedJob?.hrPhone);
+  const selectedTelHref = selectedHrPhone
+    ? `tel:${selectedHrPhone.replace(/[^\d+]/g, '')}`
+    : null;
   const selectedSafeApplyUrl = toSafeHttpUrl(selectedJob?.applyUrl);
+  const selectedSafeWebsiteUrl = toSafeHttpUrl(selectedJob?.websiteUrl);
+  const selectedOfficialPortal = selectedSafeApplyUrl
+    ? { url: selectedSafeApplyUrl, label: 'Official Site ↗' }
+    : selectedSafeWebsiteUrl
+      ? { url: selectedSafeWebsiteUrl, label: 'Company Website ↗' }
+      : null;
 
   const handleCopyContact = async (value: string, field: 'email' | 'phone') => {
     try {
@@ -389,7 +449,7 @@ export function JobBoardView({
           />
         </div>
 
-        {/* Right: Filters Popover + AI Smart Match */}
+        {/* Right: Filters Popover + Best Fit */}
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <div ref={filtersRef} className="relative">
             <button
@@ -584,31 +644,58 @@ export function JobBoardView({
 
           <HoverNeonAIButton
             aria-pressed={smartMatchActive}
+            active={smartMatchActive}
             onClick={() => {
               setSmartMatchActive((prev) => {
                 const next = !prev;
                 onToast(
                   next
-                    ? 'AI Smart Match enabled — prioritizing high stack alignment'
+                    ? hasMatchSignal
+                      ? 'Best Fit on — prioritizing high stack alignment'
+                      : 'Best Fit on — showing top verified IT roles'
                     : 'Showing all matching roles',
                 );
                 return next;
               });
             }}
-            className={smartMatchActive ? 'ring-1 ring-slate-900' : undefined}
           >
-            {smartMatchActive ? 'AI Smart Match · On' : 'AI Smart Match'}
+            {smartMatchActive ? 'Best Fit · On' : 'Best Fit'}
           </HoverNeonAIButton>
         </div>
       </div>
 
-      {/* Main 8/4 Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left 8 Columns: Job List */}
-        <section
-          aria-label="Open IT opportunities"
-          className="lg:col-span-8 space-y-4"
-        >
+      {smartMatchActive && !hasMatchSignal && !bestFitHintDismissed && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
+          <span className="min-w-0">
+            Showing top verified IT roles — add your resume in Prep Kit for personalized skill matching
+          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onOpenPrepKit && (
+              <button
+                type="button"
+                onClick={onOpenPrepKit}
+                className="rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1F2937] cursor-pointer whitespace-nowrap"
+              >
+                Open Prep Kit →
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setBestFitHintDismissed(true)}
+              aria-label="Dismiss Best Fit hint"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Full-width, balanced readable job list */}
+      <section
+        aria-label="Open IT opportunities"
+        className="mx-auto w-full max-w-5xl space-y-4"
+      >
           {liveLoading && jobs.length === 0 ? (
             Array.from({ length: 3 }).map((_, idx) => (
               <div
@@ -643,27 +730,46 @@ export function JobBoardView({
               </button>
             </div>
           ) : filteredJobs.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-              <p className="text-base font-semibold text-slate-900">
-                No matching roles for this filter
-              </p>
-              <p className="mt-1.5 text-sm text-slate-500">
-                Adjust your search, location, or active filters to see more roles.
-              </p>
-              <button
-                type="button"
-                onClick={resetAllBoardFilters}
-                className="mt-4 h-10 rounded-full bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1F2937] cursor-pointer"
-              >
-                Reset Filters
-              </button>
-            </div>
+            onlySaved && savedJobs.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+                <p className="text-base font-semibold text-slate-900">
+                  Nothing saved yet
+                </p>
+                <p className="mt-1.5 text-sm text-slate-500">
+                  No saved roles yet — bookmark any role from Jobs or India Map
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+                <p className="text-base font-semibold text-slate-900">
+                  No matching roles for this filter
+                </p>
+                <p className="mt-1.5 text-sm text-slate-500">
+                  Adjust your search, location, or active filters to see more roles.
+                </p>
+                <button
+                  type="button"
+                  onClick={resetAllBoardFilters}
+                  className="mt-4 h-10 rounded-full bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1F2937] cursor-pointer"
+                >
+                  Reset Filters
+                </button>
+              </div>
+            )
           ) : (
             filteredJobs.map((job) => {
               const isTracked = trackedJobIds.has(job.id);
+              const companyName = cleanCompanyName(job.company);
               const domainLabel = getITDomainLabel(job.resolvedDomain, false);
               const visibleSkills = job.skills.slice(0, 4);
               const extraSkillsCount = Math.max(0, job.skills.length - 4);
+              const cardHasHrEmail = isValidEmail(job.hrEmail);
+              const cardHasHrPhone = Boolean(sanitizeContactValue(job.hrPhone));
+              const cardHasPortal = Boolean(
+                toSafeHttpUrl(job.applyUrl) || toSafeHttpUrl(job.websiteUrl),
+              );
+              const hasApplyChannels =
+                cardHasHrEmail || cardHasHrPhone || cardHasPortal;
 
               return (
                 <article
@@ -673,7 +779,7 @@ export function JobBoardView({
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="flex items-start gap-4 min-w-0">
                       <CompanyLogo
-                        companyName={job.company}
+                        name={companyName}
                         logoUrl={job.logoUrl}
                         size="lg"
                       />
@@ -683,7 +789,7 @@ export function JobBoardView({
                         </h2>
                         <p className="mt-1 text-sm text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="font-medium text-slate-700">
-                            {job.company}
+                            {companyName}
                           </span>
                           <span aria-hidden="true">•</span>
                           <span>{job.location}</span>
@@ -768,23 +874,47 @@ export function JobBoardView({
                     </div>
                   </div>
 
-                  {/* Stack Chips (Max 4 + N) + Timestamp Footer */}
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3.5 border-t border-slate-100">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {visibleSkills.map((skill) => (
-                        <span
-                          key={skill}
-                          className={`rounded-full px-3 py-1 text-xs font-medium ${getPastelChipClass(
-                            skill,
-                          )}`}
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                      {extraSkillsCount > 0 && (
-                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 tabular-nums">
-                          +{extraSkillsCount}
-                        </span>
+                  {/* Stack Chips + Apply Channel Indicators + Timestamp */}
+                  <div className="mt-4 flex flex-wrap items-start justify-between gap-3 pt-3.5 border-t border-slate-100">
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {visibleSkills.map((skill) => (
+                          <span
+                            key={skill}
+                            className={`rounded-full px-3 py-1 text-xs font-medium ${getPastelChipClass(
+                              skill,
+                            )}`}
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                        {extraSkillsCount > 0 && (
+                          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 tabular-nums">
+                            +{extraSkillsCount}
+                          </span>
+                        )}
+                      </div>
+                      {hasApplyChannels && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {cardHasHrEmail && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700">
+                              <Mail className="h-3 w-3" aria-hidden="true" />
+                              Direct HR Email
+                            </span>
+                          )}
+                          {cardHasHrPhone && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
+                              <Phone className="h-3 w-3" aria-hidden="true" />
+                              HR Phone
+                            </span>
+                          )}
+                          {cardHasPortal && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+                              <Globe className="h-3 w-3" aria-hidden="true" />
+                              Official Site
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                     <span className="text-xs text-slate-400 tabular-nums">
@@ -795,107 +925,7 @@ export function JobBoardView({
               );
             })
           )}
-        </section>
-
-        {/* Right 4 Columns: Active Applications + Saved Roles */}
-        <aside className="lg:col-span-4 space-y-5">
-          <div className="overflow-hidden rounded-2xl border border-violet-200/70 bg-white">
-            <div className="flex items-center justify-between border-b border-violet-100/80 bg-violet-50/60 px-5 py-4">
-              <h2 className="text-base font-semibold text-violet-950">
-                Active Applications
-              </h2>
-              <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-violet-200/70 bg-white px-2.5 text-xs font-semibold text-violet-700 tabular-nums">
-                {applications.length}
-              </span>
-            </div>
-
-            <div className="p-5">
-              {applications.length === 0 ? (
-                <p className="text-sm text-slate-500">
-                  No tracked applications yet.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {applications.slice(0, 3).map((app) => (
-                    <div
-                      key={app.id}
-                      className="flex items-center justify-between gap-2 text-sm"
-                    >
-                      <p className="truncate font-medium text-slate-700">
-                        <span className="text-slate-900 font-semibold">
-                          {app.company}
-                        </span>{' '}
-                        — {app.role}
-                      </p>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${STAGE_BADGE[app.stage]}`}
-                      >
-                        {app.stage}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={onOpenApplications}
-                className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 hover:text-violet-700 cursor-pointer"
-              >
-                <span>View Application Tracker</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          <div className="overflow-hidden rounded-2xl border border-sky-200/70 bg-white">
-            <div className="flex items-center justify-between border-b border-sky-100/80 bg-sky-50/60 px-5 py-4">
-              <div className="flex items-center gap-2">
-                <Bookmark className="h-4 w-4 text-sky-700" aria-hidden="true" />
-                <h2 className="text-base font-semibold text-sky-950">
-                  Saved Roles
-                </h2>
-              </div>
-              <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-sky-200/70 bg-white px-2.5 text-xs font-semibold text-sky-700 tabular-nums">
-                {savedJobs.length}
-              </span>
-            </div>
-
-            <div className="p-5">
-              {savedJobs.length === 0 ? (
-                <p className="text-sm text-slate-500">
-                  Bookmark roles here or on the 3D Map.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {savedJobs.slice(0, 4).map((job) => (
-                    <button
-                      key={job.id}
-                      type="button"
-                      onClick={() => setSelectedJobId(job.id)}
-                      className="block w-full truncate text-left text-sm text-slate-700 hover:text-slate-900 cursor-pointer"
-                    >
-                      <span className="font-semibold text-slate-900">
-                        {job.company}
-                      </span>{' '}
-                      — {job.title}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setSavedOnly((prev) => !prev)}
-                className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 hover:text-sky-700 cursor-pointer"
-              >
-                <span>{savedOnly ? 'Show All Roles' : 'View Saved Roles'}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        </aside>
-      </div>
+      </section>
 
       {/* Job Detail Slide-Over Modal / Drawer */}
       {selectedJob && (
@@ -911,13 +941,13 @@ export function JobBoardView({
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <div className="flex items-center gap-3 min-w-0">
                 <CompanyLogo
-                  companyName={selectedJob.company}
+                  name={selectedJob.company}
                   logoUrl={selectedJob.logoUrl}
                   size="md"
                 />
                 <div className="min-w-0">
                   <p className="truncate text-base font-semibold text-slate-900">
-                    {selectedJob.company}
+                    {cleanCompanyName(selectedJob.company)}
                   </p>
                   <p className="truncate text-sm text-slate-500 flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1020,16 +1050,28 @@ export function JobBoardView({
                 </div>
               )}
 
-              {(selectedJob.hrEmail || selectedJob.hrPhone) && (
-                <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                  <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-800">
-                    Direct HR Contact
-                  </div>
-                  <div className="divide-y divide-slate-100">
-                    {selectedJob.hrEmail && (
-                      <div className="flex items-center justify-between gap-2 px-4 py-3">
-                        <span className="truncate font-mono text-xs text-slate-800 flex items-center gap-1.5">
-                          <Mail className="h-3.5 w-3.5 text-slate-400" />
+              {/* How to Apply — crystal-clear primary channels */}
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-800">
+                    How to Apply
+                  </h3>
+                  {trackedJobIds.has(selectedJob.id) && (
+                    <span className="rounded-full border border-emerald-200/70 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                      Tracked
+                    </span>
+                  )}
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {selectedDirectApplyMailto && selectedJob.hrEmail && (
+                    <div className="space-y-2.5 px-4 py-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-slate-800">
+                          <Mail
+                            className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                            aria-hidden="true"
+                          />
                           <span className="truncate">{selectedJob.hrEmail}</span>
                         </span>
                         <button
@@ -1037,7 +1079,8 @@ export function JobBoardView({
                           onClick={() =>
                             handleCopyContact(selectedJob.hrEmail!, 'email')
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          aria-label="Copy HR email"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                         >
                           {copiedField === 'email' ? (
                             <>
@@ -1047,42 +1090,109 @@ export function JobBoardView({
                           ) : (
                             <>
                               <Copy className="h-3.5 w-3.5" />
-                              <span>Copy</span>
+                              <span>Copy Email</span>
                             </>
                           )}
                         </button>
                       </div>
+                      <a
+                        href={selectedDirectApplyMailto}
+                        className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#111827] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1F2937] transition-colors"
+                      >
+                        <Mail
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Apply via Email</span>
+                      </a>
+                    </div>
+                  )}
+
+                  {selectedHrPhone && selectedTelHref && (
+                    <div className="flex items-center justify-between gap-2 px-4 py-3">
+                      <a
+                        href={selectedTelHref}
+                        className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-800 underline-offset-2 hover:text-[#1d4ed8] hover:underline"
+                      >
+                        <Phone
+                          className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">Call HR · {selectedHrPhone}</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyContact(selectedHrPhone, 'phone')}
+                        aria-label="Copy HR phone number"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        {copiedField === 'phone' ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-700" />
+                            <span className="text-emerald-700">Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            <span>Copy Phone</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+
+                  {selectedOfficialPortal && (
+                    <a
+                      href={selectedOfficialPortal.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex w-full items-center justify-center gap-1.5 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{selectedOfficialPortal.label}</span>
+                    </a>
+                  )}
+
+                  {!selectedDirectApplyMailto &&
+                    !selectedHrPhone &&
+                    !selectedOfficialPortal && (
+                      <p className="px-4 py-3 text-xs text-slate-500">
+                        No direct contact channel listed for this role. Use Track
+                        Application to log your application.
+                      </p>
                     )}
-                    {selectedJob.hrPhone && (
-                      <div className="flex items-center justify-between gap-2 px-4 py-3">
-                        <span className="truncate font-mono text-xs text-slate-800 flex items-center gap-1.5">
-                          <Phone className="h-3.5 w-3.5 text-slate-400" />
-                          <span className="truncate">{selectedJob.hrPhone}</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleCopyContact(selectedJob.hrPhone!, 'phone')
-                          }
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                        >
-                          {copiedField === 'phone' ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-emerald-700" />
-                              <span className="text-emerald-700">Copied</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" />
-                              <span>Copy</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    )}
+
+                  <div className="grid grid-cols-2 gap-2 px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onAnalyzeResume(selectedJob);
+                        setSelectedJobId(null);
+                      }}
+                      className="h-10 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Analyze Resume
+                    </button>
+                    <button
+                      type="button"
+                      disabled={trackedJobIds.has(selectedJob.id)}
+                      onClick={() => {
+                        onTrackApplication(selectedJob);
+                        setSelectedJobId(null);
+                      }}
+                      className={`h-10 rounded-full px-3 text-sm font-semibold ${
+                        trackedJobIds.has(selectedJob.id)
+                          ? 'bg-emerald-50 text-emerald-700 cursor-default'
+                          : 'bg-[#111827] text-white hover:bg-[#1F2937] cursor-pointer'
+                      }`}
+                    >
+                      {trackedJobIds.has(selectedJob.id)
+                        ? 'Tracked'
+                        : 'Track Application'}
+                    </button>
                   </div>
                 </div>
-              )}
+              </div>
 
               {/* Silent Issue Report */}
               <div className="pt-1">
@@ -1093,49 +1203,6 @@ export function JobBoardView({
                   onSubmitted={onToast}
                 />
               </div>
-            </div>
-
-            <div className="border-t border-slate-200 bg-white px-5 py-4 space-y-2">
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onAnalyzeResume(selectedJob);
-                    setSelectedJobId(null);
-                  }}
-                  className="h-10 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer"
-                >
-                  Analyze Resume
-                </button>
-                <button
-                  type="button"
-                  disabled={trackedJobIds.has(selectedJob.id)}
-                  onClick={() => {
-                    onTrackApplication(selectedJob);
-                    setSelectedJobId(null);
-                  }}
-                  className={`h-10 rounded-full px-3 text-sm font-semibold ${
-                    trackedJobIds.has(selectedJob.id)
-                      ? 'bg-emerald-50 text-emerald-700 cursor-default'
-                      : 'bg-[#111827] text-white hover:bg-[#1F2937] cursor-pointer'
-                  }`}
-                >
-                  {trackedJobIds.has(selectedJob.id)
-                    ? 'Tracked'
-                    : 'Track Application'}
-                </button>
-              </div>
-              {selectedSafeApplyUrl && (
-                <a
-                  href={selectedSafeApplyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  <span>Apply Externally</span>
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                </a>
-              )}
             </div>
           </aside>
         </div>

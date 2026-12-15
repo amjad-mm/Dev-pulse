@@ -107,79 +107,206 @@
   display: none;
 }
 
-.ai-neon-btn {
-  position: relative;
-  isolation: isolate;
-  background-color: #ffffff;
-  --mx: 50%;
-  --my: 50%;
+:root {
+  --g-blue: #4285f4;
+  --g-red: #ea4335;
+  --g-yellow: #fbbc05;
+  --g-green: #34a853;
 }
 
-.ai-neon-fill {
+/* === 1. CURSOR-TRACKING RICH GLOW PILL BUTTON (ZERO AUTO-SPIN) === */
+.ai-mode-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  padding: 2.5px;
+  background: #e2e8f0;
+  border: none;
+  outline: none;
+  isolation: isolate;
+  cursor: pointer;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+}
+
+.ai-mode-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Rich outer diffused glow strictly centered on mouse cursor (--mx, --my) */
+.ai-mode-btn .ai-glow-halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  background: radial-gradient(
+    115px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(66, 133, 244, 0.92) 0%,
+    rgba(234, 67, 53, 0.72) 34%,
+    rgba(251, 188, 5, 0.62) 64%,
+    rgba(52, 168, 83, 0.52) 86%,
+    transparent 100%
+  );
+  filter: blur(11px);
+  opacity: 0;
+  z-index: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+}
+
+/* Bold 2.5px localized luminous border rim centered on mouse cursor (--mx, --my) */
+.ai-mode-btn .ai-glow-border {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background-color: #ffffff;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.ai-neon-ring,
-.ai-neon-aura {
-  position: absolute;
-  border-radius: inherit;
-  pointer-events: none;
+  background: radial-gradient(
+    95px circle at var(--mx, 50%) var(--my, 50%),
+    #4285f4 0%,
+    #ea4335 34%,
+    #fbbc05 66%,
+    #34a853 88%,
+    transparent 100%
+  );
   opacity: 0;
-  transition: opacity 220ms ease;
-  background: linear-gradient(
-    120deg,
-    #34d399 0%,
-    #38bdf8 25%,
-    #a78bfa 50%,
-    #f472b6 75%,
-    #fbbf24 100%
-  );
-  -webkit-mask-image: radial-gradient(
-    88px circle at var(--mx) var(--my),
-    #000 0%,
-    rgba(0, 0, 0, 0.72) 40%,
-    rgba(0, 0, 0, 0.16) 72%,
-    transparent 100%
-  );
-  mask-image: radial-gradient(
-    88px circle at var(--mx) var(--my),
-    #000 0%,
-    rgba(0, 0, 0, 0.72) 40%,
-    rgba(0, 0, 0, 0.16) 72%,
-    transparent 100%
-  );
-}
-
-.ai-neon-ring {
-  inset: -1.75px;
   z-index: 1;
+  transition: opacity 160ms ease;
+  pointer-events: none;
 }
 
-.ai-neon-aura {
-  inset: -4px;
-  z-index: 0;
-  filter: blur(7px);
-}
-
-.ai-neon-btn:not(:disabled):hover .ai-neon-ring,
-.ai-neon-btn:not(:disabled):focus-visible .ai-neon-ring {
+.ai-mode-btn:not(:disabled):hover .ai-glow-border,
+.ai-mode-btn:not(:disabled):focus-visible .ai-glow-border {
   opacity: 1;
 }
 
-.ai-neon-btn:not(:disabled):hover .ai-neon-aura,
-.ai-neon-btn:not(:disabled):focus-visible .ai-neon-aura {
-  opacity: 0.45;
+.ai-mode-btn:not(:disabled):hover .ai-glow-halo,
+.ai-mode-btn:not(:disabled):focus-visible .ai-glow-halo {
+  opacity: 0.85;
+}
+
+.ai-mode-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.ai-mode-btn:not(:disabled):active {
+  transform: translateY(0);
+}
+
+/* Pure solid #ffffff interior — ZERO color ever leaks inside */
+.ai-mode-btn-inner {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  border-radius: 9999px;
+  background: #ffffff !important;
+  color: #0f172a;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* === 2. CURSOR-TRACKING RICH GLOW RESUME BOX (NO INFINITE SPIN) === */
+.ai-input-shell {
+  position: relative;
+  border-radius: 22px;
+  padding: 2.5px;
+  background: #e2e8f0;
+  isolation: isolate;
+  transition: background-color 200ms ease;
+}
+
+.ai-input-shell .ai-glow-halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  background: radial-gradient(
+    220px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(66, 133, 244, 0.72) 0%,
+    rgba(234, 67, 53, 0.55) 36%,
+    rgba(251, 188, 5, 0.48) 66%,
+    rgba(52, 168, 83, 0.42) 86%,
+    transparent 100%
+  );
+  filter: blur(14px);
+  opacity: 0;
+  z-index: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+
+.ai-input-shell .ai-glow-border {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    200px circle at var(--mx, 50%) var(--my, 50%),
+    #4285f4 0%,
+    #ea4335 35%,
+    #fbbc05 66%,
+    #34a853 88%,
+    transparent 100%
+  );
+  opacity: 0;
+  z-index: 1;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.ai-input-shell:hover .ai-glow-border {
+  opacity: 1;
+}
+
+.ai-input-shell:hover .ai-glow-halo {
+  opacity: 0.75;
+}
+
+.ai-input-shell:focus-within {
+  background: #cbd5e1;
+}
+
+.ai-input-surface {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  border-radius: 19.5px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.ai-input-textarea {
+  width: 100%;
+  min-height: 148px;
+  max-height: 290px;
+  padding: 16px 40px 14px 16px;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow-y: auto;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.ai-input-textarea::placeholder {
+  color: #94a3b8;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ai-neon-ring,
-  .ai-neon-aura {
-    transition: opacity 120ms ease;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
