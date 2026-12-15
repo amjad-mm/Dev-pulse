@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/ui/CompanyLogo';
 import { SilentIssueReportControl } from '@/features/career-hub/components/SilentIssueReportControl';
+import { normalizeStackLabel } from '@/features/job-map/constants/it-domains';
 import {
   buildDirectApplyMailto,
   formatCityDistrict,
@@ -216,11 +217,12 @@ export function JobDetailContent({
           {/* Tech stack pills */}
           {job.techStack.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {job.techStack.map((stack) => {
+              {job.techStack.map((rawStack) => {
+                const stack = normalizeStackLabel(rawStack);
                 const highlighted = activeStackSet.has(stack.toLowerCase());
                 return (
                   <span
-                    key={stack}
+                    key={rawStack}
                     className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                       highlighted
                         ? 'bg-[#111827] text-white'

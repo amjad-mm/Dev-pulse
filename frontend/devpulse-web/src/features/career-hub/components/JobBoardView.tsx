@@ -72,6 +72,8 @@ interface JobBoardViewProps {
   onAnalyzeResume: (job: JobListing) => void;
   onTrackApplication: (job: JobListing) => void;
   onToast: (message: string) => void;
+  /** Opens Prep Kit so the user can add a resume for personalized matching. */
+  onOpenPrepKit?: () => void;
   /** Saved-tab mode: shows only bookmarked roles with a dedicated empty state. */
   onlySaved?: boolean;
 }
@@ -108,6 +110,23 @@ function computeSmartMatchScore(
   resumeText = '',
 ): number | null {
   return computeJobSkillMatchPct(realSkills, job.title, userSkills, resumeText);
+}
+
+/**
+ * Fallback ordering for "Best Fit" when there is no resume/skills signal:
+ * surface roles with verified, directly actionable hiring contacts first.
+ */
+function computeVerifiedRoleScore(job: JobListing): number {
+  let score = 0;
+  if (isValidEmail(job.hrEmail)) score += 4;
+  if (sanitizeContactValue(job.hrPhone)) score += 2;
+  if (toSafeHttpUrl(job.applyUrl)) score += 2;
+  if (
+    /fresher|intern|trainee|junior/i.test(`${job.title} ${job.type}`)
+  ) {
+    score += 2;
+  }
+  return score;
 }
 
 function matchesExperienceFilter(
@@ -156,6 +175,7 @@ export function JobBoardView({
   onAnalyzeResume,
   onTrackApplication,
   onToast,
+  onOpenPrepKit,
   onlySaved = false,
 }: JobBoardViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -164,6 +184,7 @@ export function JobBoardView({
   const [workModeFilter, setWorkModeFilter] = useState<WorkModeFilter>('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [smartMatchActive, setSmartMatchActive] = useState(false);
+  const [bestFitHintDismissed, setBestFitHintDismissed] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<'email' | 'phone' | null>(null);
 
@@ -188,6 +209,16 @@ export function JobBoardView({
   }, [filtersOpen]);
 
   const savedJobs = useMemo(() => jobs.filter((j) => j.saved), [jobs]);
+
+  // "Best Fit" is only honest when the user supplied real skills or a resume.
+  // Without a signal it ranks top verified roles instead of hiding everything.
+  const hasMatchSignal = useMemo(
+    () =>
+      userSkills.some((skill) => skill.trim().length > 0) ||
+      resumeText.trim().length > 0,
+    [userSkills, resumeText],
+  );
+  const effectiveSmartMatch = smartMatchActive && hasMatchSignal;
 
   const enrichedJobs = useMemo(() => {
     return jobs.map((job) => {
@@ -214,6 +245,7 @@ export function JobBoardView({
         requiredSkills: realSkills,
         distanceKm,
         computedMatch,
+        verifiedScore: computeVerifiedRoleScore(job),
         resolvedDomain,
       };
     });
@@ -286,7 +318,10 @@ export function JobBoardView({
         return false;
       }
 
-      if (smartMatchActive && (job.computedMatch === null || job.computedMatch <= 0)) {
+      if (
+        effectiveSmartMatch &&
+        (job.computedMatch === null || job.computedMatch <= 0)
+      ) {
         return false;
       }
 
@@ -296,7 +331,11 @@ export function JobBoardView({
     list.sort((a, b) => {
       const matchA = a.computedMatch ?? -1;
       const matchB = b.computedMatch ?? -1;
-      if (smartMatchActive && matchB !== matchA) {
+      if (smartMatchActive && !hasMatchSignal) {
+        if (b.verifiedScore !== a.verifiedScore) {
+          return b.verifiedScore - a.verifiedScore;
+        }
+      } else if (effectiveSmartMatch && matchB !== matchA) {
         return matchB - matchA;
       }
       if (nearMe) {
@@ -319,6 +358,8 @@ export function JobBoardView({
     selectedDomain,
     searchQuery,
     smartMatchActive,
+    hasMatchSignal,
+    effectiveSmartMatch,
     nearMe,
   ]);
 
@@ -609,7 +650,9 @@ export function JobBoardView({
                 const next = !prev;
                 onToast(
                   next
-                    ? 'Best Fit on — prioritizing high stack alignment'
+                    ? hasMatchSignal
+                      ? 'Best Fit on — prioritizing high stack alignment'
+                      : 'Best Fit on — showing top verified IT roles'
                     : 'Showing all matching roles',
                 );
                 return next;
@@ -620,6 +663,33 @@ export function JobBoardView({
           </HoverNeonAIButton>
         </div>
       </div>
+
+      {smartMatchActive && !hasMatchSignal && !bestFitHintDismissed && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
+          <span className="min-w-0">
+            Showing top verified IT roles — add your resume in Prep Kit for personalized skill matching
+          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onOpenPrepKit && (
+              <button
+                type="button"
+                onClick={onOpenPrepKit}
+                className="rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1F2937] cursor-pointer whitespace-nowrap"
+              >
+                Open Prep Kit →
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setBestFitHintDismissed(true)}
+              aria-label="Dismiss Best Fit hint"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Full-width, balanced readable job list */}
       <section

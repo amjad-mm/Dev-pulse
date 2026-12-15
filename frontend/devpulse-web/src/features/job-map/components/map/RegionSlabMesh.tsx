@@ -5,6 +5,8 @@ import type { RegionConfig } from "../../constants/regions";
 import { projectToShapeCoords } from "../../lib/geo-projection";
 import {
   type GeoFeatureCollection,
+  isDetachedIslandPolygon,
+  isExcludedIslandFeature,
   loadRegionGeoJson,
 } from "../../lib/landmass-bounds";
 
@@ -53,12 +55,14 @@ export function RegionSlabMesh({ region, projection }: RegionSlabMeshProps) {
     const linePositions: number[] = [];
 
     for (const feature of geoData.features) {
+      if (isExcludedIslandFeature(feature)) continue;
       const polygons =
         feature.geometry.type === "Polygon"
           ? [feature.geometry.coordinates as number[][][]]
           : (feature.geometry.coordinates as number[][][][]);
 
       for (const polygon of polygons) {
+        if (isDetachedIslandPolygon(polygon)) continue;
         const outerRing = polygon[0];
         if (!outerRing || outerRing.length < 3) continue;
 

@@ -361,6 +361,7 @@ export const CareerHubView: React.FC = () => {
           onAnalyzeResume={handleBoardAnalyzeResume}
           onTrackApplication={handleBoardTrackApplication}
           onToast={pushToast}
+          onOpenPrepKit={() => setCareerTab("resume-analyzer")}
           onlySaved={careerTab === "saved"}
         />
       )}
@@ -403,6 +404,7 @@ export const CareerHubView: React.FC = () => {
                 onAnalyzeResume={handleMapAnalyzeResume}
                 onTrackApplication={handleMapTrackApplication}
                 onToast={pushToast}
+                onOpenPrepKit={() => setCareerTab("resume-analyzer")}
                 priorityLocation={priorityLocation}
                 selectedDomain={selectedDomain}
                 onChangeDomain={setSelectedDomain}
@@ -417,7 +419,6 @@ export const CareerHubView: React.FC = () => {
       {/* Subview 3: AI Resume Analyzer & CV/HR Email Studio */}
       {careerTab === "resume-analyzer" && (
         <ResumeAnalyzerView
-          profile={state.profile}
           jobs={allAvailableJobs}
           jobsLoading={liveLoading}
           jobsError={liveError}

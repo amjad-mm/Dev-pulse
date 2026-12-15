@@ -1,11 +1,10 @@
-import React from 'react';
+import React, { useCallback, useRef } from 'react';
 
 export interface HoverNeonAIButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   size?: 'sm' | 'md' | 'lg';
   fullWidth?: boolean;
   active?: boolean;
-  showIcon?: boolean;
   loading?: boolean;
   loadingText?: string;
 }
@@ -22,13 +21,28 @@ export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
   size = 'md',
   fullWidth = false,
   active = false,
-  showIcon: _showIcon = false,
   loading = false,
   loadingText,
   disabled,
+  onPointerMove,
   type = 'button',
   ...props
 }) => {
+  const btnRef = useRef<HTMLButtonElement>(null);
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      const el = btnRef.current;
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        el.style.setProperty('--mx', `${Math.round(e.clientX - rect.left)}px`);
+        el.style.setProperty('--my', `${Math.round(e.clientY - rect.top)}px`);
+      }
+      onPointerMove?.(e);
+    },
+    [onPointerMove],
+  );
+
   const cleanClassName = className
     .split(/\s+/)
     .filter(
@@ -43,13 +57,16 @@ export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
 
   return (
     <button
+      ref={btnRef}
       type={type}
       disabled={disabled || loading}
       data-active={active ? 'true' : 'false'}
+      onPointerMove={handlePointerMove}
       className={`ai-mode-btn ${fullWidth ? 'w-full' : ''} ${cleanClassName}`.trim()}
       {...props}
     >
-      <span aria-hidden="true" className="ai-orbit-ring" />
+      <span aria-hidden="true" className="ai-glow-halo" />
+      <span aria-hidden="true" className="ai-glow-border" />
       <span className={`ai-mode-btn-inner ${SIZE_CLASSES[size]}`}>
         {loading ? (
           <span

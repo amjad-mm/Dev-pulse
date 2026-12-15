@@ -1,4 +1,7 @@
-import { getSupabaseBrowserClient } from './supabase-client';
+import {
+  fetchAuthenticatedCandidateName,
+  getSupabaseBrowserClient,
+} from './supabase-client';
 
 export interface CareerAiMeta {
   source: 'live-ai';
@@ -94,13 +97,16 @@ export function mapSkillGapToPractice(skill: string): SkillGapItem {
 
 let edgeUnavailableInSession = false;
 
-const AI_PROVIDER_NAME_RE =
-  /\b(gemini|groq|nvidia|openrouter)\b/gi;
+// Name-free sanitizer: strips generic internal model identifiers (`vendor/model`)
+// and upstream API/SDK references without shipping any provider brand names in
+// the frontend bundle.
+const AI_INTERNAL_REF_RE =
+  /\b(?:[a-z0-9][a-z0-9_-]*\/[a-z0-9][a-z0-9._-]*|[a-z0-9][a-z0-9_-]*\s+(?:api|sdk|model|endpoint))\b/gi;
 
-/** Strips any AI provider/model branding from user-facing error copy. */
+/** Strips any internal AI routing details from user-facing error copy. */
 function sanitizeAiProviderMentions(message: string): string {
   const cleaned = message
-    .replace(AI_PROVIDER_NAME_RE, 'AI service')
+    .replace(AI_INTERNAL_REF_RE, 'AI service')
     .replace(/\s{2,}/g, ' ')
     .trim();
   return cleaned || 'The AI service returned an error. Please try again.';
@@ -256,9 +262,11 @@ export async function runTailorCV(
 export async function runDraftHrEmail(
   resumeText: string,
   job: TargetJobContext,
-  student: { name: string; github: string; skills: string[] },
   tone: 'direct' | 'concise' | 'warm' = 'direct',
 ): Promise<HrEmailOutput> {
+  // Only a real Supabase Auth identity may supply a candidate name. Anonymous
+  // visitors send an empty string so the AI reads the real name from the resume.
+  const candidateName = await fetchAuthenticatedCandidateName();
   const remote = await invokeCareerAiEdge<{
     to?: string;
     subject?: string;
@@ -266,9 +274,7 @@ export async function runDraftHrEmail(
   }>({
     action: 'draft_hr_email',
     resumeText,
-    studentName: student.name,
-    studentGithub: student.github,
-    studentSkills: student.skills,
+    candidateName,
     tone,
     job,
   });

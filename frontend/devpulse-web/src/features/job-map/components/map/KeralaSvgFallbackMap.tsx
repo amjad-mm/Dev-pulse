@@ -6,6 +6,7 @@ import {
   extractProjectedPolygons,
   type GeoFeatureCollection,
   loadRegionGeoJson,
+  sanitizeMainlandGeoData,
 } from '../../lib/landmass-bounds';
 import {
   getHubBreakdown,
@@ -18,7 +19,7 @@ import {
   MAP_SVG_ZOOM_STEP,
   wheelZoomScale,
 } from '../../lib/map-zoom';
-import type { HubCluster, MapLod } from '../../types/job';
+import type { HubCluster, MapLod, RegionId } from '../../types/job';
 
 interface KeralaSvgFallbackMapProps {
   region: RegionConfig;
@@ -50,6 +51,11 @@ interface BreakdownCardLayout {
 
 const SVG_WIDTH = 900;
 const SVG_HEIGHT = 760;
+/** Lifts mainland framing so the southern tip clears the bottom region switcher. */
+const SVG_VERTICAL_SHIFT: Partial<Record<RegionId, number>> = {
+  'all-india': -28,
+  'south-india': -28,
+};
 const CARD_PADDING = 12;
 const CARD_MAX_WIDTH = 240;
 const CHIP_GAP = 10;
@@ -156,11 +162,20 @@ export function KeralaSvgFallbackMap({
       geoMercator()
         .center(region.center)
         .scale(region.svgScale * zoom)
-        .translate([SVG_WIDTH / 2, SVG_HEIGHT / 2]),
-    [region.center, region.svgScale, zoom],
+        .translate([
+          SVG_WIDTH / 2,
+          SVG_HEIGHT / 2 + (SVG_VERTICAL_SHIFT[region.id] ?? 0),
+        ]),
+    [region.center, region.id, region.svgScale, zoom],
   );
 
   const pathGenerator = useMemo(() => geoPath(projection), [projection]);
+
+  // Islands (Andaman/Nicobar, Lakshadweep) never appear on the SVG fallback.
+  const visibleFeatures = useMemo(
+    () => sanitizeMainlandGeoData(geoData)?.features ?? [],
+    [geoData],
+  );
 
   const svgPolygons = useMemo(
     () => extractProjectedPolygons(geoData, projection, 'svg'),
@@ -243,7 +258,7 @@ export function KeralaSvgFallbackMap({
         {/* Extruded 2.5D side wall silhouette */}
         {geoData && (
           <g transform="translate(6, 12)" opacity="0.9">
-            {geoData.features.map((feat, idx) => (
+            {visibleFeatures.map((feat, idx) => (
               <path
                 key={`base-${idx}`}
                 d={pathGenerator(feat as GeoJSON.Feature) ?? ''}
@@ -256,7 +271,7 @@ export function KeralaSvgFallbackMap({
         {/* Alabaster-to-ice gradient landmass slab + crisp state borders */}
         {geoData && (
           <g filter="url(#slab-shadow)">
-            {geoData.features.map((feat, idx) => (
+            {visibleFeatures.map((feat, idx) => (
               <path
                 key={`dist-${idx}`}
                 d={pathGenerator(feat as GeoJSON.Feature) ?? ''}
@@ -336,7 +351,7 @@ export function KeralaSvgFallbackMap({
             <g
               key={cluster.id}
               transform={`translate(${px}, ${py})`}
-              className="cursor-pointer focus:outline-none"
+              className="cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
               role="button"
               tabIndex={0}
               aria-label={`${cluster.label}, ${cluster.totalRoles} open roles`}

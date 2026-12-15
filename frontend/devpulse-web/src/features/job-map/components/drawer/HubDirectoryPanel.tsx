@@ -8,6 +8,7 @@ import {
 import {
   type ITDomainId,
   matchesITDomainAndQuery,
+  normalizeStackLabel,
 } from '../../constants/it-domains';
 import type { EnrichedJob } from '../../types/job';
 
@@ -55,9 +56,13 @@ const DirectoryJobCard = memo(function DirectoryJobCard({
 }: DirectoryJobCardProps) {
   const matchPct = job.matchPct;
   const companyName = cleanCompanyName(job.company.name);
-  const allTags = [EXP_SHORT[job.experienceLevel], ...job.techStack];
-  const visibleTags = allTags.slice(0, 4);
-  const extraTagCount = Math.max(0, allTags.length - 4);
+  const allTags = [
+    EXP_SHORT[job.experienceLevel],
+    ...job.techStack.map(normalizeStackLabel),
+  ];
+  const MAX_VISIBLE_TAGS = 2;
+  const visibleTags = allTags.slice(0, MAX_VISIBLE_TAGS);
+  const extraTagCount = Math.max(0, allTags.length - MAX_VISIBLE_TAGS);
 
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 transition-colors hover:border-slate-300">
@@ -97,13 +102,13 @@ const DirectoryJobCard = memo(function DirectoryJobCard({
         )}
       </div>
 
-      {/* Stack tags (Max 4 + N) + Details -> trigger */}
+      {/* Stack tags (Max 2 + N, single line) + Details -> trigger */}
       <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-          {visibleTags.map((tag) => (
+        <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-hidden">
+          {visibleTags.map((tag, index) => (
             <span
-              key={tag}
-              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${getPastelChipClass(
+              key={`${tag}-${index}`}
+              className={`min-w-0 truncate whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${getPastelChipClass(
                 tag,
               )}`}
             >
@@ -111,7 +116,7 @@ const DirectoryJobCard = memo(function DirectoryJobCard({
             </span>
           ))}
           {extraTagCount > 0 && (
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600 tabular-nums">
+            <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600 tabular-nums">
               +{extraTagCount}
             </span>
           )}
