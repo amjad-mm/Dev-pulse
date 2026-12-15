@@ -108,44 +108,26 @@
 }
 
 :root {
-  --dp-indigo: #6366f1;
-  --dp-rose: #ec4899;
-  --dp-amber: #f59e0b;
-  --dp-emerald: #10b981;
+  --g-blue: #4285f4;
+  --g-red: #ea4335;
+  --g-yellow: #fbbc05;
+  --g-green: #34a853;
 }
 
-@keyframes dp-orbit-spin {
-  from {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  to {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-
-@keyframes dp-caret-cycle {
-  0%, 24.9% { caret-color: var(--dp-indigo); }
-  25%, 49.9% { caret-color: var(--dp-rose); }
-  50%, 74.9% { caret-color: var(--dp-amber); }
-  75%, 99.9% { caret-color: var(--dp-emerald); }
-  100% { caret-color: var(--dp-indigo); }
-}
-
-/* === 1. DEVPULSE ORBITING-BORDER PILL BUTTON === */
+/* === 1. CURSOR-TRACKING RICH GLOW PILL BUTTON (ZERO AUTO-SPIN) === */
 .ai-mode-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  padding: 2px;
+  padding: 2.5px;
   background: #e2e8f0;
   border: none;
   outline: none;
-  overflow: hidden;
   isolation: isolate;
   cursor: pointer;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
 }
 
 .ai-mode-btn:disabled {
@@ -153,53 +135,67 @@
   cursor: not-allowed;
 }
 
-.ai-orbit-ring {
+/* Rich outer diffused glow strictly centered on mouse cursor (--mx, --my) */
+.ai-mode-btn .ai-glow-halo {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  display: block;
-  aspect-ratio: 1 / 1;
-  transform: translate(-50%, -50%) rotate(0deg);
-  transform-origin: center center;
+  inset: -6px;
+  border-radius: inherit;
+  background: radial-gradient(
+    115px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(66, 133, 244, 0.92) 0%,
+    rgba(234, 67, 53, 0.72) 34%,
+    rgba(251, 188, 5, 0.62) 64%,
+    rgba(52, 168, 83, 0.52) 86%,
+    transparent 100%
+  );
+  filter: blur(11px);
   opacity: 0;
   z-index: 0;
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-
-.ai-mode-btn > .ai-orbit-ring {
-  width: max(240%, 300px);
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg 220deg,
-    var(--dp-indigo) 250deg,
-    var(--dp-rose) 286deg,
-    var(--dp-amber) 320deg,
-    var(--dp-emerald) 348deg,
-    transparent 360deg
-  );
   transition: opacity 200ms ease;
+  pointer-events: none;
 }
 
-.ai-mode-btn:not(:disabled):hover > .ai-orbit-ring,
-.ai-mode-btn:not(:disabled):focus-visible > .ai-orbit-ring,
-.ai-mode-btn:not(:disabled)[data-active="true"] > .ai-orbit-ring {
+/* Bold 2.5px localized luminous border rim centered on mouse cursor (--mx, --my) */
+.ai-mode-btn .ai-glow-border {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    95px circle at var(--mx, 50%) var(--my, 50%),
+    #4285f4 0%,
+    #ea4335 34%,
+    #fbbc05 66%,
+    #34a853 88%,
+    transparent 100%
+  );
+  opacity: 0;
+  z-index: 1;
+  transition: opacity 160ms ease;
+  pointer-events: none;
+}
+
+.ai-mode-btn:not(:disabled):hover .ai-glow-border,
+.ai-mode-btn:not(:disabled):focus-visible .ai-glow-border {
   opacity: 1;
-  animation: dp-orbit-spin 2.2s linear infinite;
+}
+
+.ai-mode-btn:not(:disabled):hover .ai-glow-halo,
+.ai-mode-btn:not(:disabled):focus-visible .ai-glow-halo {
+  opacity: 0.85;
 }
 
 .ai-mode-btn:not(:disabled):hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px -6px rgba(99, 102, 241, 0.32);
 }
 
 .ai-mode-btn:not(:disabled):active {
   transform: translateY(0);
 }
 
+/* Pure solid #ffffff interior — ZERO color ever leaks inside */
 .ai-mode-btn-inner {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -214,48 +210,71 @@
   white-space: nowrap;
 }
 
-/* === 2. DEVPULSE ORBITING-BORDER INPUT BOX (INFINITE WHILE HOVERING OR TYPING) === */
+/* === 2. CURSOR-TRACKING RICH GLOW RESUME BOX (NO INFINITE SPIN) === */
 .ai-input-shell {
   position: relative;
   border-radius: 22px;
-  padding: 2px;
+  padding: 2.5px;
   background: #e2e8f0;
-  overflow: hidden;
   isolation: isolate;
-  transition: box-shadow 220ms ease;
+  transition: background-color 200ms ease;
 }
 
-.ai-input-shell > .ai-orbit-ring {
-  width: max(200%, 920px);
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg 225deg,
-    var(--dp-indigo) 256deg,
-    var(--dp-rose) 290deg,
-    var(--dp-amber) 324deg,
-    var(--dp-emerald) 350deg,
-    transparent 360deg
+.ai-input-shell .ai-glow-halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  background: radial-gradient(
+    220px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(66, 133, 244, 0.72) 0%,
+    rgba(234, 67, 53, 0.55) 36%,
+    rgba(251, 188, 5, 0.48) 66%,
+    rgba(52, 168, 83, 0.42) 86%,
+    transparent 100%
   );
-  transition: opacity 240ms ease;
+  filter: blur(14px);
+  opacity: 0;
+  z-index: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
 }
 
-.ai-input-shell:hover > .ai-orbit-ring,
-.ai-input-shell:focus-within > .ai-orbit-ring {
+.ai-input-shell .ai-glow-border {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    200px circle at var(--mx, 50%) var(--my, 50%),
+    #4285f4 0%,
+    #ea4335 35%,
+    #fbbc05 66%,
+    #34a853 88%,
+    transparent 100%
+  );
+  opacity: 0;
+  z-index: 1;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.ai-input-shell:hover .ai-glow-border {
   opacity: 1;
-  animation: dp-orbit-spin 3s linear infinite;
 }
 
-.ai-input-shell:hover,
+.ai-input-shell:hover .ai-glow-halo {
+  opacity: 0.75;
+}
+
 .ai-input-shell:focus-within {
-  box-shadow: 0 8px 24px -10px rgba(99, 102, 241, 0.25);
+  background: #cbd5e1;
 }
 
 .ai-input-surface {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  border-radius: 20px;
+  border-radius: 19.5px;
   background: #ffffff;
   overflow: hidden;
 }
@@ -280,6 +299,13 @@
   color: #94a3b8;
 }
 
-.ai-input-textarea:focus {
-  animation: dp-caret-cycle 4s linear infinite;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -30,27 +30,32 @@ export async function extractTextFromResumeFile(file: File): Promise<ParsedResum
 
     const buffer = await file.arrayBuffer();
     const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
-    const pdf = await loadingTask.promise;
-    const maxPages = Math.min(pdf.numPages, 6);
-    const pageTexts: string[] = [];
+    try {
+      const pdf = await loadingTask.promise;
+      const maxPages = Math.min(pdf.numPages, 6);
+      const pageTexts: string[] = [];
 
-    for (let pageNum = 1; pageNum <= maxPages; pageNum += 1) {
-      const page = await pdf.getPage(pageNum);
-      const content = await page.getTextContent();
-      const strings = content.items
-        .map((item) => ('str' in item ? item.str : ''))
-        .filter(Boolean);
-      pageTexts.push(strings.join(' ').replace(/\s+/g, ' ').trim());
+      for (let pageNum = 1; pageNum <= maxPages; pageNum += 1) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+        const strings = content.items
+          .map((item) => ('str' in item ? item.str : ''))
+          .filter(Boolean);
+        pageTexts.push(strings.join(' ').replace(/\s+/g, ' ').trim());
+      }
+
+      const combined = pageTexts.filter(Boolean).join('\n\n').trim();
+      return {
+        text: combined,
+        fileName: file.name,
+        sizeBytes: file.size,
+        pageCount: pdf.numPages,
+        isScannedEmpty: combined.length < 20,
+      };
+    } finally {
+      // Destroy the loading task + worker so repeated PDF parses don't leak memory.
+      await loadingTask.destroy();
     }
-
-    const combined = pageTexts.filter(Boolean).join('\n\n').trim();
-    return {
-      text: combined,
-      fileName: file.name,
-      sizeBytes: file.size,
-      pageCount: pdf.numPages,
-      isScannedEmpty: combined.length < 20,
-    };
   }
 
   throw new Error('Please upload a .pdf or .txt resume file.');

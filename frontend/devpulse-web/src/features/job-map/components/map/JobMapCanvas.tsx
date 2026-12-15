@@ -118,19 +118,35 @@ const _projVec = new THREE.Vector3();
 function computeResponsiveCameraPos(
   region: RegionConfig,
   aspect: number,
+  viewportHeight = 0,
 ): [number, number, number] {
   const [px, py, pz] = region.defaultCameraPos;
   const [tx, ty, tz] = region.defaultTarget;
-  if (aspect >= 0.9 || aspect <= 0) {
+  if (aspect <= 0) {
     return [px, py, pz];
   }
-  const safeAspect = Math.max(aspect, 0.42);
-  const scale =
-    region.id === 'all-india'
-      ? Math.min(2.55, Math.max(1.0, 1.12 / safeAspect))
-      : region.id === 'south-india'
-        ? Math.min(2.15, Math.max(1.0, 0.95 / safeAspect))
-        : Math.min(1.65, Math.max(1.0, 0.78 / safeAspect));
+  let scale = 1;
+  if (aspect < 0.9) {
+    const safeAspect = Math.max(aspect, 0.42);
+    scale =
+      region.id === 'all-india'
+        ? Math.min(2.55, Math.max(1.0, 1.12 / safeAspect))
+        : region.id === 'south-india'
+          ? Math.min(2.15, Math.max(1.0, 0.95 / safeAspect))
+          : Math.min(1.65, Math.max(1.0, 0.78 / safeAspect));
+  } else if (viewportHeight > 0 && viewportHeight < 480) {
+    // Compact inline map panes need extra breathing room so the top signal
+    // bar, bottom region switcher and zoom HUD never cover map pins.
+    scale =
+      region.id === 'all-india'
+        ? 1.08
+        : region.id === 'south-india'
+          ? 1.05
+          : 1.05;
+  }
+  if (scale === 1) {
+    return [px, py, pz];
+  }
   return [
     tx + (px - tx) * scale,
     ty + (py - ty) * scale,
@@ -410,7 +426,7 @@ function SceneContent({
     if (initialFramedRef.current || cameraGoal) return;
     initialFramedRef.current = true;
     const aspect = size.width / Math.max(size.height, 1);
-    const pos = computeResponsiveCameraPos(region, aspect);
+    const pos = computeResponsiveCameraPos(region, aspect, size.height);
     camera.position.set(...pos);
     goalPosRef.current.set(...pos);
     goalTargetRef.current.set(...region.defaultTarget);
@@ -427,7 +443,7 @@ function SceneContent({
     if (prevRegionIdRef.current === region.id) return;
     prevRegionIdRef.current = region.id;
     const aspect = size.width / Math.max(size.height, 1);
-    const pos = computeResponsiveCameraPos(region, aspect);
+    const pos = computeResponsiveCameraPos(region, aspect, size.height);
     goalPosRef.current.set(...pos);
     goalTargetRef.current.set(...region.defaultTarget);
     isAnimatingRef.current = true;
@@ -437,7 +453,7 @@ function SceneContent({
     if (!cameraGoal) return;
     if (cameraGoal.resetToRegionDefault) {
       const aspect = size.width / Math.max(size.height, 1);
-      const pos = computeResponsiveCameraPos(region, aspect);
+      const pos = computeResponsiveCameraPos(region, aspect, size.height);
       goalPosRef.current.set(...pos);
       goalTargetRef.current.set(...region.defaultTarget);
     } else {
@@ -564,10 +580,10 @@ function SceneContent({
         enableDamping
         enableZoom={false}
         dampingFactor={0.07}
-        minPolarAngle={(25 * Math.PI) / 180}
-        maxPolarAngle={(60 * Math.PI) / 180}
-        minAzimuthAngle={-Math.PI / 4}
-        maxAzimuthAngle={Math.PI / 4}
+        minPolarAngle={0.25}
+        maxPolarAngle={0.72}
+        minAzimuthAngle={-0.35}
+        maxAzimuthAngle={0.35}
         minDistance={region.minDistance}
         maxDistance={region.maxDistance}
         onStart={() => {

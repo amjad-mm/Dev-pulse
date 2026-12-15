@@ -672,12 +672,12 @@ export function FilterPanel({
         <div className="flex shrink-0 items-center justify-between rounded-xl border border-[var(--jm-border)] bg-[var(--jm-surface-hover)] px-3.5 py-3">
           <div className="pr-3 min-w-0">
             <div className="text-sm font-semibold text-[var(--jm-text-primary)]">
-              Best Fit Only
+              {hasUserProfile ? 'Best Fit Only' : 'Best Fit Ranking'}
             </div>
             <p className="mt-1 text-xs leading-snug text-[var(--jm-text-muted)]">
               {hasUserProfile
                 ? 'Prioritize roles matching your skills & city'
-                : 'Highlight roles matching top stacks'}
+                : 'Rank top verified roles with direct HR contacts'}
             </p>
           </div>
           <button

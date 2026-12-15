@@ -367,15 +367,52 @@ const STACK_LABEL_NORMALIZATION: Record<string, string> = {
   dotnet: '.NET',
   '.net': '.NET',
   'asp.net': 'ASP.NET',
-  uiux: 'UI/UX',
+  'uiux': 'UI/UX',
   'ui-ux': 'UI/UX',
   'ui/ux': 'UI/UX',
   adobexd: 'Adobe XD',
   uxresearch: 'UX Research',
   'ai/ml': 'AI/ML',
+  'ai-ml': 'AI/ML',
   nodejs: 'Node.js',
+  'node.js': 'Node.js',
   nextjs: 'Next.js',
+  'next.js': 'Next.js',
+  qa: 'QA',
+  security: 'Security',
+  devops: 'DevOps',
+  cloud: 'Cloud',
+  sql: 'SQL',
+  aws: 'AWS',
+  gcp: 'GCP',
+  // Brand casing that a plain title-case pass would mangle.
+  javascript: 'JavaScript',
+  typescript: 'TypeScript',
+  postgresql: 'PostgreSQL',
+  mysql: 'MySQL',
+  mongodb: 'MongoDB',
+  'ci/cd': 'CI/CD',
+  'react native': 'React Native',
+  'spring boot': 'Spring Boot',
 };
+
+const TITLE_CASE_STACK_RE = /^[a-z]+$/;
+
+/**
+ * Normalises a raw stack tag for display: known labels come from the casing
+ * map, other lowercase single words are title-cased, and everything else is
+ * left untouched.
+ */
+export function normalizeStackLabel(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const mapped = STACK_LABEL_NORMALIZATION[trimmed.toLowerCase()];
+  if (mapped) return mapped;
+  if (TITLE_CASE_STACK_RE.test(trimmed)) {
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  }
+  return trimmed;
+}
 
 const SKILL_ALIAS_CANONICAL: Record<string, string> = {
   '.net': 'dotnet',
@@ -423,12 +460,6 @@ const SKILL_ALIAS_CANONICAL: Record<string, string> = {
   'c++': 'cpp',
   golang: 'go',
 };
-
-function normalizeStackLabel(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  return STACK_LABEL_NORMALIZATION[trimmed.toLowerCase()] ?? trimmed;
-}
 
 function canonicalizeSkill(skill: string): string {
   const clean = skill.trim().toLowerCase();

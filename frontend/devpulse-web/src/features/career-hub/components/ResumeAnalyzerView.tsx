@@ -26,7 +26,7 @@ import {
   fetchSavedProfileResume,
   saveProfileResume,
 } from '@/features/job-map/lib/supabase-client';
-import type { JobListing, StudentProfileData } from '@/shared/types/devpulse';
+import type { JobListing } from '@/shared/types/devpulse';
 import { extractTextFromResumeFile } from '../lib/pdf-resume-parser';
 import {
   getPastelChipClass,
@@ -34,7 +34,6 @@ import {
 } from '../lib/pastel-tokens';
 
 interface ResumeAnalyzerViewProps {
-  profile: StudentProfileData;
   jobs: JobListing[];
   jobsLoading?: boolean;
   jobsError?: string | null;
@@ -103,7 +102,6 @@ function buildMailtoHref(to: string, subject: string, body: string): string {
 }
 
 export function ResumeAnalyzerView({
-  profile,
   jobs,
   jobsLoading = false,
   jobsError = null,
@@ -116,6 +114,7 @@ export function ResumeAnalyzerView({
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const inputShellRef = useRef<HTMLDivElement | null>(null);
 
   const [mode, setMode] = useState<StudioMode>('match');
   const [attachedFile, setAttachedFile] = useState<AttachedResumeFile | null>(
@@ -352,16 +351,7 @@ export function ResumeAnalyzerView({
     setDraftingEmail(true);
     setEmailError(null);
     try {
-      const email = await runDraftHrEmail(
-        resumeText,
-        targetContext,
-        {
-          name: profile.name,
-          github: profile.github,
-          skills: profile.skills,
-        },
-        tone,
-      );
+      const email = await runDraftHrEmail(resumeText, targetContext, tone);
       const realHrEmail = targetContext.hrEmail?.trim();
       setHrEmailDraft(realHrEmail ? { ...email, to: realHrEmail } : email);
       setMode('email');
@@ -581,8 +571,19 @@ export function ResumeAnalyzerView({
                 className="hidden"
               />
 
-              <div className="ai-input-shell">
-                <span aria-hidden="true" className="ai-orbit-ring" />
+              <div
+                ref={inputShellRef}
+                className="ai-input-shell"
+                onPointerMove={(e) => {
+                  const el = inputShellRef.current;
+                  if (!el) return;
+                  const rect = el.getBoundingClientRect();
+                  el.style.setProperty('--mx', `${Math.round(e.clientX - rect.left)}px`);
+                  el.style.setProperty('--my', `${Math.round(e.clientY - rect.top)}px`);
+                }}
+              >
+                <span aria-hidden="true" className="ai-glow-halo" />
+                <span aria-hidden="true" className="ai-glow-border" />
                 <div className="ai-input-surface">
                   {readingFile ? (
                     <div className="flex min-h-[148px] flex-1 items-center justify-center gap-2.5 px-4 py-6 text-sm font-medium text-slate-600">
@@ -1138,79 +1139,62 @@ export function ResumeAnalyzerView({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 px-6 py-4">
-            {mode === 'email' ? (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  {hrEmailDraft ? (
-                    <a
-                      href={mailtoHref}
-                      className="inline-flex h-10 items-center gap-2 rounded-full bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1F2937] transition-colors"
-                    >
-                      <Mail className="h-4 w-4" aria-hidden="true" />
-                      <span>Open Mail App</span>
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled
-                      className="inline-flex h-10 items-center gap-2 rounded-full bg-[#111827] px-5 text-sm font-semibold text-white opacity-50"
-                    >
-                      <Mail className="h-4 w-4" aria-hidden="true" />
-                      <span>Open Mail App</span>
-                    </button>
-                  )}
+          {mode === 'email' && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 px-6 pt-4 pb-6">
+              <div className="flex flex-wrap items-center gap-2">
+                {hrEmailDraft ? (
+                  <a
+                    href={mailtoHref}
+                    className="inline-flex h-10 items-center gap-2 rounded-full bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1F2937] transition-colors"
+                  >
+                    <Mail className="h-4 w-4" aria-hidden="true" />
+                    <span>Open Mail App</span>
+                  </a>
+                ) : (
                   <button
                     type="button"
-                    onClick={handleCopyEmail}
-                    disabled={!hrEmailDraft}
-                    className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                    disabled
+                    className="inline-flex h-10 items-center gap-2 rounded-full bg-[#111827] px-5 text-sm font-semibold text-white opacity-50"
                   >
-                    {copiedEmail ? (
-                      <>
-                        <Check className="h-4 w-4 text-emerald-700" />
-                        <span className="text-emerald-700">Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-4 w-4" />
-                        <span>Copy Mail</span>
-                      </>
-                    )}
+                    <Mail className="h-4 w-4" aria-hidden="true" />
+                    <span>Open Mail App</span>
                   </button>
-                </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  disabled={!hrEmailDraft}
+                  className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  {copiedEmail ? (
+                    <>
+                      <Check className="h-4 w-4 text-emerald-700" />
+                      <span className="text-emerald-700">Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" />
+                      <span>Copy Mail</span>
+                    </>
+                  )}
+                </button>
+              </div>
 
-                <HoverNeonAIButton
-                  loading={draftingEmail}
-                  disabled={!canWriteEmail}
-                  onClick={
-                    hrEmailDraft ? handleRegenerateEmail : handleWriteHrEmail
-                  }
-                >
-                  {draftingEmail
-                    ? 'Drafting...'
-                    : hrEmailDraft
-                      ? 'Rewrite'
-                      : 'Draft Mail'}
-                </HoverNeonAIButton>
-              </>
-            ) : (
-              <>
-                <span className="text-xs text-slate-500">
-                  {resumeText.trim().length >= MIN_RESUME_CHARS_FOR_EMAIL
-                    ? 'Resume ready — draft a matching mail next.'
-                    : `Paste ${MIN_RESUME_CHARS_FOR_EMAIL}+ characters to unlock quick mail.`}
-                </span>
-                <HoverNeonAIButton
-                  loading={draftingEmail}
-                  disabled={!canWriteEmail}
-                  onClick={handleWriteHrEmail}
-                >
-                  {draftingEmail ? 'Drafting...' : 'Draft Mail'}
-                </HoverNeonAIButton>
-              </>
-            )}
-          </div>
+              <HoverNeonAIButton
+                loading={draftingEmail}
+                disabled={!canWriteEmail}
+                onClick={
+                  hrEmailDraft ? handleRegenerateEmail : handleWriteHrEmail
+                }
+              >
+                {draftingEmail
+                  ? 'Drafting...'
+                  : hrEmailDraft
+                    ? 'Rewrite'
+                    : 'Draft Mail'}
+              </HoverNeonAIButton>
+            </div>
+          )}
         </aside>
       </div>
     </div>

@@ -916,6 +916,7 @@ interface CareerAiRequest {
   action: CareerAction;
   resumeText?: string;
   variantNonce?: number;
+  candidateName?: string;
   studentName?: string;
   studentGithub?: string;
   studentSkills?: string[];
@@ -968,6 +969,18 @@ function normalizeTone(value: unknown): OutreachTone {
     return tone;
   }
   return "direct";
+}
+
+const DEMO_CANDIDATE_IDENTITY_RE = /arjun\s*menon|arjun-menon/i;
+
+/**
+ * Returns only a real, authenticated candidate name. Demo seed identities are
+ * discarded so the email prompt reads the candidate name from resumeText.
+ */
+function resolveCandidateName(payload: CareerAiRequest): string {
+  const raw = String(payload.candidateName ?? payload.studentName ?? "").trim();
+  if (!raw || DEMO_CANDIDATE_IDENTITY_RE.test(raw)) return "";
+  return truncate(raw, 100);
 }
 
 function getGenerationConfig(task: CanonicalTask): GenerationConfig {
@@ -1062,14 +1075,11 @@ function buildPrompts(
 
     case "hr_email": {
       const tone = normalizeTone(payload.tone);
+      const candidateName = resolveCandidateName(payload);
       const studentMeta = wrapUntrustedData(
         "student",
         JSON.stringify({
-          name: String(payload.studentName ?? "Developer").slice(0, 100),
-          github: String(payload.studentGithub ?? "").slice(0, 200),
-          skills: Array.isArray(payload.studentSkills)
-            ? payload.studentSkills.slice(0, 25).map((s) => String(s).slice(0, 60))
-            : [],
+          name: candidateName,
           tone,
         }),
       );
@@ -1081,13 +1091,14 @@ function buildPrompts(
           `- subject must be sharp and specific. Use "Application for <Role> - <Candidate Name>" with the real role title and candidate name when provided.\n` +
           `- body must be 130-180 words. Count the words before returning. A short 2-line stub is invalid.\n` +
           `- Structure: natural greeting, one-sentence role hook, 2-3 real capability highlights as separate "- " bullet lines, a resume/portfolio mention, and a clean sign-off with the candidate's real name.\n` +
+          `- Read the candidate's real name, technical skills, projects, and GitHub/LinkedIn links STRICTLY from the provided resumeText. NEVER use placeholder demo identities or invent skills/GitHub URLs not present in resumeText. If no candidate name exists in resumeText, sign off with [Your Name].\n` +
           `- Ground every skill and project claim in <data type="resume"> or <data type="student">. Never invent skills, employers, projects, or metrics.\n` +
           `- Never use "I hope this email finds you well" or any similar robotic opener.\n` +
           `- Respect the requested tone: "direct" (confident, concise, no fluff), "warm" (friendly and personable), "formal" (polished and traditional), or "concise" (tight sentences while still meeting the 130-180 word range). Requested tone: "${tone}".\n` +
           `- Preserve paragraph breaks with \\n\\n and keep bullet lines separate.\n` +
           `- Do not invent a recipient email address. The application supplies it separately.\n` +
           `Return only the JSON object.`,
-        userPrompt: `Draft the complete 130-180 word outreach email for this role in the requested "${tone}" tone. Use only facts from the resume and student profile.\n\n${studentMeta}\n\n${resumeBlock}\n\n${jobBlock}`,
+        userPrompt: `Draft the complete 130-180 word outreach email for this role in the requested "${tone}" tone. Read the candidate's real name, skills, projects, and profile links strictly from the resume text. Use only facts from the resume and authenticated student profile.\n\n${studentMeta}\n\n${resumeBlock}\n\n${jobBlock}`,
       };
     }
 
@@ -1142,8 +1153,13 @@ function normalizeEmailBody(rawBody: string, candidate: string): string {
   }
 
   if (!EMAIL_SIGN_OFF_RE.test(body)) {
-    body = `${body.trimEnd()}\n\nBest regards,\n${candidate}`;
-  } else {
+    body = `${body.trimEnd()}\n\nBest regards,\n${
+      candidate || "[Your Name]"
+    }`;
+  } else if (candidate) {
+    // Only a real candidate name is enforced. When no authenticated name is
+    // available, the AI-derived sign-off (read from resumeText) is trusted and
+    // never replaced with a placeholder demo identity.
     const lastChunk = body.slice(-240);
     const nameParts = candidate.split(/\s+/).filter((part) => part.length >= 2);
     const hasName = nameParts.some((part) =>
@@ -1224,7 +1240,7 @@ function fitEmailWordRange(body: string, candidate: string): string {
 function buildEmailSubject(payload: CareerAiRequest): string {
   const role = truncate(String(payload.job?.title ?? "").trim(), 100);
   const candidate = truncate(
-    String(payload.studentName ?? "").trim() || "Developer",
+    resolveCandidateName(payload) || "[Your Name]",
     60,
   );
   return role
@@ -1388,10 +1404,7 @@ function normalizeHrEmailOutput(
   cleaned: Record<string, unknown>,
   payload: CareerAiRequest,
 ): { subject: string; body: string } {
-  const candidate = truncate(
-    String(payload.studentName ?? "").trim() || "Developer",
-    60,
-  );
+  const candidate = truncate(resolveCandidateName(payload), 60);
   let subject = asTrimmedString(cleaned.subject ?? cleaned.emailSubject);
   if (!subject || !/^application\b/i.test(subject)) {
     subject = buildEmailSubject(payload);
@@ -1738,7 +1751,7 @@ function buildFallbackEmail(
     6,
   );
   const candidate = truncateWords(
-    truncate(String(payload.studentName ?? "").trim() || "Developer", 60),
+    truncate(resolveCandidateName(payload) || "[Your Name]", 60),
     4,
   );
   const github = truncateWords(

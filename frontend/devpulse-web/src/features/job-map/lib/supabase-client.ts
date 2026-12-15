@@ -124,8 +124,9 @@ function readLocalSavedResume(): { text: string; fileName: string | null } | nul
 }
 
 /**
- * Loads the user's saved resume from `public.profiles` when signed in, falling
- * back to the device-local copy (`devpulse_saved_resume_v1`) when logged out.
+ * Loads the user's saved resume from `public.user_resumes` when signed in,
+ * falling back to the device-local copy (`devpulse_saved_resume_v1`) when
+ * logged out.
  */
 export async function fetchSavedProfileResume(): Promise<SavedProfileResume> {
   const client = getSupabaseBrowserClient();
@@ -135,9 +136,9 @@ export async function fetchSavedProfileResume(): Promise<SavedProfileResume> {
       const userId = authData.user?.id;
       if (!authError && userId) {
         const { data, error } = await client
-          .from('profiles')
+          .from('user_resumes')
           .select('resume_text, resume_filename')
-          .eq('id', userId)
+          .eq('user_id', userId)
           .maybeSingle();
         if (!error && data) {
           const text =
@@ -162,9 +163,31 @@ export async function fetchSavedProfileResume(): Promise<SavedProfileResume> {
   return { text: '', fileName: null, source: 'none' };
 }
 
+function writeLocalSavedResume(text: string, fileName: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      SAVED_RESUME_STORAGE_KEY,
+      JSON.stringify({ text, fileName }),
+    );
+  } catch {
+    // Ignore storage quota / privacy-mode failures.
+  }
+}
+
+function clearLocalSavedResume(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(SAVED_RESUME_STORAGE_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
 /**
- * Persists the resume on-device first, then to `public.profiles` when signed
- * in. Returns where the resume actually landed.
+ * Persists the resume to private `public.user_resumes` when signed in and
+ * clears any device-local copy so shared devices do not retain PII. Only uses
+ * the device-local fallback when signed out or when the remote save fails.
  */
 export async function saveProfileResume(payload: {
   text: string;
@@ -173,17 +196,6 @@ export async function saveProfileResume(payload: {
   const text = payload.text.trim();
   const fileName = payload.fileName?.trim() || null;
 
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(
-        SAVED_RESUME_STORAGE_KEY,
-        JSON.stringify({ text, fileName }),
-      );
-    } catch {
-      // Ignore storage quota / privacy-mode failures.
-    }
-  }
-
   const client = getSupabaseBrowserClient();
   if (client) {
     try {
@@ -191,21 +203,78 @@ export async function saveProfileResume(payload: {
       const userId = authData.user?.id;
       if (!authError && userId) {
         const { error } = await client
-          .from('profiles')
-          .update({
-            resume_text: text,
-            resume_filename: fileName,
-            resume_updated_at: new Date().toISOString(),
-          })
-          .eq('id', userId);
-        if (!error) return 'profile';
+          .from('user_resumes')
+          .upsert(
+            {
+              user_id: userId,
+              resume_text: text,
+              resume_filename: fileName,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'user_id' },
+          );
+        if (!error) {
+          clearLocalSavedResume();
+          return 'profile';
+        }
       }
     } catch {
-      // Fall back to the device copy that was already written.
+      // Fall through to the device-local fallback below.
     }
   }
 
+  writeLocalSavedResume(text, fileName);
   return 'local';
+}
+
+const DEMO_CANDIDATE_IDENTITY_RE = /arjun\s*menon|arjun-menon/i;
+
+/**
+ * Resolves the signed-in user's real name from Supabase Auth / `profiles`.
+ * Returns an empty string for anonymous visitors so the AI reads the candidate
+ * name directly from the submitted resume text instead of a demo identity.
+ */
+export async function fetchAuthenticatedCandidateName(): Promise<string> {
+  const client = getSupabaseBrowserClient();
+  if (!client || typeof window === 'undefined') return '';
+  try {
+    const { data: authData, error: authError } = await client.auth.getUser();
+    const user = authData.user;
+    if (authError || !user) return '';
+
+    const metaName =
+      typeof user.user_metadata?.full_name === 'string'
+        ? user.user_metadata.full_name
+        : typeof user.user_metadata?.name === 'string'
+          ? user.user_metadata.name
+          : '';
+    const trimmedMetaName = metaName.trim();
+    if (
+      trimmedMetaName &&
+      !DEMO_CANDIDATE_IDENTITY_RE.test(trimmedMetaName)
+    ) {
+      return trimmedMetaName;
+    }
+
+    const { data, error } = await client
+      .from('profiles')
+      .select('full_name')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (error || !data) return '';
+    const fullName =
+      typeof data.full_name === 'string' ? data.full_name.trim() : '';
+    if (
+      !fullName ||
+      fullName === 'DevPulse Member' ||
+      DEMO_CANDIDATE_IDENTITY_RE.test(fullName)
+    ) {
+      return '';
+    }
+    return fullName;
+  } catch {
+    return '';
+  }
 }
 
 export function formatPostedLabel(isoTimestamp: string | null | undefined): string {

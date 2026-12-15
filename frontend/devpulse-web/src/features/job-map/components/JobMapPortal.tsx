@@ -8,6 +8,7 @@ import {
   Minimize2,
   Search,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { HoverNeonAIButton } from '@/components/ui/HoverNeonAIButton';
 import { PriorityLocationBar } from '@/features/career-hub/components/PriorityLocationBar';
@@ -84,6 +85,8 @@ export interface JobMapPortalProps {
   onAnalyzeResume?: (job: EnrichedJob) => void;
   onTrackApplication?: (job: EnrichedJob) => void;
   onToast?: (message: string) => void;
+  /** Opens Prep Kit so the user can add a resume for personalized matching. */
+  onOpenPrepKit?: () => void;
   priorityLocation?: PriorityLocationControls;
   selectedDomain?: ITDomainId;
   onChangeDomain?: (domain: ITDomainId) => void;
@@ -102,6 +105,7 @@ export function JobMapPortal({
   onAnalyzeResume,
   onTrackApplication,
   onToast,
+  onOpenPrepKit,
   priorityLocation: externalPriorityLocation,
   selectedDomain: externalSelectedDomain,
   onChangeDomain: externalOnChangeDomain,
@@ -227,7 +231,17 @@ export function JobMapPortal({
   const [selectedJobIndex, setSelectedJobIndex] = useState(0);
   const [directorySearch, setDirectorySearch] = useState('');
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [bestFitHintDismissed, setBestFitHintDismissed] = useState(false);
   const [cameraGoal, setCameraGoal] = useState<CameraGoal | null>(null);
+
+  // "Best Fit" is only honest when the user supplied real skills or a resume.
+  const hasMapMatchSignal = useMemo(
+    () =>
+      (userProfile?.preferredStacks ?? []).some(
+        (stack) => stack.trim().length > 0,
+      ) || (userProfile?.resumeText ?? '').trim().length > 0,
+    [userProfile?.preferredStacks, userProfile?.resumeText],
+  );
   const [zoomStepRequest, setZoomStepRequest] = useState<{
     delta: number;
     nonce: number;
@@ -400,10 +414,12 @@ export function JobMapPortal({
         : projection;
       const [tx, , tz] = latLngToWorld(proj, lat, lng);
       setCameraGoal({
+        // Kept inside the locked orbit range (polar ~38deg, azimuth ~-12deg)
+        // so OrbitControls never clamps the goal and the fly-to converges.
         position: [
-          tx - distance * 0.34,
-          distance * 0.72,
-          tz + distance * 0.66,
+          tx - distance * 0.128,
+          distance * 0.79,
+          tz + distance * 0.603,
         ],
         target: [tx, 0, tz],
         nonce: Date.now(),
@@ -748,7 +764,9 @@ export function JobMapPortal({
               toggleRecommendedOnly();
               onToast?.(
                 next
-                  ? 'Best Fit on — highlighting matched hubs'
+                  ? hasMapMatchSignal
+                    ? 'Best Fit on — highlighting matched hubs'
+                    : 'Best Fit on — showing top verified IT roles'
                   : 'Showing all matching hubs',
               );
             }}
@@ -759,6 +777,33 @@ export function JobMapPortal({
           </HoverNeonAIButton>
         </div>
       </div>
+
+      {effectiveFilters.recommendedOnly && !hasMapMatchSignal && !bestFitHintDismissed && (
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-700">
+          <span className="min-w-0">
+            Showing top verified IT roles — add your resume in Prep Kit for personalized skill matching
+          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onOpenPrepKit && (
+              <button
+                type="button"
+                onClick={onOpenPrepKit}
+                className="rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1F2937] cursor-pointer whitespace-nowrap"
+              >
+                Open Prep Kit →
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setBestFitHintDismissed(true)}
+              aria-label="Dismiss Best Fit hint"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 65/35 Split-View Body (Map Left 65% / Live Hub Directory Right 35%) */}
       <div className="relative flex flex-1 min-h-0 flex-col lg:flex-row overflow-hidden">
@@ -864,7 +909,7 @@ export function JobMapPortal({
               filters={effectiveFilters}
               jobSource={activeJobSource}
               matchingRolesCount={jobs.length}
-              hasUserProfile={Boolean(userProfile)}
+              hasUserProfile={hasMapMatchSignal}
               profileCity={profileCity}
               onClose={() => setFiltersOpen(false)}
               onChangeJobSource={handleChangeJobSource}

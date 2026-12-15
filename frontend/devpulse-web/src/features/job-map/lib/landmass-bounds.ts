@@ -21,6 +21,81 @@ export interface GeoFeatureCollection {
 type Point2D = [number, number];
 export type Polygon2D = Point2D[];
 
+const EXCLUDED_ISLAND_NAME_RE = /andaman|nicobar|lakshadweep/i;
+
+/** Andaman/Nicobar and Lakshadweep are rendered nowhere on the map. */
+export function isExcludedIslandFeature(feature: GeoFeature): boolean {
+  const label = feature.properties?.name ?? feature.properties?.district ?? "";
+  return EXCLUDED_ISLAND_NAME_RE.test(label);
+}
+
+/**
+ * Drops detached island polygons even when they belong to a mainland feature:
+ * the Andaman & Nicobar chain (far east, below 16N) and Lakshadweep atolls
+ * (west of Kerala, below 12.5N). Mainland coastal polygons are never matched.
+ */
+export function isDetachedIslandPolygon(polygon: number[][][]): boolean {
+  const outer = polygon[0];
+  if (!outer || outer.length === 0) return false;
+
+  let minLng = Number.POSITIVE_INFINITY;
+  let maxLng = Number.NEGATIVE_INFINITY;
+  let maxLat = Number.NEGATIVE_INFINITY;
+  for (const point of outer) {
+    const lng = point[0];
+    const lat = point[1];
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+    if (lat > maxLat) maxLat = lat;
+  }
+  if (!Number.isFinite(minLng) || !Number.isFinite(maxLat)) return false;
+
+  if (minLng > 90 && maxLat < 16) return true;
+  if (maxLng < 74.5 && maxLat < 12.5) return true;
+  return false;
+}
+
+function stripDetachedIslandPolygons(feature: GeoFeature): GeoFeature | null {
+  const polygons =
+    feature.geometry.type === "Polygon"
+      ? [feature.geometry.coordinates as number[][][]]
+      : (feature.geometry.coordinates as number[][][][]);
+  const kept = polygons.filter((poly) => !isDetachedIslandPolygon(poly));
+  if (kept.length === polygons.length) return feature;
+  if (kept.length === 0) return null;
+  return {
+    ...feature,
+    geometry: {
+      type: "MultiPolygon",
+      coordinates: kept,
+    },
+  };
+}
+
+/** Removes every island feature/polygon from a GeoJSON collection. */
+export function sanitizeMainlandGeoData(
+  geoData: GeoFeatureCollection | null
+): GeoFeatureCollection | null {
+  if (!geoData) return geoData;
+  let changed = false;
+  const features: GeoFeature[] = [];
+  for (const feature of geoData.features) {
+    if (isExcludedIslandFeature(feature)) {
+      changed = true;
+      continue;
+    }
+    const stripped = stripDetachedIslandPolygons(feature);
+    if (!stripped) {
+      changed = true;
+      continue;
+    }
+    if (stripped !== feature) changed = true;
+    features.push(stripped);
+  }
+  return changed ? { ...geoData, features } : geoData;
+}
+
 const geoCache = new Map<string, Promise<GeoFeatureCollection | null>>();
 
 export function loadRegionGeoJson(
@@ -31,9 +106,10 @@ export function loadRegionGeoJson(
   if (cached) return cached;
 
   const pending = fetch(geojsonPath)
-    .then((res) => {
+    .then(async (res) => {
       if (!res.ok) throw new Error(`Failed to load ${geojsonPath}`);
-      return res.json() as Promise<GeoFeatureCollection>;
+      const data = (await res.json()) as GeoFeatureCollection;
+      return sanitizeMainlandGeoData(data) as GeoFeatureCollection;
     })
     .catch(() => {
       geoCache.delete(geojsonPath);
@@ -53,12 +129,14 @@ export function extractProjectedPolygons(
   const polygons: Polygon2D[] = [];
 
   for (const feature of geoData.features) {
+    if (isExcludedIslandFeature(feature)) continue;
     const rawPolys =
       feature.geometry.type === "Polygon"
         ? [feature.geometry.coordinates as number[][][]]
         : (feature.geometry.coordinates as number[][][][]);
 
     for (const poly of rawPolys) {
+      if (isDetachedIslandPolygon(poly)) continue;
       const outer = poly[0];
       if (!outer || outer.length < 3) continue;
       const ring: Point2D[] = [];
