@@ -96,57 +96,6 @@ export interface LearningQuestion {
   answers: LearningAnswer[];
 }
 
-export interface PostComment {
-  id: string;
-  author: string;
-  authorAvatar: string;
-  body: string;
-  text: string;
-  createdAt: string;
-  timeAgo: string;
-}
-
-export interface CommunityPost {
-  id: string;
-  author: string;
-  authorRole: string;
-  authorMeta: string;
-  authorAvatar: string;
-  createdAt: string;
-  title: string;
-  body: string;
-  code?: string;
-  codeSnippet?: string;
-  image?: string;
-  imageAlt?: string;
-  tag: string;
-  tagTone: PastelTone;
-  likes: number;
-  liked: boolean;
-  likedByMe: boolean;
-  bookmarked: boolean;
-  comments: PostComment[];
-}
-
-export interface StudentProject {
-  id: string;
-  title: string;
-  description: string;
-  leadName: string;
-  leadAvatar: string;
-  duration: string;
-  rolesNeeded: string[];
-  rolesText: string;
-  openRolesCount: number;
-  progress: number;
-  statusTone: PastelTone;
-  stack: Array<{ label: string; tone: PastelTone }>;
-  membersCount: number;
-  maxMembers: number;
-  joined: boolean;
-  isMine: boolean;
-}
-
 export interface JobListing {
   id: string;
   title: string;
@@ -231,8 +180,6 @@ export interface StudentProfileData {
 export interface DevPulseState {
   profile: StudentProfileData;
   questions: LearningQuestion[];
-  posts: CommunityPost[];
-  projects: StudentProject[];
   jobs: JobListing[];
   applications: JobApplication[];
   badges: ProfileBadge[];

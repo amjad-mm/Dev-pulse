@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
+import { useAuth } from '@/features/auth/context/AuthContext';
+import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
 import { SmartImage } from '@/shared/components/SmartImage';
 import { cn } from '@/utils/cn';
 import { env } from '@/utils/env';
@@ -16,8 +18,35 @@ const NAV_ITEMS = [
 
 export function AppLayout() {
   const navigate = useNavigate();
-  const { state, pushToast } = useDevPulse();
+  const { pushToast } = useDevPulse();
+  const { user, profile, signOut } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
+
+  const displayName =
+    profile?.full_name || user?.email || 'DevPulse Member';
+  const displayRole = profile?.role
+    ? profile.role === 'super_admin'
+      ? 'Super Admin'
+      : profile.role === 'mentor'
+        ? 'Mentor'
+        : 'Student'
+    : 'Developer';
+  const displayAvatar = profile?.avatar_url ?? undefined;
+  const displayEmail = profile?.email || user?.email || '';
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      pushToast(friendlyAuthError(error));
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   return (
     <div className="flex h-screen overflow-hidden bg-workspace text-primary-text">
@@ -61,29 +90,29 @@ export function AppLayout() {
           <div className="rounded-2xl bg-yellow p-3 text-[#18191D]">
             <div className="mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-lg bg-white/80">
               <span className="material-symbols-outlined text-[15px] text-[#B45309]">
-                workspace_premium
+                groups
               </span>
             </div>
             <p className="text-center text-[12.5px] font-bold leading-tight">
-              {state.profile.streakDays}-Day Streak
+              Projects &amp; team workspaces
             </p>
             <p className="mt-0.5 text-center text-[11px] text-[#5F5528]">
-              Rank #{state.profile.rank} • {state.profile.xp.toLocaleString()} XP
+              Track tasks, milestones, and team progress in one shared space.
             </p>
             <div className="mt-1.5 flex justify-center">
               <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#18191D]">
                 <span className="material-symbols-outlined text-[12px] text-[#EA580C]">
-                  local_fire_department
+                  verified
                 </span>
-                Top 5% Cohort
+                Phase 3
               </span>
             </div>
             <button
               type="button"
-              onClick={() => navigate('/arena')}
+              onClick={() => navigate('/community')}
               className="mt-2 h-7 w-full rounded-full bg-[#111216] text-[11.5px] font-semibold text-white transition-opacity hover:opacity-90"
             >
-              Enter Arena
+              Open Feed
             </button>
           </div>
 
@@ -106,23 +135,38 @@ export function AppLayout() {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate('/profile')}
-            className="flex w-full items-center gap-2.5 rounded-xl border-t border-white/10 px-2 pt-2.5 text-left transition-opacity hover:opacity-90"
-          >
-            <SmartImage
-              src={state.profile.avatar}
-              alt={state.profile.name}
-              className="h-8 w-8 rounded-full object-cover"
-            />
-            <div className="min-w-0">
-              <p className="truncate text-[12.5px] font-semibold text-white">
-                {state.profile.name}
-              </p>
-              <p className="truncate text-[11px] text-[#8E93A2]">Bridgeon Intern</p>
-            </div>
-          </button>
+          <div className="flex items-center gap-1.5 border-t border-white/10 pt-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/profile')}
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-opacity hover:opacity-90"
+            >
+              <SmartImage
+                src={displayAvatar}
+                alt={displayName}
+                className="h-8 w-8 shrink-0 rounded-full object-cover"
+                fallbackIcon="person"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-[12.5px] font-semibold text-white">
+                  {displayName}
+                </p>
+                <p className="truncate text-[11px] text-[#8E93A2]">{displayRole}</p>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              disabled={signingOut}
+              aria-label="Sign out"
+              title="Sign out"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A1A5B2] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                logout
+              </span>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -169,24 +213,35 @@ export function AppLayout() {
               className="relative flex h-9 w-9 items-center justify-center rounded-full text-primary-text transition-colors hover:bg-light-surface-subtle"
             >
               <span className="material-symbols-outlined text-[19px]">notifications</span>
-              <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-dark-card px-1 text-[10px] font-semibold text-white">
-                12
-              </span>
             </button>
 
             <button
               type="button"
               onClick={() => navigate('/profile')}
+              aria-label="Open profile"
+              title={displayEmail || displayName}
               className="flex items-center gap-1 rounded-full p-0.5 transition-colors hover:bg-light-surface-subtle"
             >
               <SmartImage
-                src={state.profile.avatar}
-                alt={state.profile.name}
+                src={displayAvatar}
+                alt={displayName}
                 className="h-8 w-8 rounded-full object-cover"
+                fallbackIcon="person"
               />
               <span className="material-symbols-outlined text-[16px] text-secondary-text">
                 keyboard_arrow_down
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              disabled={signingOut}
+              aria-label="Sign out"
+              title="Sign out"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-primary-text transition-colors hover:bg-light-surface-subtle disabled:opacity-50 md:hidden"
+            >
+              <span className="material-symbols-outlined text-[19px]">logout</span>
             </button>
           </div>
         </header>
