@@ -26,11 +26,17 @@ export function parseFiltersFromSearchParams(
 ): MapFilterState {
   const params = new URLSearchParams(search);
   const city = params.get("city") ?? "";
-  const radiusParam = Number(params.get("radius"));
-  const radiusKm =
-    Number.isFinite(radiusParam) && radiusParam >= 5 && radiusParam <= 100
-      ? radiusParam
-      : DEFAULT_FILTER_STATE.radiusKm;
+  const radiusParamRaw = params.get("radius");
+  const radiusParam = Number(radiusParamRaw);
+  const hasValidRadiusParam =
+    radiusParamRaw !== null &&
+    radiusParamRaw.trim() !== "" &&
+    Number.isFinite(radiusParam) &&
+    radiusParam >= 5 &&
+    radiusParam <= 100;
+  const radiusKm = hasValidRadiusParam
+    ? radiusParam
+    : DEFAULT_FILTER_STATE.radiusKm;
 
   const stackRaw = params.get("stack") ?? "";
   const techStacks = stackRaw
@@ -61,7 +67,6 @@ export function parseFiltersFromSearchParams(
 
   const recommendedOnly = params.get("rec") === "1";
   const matchedPlace = city ? matchPlaceByQuery(city) : null;
-  const hasExplicitRadius = params.has("radius") || Boolean(matchedPlace);
 
   return {
     region,
@@ -69,7 +74,8 @@ export function parseFiltersFromSearchParams(
     centerLat: matchedPlace ? matchedPlace.lat : null,
     centerLng: matchedPlace ? matchedPlace.lng : null,
     radiusKm,
-    radiusEnabled: Boolean(city && hasExplicitRadius),
+    // Radius filtering stays OFF unless `?radius=` is explicitly present and valid.
+    radiusEnabled: hasValidRadiusParam,
     itDomain,
     techStacks,
     experienceLevel,

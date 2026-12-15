@@ -8,7 +8,7 @@ import {
 import { DEFAULT_FILTER_STATE, type MapFilterState } from "../types/filter";
 import type { ExperienceLevel, RegionId, WorkMode } from "../types/job";
 
-export function useJobFilters() {
+export function useJobFilters(profileCity?: string | null) {
   const [filters, setFilters] = useState<MapFilterState>(() => {
     if (typeof window === "undefined") return DEFAULT_FILTER_STATE;
     return parseFiltersFromSearchParams(window.location.search);
@@ -32,7 +32,7 @@ export function useJobFilters() {
       cityQuery,
       centerLat: place ? place.lat : null,
       centerLng: place ? place.lng : null,
-      radiusEnabled: Boolean(place),
+      // Picking a city never silently enables radius filtering.
     }));
   }, []);
 
@@ -43,7 +43,6 @@ export function useJobFilters() {
         cityQuery: label,
         centerLat: lat,
         centerLng: lng,
-        radiusEnabled: true,
       }));
     },
     []
@@ -53,8 +52,36 @@ export function useJobFilters() {
     setFilters((prev) => ({
       ...prev,
       radiusKm,
-      radiusEnabled: prev.centerLat !== null || prev.cityQuery.trim().length > 0,
     }));
+  }, []);
+
+  const toggleRadiusEnabled = useCallback(() => {
+    setFilters((prev) => {
+      if (prev.radiusEnabled) {
+        return { ...prev, radiusEnabled: false };
+      }
+      // Already have a selected city/hub center — just turn the filter on.
+      if (prev.centerLat !== null && prev.centerLng !== null) {
+        return { ...prev, radiusEnabled: true };
+      }
+      // No city picked yet: fall back to the signed-in user's saved city.
+      const seed = profileCity ? matchPlaceByQuery(profileCity) : null;
+      if (seed) {
+        return {
+          ...prev,
+          radiusEnabled: true,
+          cityQuery: prev.cityQuery.trim() || seed.name,
+          centerLat: seed.lat,
+          centerLng: seed.lng,
+        };
+      }
+      // Neither a picked city nor a profile city — let the panel prompt.
+      return { ...prev, radiusEnabled: true };
+    });
+  }, [profileCity]);
+
+  const setRadiusEnabled = useCallback((radiusEnabled: boolean) => {
+    setFilters((prev) => ({ ...prev, radiusEnabled }));
   }, []);
 
   const setItDomain = useCallback((itDomain: ITDomainId) => {
@@ -124,6 +151,8 @@ export function useJobFilters() {
     setCityQuery,
     selectCenterLocation,
     setRadiusKm,
+    toggleRadiusEnabled,
+    setRadiusEnabled,
     setItDomain,
     toggleStack,
     setExperienceLevel,

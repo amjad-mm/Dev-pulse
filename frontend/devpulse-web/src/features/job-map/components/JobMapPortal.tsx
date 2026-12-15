@@ -25,9 +25,22 @@ import { useJobsData } from '../hooks/use-jobs-data';
 import { computeHubBeacons } from '../lib/clustering';
 import { haversineKm } from '../lib/filter-engine';
 import { createRegionProjection, latLngToWorld } from '../lib/geo-projection';
+import {
+  computeSignalCounts,
+  MAP_SIGNALS,
+  matchesSignal,
+  type MapSignalKey,
+} from '../lib/job-signals';
+import {
+  clampMapZoom,
+  MAP_CAMERA_ZOOM_STEP,
+  MAP_SVG_ZOOM_STEP,
+} from '../lib/map-zoom';
 import type {
+  CompanyPin,
   EnrichedJob,
   HubCluster,
+  MapLod,
   RegionId,
   UserProfilePreference,
 } from '../types/job';
@@ -61,6 +74,8 @@ export interface PriorityLocationControls {
 
 export interface JobMapPortalProps {
   userProfile?: UserProfilePreference;
+  /** Signed-in user's saved profile city — used only as a smart default hint. */
+  profileCity?: string | null;
   externalBookmarkedIds?: Set<string>;
   trackedJobIds?: Set<string>;
   isFullscreen?: boolean;
@@ -78,6 +93,7 @@ export interface JobMapPortalProps {
 
 export function JobMapPortal({
   userProfile,
+  profileCity = null,
   externalBookmarkedIds,
   trackedJobIds,
   isFullscreen: controlledFullscreen,
@@ -100,6 +116,7 @@ export function JobMapPortal({
     setCityQuery,
     selectCenterLocation,
     setRadiusKm,
+    toggleRadiusEnabled,
     setItDomain,
     toggleStack,
     setExperienceLevel,
@@ -108,7 +125,7 @@ export function JobMapPortal({
     setRegion,
     clearCity,
     resetAllFilters,
-  } = useJobFilters();
+  } = useJobFilters(profileCity);
 
   // Keep internal filter domain in sync when controlled by CareerHubPage
   useEffect(() => {
@@ -144,7 +161,6 @@ export function JobMapPortal({
             centerLat: nearMe.lat,
             centerLng: nearMe.lng,
             radiusKm: nearMe.radiusKm,
-            radiusEnabled: true,
           }
         : {}),
     };
@@ -203,6 +219,7 @@ export function JobMapPortal({
   );
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [activeSignal, setActiveSignal] = useState<MapSignalKey>('all');
   const [selectedHubId, setSelectedHubId] = useState<string | null>(null);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(
     null,
@@ -216,6 +233,7 @@ export function JobMapPortal({
     nonce: number;
   } | null>(null);
   const [svgZoom, setSvgZoom] = useState(1);
+  const [cameraDistance, setCameraDistance] = useState(12.5);
   const [scaleKmLabel, setScaleKmLabel] = useState(() =>
     effectiveFilters.region === 'kerala' ? '50 km' : '250 km',
   );
@@ -273,10 +291,74 @@ export function JobMapPortal({
       });
   }, [filteredRegionJobs, priorityLoc.nearMe, activeJobSource]);
 
-  const hubs = useMemo(
-    () => computeHubBeacons(companyPins, effectiveFilters.region),
-    [companyPins, effectiveFilters.region],
+  const signalCounts = useMemo(() => computeSignalCounts(jobs), [jobs]);
+
+  const signalJobs = useMemo(
+    () =>
+      activeSignal === 'all'
+        ? jobs
+        : jobs.filter((job) => matchesSignal(job, activeSignal)),
+    [jobs, activeSignal],
   );
+
+  const baseHubs = useMemo(
+    () =>
+      computeHubBeacons(
+        companyPins,
+        effectiveFilters.region,
+        effectiveFilters.cityQuery,
+      ),
+    [companyPins, effectiveFilters.region, effectiveFilters.cityQuery],
+  );
+
+  // Signal view filters the real map pins, not just the directory. Counts and
+  // breakdowns always reflect the jobs that remain visible.
+  const hubs = useMemo(() => {
+    if (activeSignal === 'all') return baseHubs;
+
+    const filteredHubs: HubCluster[] = [];
+    for (const hub of baseHubs) {
+      const pins: CompanyPin[] = [];
+      for (const pin of hub.pins) {
+        const matchingJobs = pin.jobs.filter((job) =>
+          matchesSignal(job, activeSignal),
+        );
+        if (matchingJobs.length === 0) continue;
+
+        let hasRecommendedMatch = false;
+        let maxRelevanceScore = 0;
+        for (const job of matchingJobs) {
+          if (job.matchesUserProfile) hasRecommendedMatch = true;
+          if (job.relevanceScore > maxRelevanceScore) {
+            maxRelevanceScore = job.relevanceScore;
+          }
+        }
+
+        pins.push({
+          ...pin,
+          jobs: matchingJobs,
+          totalRoles: matchingJobs.length,
+          hasRecommendedMatch,
+          maxRelevanceScore,
+        });
+      }
+
+      if (pins.length === 0) continue;
+      filteredHubs.push({
+        ...hub,
+        pins,
+        totalRoles: pins.reduce((sum, pin) => sum + pin.totalRoles, 0),
+        hasRecommendedMatch: pins.some((pin) => pin.hasRecommendedMatch),
+      });
+    }
+    return filteredHubs;
+  }, [baseHubs, activeSignal]);
+
+  const handleSelectSignal = useCallback((signal: MapSignalKey) => {
+    setActiveSignal(signal);
+    setSelectedHubId(null);
+    setSelectedCompanyId(null);
+  }, []);
 
   const selectedHub = useMemo(
     () => hubs.find((h) => h.id === selectedHubId) ?? null,
@@ -284,7 +366,7 @@ export function JobMapPortal({
   );
 
   const directoryJobs = useMemo(() => {
-    let baseJobs = jobs;
+    let baseJobs = signalJobs;
     if (selectedHub) {
       const hubCompanyIds = new Set(selectedHub.pins.map((p) => p.company.id));
       baseJobs = baseJobs.filter((j) => hubCompanyIds.has(j.companyId));
@@ -298,7 +380,7 @@ export function JobMapPortal({
       });
     }
     return baseJobs;
-  }, [jobs, selectedHub, priorityLoc.activePlaceChip]);
+  }, [signalJobs, selectedHub, priorityLoc.activePlaceChip]);
 
   const selectedPin = useMemo(
     () =>
@@ -365,7 +447,8 @@ export function JobMapPortal({
       }
     },
     [
-      priorityLoc,
+      priorityLoc.activePlaceChip,
+      priorityLoc.setActivePlaceChip,
       focusCoordinates,
       effectiveFilters.region,
       isMobileViewport,
@@ -422,6 +505,19 @@ export function JobMapPortal({
     });
     setSvgZoom(1);
   }, [regionConfig]);
+
+  const handleClearHubSelection = useCallback(() => {
+    setSelectedHubId(null);
+    if (priorityLoc.activePlaceChip && !isRemoteChipActive) {
+      priorityLoc.setActivePlaceChip(null);
+    }
+    handleResetView();
+  }, [
+    priorityLoc.activePlaceChip,
+    priorityLoc.setActivePlaceChip,
+    isRemoteChipActive,
+    handleResetView,
+  ]);
 
   const handleCenterNearMe = useCallback(() => {
     const nearMe = priorityLoc.nearMe;
@@ -482,6 +578,7 @@ export function JobMapPortal({
 
   const handleCameraDistanceChange = useCallback(
     (distance: number) => {
+      setCameraDistance(distance);
       if (effectiveFilters.region === 'all-india') {
         if (distance < 4.5) setScaleKmLabel('25 km');
         else if (distance < 7.5) setScaleKmLabel('100 km');
@@ -530,7 +627,7 @@ export function JobMapPortal({
   }, [priorityLoc.nearMe, activeCenter]);
 
   const showProximityRing = Boolean(
-    priorityLoc.nearMe || (effectiveFilters.radiusEnabled && activeCenter),
+    effectiveFilters.radiusEnabled && ringCenter,
   );
   const activeRadiusKm =
     priorityLoc.nearMe?.radiusKm ?? effectiveFilters.radiusKm;
@@ -562,6 +659,19 @@ export function JobMapPortal({
   const searchPlaceholder = selectedHub
     ? `Search ${selectedHub.label} roles, companies...`
     : 'Search roles, companies, skills...';
+
+  // Zoom-level priority reveal (LOD): far zoom keeps only high-priority hubs
+  // labelled; zooming in progressively reveals standard/fresher city beacons.
+  const zoomInThreshold =
+    effectiveFilters.region === 'all-india'
+      ? 8.4
+      : effectiveFilters.region === 'south-india'
+        ? 9.6
+        : 10.0;
+  const mapLod: MapLod =
+    cameraDistance <= zoomInThreshold || svgZoom >= 1.25
+      ? 'detail'
+      : 'overview';
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-white">
@@ -604,7 +714,7 @@ export function JobMapPortal({
           />
         </div>
 
-        {/* Right: Filters (N) + AI Smart Match + Fullscreen */}
+        {/* Right: Filters (N) + Best Fit */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
@@ -632,52 +742,31 @@ export function JobMapPortal({
 
           <HoverNeonAIButton
             aria-pressed={effectiveFilters.recommendedOnly}
+            active={effectiveFilters.recommendedOnly}
             onClick={() => {
               const next = !effectiveFilters.recommendedOnly;
               toggleRecommendedOnly();
               onToast?.(
                 next
-                  ? 'AI Smart Match enabled — highlighting matched hubs'
+                  ? 'Best Fit on — highlighting matched hubs'
                   : 'Showing all matching hubs',
               );
             }}
-            className={
-              effectiveFilters.recommendedOnly
-                ? 'ring-1 ring-slate-900'
-                : undefined
-            }
           >
             {effectiveFilters.recommendedOnly
-              ? 'AI Smart Match · On'
-              : 'AI Smart Match'}
+              ? 'Best Fit · On'
+              : 'Best Fit'}
           </HoverNeonAIButton>
-
-          <button
-            type="button"
-            onClick={handleToggleFullscreen}
-            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Expand Fullscreen'}
-            title={isFullscreen ? 'Exit Fullscreen' : 'Expand Fullscreen'}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-800 hover:bg-[#111827] hover:text-white hover:border-[#111827] transition-colors cursor-pointer"
-          >
-            {isFullscreen ? (
-              <>
-                <Minimize2 className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Exit</span>
-              </>
-            ) : (
-              <>
-                <Maximize2 className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Expand</span>
-              </>
-            )}
-          </button>
         </div>
       </div>
 
       {/* 65/35 Split-View Body (Map Left 65% / Live Hub Directory Right 35%) */}
       <div className="relative flex flex-1 min-h-0 flex-col lg:flex-row overflow-hidden">
         {/* Left 65% Interactive 3D Map */}
-        <div className="relative w-full lg:w-[65%] h-[340px] sm:h-[400px] lg:h-full min-h-0 bg-[#EEF2F6]">
+        <div
+          className="relative w-full lg:w-[65%] h-[340px] sm:h-[400px] lg:h-full min-h-0 bg-[#F1F5F9]"
+          style={{ overscrollBehavior: 'contain', touchAction: 'none' }}
+        >
           <JobMapCanvas
             region={regionConfig}
             hubs={hubs}
@@ -688,10 +777,85 @@ export function JobMapPortal({
             cameraGoal={cameraGoal}
             zoomStepRequest={zoomStepRequest}
             svgZoom={svgZoom}
+            activeSignal={activeSignal}
             onSvgZoomChange={setSvgZoom}
             onSelectCluster={handleSelectCluster}
             onCameraDistanceChange={handleCameraDistanceChange}
+            lod={mapLod}
           />
+
+          {/* Floating live-signal filter bar (all pins + directory react) */}
+          <div
+            className="absolute left-[14px] top-[14px] z-20 max-w-[calc(100%-7rem)]"
+            style={{ overscrollBehavior: 'contain' }}
+          >
+            <div
+              role="group"
+              aria-label="Filter map roles by signal"
+              className="flex flex-wrap items-center gap-0.5 rounded-full border border-slate-200 bg-white/95 p-1 shadow-sm backdrop-blur-xs"
+            >
+              {MAP_SIGNALS.map((signal) => {
+                const count = signalCounts[signal.key];
+                const isActive = activeSignal === signal.key;
+                const isZero = signal.key !== 'all' && count === 0;
+                return (
+                  <button
+                    key={signal.key}
+                    type="button"
+                    onClick={() => handleSelectSignal(signal.key)}
+                    aria-pressed={isActive}
+                    title={`${signal.label} · ${count} ${
+                      count === 1 ? 'role' : 'roles'
+                    }`}
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#111827] text-white shadow-sm'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    } ${isZero ? 'opacity-50' : ''}`}
+                  >
+                    <span
+                      className="inline-block h-1.5 w-1.5 rounded-full"
+                      style={{
+                        backgroundColor: isActive ? '#ffffff' : signal.dotBg,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span>{signal.label}</span>
+                    <span
+                      className={`tabular-nums ${
+                        isActive ? 'text-white/80' : 'text-slate-400'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Floating Expand Map / Exit Fullscreen pill (top-right inside the viewport) */}
+          <div className="pointer-events-none absolute right-3.5 top-3.5 z-20">
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Expand Map'}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Expand Map'}
+              className="pointer-events-auto inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white/95 px-3.5 text-xs font-semibold text-slate-800 shadow-sm backdrop-blur-xs transition-colors hover:border-[#6366f1] hover:text-[#4338ca] cursor-pointer"
+            >
+              {isFullscreen ? (
+                <>
+                  <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Exit Fullscreen</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Expand Map</span>
+                </>
+              )}
+            </button>
+          </div>
 
           {/* Floating Filters Drawer */}
           {filtersOpen && (
@@ -701,6 +865,7 @@ export function JobMapPortal({
               jobSource={activeJobSource}
               matchingRolesCount={jobs.length}
               hasUserProfile={Boolean(userProfile)}
+              profileCity={profileCity}
               onClose={() => setFiltersOpen(false)}
               onChangeJobSource={handleChangeJobSource}
               onCityChange={(val) => {
@@ -731,6 +896,7 @@ export function JobMapPortal({
                   priorityLoc.setNearMeRadius(km);
                 }
               }}
+              onToggleRadius={toggleRadiusEnabled}
               onSelectDomain={handleChangeDomain}
               onToggleStack={(stack) => {
                 toggleStack(stack);
@@ -765,6 +931,7 @@ export function JobMapPortal({
                 handleChangeDomain('all');
                 priorityLoc.clearNearMe();
                 priorityLoc.setActivePlaceChip(null);
+                setActiveSignal('all');
                 setSelectedHubId(null);
                 setSelectedCompanyId(null);
                 setDirectorySearch('');
@@ -786,12 +953,18 @@ export function JobMapPortal({
             hasNearMeCenter={Boolean(priorityLoc.nearMe)}
             onSelectRegion={handleSelectRegion}
             onZoomIn={() => {
-              setZoomStepRequest({ delta: -2.2, nonce: Date.now() });
-              setSvgZoom((z) => Math.min(2.6, z + 0.35));
+              setZoomStepRequest({
+                delta: -MAP_CAMERA_ZOOM_STEP,
+                nonce: Date.now(),
+              });
+              setSvgZoom((z) => clampMapZoom(z + MAP_SVG_ZOOM_STEP));
             }}
             onZoomOut={() => {
-              setZoomStepRequest({ delta: 2.2, nonce: Date.now() });
-              setSvgZoom((z) => Math.max(0.8, z - 0.35));
+              setZoomStepRequest({
+                delta: MAP_CAMERA_ZOOM_STEP,
+                nonce: Date.now(),
+              });
+              setSvgZoom((z) => clampMapZoom(z - MAP_SVG_ZOOM_STEP));
             }}
             onCenterNearMe={handleCenterNearMe}
             onResetView={handleResetView}
@@ -815,16 +988,7 @@ export function JobMapPortal({
             selectedDomain={activeDomain}
             onSearchChange={setDirectorySearch}
             onChangeDomain={handleChangeDomain}
-            onClearHubSelection={() => {
-              setSelectedHubId(null);
-              if (
-                priorityLoc.activePlaceChip &&
-                !isRemoteChipActive
-              ) {
-                priorityLoc.setActivePlaceChip(null);
-              }
-              handleResetView();
-            }}
+            onClearHubSelection={handleClearHubSelection}
             onSelectJob={handleSelectJobFromDirectory}
           />
         </aside>
@@ -896,16 +1060,7 @@ export function JobMapPortal({
             isTracked={isTracked}
             onSearchChange={setDirectorySearch}
             onChangeDomain={handleChangeDomain}
-            onClearHubSelection={() => {
-              setSelectedHubId(null);
-              if (
-                priorityLoc.activePlaceChip &&
-                !isRemoteChipActive
-              ) {
-                priorityLoc.setActivePlaceChip(null);
-              }
-              handleResetView();
-            }}
+            onClearHubSelection={handleClearHubSelection}
             onSelectJobFromDirectory={handleSelectJobFromDirectory}
             onBackToDirectory={() => setSelectedCompanyId(null)}
             onSelectJobIndex={setSelectedJobIndex}

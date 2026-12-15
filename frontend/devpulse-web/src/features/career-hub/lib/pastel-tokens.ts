@@ -31,6 +31,7 @@ const DOMAIN_TONE_MAP: Record<
   embedded: 'mint',
   cybersecurity: 'yellow',
   'qa-sdet': 'yellow',
+  'it-support': 'sky',
 };
 
 function hashText(value: string): number {

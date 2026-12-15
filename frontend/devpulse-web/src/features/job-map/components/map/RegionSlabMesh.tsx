@@ -103,6 +103,42 @@ export function RegionSlabMesh({ region, projection }: RegionSlabMeshProps) {
       new THREE.Float32BufferAttribute(linePositions, 3)
     );
 
+    // Zero-texture top-surface gradient: colour every cap vertex from its
+    // normalised latitude (local +Y is north after the -90deg X rotation).
+    let northY = Number.NEGATIVE_INFINITY;
+    let southY = Number.POSITIVE_INFINITY;
+    for (const geo of geos) {
+      geo.computeBoundingBox();
+      const box = geo.boundingBox;
+      if (!box) continue;
+      northY = Math.max(northY, box.max.y);
+      southY = Math.min(southY, box.min.y);
+    }
+
+    if (geos.length > 0 && Number.isFinite(northY) && Number.isFinite(southY)) {
+      const northColor = new THREE.Color("#F8FAFC");
+      const southColor = new THREE.Color("#DBEAFE");
+      const vertexColor = new THREE.Color();
+      const span = Math.max(1e-6, northY - southY);
+
+      for (const geo of geos) {
+        const position = geo.getAttribute("position");
+        const colors = new Float32Array(position.count * 3);
+        for (let i = 0; i < position.count; i += 1) {
+          const t = THREE.MathUtils.clamp(
+            (northY - position.getY(i)) / span,
+            0,
+            1
+          );
+          vertexColor.copy(northColor).lerp(southColor, t);
+          colors[i * 3] = vertexColor.r;
+          colors[i * 3 + 1] = vertexColor.g;
+          colors[i * 3 + 2] = vertexColor.b;
+        }
+        geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      }
+    }
+
     return { districtGeometries: geos, outlineGeometry: outline };
   }, [geoData, projection, region.slabDepth]);
 
@@ -113,34 +149,51 @@ export function RegionSlabMesh({ region, projection }: RegionSlabMeshProps) {
     };
   }, [districtGeometries, outlineGeometry]);
 
-  const slabMaterial = useMemo(
+  const topMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         color: "#ffffff",
+        vertexColors: true,
         emissive: "#f8fafc",
-        emissiveIntensity: 0.12,
-        roughness: 0.9,
+        emissiveIntensity: 0.08,
+        roughness: 0.92,
         metalness: 0.02,
       }),
     []
   );
 
+  const sideWallMaterial = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: "#CBD5E1",
+        roughness: 0.9,
+        metalness: 0.03,
+      }),
+    []
+  );
+
+  const slabMaterials = useMemo(
+    () => [topMaterial, sideWallMaterial],
+    [topMaterial, sideWallMaterial]
+  );
+
   const outlineMaterial = useMemo(
     () =>
       new THREE.LineBasicMaterial({
-        color: "#94a3b8",
+        color: "#94A3B8",
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.5,
       }),
     []
   );
 
   useEffect(() => {
     return () => {
-      slabMaterial.dispose();
+      topMaterial.dispose();
+      sideWallMaterial.dispose();
       outlineMaterial.dispose();
     };
-  }, [slabMaterial, outlineMaterial]);
+  }, [topMaterial, sideWallMaterial, outlineMaterial]);
 
   if (districtGeometries.length === 0) return null;
 
@@ -150,7 +203,7 @@ export function RegionSlabMesh({ region, projection }: RegionSlabMeshProps) {
         <mesh
           key={idx}
           geometry={geo}
-          material={slabMaterial}
+          material={slabMaterials}
           castShadow
           receiveShadow
         />

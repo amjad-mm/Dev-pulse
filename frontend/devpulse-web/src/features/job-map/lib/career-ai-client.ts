@@ -94,6 +94,18 @@ export function mapSkillGapToPractice(skill: string): SkillGapItem {
 
 let edgeUnavailableInSession = false;
 
+const AI_PROVIDER_NAME_RE =
+  /\b(gemini|groq|nvidia|openrouter)\b/gi;
+
+/** Strips any AI provider/model branding from user-facing error copy. */
+function sanitizeAiProviderMentions(message: string): string {
+  const cleaned = message
+    .replace(AI_PROVIDER_NAME_RE, 'AI service')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return cleaned || 'The AI service returned an error. Please try again.';
+}
+
 export function resetCareerAiSession(): void {
   edgeUnavailableInSession = false;
 }
@@ -134,7 +146,9 @@ async function invokeCareerAiEdge<T>(
       );
     }
     throw new Error(
-      res.error.message || 'The AI service returned an error. Please try again.',
+      sanitizeAiProviderMentions(
+        res.error.message || 'The AI service returned an error. Please try again.',
+      ),
     );
   }
 
@@ -143,7 +157,9 @@ async function invokeCareerAiEdge<T>(
     throw new Error('The AI service returned an empty response.');
   }
   if ('error' in data && typeof (data as { error?: unknown }).error === 'string') {
-    throw new Error((data as { error: string }).error);
+    throw new Error(
+      sanitizeAiProviderMentions((data as { error: string }).error),
+    );
   }
 
   return data as T & { meta?: Partial<CareerAiMeta> };
@@ -194,8 +210,6 @@ export async function runResumeAnalysis(
       : [],
     meta: {
       source: 'live-ai',
-      provider: remote.meta?.provider,
-      model: remote.meta?.model,
       antiSlopVerified: true,
     },
   };
@@ -234,8 +248,6 @@ export async function runTailorCV(
     bullets: cleanBullets,
     meta: {
       source: 'live-ai',
-      provider: remote.meta?.provider,
-      model: remote.meta?.model,
       antiSlopVerified: true,
     },
   };
@@ -274,8 +286,6 @@ export async function runDraftHrEmail(
     tone,
     meta: {
       source: 'live-ai',
-      provider: remote.meta?.provider,
-      model: remote.meta?.model,
       antiSlopVerified: true,
     },
   };
@@ -324,8 +334,6 @@ export async function runInterviewPrep(
     questions: cleanQ,
     meta: {
       source: 'live-ai',
-      provider: remote.meta?.provider,
-      model: remote.meta?.model,
       antiSlopVerified: true,
     },
   };

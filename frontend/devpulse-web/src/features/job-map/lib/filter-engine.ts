@@ -114,16 +114,22 @@ export function filterAndRankJobs(
         company.lat,
         company.lng
       );
-      if (filters.radiusEnabled && distanceKm > filters.radiusKm) {
+    }
+
+    if (filters.radiusEnabled && activeCenter) {
+      // Radius filter is explicitly ON: keep only jobs inside the selected radius.
+      if (distanceKm !== undefined && distanceKm > filters.radiusKm) {
         continue;
       }
     } else if (normalizedQuery) {
+      // Radius filter is OFF: match by city / hub / company text instead.
+      const cityTerm = normalizedQuery.split(",")[0]?.trim() || normalizedQuery;
       const textHit =
-        company.city.toLowerCase().includes(normalizedQuery) ||
-        company.district.toLowerCase().includes(normalizedQuery) ||
-        company.hubName.toLowerCase().includes(normalizedQuery) ||
-        company.name.toLowerCase().includes(normalizedQuery) ||
-        job.title.toLowerCase().includes(normalizedQuery);
+        company.city.toLowerCase().includes(cityTerm) ||
+        company.district.toLowerCase().includes(cityTerm) ||
+        company.hubName.toLowerCase().includes(cityTerm) ||
+        company.name.toLowerCase().includes(cityTerm) ||
+        job.title.toLowerCase().includes(cityTerm);
       if (!textHit) continue;
     }
 
