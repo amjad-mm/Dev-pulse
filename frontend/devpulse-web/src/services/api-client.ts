@@ -30,6 +30,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
   if (token) {
     requestHeaders.set('Authorization', `Bearer ${token}`);
+  } else if (import.meta.env.DEV) {
+    // Development-only bridge while authentication is deferred to a later
+    // stage. The backend ignores this unless DEV_AUTH_BYPASS is enabled.
+    requestHeaders.set('X-Dev-Auth', '1');
   }
 
   const response = await fetch(`${env.apiBaseUrl}${path}`, {

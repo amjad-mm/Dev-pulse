@@ -3,31 +3,39 @@ import { AppLayout } from '@/app/layouts/AppLayout';
 import { AuthLayout } from '@/app/layouts/AuthLayout';
 import { AdminPage } from '@/features/admin';
 import { ArenaPage } from '@/features/arena';
-import { LoginPage } from '@/features/auth';
+import { LoginPage, RequireAuth, SignupPage } from '@/features/auth';
 import { CareerHubPage } from '@/features/career-hub';
 import { CommunityPage } from '@/features/community';
 import { DashboardPage } from '@/features/dashboard';
 import { LearningHubPage } from '@/features/learning-hub';
 import { NotificationsPage } from '@/features/notifications';
 import { ProfilePage } from '@/features/profile';
+import { ProjectWorkspacePage } from '@/features/workspace';
 
 export function AppRouter() {
   return (
     <Routes>
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
       </Route>
 
-      <Route element={<AppLayout />}>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/learning-hub" element={<LearningHubPage />} />
-        <Route path="/arena" element={<ArenaPage />} />
-        <Route path="/community" element={<CommunityPage />} />
-        <Route path="/career-hub" element={<CareerHubPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/notifications" element={<NotificationsPage />} />
-        <Route path="/admin" element={<AdminPage />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/learning-hub" element={<LearningHubPage />} />
+          <Route path="/arena" element={<ArenaPage />} />
+          <Route path="/community" element={<CommunityPage />} />
+          <Route
+            path="/projects/:projectId/workspace"
+            element={<ProjectWorkspacePage />}
+          />
+          <Route path="/career-hub" element={<CareerHubPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

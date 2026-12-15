@@ -8,15 +8,17 @@ import React, {
   useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/features/auth/context/AuthContext';
+import { friendlySupabaseError } from '@/features/auth/lib/auth-errors';
 import { mapEnrichedJobToListing } from '@/features/career-hub/lib/map-job-adapter';
 import {
   fetchUserJobApplicationsFromSupabase,
   fetchUserJobBookmarksFromSupabase,
-  getSupabaseBrowserClient,
   setJobBookmarkInSupabase,
   updateJobApplicationStageInSupabase,
   upsertJobApplicationInSupabase,
 } from '@/features/job-map/lib/supabase-client';
+import { getSupabaseClient } from '@/shared/lib/supabase';
 import {
   ARENA_CHALLENGES,
   INITIAL_DEVPULSE_STATE,
@@ -45,22 +47,6 @@ interface AddQuestionInput {
   codeSnippet?: string;
 }
 
-interface AddPostInput {
-  title: string;
-  tag: string;
-  body: string;
-  code?: string;
-  codeSnippet?: string;
-}
-
-interface CreateProjectInput {
-  title: string;
-  description: string;
-  rolesText: string;
-  duration: string;
-  stackLabel: string;
-}
-
 interface DevPulseContextValue {
   state: DevPulseState;
   challenges: ArenaChallenge[];
@@ -84,12 +70,6 @@ interface DevPulseContextValue {
   trackExternalApplication: (job: JobListing) => void;
   applyToJob: (jobId: string) => void;
   updateApplicationStage: (appId: string, stage: JobApplication['stage']) => void;
-  togglePostLike: (postId: string) => void;
-  togglePostBookmark: (postId: string) => void;
-  addPost: (input: AddPostInput) => void;
-  addPostComment: (postId: string, body: string) => void;
-  toggleJoinProject: (projectId: string) => void;
-  createProject: (input: CreateProjectInput) => void;
   toggleJoinEvent: () => void;
   toggleBookmarkEvent: () => void;
   toggleQuestionUpvote: (questionId: string) => void;
@@ -184,6 +164,9 @@ function persistApplications(applications: JobApplication[]): void {
 
 export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
+  const { user, profile: authProfile, refreshProfile } = useAuth();
+  const authUserRef = useRef(user);
+  authUserRef.current = user;
   const [state, setState] = useState<DevPulseState>(loadInitialState);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -201,8 +184,19 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }, 3000);
   }, []);
 
+  // Sync career-hub bookmark/application state whenever the authenticated user changes.
   useEffect(() => {
     let active = true;
+    const userId = user?.id ?? null;
+
+    if (!userId) {
+      setState((prev) => ({
+        ...prev,
+        jobs: INITIAL_DEVPULSE_STATE.jobs,
+        applications: INITIAL_DEVPULSE_STATE.applications,
+      }));
+      return;
+    }
 
     const syncCareerHubFromSupabase = async () => {
       const [bookmarksRes, appsRes] = await Promise.all([
@@ -272,25 +266,72 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     void syncCareerHubFromSupabase();
 
-    const client = getSupabaseBrowserClient();
-    const authSub = client?.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-        void syncCareerHubFromSupabase();
-      } else if (event === 'SIGNED_OUT') {
-        const fallback = loadInitialState();
-        setState((prev) => ({
-          ...prev,
-          jobs: fallback.jobs,
-          applications: fallback.applications,
-        }));
-      }
-    });
-
     return () => {
       active = false;
-      authSub?.data.subscription.unsubscribe();
     };
-  }, []);
+  }, [user?.id]);
+
+  // Mirror the authenticated Supabase profile into the shared DevPulse state.
+  useEffect(() => {
+    if (!authProfile) return;
+    let active = true;
+
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        name: authProfile.full_name || prev.profile.name,
+        track: authProfile.domain ?? prev.profile.track,
+        batch: authProfile.batch_code ?? prev.profile.batch,
+        bio: authProfile.bio,
+        location: authProfile.city ?? '',
+        github: authProfile.github_url,
+        linkedin: authProfile.linkedin_url,
+        avatar: authProfile.avatar_url ?? '',
+        xp: authProfile.total_xp,
+        streakDays: authProfile.current_streak,
+        skills: authProfile.skills,
+      },
+    }));
+
+    const client = getSupabaseClient();
+    if (!client) return;
+
+    const loadDerivedStats = async () => {
+      const [rankRes, solvedRes] = await Promise.all([
+        client
+          .from('leaderboard_view')
+          .select('rank')
+          .eq('id', authProfile.id)
+          .maybeSingle(),
+        client
+          .from('activity_logs')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', authProfile.id)
+          .eq('action_type', 'challenge_solved'),
+      ]);
+      if (!active) return;
+      const rank =
+        rankRes.data && typeof (rankRes.data as { rank?: unknown }).rank === 'number'
+          ? (rankRes.data as { rank: number }).rank
+          : null;
+      const solved = typeof solvedRes.count === 'number' ? solvedRes.count : null;
+      if (rank === null && solved === null) return;
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...(rank !== null ? { rank } : {}),
+          ...(solved !== null ? { challengesSolved: solved } : {}),
+        },
+      }));
+    };
+
+    void loadDerivedStats();
+    return () => {
+      active = false;
+    };
+  }, [authProfile]);
 
   const setRoute = useCallback(
     (route: RouteKey) => {
@@ -503,143 +544,6 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [pushToast],
   );
 
-  const togglePostLike = useCallback((postId: string) => {
-    setState((prev) => ({
-      ...prev,
-      posts: prev.posts.map((p) => {
-        if (p.id !== postId) return p;
-        const nextLiked = !p.likedByMe;
-        return {
-          ...p,
-          liked: nextLiked,
-          likedByMe: nextLiked,
-          likes: nextLiked ? p.likes + 1 : Math.max(0, p.likes - 1),
-        };
-      }),
-    }));
-  }, []);
-
-  const togglePostBookmark = useCallback((postId: string) => {
-    setState((prev) => ({
-      ...prev,
-      posts: prev.posts.map((p) => (p.id === postId ? { ...p, bookmarked: !p.bookmarked } : p)),
-    }));
-  }, []);
-
-  const addPost = useCallback(
-    (input: AddPostInput) => {
-      const codeVal = input.code ?? input.codeSnippet;
-      setState((prev) => ({
-        ...prev,
-        posts: [
-          {
-            id: `post-${Date.now()}`,
-            author: prev.profile.name,
-            authorRole: `${prev.profile.batch} • Student`,
-            authorMeta: `${prev.profile.batch} • Student • Just now`,
-            authorAvatar: prev.profile.avatar,
-            createdAt: 'Just now',
-            title: input.title,
-            body: input.body,
-            code: codeVal || undefined,
-            codeSnippet: codeVal || undefined,
-            tag: input.tag,
-            tagTone: 'pink',
-            likes: 1,
-            liked: true,
-            likedByMe: true,
-            bookmarked: false,
-            comments: [],
-          },
-          ...prev.posts,
-        ],
-      }));
-      pushToast('Post published to Community!');
-    },
-    [pushToast],
-  );
-
-  const addPostComment = useCallback((postId: string, body: string) => {
-    setState((prev) => ({
-      ...prev,
-      posts: prev.posts.map((p) =>
-        p.id === postId
-          ? {
-              ...p,
-              comments: [
-                ...p.comments,
-                {
-                  id: `c-${Date.now()}`,
-                  author: prev.profile.name,
-                  authorAvatar: prev.profile.avatar,
-                  body,
-                  text: body,
-                  createdAt: 'Just now',
-                  timeAgo: 'Just now',
-                },
-              ],
-            }
-          : p,
-      ),
-    }));
-  }, []);
-
-  const toggleJoinProject = useCallback(
-    (projectId: string) => {
-      setState((prev) => ({
-        ...prev,
-        projects: prev.projects.map((proj) =>
-          proj.id === projectId
-            ? {
-                ...proj,
-                joined: !proj.joined,
-                membersCount: proj.joined
-                  ? Math.max(1, proj.membersCount - 1)
-                  : proj.membersCount + 1,
-              }
-            : proj,
-        ),
-      }));
-      pushToast('Updated project membership');
-    },
-    [pushToast],
-  );
-
-  const createProject = useCallback(
-    (input: CreateProjectInput) => {
-      const roles = input.rolesText
-        .split(',')
-        .map((r) => r.trim())
-        .filter(Boolean);
-      setState((prev) => ({
-        ...prev,
-        projects: [
-          {
-            id: `proj-${Date.now()}`,
-            title: input.title,
-            description: input.description,
-            leadName: prev.profile.name,
-            leadAvatar: prev.profile.avatar,
-            duration: input.duration,
-            rolesNeeded: roles,
-            rolesText: input.rolesText,
-            openRolesCount: Math.max(1, roles.length),
-            progress: 10,
-            statusTone: 'soft-blue',
-            stack: [{ label: input.stackLabel, tone: 'soft-blue' }],
-            membersCount: 1,
-            maxMembers: 4,
-            joined: true,
-            isMine: true,
-          },
-          ...prev.projects,
-        ],
-      }));
-      pushToast('Project pitch created!');
-    },
-    [pushToast],
-  );
-
   const toggleJoinEvent = useCallback(() => {
     setState((prev) => ({ ...prev, joinedEvent: !prev.joinedEvent }));
   }, []);
@@ -758,9 +662,47 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ...prev,
         profile: { ...prev.profile, ...patch },
       }));
-      pushToast('Profile updated!');
+
+      const currentUser = authUserRef.current;
+      if (!currentUser) {
+        pushToast('Profile updated!');
+        return;
+      }
+
+      // Only permitted profile columns are ever sent to Supabase.
+      const dbPatch: Record<string, unknown> = {};
+      if (patch.name !== undefined) dbPatch.full_name = patch.name;
+      if (patch.track !== undefined) dbPatch.domain = patch.track;
+      if (patch.batch !== undefined) dbPatch.batch_code = patch.batch;
+      if (patch.bio !== undefined) dbPatch.bio = patch.bio;
+      if (patch.location !== undefined) dbPatch.city = patch.location;
+      if (patch.github !== undefined) dbPatch.github_url = patch.github;
+      if (patch.linkedin !== undefined) dbPatch.linkedin_url = patch.linkedin;
+      if (patch.avatar !== undefined) dbPatch.avatar_url = patch.avatar || null;
+      if (patch.skills !== undefined) dbPatch.skills = patch.skills;
+
+      if (Object.keys(dbPatch).length === 0) {
+        pushToast('Profile updated!');
+        return;
+      }
+
+      void (async () => {
+        try {
+          const client = getSupabaseClient();
+          if (!client) throw new Error('Cloud services are not configured yet.');
+          const { error } = await client
+            .from('profiles')
+            .update(dbPatch)
+            .eq('id', currentUser.id);
+          if (error) throw error;
+          await refreshProfile();
+          pushToast('Profile updated!');
+        } catch (error) {
+          pushToast(friendlySupabaseError(error, 'Unable to save your profile changes.'));
+        }
+      })();
     },
-    [pushToast],
+    [pushToast, refreshProfile],
   );
 
   const value = useMemo<DevPulseContextValue>(
@@ -787,12 +729,6 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       trackExternalApplication,
       applyToJob,
       updateApplicationStage,
-      togglePostLike,
-      togglePostBookmark,
-      addPost,
-      addPostComment,
-      toggleJoinProject,
-      createProject,
       toggleJoinEvent,
       toggleBookmarkEvent,
       toggleQuestionUpvote,
@@ -818,12 +754,6 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       trackExternalApplication,
       applyToJob,
       updateApplicationStage,
-      togglePostLike,
-      togglePostBookmark,
-      addPost,
-      addPostComment,
-      toggleJoinProject,
-      createProject,
       toggleJoinEvent,
       toggleBookmarkEvent,
       toggleQuestionUpvote,
