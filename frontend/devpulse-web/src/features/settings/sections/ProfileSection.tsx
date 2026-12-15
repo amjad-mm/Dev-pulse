@@ -115,7 +115,7 @@ export function ProfileSection() {
                 <button
                   type="button"
                   onClick={() => updateProfileForm({ avatarUrl: '' })}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-secondary-text transition-colors hover:bg-red-50 hover:text-red-600"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-secondary-text transition-colors hover:bg-danger-surface hover:text-danger-text"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Remove
@@ -239,7 +239,7 @@ export function ProfileSection() {
               maxLength={BIO_LIMIT}
               rows={3}
               placeholder="Full-stack developer building calm, useful interfaces."
-              className="w-full resize-y rounded-xl border border-border bg-light-surface px-3.5 py-2.5 text-sm text-primary-text placeholder:text-secondary-text/70 outline-none focus:border-primary-text"
+              className="w-full resize-y rounded-xl border border-border bg-light-surface px-3.5 py-2.5 text-sm text-primary-text placeholder:text-secondary-text outline-none focus:border-primary-text"
             />
           </SettingsField>
         </div>
@@ -328,7 +328,7 @@ export function ProfileSection() {
               type="button"
               onClick={() => void handleSave()}
               disabled={loading || saving}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#111216] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               <Check className="h-4 w-4" aria-hidden="true" />
               {saving ? 'Saving…' : 'Save Changes'}

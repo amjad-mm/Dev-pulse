@@ -73,21 +73,21 @@ export function MobileJobSheet({
         <Drawer.Overlay className="fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[1px] lg:hidden" />
         <Drawer.Content
           aria-label={pin ? 'Job details' : 'Hub directory'}
-          className="fixed inset-x-0 bottom-0 z-50 flex h-[80dvh] max-h-[86dvh] flex-col rounded-t-3xl border-t border-slate-200 bg-white shadow-2xl lg:hidden focus:outline-none"
+          className="fixed inset-x-0 bottom-0 z-50 flex h-[80dvh] max-h-[86dvh] flex-col rounded-t-3xl border-t border-border bg-light-surface shadow-2xl lg:hidden focus:outline-none"
         >
           <div className="flex shrink-0 justify-center pt-3 pb-1">
-            <Drawer.Handle className="h-1.5 w-11 rounded-full bg-slate-300" />
+            <Drawer.Handle className="h-1.5 w-11 rounded-full bg-border" />
           </div>
           <Drawer.Title className="sr-only">
             {pin ? `${pin.company.name} open roles` : `${hubTitle} directory`}
           </Drawer.Title>
 
           {pin && (
-            <div className="flex items-center gap-2 border-b border-slate-200 px-5 pb-2.5">
+            <div className="flex items-center gap-2 border-b border-border px-5 pb-2.5">
               <button
                 type="button"
                 onClick={onBackToDirectory}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-text cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Back to {hubTitle}</span>

@@ -34,6 +34,7 @@ import {
   type MapSignalKey,
 } from '../../lib/job-signals';
 import { wheelZoomScale } from '../../lib/map-zoom';
+import { useIsDarkTheme } from '../../hooks/use-is-dark-theme';
 import type { HubCluster, MapLod } from '../../types/job';
 import { getBeaconLabelLift, HexBeaconPillar } from './HexBeaconPillar';
 import { KeralaSvgFallbackMap } from './KeralaSvgFallbackMap';
@@ -300,6 +301,7 @@ interface SceneContentProps {
   onHoverHubChange: (hubId: string | null) => void;
   onCameraDistanceChange: (distance: number) => void;
   reduceMotion?: boolean;
+  isDark: boolean;
 }
 
 function SceneContent({
@@ -325,6 +327,7 @@ function SceneContent({
   onHoverHubChange,
   onCameraDistanceChange,
   reduceMotion = false,
+  isDark,
 }: SceneContentProps) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
   const { camera, size, gl } = useThree();
@@ -520,9 +523,15 @@ function SceneContent({
 
   return (
     <>
-      <color attach="background" args={['#F1F5F9']} />
-      <ambientLight intensity={1.15} />
-      <hemisphereLight args={['#ffffff', '#cbd5e1', 0.85]} />
+      <color attach="background" args={[isDark ? '#0F1117' : '#F1F5F9']} />
+      <ambientLight intensity={isDark ? 0.85 : 1.15} />
+      <hemisphereLight
+        args={[
+          isDark ? '#94a3b8' : '#ffffff',
+          isDark ? '#0f172a' : '#cbd5e1',
+          isDark ? 0.7 : 0.85,
+        ]}
+      />
       <directionalLight
         position={[7, 14, 6]}
         intensity={0.85}
@@ -547,7 +556,7 @@ function SceneContent({
         <shadowMaterial transparent opacity={0.16} />
       </mesh>
 
-      <RegionSlabMesh region={region} projection={projection} />
+      <RegionSlabMesh region={region} projection={projection} isDark={isDark} />
 
       {radiusEnabled && activeCenter && (
         <RadiusRingOverlay
@@ -641,6 +650,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
 }: JobMapCanvasProps) {
   ensureThreeDeprecationFilter();
 
+  const isDark = useIsDarkTheme();
   const projection = useMemo(() => createRegionProjection(region), [region]);
   const [geoData, setGeoData] = useState<GeoFeatureCollection | null>(null);
   const [hoveredHubId, setHoveredHubId] = useState<string | null>(null);
@@ -843,7 +853,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
     <WebGLErrorBoundary fallback={fallbackMap}>
       <div
         ref={viewportRef}
-        className="relative h-full w-full overflow-hidden bg-[#F1F5F9]"
+        className="relative h-full w-full overflow-hidden jm-map-viewport"
         style={{ overscrollBehavior: 'contain', touchAction: 'none' }}
       >
         <Canvas
@@ -896,6 +906,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
             onHoverHubChange={setHoveredHubId}
             onCameraDistanceChange={onCameraDistanceChange}
             reduceMotion={reduceMotion}
+            isDark={isDark}
           />
         </Canvas>
 
@@ -922,8 +933,8 @@ export const JobMapCanvas = memo(function JobMapCanvas({
               >
                 <div className="flex flex-col items-center gap-1.5">
                   {isHov && (
-                    <div className="pointer-events-none w-max max-w-[240px] rounded-xl border border-slate-200 bg-white/95 px-3 py-2 text-left shadow-lg backdrop-blur-sm">
-                      <p className="text-[11px] font-bold leading-tight text-slate-900">
+                    <div className="pointer-events-none w-max max-w-[240px] rounded-xl border border-border bg-light-surface/95 px-3 py-2 text-left shadow-lg backdrop-blur-sm">
+                      <p className="text-[11px] font-bold leading-tight text-primary-text">
                         {hub.label} · {roleLabel}
                       </p>
                       {hoveredHubBreakdown.length > 0 && (
@@ -931,7 +942,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
                           {hoveredHubBreakdown.map((item) => (
                             <span
                               key={item.key}
-                              className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold text-slate-600"
+                              className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold text-secondary-text"
                             >
                               <span
                                 className="inline-block h-1.5 w-1.5 rounded-full"
@@ -957,8 +968,8 @@ export const JobMapCanvas = memo(function JobMapCanvas({
                     }`}
                     className={`pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-all cursor-pointer select-none focus-visible:outline-none ${
                       isSel
-                        ? 'border-[#10b981] bg-[#10b981] text-white shadow-md scale-105'
-                        : 'border-slate-200 bg-white/95 text-slate-800 shadow-sm hover:border-slate-400'
+                        ? 'border-emerald-700 bg-emerald-700 text-white shadow-md scale-105'
+                        : 'border-border bg-light-surface/95 text-primary-text shadow-sm hover:border-accent-border'
                     }`}
                   >
                     <span
@@ -981,14 +992,14 @@ export const JobMapCanvas = memo(function JobMapCanvas({
                     </span>
                     <span>{hub.label}</span>
                     <span
-                      className={isSel ? 'text-emerald-100' : 'text-slate-400'}
+                      className={isSel ? 'text-emerald-50' : 'text-secondary-text'}
                       aria-hidden="true"
                     >
                       ·
                     </span>
                     <span
                       className={`tabular-nums ${
-                        isSel ? 'text-white' : 'text-slate-600'
+                        isSel ? 'text-white' : 'text-secondary-text'
                       }`}
                     >
                       {hub.totalRoles}
@@ -1002,7 +1013,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
           {radiusEnabled && activeCenter && (
             <div
               ref={registerDomRef('radius-rim-label')}
-              className="pointer-events-none absolute top-0 left-0 whitespace-nowrap rounded-full border border-[#BBF7D0] bg-white/95 px-2.5 py-0.5 text-xs font-medium text-[#166534] shadow-xs"
+              className="pointer-events-none absolute top-0 left-0 whitespace-nowrap rounded-full border border-success-border bg-light-surface/95 px-2.5 py-0.5 text-xs font-medium text-success-text shadow-xs"
             >
               {radiusKm} km radius
             </div>

@@ -79,6 +79,10 @@ export function PrivacySection() {
             }
           />
         </div>
+        <p className="mt-3 text-xs leading-relaxed text-secondary-text">
+          Saved to your account preferences — enforced across Community and public
+          profiles once full cloud profiles roll out.
+        </p>
       </SettingsCard>
 
       <SettingsCard
@@ -89,17 +93,17 @@ export function PrivacySection() {
           {RLS_TABLES.map((item) => (
             <div
               key={item.table}
-              className="flex items-start gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/60 px-3.5 py-2.5"
+              className="flex items-start gap-3 rounded-xl border border-success-border bg-success-surface px-3.5 py-2.5"
             >
               <ShieldCheck
-                className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+                className="mt-0.5 h-4 w-4 shrink-0 text-success-text"
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-emerald-900">
+                <p className="text-[13px] font-semibold text-success-text">
                   <span className="font-mono">{item.table}</span> · Private via RLS
                 </p>
-                <p className="mt-0.5 text-xs text-emerald-800/80">{item.description}</p>
+                <p className="mt-0.5 text-xs text-success-muted">{item.description}</p>
               </div>
             </div>
           ))}
@@ -111,7 +115,7 @@ export function PrivacySection() {
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#111216] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Export .json

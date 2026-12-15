@@ -71,7 +71,7 @@ export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
         {loading ? (
           <span
             aria-hidden="true"
-            className="h-3.5 w-3.5 rounded-full border-2 border-slate-300 border-t-slate-900 animate-spin"
+            className="h-3.5 w-3.5 rounded-full border-2 border-border border-t-primary-text animate-spin"
           />
         ) : active ? (
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#4285f4]" />

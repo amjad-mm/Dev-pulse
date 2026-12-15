@@ -84,7 +84,7 @@ export function SettingsField({
 }
 
 export const settingsInputClass =
-  'h-10 w-full rounded-xl border border-border bg-light-surface px-3.5 text-sm text-primary-text placeholder:text-secondary-text/70 outline-none transition-colors focus:border-primary-text';
+  'h-10 w-full rounded-xl border border-border bg-light-surface px-3.5 text-sm text-primary-text placeholder:text-secondary-text outline-none transition-colors focus:border-primary-text';
 
 export function SettingsToggle({
   checked,
@@ -123,16 +123,16 @@ export function SettingsToggle({
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(
-          'relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+          'relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors after:absolute after:-inset-2 after:content-[""] disabled:cursor-not-allowed disabled:opacity-50',
           checked
-            ? 'border-slate-900 bg-slate-900'
+            ? 'border-accent bg-accent'
             : 'border-border bg-light-surface-subtle',
         )}
       >
         <span
           className={cn(
-            'inline-block h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform',
-            checked ? 'translate-x-[22px]' : 'translate-x-[3px]',
+            'inline-block h-[18px] w-[18px] rounded-full shadow-sm transition-transform',
+            checked ? 'translate-x-[22px] bg-accent-contrast' : 'translate-x-[3px] bg-white',
           )}
         />
       </button>
@@ -174,11 +174,11 @@ export function SegmentedControl<T extends string | number>({
             aria-checked={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'rounded-full font-medium transition-colors',
+              'inline-flex items-center justify-center rounded-full border font-medium transition-colors max-sm:min-h-10',
               size === 'sm' ? 'px-3 py-1 text-xs' : 'px-3.5 py-1.5 text-[13px]',
               active
-                ? 'bg-[#111216] text-white shadow-sm'
-                : 'text-secondary-text hover:text-primary-text',
+                ? 'border-accent-border bg-accent text-accent-contrast shadow-sm'
+                : 'border-transparent text-secondary-text hover:text-primary-text',
             )}
           >
             {option.label}

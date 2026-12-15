@@ -190,20 +190,20 @@ export function SettingsPage() {
             className={cn(
               'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold',
               saveStatus === 'saved'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                ? 'border-success-border bg-success-surface text-success-text'
                 : saveStatus === 'saving'
-                  ? 'border-amber-200 bg-amber-50 text-amber-700'
-                  : 'border-red-200 bg-red-50 text-red-700',
+                  ? 'border-warning-border bg-warning-surface text-warning-text'
+                  : 'border-danger-border bg-danger-surface text-danger-text',
             )}
           >
             <span
               className={cn(
                 'h-1.5 w-1.5 rounded-full',
                 saveStatus === 'saved'
-                  ? 'bg-emerald-500'
+                  ? 'bg-success-muted'
                   : saveStatus === 'saving'
-                    ? 'animate-pulse bg-amber-500'
-                    : 'bg-red-500',
+                    ? 'animate-pulse bg-warning-text'
+                    : 'bg-danger-strong',
               )}
               aria-hidden="true"
             />
@@ -236,7 +236,7 @@ export function SettingsPage() {
           }}
           placeholder="Search settings…  (Ctrl K)"
           aria-label="Search settings"
-          className="h-10 w-full rounded-full border border-border bg-light-surface pl-10 pr-10 text-sm text-primary-text placeholder:text-secondary-text/70 outline-none transition-colors focus:border-primary-text"
+          className="h-10 w-full rounded-full border border-border bg-light-surface pl-10 pr-10 text-sm text-primary-text placeholder:text-secondary-text outline-none transition-colors focus:border-primary-text"
         />
         {query && (
           <button
@@ -305,7 +305,7 @@ export function SettingsPage() {
                 className={cn(
                   'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors',
                   active
-                    ? 'bg-[#111216] text-white shadow-sm'
+                    ? 'bg-accent text-accent-contrast shadow-sm'
                     : 'text-secondary-text hover:bg-light-surface-subtle hover:text-primary-text',
                 )}
               >
@@ -315,7 +315,7 @@ export function SettingsPage() {
                   <span
                     className={cn(
                       'block truncate text-[11px]',
-                      active ? 'text-white/65' : 'text-secondary-text',
+                      active ? 'text-accent-contrast/70' : 'text-secondary-text',
                     )}
                   >
                     {sectionItem.description}
@@ -339,7 +339,7 @@ export function SettingsPage() {
               className={cn(
                 'shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors',
                 activeSection === sectionItem.id
-                  ? 'border-[#111216] bg-[#111216] text-white'
+                  ? 'border-accent bg-accent text-accent-contrast'
                   : 'border-border bg-light-surface text-secondary-text',
               )}
             >

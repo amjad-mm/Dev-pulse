@@ -123,14 +123,14 @@ export function PriorityLocationBar({
           'inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap',
           isFiltered
             ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100/70'
-            : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50',
+            : 'border-border bg-light-surface text-primary-text hover:bg-workspace',
         )}
       >
         <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="max-w-[200px] truncate">{buttonLabel}</span>
         <ChevronDown
           className={cn(
-            'h-4 w-4 shrink-0 text-slate-500 transition-transform',
+            'h-4 w-4 shrink-0 text-secondary-text transition-transform',
             open && 'rotate-180',
           )}
           aria-hidden="true"
@@ -141,11 +141,11 @@ export function PriorityLocationBar({
         <div
           role="dialog"
           aria-label="Location and radius settings"
-          className="absolute left-0 top-12 z-40 w-[340px] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4"
+          className="absolute left-0 top-12 z-40 w-[340px] max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-light-surface p-5 shadow-xl space-y-4"
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-sm font-semibold text-primary-text">
               Location &amp; Radius
             </h3>
             <div className="flex items-center gap-2">
@@ -159,7 +159,7 @@ export function PriorityLocationBar({
                       onSelectPlaceChipExtra?.(null);
                     }
                   }}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
+                  className="text-xs font-medium text-secondary-text hover:text-primary-text cursor-pointer"
                 >
                   Reset
                 </button>
@@ -168,7 +168,7 @@ export function PriorityLocationBar({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close location popover"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-secondary-text hover:bg-light-surface-subtle hover:text-primary-text cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -186,7 +186,7 @@ export function PriorityLocationBar({
                   onNearMeConnectedExtra?.(loc);
                 }
               }}
-              className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#111827] px-4 text-sm font-semibold text-white hover:bg-[#1F2937] disabled:opacity-60 cursor-pointer"
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-accent-contrast hover:opacity-90 disabled:opacity-60 cursor-pointer"
             >
               <LocateFixed className="h-4 w-4" aria-hidden="true" />
               <span>
@@ -202,7 +202,7 @@ export function PriorityLocationBar({
 
             <div className="relative flex items-center">
               <Search
-                className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400"
+                className="pointer-events-none absolute left-3 h-4 w-4 text-secondary-text"
                 aria-hidden="true"
               />
               <input
@@ -219,7 +219,7 @@ export function PriorityLocationBar({
                   }
                 }}
                 placeholder="Set city (e.g. Kochi, Bengaluru, Manjeri)"
-                className="h-10 w-full rounded-full border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-full border border-border bg-workspace pl-9 pr-3 text-sm text-primary-text placeholder:text-secondary-text focus:border-accent-border focus:bg-light-surface focus:outline-none"
               />
             </div>
 
@@ -235,7 +235,7 @@ export function PriorityLocationBar({
                       key={`sug-${p.name}-${p.district}`}
                       type="button"
                       onClick={() => handlePickNearMePlace(p)}
-                      className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:border-slate-900 hover:text-slate-900 cursor-pointer"
+                      className="rounded-full border border-border bg-workspace px-3 py-1 text-xs font-medium text-primary-text hover:border-accent hover:text-primary-text cursor-pointer"
                     >
                       {p.name === 'Thiruvananthapuram' ? 'Trivandrum' : p.name}
                     </button>
@@ -246,15 +246,15 @@ export function PriorityLocationBar({
 
           {/* Radius Slider */}
           {nearMe && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+            <div className="rounded-xl border border-border bg-light-surface-subtle p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="priority-radius-slider"
-                  className="text-xs font-semibold text-slate-700"
+                  className="text-xs font-semibold text-primary-text"
                 >
                   Distance Radius
                 </label>
-                <span className="rounded-full bg-[#111827] px-2.5 py-0.5 text-xs font-semibold text-white tabular-nums">
+                <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-contrast tabular-nums">
                   {nearMe.radiusKm} km
                 </span>
               </div>
@@ -268,11 +268,11 @@ export function PriorityLocationBar({
                 value={nearMe.radiusKm}
                 onChange={(e) => onChangeNearMeRadius(Number(e.target.value))}
                 style={{
-                  background: `linear-gradient(to right, #111827 0%, #111827 ${sliderPct}%, #E2E8F0 ${sliderPct}%, #E2E8F0 100%)`,
+                  background: `linear-gradient(to right, var(--color-accent) 0%, var(--color-accent) ${sliderPct}%, var(--color-border) ${sliderPct}%, var(--color-border) 100%)`,
                 }}
-                className="h-1.5 w-full appearance-none rounded-full cursor-pointer accent-[#111827]"
+                className="h-1.5 w-full appearance-none rounded-full cursor-pointer accent-[var(--color-accent)]"
               />
-              <div className="flex justify-between text-xs text-slate-500">
+              <div className="flex justify-between text-xs text-secondary-text">
                 <span>10 km</span>
                 <span>100 km</span>
               </div>
@@ -280,8 +280,8 @@ export function PriorityLocationBar({
           )}
 
           {/* Interested Places */}
-          <div className="space-y-2.5 border-t border-slate-100 pt-3">
-            <span className="block text-xs font-semibold text-slate-700">
+          <div className="space-y-2.5 border-t border-border pt-3">
+            <span className="block text-xs font-semibold text-primary-text">
               Interested Places
             </span>
 
@@ -296,8 +296,8 @@ export function PriorityLocationBar({
                     className={cn(
                       'inline-flex items-center rounded-full border transition-colors',
                       active
-                        ? 'border-[#111827] bg-[#111827] text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300',
+                        ? 'border-accent bg-accent text-accent-contrast'
+                        : 'border-border bg-light-surface text-primary-text hover:border-accent-border',
                     )}
                   >
                     <button
@@ -320,7 +320,7 @@ export function PriorityLocationBar({
                         onClick={() => onRemoveInterestedPlace(place)}
                         className={cn(
                           'mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full cursor-pointer',
-                          active ? 'hover:bg-white/20' : 'hover:bg-slate-100',
+                          active ? 'hover:bg-accent-contrast/20' : 'hover:bg-light-surface-subtle',
                         )}
                       >
                         <X className="h-3 w-3" aria-hidden="true" />
@@ -348,11 +348,11 @@ export function PriorityLocationBar({
                 value={addPlaceQuery}
                 onChange={(e) => setAddPlaceQuery(e.target.value)}
                 placeholder="Add city (e.g. Pune, Calicut)"
-                className="h-9 min-w-0 flex-1 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+                className="h-9 min-w-0 flex-1 rounded-full border border-border bg-workspace px-3 text-xs text-primary-text placeholder:text-secondary-text focus:border-accent-border focus:bg-light-surface focus:outline-none"
               />
               <button
                 type="submit"
-                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-border bg-light-surface px-3 text-xs font-semibold text-primary-text hover:bg-workspace cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add</span>

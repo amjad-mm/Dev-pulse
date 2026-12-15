@@ -66,13 +66,17 @@ const DENSITY_OPTIONS: ReadonlyArray<{
 function ThemePreview({ theme }: { theme: ThemePreference }) {
   if (theme === 'system') {
     return (
-      <div className="flex h-16 w-full overflow-hidden rounded-lg border border-slate-200">
+      <div
+        aria-hidden="true"
+        data-theme-preview="true"
+        className="flex h-16 w-full overflow-hidden rounded-lg border border-border"
+      >
         <div className="flex w-1/3 flex-col gap-1 bg-[#090A0D] p-1.5">
           <span className="h-1 w-6 rounded-full bg-white/70" />
           <span className="h-1 w-5 rounded-full bg-white/25" />
           <span className="h-1 w-6 rounded-full bg-white/25" />
         </div>
-        <div className="flex w-1/3 flex-col gap-1 bg-white p-1.5">
+        <div className="flex w-1/3 flex-col gap-1 bg-[#f8fafc] p-1.5">
           <span className="h-1 w-6 rounded-full bg-slate-300" />
           <span className="h-1 w-5 rounded-full bg-slate-200" />
           <span className="h-1 w-6 rounded-full bg-slate-200" />
@@ -88,9 +92,11 @@ function ThemePreview({ theme }: { theme: ThemePreference }) {
   const dark = theme === 'dark';
   return (
     <div
+      aria-hidden="true"
+      data-theme-preview="true"
       className={cn(
         'flex h-16 w-full overflow-hidden rounded-lg border',
-        dark ? 'border-slate-700 bg-[#14151a]' : 'border-slate-200 bg-white',
+        dark ? 'border-border bg-[#14151a]' : 'border-border bg-[#f8fafc]',
       )}
     >
       <div className="flex w-1/3 flex-col gap-1 bg-[#090A0D] p-1.5">
@@ -157,7 +163,7 @@ export function AppearanceSection() {
                 className={cn(
                   'rounded-xl border p-2.5 text-left transition-colors',
                   active
-                    ? 'border-slate-900 bg-light-surface-subtle ring-1 ring-slate-900'
+                    ? 'border-accent-border bg-accent-soft ring-1 ring-accent-border'
                     : 'border-border bg-light-surface hover:bg-light-surface-subtle',
                 )}
               >
@@ -168,7 +174,7 @@ export function AppearanceSection() {
                     {option.title}
                   </span>
                   {active && (
-                    <span className="ml-auto rounded-full bg-slate-900 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
+                    <span className="ml-auto rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-accent-contrast">
                       Active
                     </span>
                   )}
@@ -207,7 +213,7 @@ export function AppearanceSection() {
                 className={cn(
                   'flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors',
                   active
-                    ? 'border-slate-900 bg-light-surface-subtle ring-1 ring-slate-900'
+                    ? 'border-accent-border bg-accent-soft ring-1 ring-accent-border'
                     : 'border-border bg-light-surface hover:bg-light-surface-subtle',
                 )}
               >
@@ -215,7 +221,7 @@ export function AppearanceSection() {
                   className={cn(
                     'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
                     active
-                      ? 'bg-slate-900 text-white'
+                      ? 'bg-accent text-accent-contrast'
                       : 'bg-light-surface-subtle text-secondary-text',
                   )}
                 >

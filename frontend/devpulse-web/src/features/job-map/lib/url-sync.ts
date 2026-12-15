@@ -25,6 +25,7 @@ export interface FilterDefaults {
   region?: RegionId;
   radiusEnabled?: boolean;
   radiusKm?: number;
+  workMode?: WorkMode | null;
 }
 
 export function parseFiltersFromSearchParams(
@@ -61,7 +62,10 @@ export function parseFiltersFromSearchParams(
     expParam && VALID_EXPERIENCE.has(expParam) ? expParam : null;
 
   const modeParam = params.get("mode") as WorkMode | null;
-  const workMode = modeParam && VALID_MODES.has(modeParam) ? modeParam : null;
+  const workMode =
+    modeParam && VALID_MODES.has(modeParam)
+      ? modeParam
+      : defaults.workMode ?? null;
 
   const regionParam = params.get("region") as RegionId | null;
   const region =

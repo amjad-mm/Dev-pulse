@@ -268,7 +268,7 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
 
   return (
     <div
-      className={`shrink-0 inline-flex items-center justify-center overflow-hidden border border-slate-200/80 bg-white ${SIZE_MAP[size]} ${className}`.trim()}
+      className={`shrink-0 inline-flex items-center justify-center overflow-hidden border border-border bg-white ${SIZE_MAP[size]} ${className}`.trim()}
     >
       <img
         key={activeSrc}
