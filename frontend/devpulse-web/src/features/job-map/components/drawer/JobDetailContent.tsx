@@ -29,7 +29,6 @@ interface JobDetailContentProps {
   onToggleBookmark: (job: EnrichedJob) => void;
   onAnalyzeResume?: (job: EnrichedJob) => void;
   onTrackApplication?: (job: EnrichedJob) => void;
-  onSilentReportToast: (message: string) => void;
   onApplyClick?: (job: EnrichedJob) => void;
 }
 
@@ -68,7 +67,6 @@ export function JobDetailContent({
   onToggleBookmark,
   onAnalyzeResume,
   onTrackApplication,
-  onSilentReportToast,
   onApplyClick,
 }: JobDetailContentProps) {
   const [copiedField, setCopiedField] = useState<'email' | 'phone' | null>(null);
@@ -414,9 +412,8 @@ export function JobDetailContent({
           </div>
           <SilentIssueReportControl
             jobId={job.id}
-            companyId={pin.company.id}
-            sourceView="job_map"
-            onSubmitted={onSilentReportToast}
+            jobTitle={job.title}
+            companyName={pin.company.name}
           />
         </div>
       </div>

@@ -131,13 +131,27 @@ export function AppLayout() {
           </div>
 
           <div className="space-y-0.5">
-            <button
-              type="button"
-              onClick={() => pushToast('Help & Support center coming soon')}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-[12.5px] font-medium text-[#A1A5B2] transition-colors hover:bg-white/10 hover:text-white"
+            <NavLink
+              to="/help-support"
+              className={({ isActive }) =>
+                cn(
+                  'flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-[12.5px] transition-colors',
+                  isActive
+                    ? 'bg-white font-semibold text-[#111216]'
+                    : 'font-medium text-[#A1A5B2] hover:bg-white/10 hover:text-white',
+                )
+              }
             >
               <span className="material-symbols-outlined text-[17px]">help</span>
               <span>Help &amp; Support</span>
+            </NavLink>
+            <button
+              type="button"
+              onClick={() => navigate('/admin')}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-[12.5px] font-medium text-[#A1A5B2] transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <span className="material-symbols-outlined text-[17px]">settings</span>
+              <span>Settings</span>
             </button>
             <NavLink
               to="/settings/profile"

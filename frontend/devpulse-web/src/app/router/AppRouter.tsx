@@ -7,6 +7,7 @@ import { LoginPage, RequireAuth, SignupPage } from '@/features/auth';
 import { CareerHubPage } from '@/features/career-hub';
 import { CommunityPage } from '@/features/community';
 import { DashboardPage } from '@/features/dashboard';
+import { HelpSupportPage } from '@/features/help-support';
 import { LearningHubPage } from '@/features/learning-hub';
 import { NotificationsPage } from '@/features/notifications';
 import { ProfilePage } from '@/features/profile';
@@ -33,6 +34,7 @@ export function AppRouter() {
             element={<ProjectWorkspacePage />}
           />
           <Route path="/career-hub" element={<CareerHubPage />} />
+          <Route path="/help-support" element={<HelpSupportPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route
             path="/settings"
