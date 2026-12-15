@@ -1202,9 +1202,8 @@ export function JobBoardView({
               <div className="pt-1">
                 <SilentIssueReportControl
                   jobId={selectedJob.id}
-                  companyId={selectedJob.companyId}
-                  sourceView="job_board"
-                  onSubmitted={onToast}
+                  jobTitle={selectedJob.title}
+                  companyName={selectedJob.company}
                 />
               </div>
             </div>
