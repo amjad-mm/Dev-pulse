@@ -252,19 +252,51 @@ const DOMAIN_LOOKUP = new Map<ITDomainId, ITDomainOption>(
 );
 
 const NON_IT_TITLE_RE =
-  /\b(business development|legal|llb|company secretary|counsel|sales|hr|human resources|recruiter|talent acquisition|accountant|accounting|chartered accountant|accounts receivable|ar associate|telecaller|bpo|customer support|customer care|client services|procurement|office admin|office assistant|marketing executive|affiliate marketing|marketing\s*&\s*growth|partnerships manager|growth lead|content writer|receptionist|cashier|nurse|pharmacist|doctor|delivery|driver|chef|housekeeping|store manager|branch manager|data entry)\b/i;
+  /\b(business development|legal|llb|company secretary|counsel|sales|hr|human resources|recruiter|talent acquisition|accountant|accounting|chartered accountant|accounts receivable|ar associate|telecaller|bpo|customer support|customer care|client services|procurement|office admin|office assistant|marketing executive|affiliate marketing|marketing\s*&\s*growth|partnerships manager|growth lead|content writer|ux writer|technical writer|seo|aeo|geo specialist|growth specialist|search optimization|llm seo|receptionist|cashier|nurse|pharmacist|doctor|delivery|driver|chef|housekeeping|store manager|branch manager|data entry|product manager|project manager|scrum master|delivery manager|program manager|business analyst|operations manager)\b/i;
 
 const EXPLICIT_ENGINEERING_TITLE_RE =
-  /\b(software|developer|engineer|devops|data scientist|ml|ai\/ml|machine learning|qa|sdet|cybersecurity|appsec|ui\/ux|ui-ux|full-?stack|frontend|front-end|backend|back-end|programmer|architect|tech lead|sysadmin|system administrator)\b/i;
+  /\b(software|developer|engineer|devops|sre|data scientist|ml|ai\/ml|machine learning|qa|sdet|cybersecurity|appsec|ui\/ux|ui-ux|full-?stack|frontend|front-end|backend|back-end|programmer|architect|tech lead|sysadmin|system administrator)\b/i;
 
 const GENERIC_IT_SIGNAL_RE =
   /\b(software|developer|engineer|programmer|architect|tech lead|coding|git|sql|python|javascript|typescript|java|react|node|dotnet|\.net|devops|cloud|cybersecurity|ui\/ux)\b/i;
 
 const NON_REACT_STACK_TITLE_RE =
-  /\b(dotnet|\.net|asp\.net|c#|java|spring|python|django|fastapi|flask|flutter|android|ios|swift|kotlin|golang|php|laravel|ruby|rails|rust|c\+\+|sap|salesforce)\b/i;
+  /\b(dotnet|\.net|asp\.net|c#|java|spring|python|django|fastapi|flask|flutter|android|ios|swift|kotlin|golang|php|laravel|ruby|rails|rust|c\+\+|sap|salesforce|erpnext|frappe|odoo|qa|sdet|tester|testing|sql|devops|aws|azure|gcp|docker|kubernetes|ui\/ux|figma|technical support|it support|helpdesk|help desk|service desk|desktop support|application support)\b/i;
 
 const REACT_OR_WEB_TITLE_RE =
   /\b(react|full[- ]?stack|fullstack|front[- ]?end|frontend|mern|web)\b/i;
+
+const REACT_LABEL_RE = /\breact(?:\.?js)?\b/i;
+
+/**
+ * Scraper category buckets. These are never real technologies, so they are
+ * dropped from `techStack` instead of being shown as stack pills.
+ */
+const GENERIC_STACK_BUCKETS = new Set([
+  'web',
+  'frontend',
+  'front-end',
+  'backend',
+  'back-end',
+  'fullstack',
+  'full-stack',
+  'full stack',
+  'mobile',
+  'cloud',
+  'ai',
+  'data',
+  'other',
+  'software',
+  'engineering',
+  'it',
+  'tech',
+  'technology',
+  'development',
+  'general',
+  'category',
+  'design',
+  'support',
+]);
 
 const TITLE_QA_SDET_RE =
   /\b(qa|sdet|software tester|tester|testing|test engineer|quality assurance|automation test)\b/i;
@@ -315,6 +347,12 @@ const TITLE_STACK_EXTRACTORS: ReadonlyArray<{ pattern: RegExp; label: string }> 
   { pattern: /\bcypress\b/i, label: 'Cypress' },
   { pattern: /\bsdet\b/i, label: 'SDET' },
   { pattern: /\bqa\b/i, label: 'QA' },
+  {
+    pattern: /\b(?:software\s+)?test(?:ing|er)\b|\btest\s+engineer\b/i,
+    label: 'Testing',
+  },
+  { pattern: /\berpnext\b/i, label: 'ERPNext' },
+  { pattern: /\bfrappe\b/i, label: 'Frappe' },
   { pattern: /\bfigma\b/i, label: 'Figma' },
   { pattern: /\bui\/?ux\b/i, label: 'UI/UX' },
   { pattern: /(?:^|[^a-z0-9])c\+\+(?=$|[^a-z0-9])/i, label: 'C++' },
@@ -400,7 +438,8 @@ function canonicalizeSkill(skill: string): string {
 
 /**
  * Extracts real tech stack tags from persisted `techStack` + explicit title keywords.
- * Never injects fake `['React']` fallbacks when `techStack` is empty or mismatched.
+ * Generic scraper buckets (`web`, `backend`, `fullstack`, ...) are dropped, and a
+ * fake `React` fallback is never injected when the title points elsewhere.
  */
 export function extractRealTechStack(
   title: string,
@@ -428,16 +467,25 @@ export function extractRealTechStack(
   }
 
   const cleanedRaw = rawTechStack.map(normalizeStackLabel).filter(Boolean);
+  const concreteRaw = cleanedRaw.filter(
+    (tag) => !GENERIC_STACK_BUCKETS.has(tag.toLowerCase()),
+  );
+  const reactIsOnlyConcreteTag =
+    concreteRaw.length === 1 && REACT_LABEL_RE.test(concreteRaw[0]);
+  const titleSignalsReact =
+    REACT_LABEL_RE.test(title) || REACT_OR_WEB_TITLE_RE.test(title);
+  // Scrapers often inject `React` as a fallback. Drop it when React is the only
+  // concrete tag and the title clearly points at another stack / discipline.
   const isSuspiciousReactFallback =
-    cleanedRaw.length === 1 &&
-    cleanedRaw[0].toLowerCase() === 'react' &&
-    NON_REACT_STACK_TITLE_RE.test(title) &&
-    !REACT_OR_WEB_TITLE_RE.test(title);
+    reactIsOnlyConcreteTag &&
+    !titleSignalsReact &&
+    NON_REACT_STACK_TITLE_RE.test(title);
 
-  if (!isSuspiciousReactFallback) {
-    for (const tag of cleanedRaw) {
-      pushTag(tag);
-    }
+  for (const tag of cleanedRaw) {
+    const lower = tag.toLowerCase();
+    if (GENERIC_STACK_BUCKETS.has(lower)) continue;
+    if (isSuspiciousReactFallback && REACT_LABEL_RE.test(tag)) continue;
+    pushTag(tag);
   }
 
   return result;
@@ -446,7 +494,8 @@ export function extractRealTechStack(
 /**
  * Computes an honest skill match percentage (0-100) strictly from overlapping real
  * skills between the user's skills/resume and the job's real stack/title.
- * Returns `null` when the user has no skills/resume, the job has no stack, or overlap is 0.
+ * Returns `null` unless BOTH sides expose at least two real terms and at least two
+ * of those terms actually match, so the `% Match` pill never looks inflated.
  */
 export function computeJobSkillMatchPct(
   jobSkills: ReadonlyArray<string>,
@@ -495,7 +544,7 @@ export function computeJobSkillMatchPct(
     }
   }
 
-  if (hits === 0) return null;
+  if (hits < 2) return null;
   return Math.min(100, Math.round((hits / realJobSkills.length) * 100));
 }
 

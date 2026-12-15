@@ -22,16 +22,23 @@ export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
   size = 'md',
   fullWidth = false,
   active = false,
+  showIcon: _showIcon = false,
   loading = false,
   loadingText,
   disabled,
   type = 'button',
   ...props
 }) => {
-  // Strip any accidental bg-gradient or colored bg utility passed by callers
   const cleanClassName = className
     .split(/\s+/)
-    .filter((c) => c && !c.startsWith('bg-') && !c.startsWith('from-') && !c.startsWith('via-') && !c.startsWith('to-'))
+    .filter(
+      (c) =>
+        c &&
+        !c.startsWith('bg-') &&
+        !c.startsWith('from-') &&
+        !c.startsWith('via-') &&
+        !c.startsWith('to-'),
+    )
     .join(' ');
 
   return (
@@ -42,13 +49,16 @@ export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
       className={`ai-mode-btn ${fullWidth ? 'w-full' : ''} ${cleanClassName}`.trim()}
       {...props}
     >
+      <span aria-hidden="true" className="ai-orbit-ring" />
       <span className={`ai-mode-btn-inner ${SIZE_CLASSES[size]}`}>
-        {loading && (
+        {loading ? (
           <span
             aria-hidden="true"
             className="h-3.5 w-3.5 rounded-full border-2 border-slate-300 border-t-slate-900 animate-spin"
           />
-        )}
+        ) : active ? (
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#4285f4]" />
+        ) : null}
         <span>{loading && loadingText ? loadingText : children}</span>
       </span>
     </button>

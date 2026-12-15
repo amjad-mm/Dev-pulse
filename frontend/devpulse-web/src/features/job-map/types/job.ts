@@ -4,6 +4,11 @@ export type RegionId = "all-india" | "south-india" | "kerala" | "global";
 
 export type ExperienceLevel = "fresher_intern" | "1_3_yrs" | "3_plus_yrs";
 
+export type HubPriorityTier = "high" | "standard";
+
+/** Zoom-level reveal: overview keeps high-priority hubs labelled. */
+export type MapLod = "overview" | "detail";
+
 export type WorkMode = "onsite" | "hybrid" | "remote";
 
 export type LogoGlyphKind =
@@ -80,6 +85,8 @@ export interface HubCluster {
   pins: CompanyPin[];
   totalRoles: number;
   hasRecommendedMatch: boolean;
+  /** Tier 1 = high roles / senior + lead titles / 8+ LPA disclosed salary. */
+  priorityTier: HubPriorityTier;
 }
 
 export interface UserProfilePreference {

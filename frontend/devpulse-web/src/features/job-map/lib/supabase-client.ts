@@ -71,6 +71,143 @@ export function getOrCreateSessionHash(): string {
   }
 }
 
+/**
+ * Reads the signed-in user's saved city from `public.profiles` so the Career
+ * Hub can offer a `Near <city>` shortcut without ever force-filtering jobs.
+ */
+export async function fetchUserProfileCityFromSupabase(): Promise<string | null> {
+  const client = getSupabaseBrowserClient();
+  if (!client || typeof window === 'undefined') return null;
+  try {
+    const { data: authData, error: authError } = await client.auth.getUser();
+    if (authError || !authData.user) return null;
+    const { data, error } = await client
+      .from('profiles')
+      .select('city')
+      .eq('id', authData.user.id)
+      .maybeSingle();
+    if (error || !data) return null;
+    const raw = typeof data.city === 'string' ? data.city.trim() : '';
+    if (!raw) return null;
+    return raw.split(',')[0]?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+const SAVED_RESUME_STORAGE_KEY = 'devpulse_saved_resume_v1';
+
+export type SavedResumeSource = 'profile' | 'local' | 'none';
+
+export interface SavedProfileResume {
+  text: string;
+  fileName: string | null;
+  source: SavedResumeSource;
+}
+
+function readLocalSavedResume(): { text: string; fileName: string | null } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SAVED_RESUME_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { text?: unknown; fileName?: unknown };
+    const text = typeof parsed?.text === 'string' ? parsed.text.trim() : '';
+    if (!text) return null;
+    const fileName =
+      typeof parsed?.fileName === 'string' && parsed.fileName.trim()
+        ? parsed.fileName.trim()
+        : null;
+    return { text, fileName };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Loads the user's saved resume from `public.profiles` when signed in, falling
+ * back to the device-local copy (`devpulse_saved_resume_v1`) when logged out.
+ */
+export async function fetchSavedProfileResume(): Promise<SavedProfileResume> {
+  const client = getSupabaseBrowserClient();
+  if (client) {
+    try {
+      const { data: authData, error: authError } = await client.auth.getUser();
+      const userId = authData.user?.id;
+      if (!authError && userId) {
+        const { data, error } = await client
+          .from('profiles')
+          .select('resume_text, resume_filename')
+          .eq('id', userId)
+          .maybeSingle();
+        if (!error && data) {
+          const text =
+            typeof data.resume_text === 'string' ? data.resume_text.trim() : '';
+          if (text) {
+            const fileName =
+              typeof data.resume_filename === 'string' &&
+              data.resume_filename.trim()
+                ? data.resume_filename.trim()
+                : null;
+            return { text, fileName, source: 'profile' };
+          }
+        }
+      }
+    } catch {
+      // Fall through to the local copy below.
+    }
+  }
+
+  const local = readLocalSavedResume();
+  if (local) return { ...local, source: 'local' };
+  return { text: '', fileName: null, source: 'none' };
+}
+
+/**
+ * Persists the resume on-device first, then to `public.profiles` when signed
+ * in. Returns where the resume actually landed.
+ */
+export async function saveProfileResume(payload: {
+  text: string;
+  fileName: string | null;
+}): Promise<'profile' | 'local'> {
+  const text = payload.text.trim();
+  const fileName = payload.fileName?.trim() || null;
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(
+        SAVED_RESUME_STORAGE_KEY,
+        JSON.stringify({ text, fileName }),
+      );
+    } catch {
+      // Ignore storage quota / privacy-mode failures.
+    }
+  }
+
+  const client = getSupabaseBrowserClient();
+  if (client) {
+    try {
+      const { data: authData, error: authError } = await client.auth.getUser();
+      const userId = authData.user?.id;
+      if (!authError && userId) {
+        const { error } = await client
+          .from('profiles')
+          .update({
+            resume_text: text,
+            resume_filename: fileName,
+            resume_updated_at: new Date().toISOString(),
+          })
+          .eq('id', userId);
+        if (!error) return 'profile';
+      }
+    } catch {
+      // Fall back to the device copy that was already written.
+    }
+  }
+
+  return 'local';
+}
+
 export function formatPostedLabel(isoTimestamp: string | null | undefined): string {
   if (!isoTimestamp) return 'Recently';
   const ts = Date.parse(isoTimestamp);

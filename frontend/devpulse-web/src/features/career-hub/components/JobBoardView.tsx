@@ -12,7 +12,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { CompanyLogo } from '@/components/ui/CompanyLogo';
+import { CompanyLogo, cleanCompanyName } from '@/components/ui/CompanyLogo';
 import { HoverNeonAIButton } from '@/components/ui/HoverNeonAIButton';
 import {
   classifyJobDomain,
@@ -340,7 +340,7 @@ export function JobBoardView({
   const selectedSafeApplyUrl = toSafeHttpUrl(selectedJob?.applyUrl);
   const selectedSafeWebsiteUrl = toSafeHttpUrl(selectedJob?.websiteUrl);
   const selectedOfficialPortal = selectedSafeApplyUrl
-    ? { url: selectedSafeApplyUrl, label: 'Apply on Official Site ↗' }
+    ? { url: selectedSafeApplyUrl, label: 'Official Site ↗' }
     : selectedSafeWebsiteUrl
       ? { url: selectedSafeWebsiteUrl, label: 'Company Website ↗' }
       : null;
@@ -408,7 +408,7 @@ export function JobBoardView({
           />
         </div>
 
-        {/* Right: Filters Popover + AI Smart Match */}
+        {/* Right: Filters Popover + Best Fit */}
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <div ref={filtersRef} className="relative">
             <button
@@ -609,14 +609,14 @@ export function JobBoardView({
                 const next = !prev;
                 onToast(
                   next
-                    ? 'AI Smart Match enabled — prioritizing high stack alignment'
+                    ? 'Best Fit on — prioritizing high stack alignment'
                     : 'Showing all matching roles',
                 );
                 return next;
               });
             }}
           >
-            {smartMatchActive ? 'AI Smart Match · On' : 'AI Smart Match'}
+            {smartMatchActive ? 'Best Fit · On' : 'Best Fit'}
           </HoverNeonAIButton>
         </div>
       </div>
@@ -666,7 +666,7 @@ export function JobBoardView({
                   Nothing saved yet
                 </p>
                 <p className="mt-1.5 text-sm text-slate-500">
-                  No saved roles yet — bookmark any role from Job Board or 3D Job Map
+                  No saved roles yet — bookmark any role from Jobs or India Map
                 </p>
               </div>
             ) : (
@@ -689,6 +689,7 @@ export function JobBoardView({
           ) : (
             filteredJobs.map((job) => {
               const isTracked = trackedJobIds.has(job.id);
+              const companyName = cleanCompanyName(job.company);
               const domainLabel = getITDomainLabel(job.resolvedDomain, false);
               const visibleSkills = job.skills.slice(0, 4);
               const extraSkillsCount = Math.max(0, job.skills.length - 4);
@@ -708,7 +709,7 @@ export function JobBoardView({
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="flex items-start gap-4 min-w-0">
                       <CompanyLogo
-                        name={job.company}
+                        name={companyName}
                         logoUrl={job.logoUrl}
                         size="lg"
                       />
@@ -718,7 +719,7 @@ export function JobBoardView({
                         </h2>
                         <p className="mt-1 text-sm text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="font-medium text-slate-700">
-                            {job.company}
+                            {companyName}
                           </span>
                           <span aria-hidden="true">•</span>
                           <span>{job.location}</span>
@@ -824,23 +825,23 @@ export function JobBoardView({
                         )}
                       </div>
                       {hasApplyChannels && (
-                        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] font-medium text-slate-500">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {cardHasHrEmail && (
-                            <span className="inline-flex items-center gap-1">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700">
                               <Mail className="h-3 w-3" aria-hidden="true" />
                               Direct HR Email
                             </span>
                           )}
                           {cardHasHrPhone && (
-                            <span className="inline-flex items-center gap-1">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
                               <Phone className="h-3 w-3" aria-hidden="true" />
                               HR Phone
                             </span>
                           )}
                           {cardHasPortal && (
-                            <span className="inline-flex items-center gap-1">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600">
                               <Globe className="h-3 w-3" aria-hidden="true" />
-                              Company Portal
+                              Official Site
                             </span>
                           )}
                         </div>
@@ -876,7 +877,7 @@ export function JobBoardView({
                 />
                 <div className="min-w-0">
                   <p className="truncate text-base font-semibold text-slate-900">
-                    {selectedJob.company}
+                    {cleanCompanyName(selectedJob.company)}
                   </p>
                   <p className="truncate text-sm text-slate-500 flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { ArrowRight, X } from 'lucide-react';
-import { CompanyLogo } from '@/components/ui/CompanyLogo';
+import { CompanyLogo, cleanCompanyName } from '@/components/ui/CompanyLogo';
 import {
   getPastelChipClass,
   PASTEL_PILL_CLASSES,
@@ -39,6 +39,96 @@ const MODE_SHORT: Record<EnrichedJob['workMode'], string> = {
   hybrid: 'Hybrid',
   remote: 'Remote',
 };
+
+interface DirectoryJobCardProps {
+  job: EnrichedJob;
+  onSelectJob: (job: EnrichedJob) => void;
+}
+
+/**
+ * Memoised so hovering or selecting a map pin never re-renders the whole
+ * directory list — only cards whose job data actually changed.
+ */
+const DirectoryJobCard = memo(function DirectoryJobCard({
+  job,
+  onSelectJob,
+}: DirectoryJobCardProps) {
+  const matchPct = job.matchPct;
+  const companyName = cleanCompanyName(job.company.name);
+  const allTags = [EXP_SHORT[job.experienceLevel], ...job.techStack];
+  const visibleTags = allTags.slice(0, 4);
+  const extraTagCount = Math.max(0, allTags.length - 4);
+
+  return (
+    <article className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 transition-colors hover:border-slate-300">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <CompanyLogo
+            name={companyName}
+            logoUrl={job.company.logoUrl}
+            size="md"
+          />
+          <div className="min-w-0">
+            <h3 className="truncate text-base font-semibold text-slate-900">
+              {job.title}
+            </h3>
+            <p className="mt-0.5 truncate text-sm text-slate-500">
+              {companyName} • {job.company.hubName} • {MODE_SHORT[job.workMode]}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Mint Green Salary + Match Pills */}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        {job.salaryRange && (
+          <span
+            className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
+          >
+            {job.salaryRange}
+          </span>
+        )}
+        {matchPct !== null && matchPct > 0 && (
+          <span
+            className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
+          >
+            {matchPct}% Match
+          </span>
+        )}
+      </div>
+
+      {/* Stack tags (Max 4 + N) + Details -> trigger */}
+      <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          {visibleTags.map((tag) => (
+            <span
+              key={tag}
+              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${getPastelChipClass(
+                tag,
+              )}`}
+            >
+              {tag}
+            </span>
+          ))}
+          {extraTagCount > 0 && (
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600 tabular-nums">
+              +{extraTagCount}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onSelectJob(job)}
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer"
+        >
+          <span>Details</span>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    </article>
+  );
+});
 
 export function HubDirectoryPanel({
   hubTitle,
@@ -161,89 +251,13 @@ export function HubDirectoryPanel({
             </button>
           </div>
         ) : (
-          visibleJobs.map((job) => {
-            const matchPct = job.matchPct;
-            const allTags = [
-              EXP_SHORT[job.experienceLevel],
-              ...job.techStack,
-            ];
-            const visibleTags = allTags.slice(0, 4);
-            const extraTagCount = Math.max(0, allTags.length - 4);
-
-            return (
-              <article
-                key={job.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 transition-colors hover:border-slate-300"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <CompanyLogo
-                      name={job.company.name}
-                      logoUrl={job.company.logoUrl}
-                      size="md"
-                    />
-                    <div className="min-w-0">
-                      <h3 className="truncate text-base font-semibold text-slate-900">
-                        {job.title}
-                      </h3>
-                      <p className="mt-0.5 truncate text-sm text-slate-500">
-                        {job.company.name} • {job.company.hubName} •{' '}
-                        {MODE_SHORT[job.workMode]}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Mint Green Salary + Match Pills */}
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  {job.salaryRange && (
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
-                    >
-                      {job.salaryRange}
-                    </span>
-                  )}
-                  {matchPct !== null && matchPct > 0 && (
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
-                    >
-                      {matchPct}% Match
-                    </span>
-                  )}
-                </div>
-
-                {/* Stack tags (Max 4 + N) + Details -> trigger */}
-                <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
-                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                    {visibleTags.map((tag) => (
-                      <span
-                        key={tag}
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${getPastelChipClass(
-                          tag,
-                        )}`}
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                    {extraTagCount > 0 && (
-                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600 tabular-nums">
-                        +{extraTagCount}
-                      </span>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectJob(job)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer"
-                  >
-                    <span>Details</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </article>
-            );
-          })
+          visibleJobs.map((job) => (
+            <DirectoryJobCard
+              key={job.id}
+              job={job}
+              onSelectJob={onSelectJob}
+            />
+          ))
         )}
       </div>
     </div>

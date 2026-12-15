@@ -76,7 +76,9 @@ const CONCRETE_SKILL_ALLOWLIST = new Set([
   'salesforce',
   'ui/ux',
   'erpnext',
+  'frappe',
   'qa',
+  'testing',
   'playwright',
   'selenium',
   // Other concrete stack labels produced by extractRealTechStack
@@ -181,15 +183,21 @@ export function mapEnrichedJobToListing(
   const safeWebsiteUrl = toSafeHttpUrl(job.company.websiteUrl);
   const safeApplyUrl = toSafeHttpUrl(job.applyUrl);
 
-  // Honest match score: hidden unless both the user has at least 2 real
-  // skills/resume terms and the job exposes at least 2 concrete extracted skills.
+  // Honest match score: hidden unless the user actually supplied real skills
+  // or pasted resume text, and both sides expose at least 2 real terms.
+  const realResumeText = userProfile?.resumeText?.trim() ?? '';
+  const realUserSkills = (userProfile?.skills ?? [])
+    .map((skill) => skill.trim())
+    .filter(Boolean);
+  const hasRealMatchSignal =
+    realUserSkills.length >= 2 || realResumeText.length >= 20;
   const rawMatchScore =
-    userProfile && realSkills.length >= 2
+    hasRealMatchSignal && realSkills.length >= 2
       ? computeJobSkillMatchPct(
           realSkills,
           job.title,
-          userProfile.skills ?? [],
-          userProfile.resumeText ?? '',
+          realUserSkills,
+          realResumeText,
         )
       : null;
   const matchScore = rawMatchScore !== null ? rawMatchScore : undefined;

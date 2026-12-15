@@ -107,18 +107,31 @@
   display: none;
 }
 
-@property --ai-rim-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
+:root {
+  --dp-indigo: #6366f1;
+  --dp-rose: #ec4899;
+  --dp-amber: #f59e0b;
+  --dp-emerald: #10b981;
 }
 
-@keyframes ai-rim-spin {
+@keyframes dp-orbit-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
   to {
-    --ai-rim-angle: 360deg;
+    transform: translate(-50%, -50%) rotate(360deg);
   }
 }
 
+@keyframes dp-caret-cycle {
+  0%, 24.9% { caret-color: var(--dp-indigo); }
+  25%, 49.9% { caret-color: var(--dp-rose); }
+  50%, 74.9% { caret-color: var(--dp-amber); }
+  75%, 99.9% { caret-color: var(--dp-emerald); }
+  100% { caret-color: var(--dp-indigo); }
+}
+
+/* === 1. DEVPULSE ORBITING-BORDER PILL BUTTON === */
 .ai-mode-btn {
   position: relative;
   display: inline-flex;
@@ -129,6 +142,7 @@
   background: #e2e8f0;
   border: none;
   outline: none;
+  overflow: hidden;
   isolation: isolate;
   cursor: pointer;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
@@ -139,75 +153,53 @@
   cursor: not-allowed;
 }
 
-/* Soft diffused glow strictly OUTSIDE the pill */
-.ai-mode-btn::before {
-  content: "";
+.ai-orbit-ring {
   position: absolute;
-  inset: -4px;
-  border-radius: inherit;
-  background: conic-gradient(
-    from var(--ai-rim-angle),
-    #4285f4 0deg,
-    #8b5cf6 85deg,
-    #ec4899 160deg,
-    #f59e0b 235deg,
-    #10b981 300deg,
-    #4285f4 360deg
-  );
-  filter: blur(10px);
+  left: 50%;
+  top: 50%;
+  display: block;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%) rotate(0deg);
+  transform-origin: center center;
   opacity: 0;
   z-index: 0;
-  transition: opacity 240ms ease;
   pointer-events: none;
+  will-change: transform, opacity;
 }
 
-/* Crisp 2px outer Google AI Mode border rim */
-.ai-mode-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
+.ai-mode-btn > .ai-orbit-ring {
+  width: max(240%, 300px);
   background: conic-gradient(
-    from var(--ai-rim-angle),
-    #4285f4 0deg,
-    #8b5cf6 85deg,
-    #ec4899 160deg,
-    #f59e0b 235deg,
-    #10b981 300deg,
-    #4285f4 360deg
+    from 0deg,
+    transparent 0deg 220deg,
+    var(--dp-indigo) 250deg,
+    var(--dp-rose) 286deg,
+    var(--dp-amber) 320deg,
+    var(--dp-emerald) 348deg,
+    transparent 360deg
   );
-  opacity: 0;
-  z-index: 1;
   transition: opacity 200ms ease;
-  pointer-events: none;
 }
 
-.ai-mode-btn:not(:disabled):hover::after,
-.ai-mode-btn:not(:disabled):focus-visible::after,
-.ai-mode-btn[data-active="true"]::after {
+.ai-mode-btn:not(:disabled):hover > .ai-orbit-ring,
+.ai-mode-btn:not(:disabled):focus-visible > .ai-orbit-ring,
+.ai-mode-btn:not(:disabled)[data-active="true"] > .ai-orbit-ring {
   opacity: 1;
-  animation: ai-rim-spin 2.8s linear infinite;
-}
-
-.ai-mode-btn:not(:disabled):hover::before,
-.ai-mode-btn:not(:disabled):focus-visible::before,
-.ai-mode-btn[data-active="true"]::before {
-  opacity: 0.32;
-  animation: ai-rim-spin 2.8s linear infinite;
+  animation: dp-orbit-spin 2.2s linear infinite;
 }
 
 .ai-mode-btn:not(:disabled):hover {
   transform: translateY(-1px);
+  box-shadow: 0 6px 18px -6px rgba(99, 102, 241, 0.32);
 }
 
 .ai-mode-btn:not(:disabled):active {
   transform: translateY(0);
 }
 
-/* Solid opaque pure white interior (z-index: 2) — ZERO color ever bleeds inside */
 .ai-mode-btn-inner {
   position: relative;
-  z-index: 2;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -215,7 +207,6 @@
   width: 100%;
   border-radius: 9999px;
   background: #ffffff !important;
-  background-color: #ffffff !important;
   color: #0f172a;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -223,9 +214,72 @@
   white-space: nowrap;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ai-mode-btn::before,
-  .ai-mode-btn::after {
-    animation: none !important;
-  }
+/* === 2. DEVPULSE ORBITING-BORDER INPUT BOX (INFINITE WHILE HOVERING OR TYPING) === */
+.ai-input-shell {
+  position: relative;
+  border-radius: 22px;
+  padding: 2px;
+  background: #e2e8f0;
+  overflow: hidden;
+  isolation: isolate;
+  transition: box-shadow 220ms ease;
+}
+
+.ai-input-shell > .ai-orbit-ring {
+  width: max(200%, 920px);
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 225deg,
+    var(--dp-indigo) 256deg,
+    var(--dp-rose) 290deg,
+    var(--dp-amber) 324deg,
+    var(--dp-emerald) 350deg,
+    transparent 360deg
+  );
+  transition: opacity 240ms ease;
+}
+
+.ai-input-shell:hover > .ai-orbit-ring,
+.ai-input-shell:focus-within > .ai-orbit-ring {
+  opacity: 1;
+  animation: dp-orbit-spin 3s linear infinite;
+}
+
+.ai-input-shell:hover,
+.ai-input-shell:focus-within {
+  box-shadow: 0 8px 24px -10px rgba(99, 102, 241, 0.25);
+}
+
+.ai-input-surface {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.ai-input-textarea {
+  width: 100%;
+  min-height: 148px;
+  max-height: 290px;
+  padding: 16px 40px 14px 16px;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow-y: auto;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.ai-input-textarea::placeholder {
+  color: #94a3b8;
+}
+
+.ai-input-textarea:focus {
+  animation: dp-caret-cycle 4s linear infinite;
 }

@@ -7,10 +7,12 @@ import React, {
   useState,
 } from "react";
 import { useDevPulse } from "@/app/providers/DevPulseContext";
+import { INITIAL_DEVPULSE_STATE } from "@/shared/data/seedData";
 import type { EnrichedJob, UserProfilePreference } from "@/features/job-map";
 import type { ITDomainId } from "@/features/job-map/constants/it-domains";
 import { filterAndRankJobs } from "@/features/job-map/lib/filter-engine";
 import { parseFiltersFromSearchParams } from "@/features/job-map/lib/url-sync";
+import { useProfileCity } from "@/features/job-map/hooks/use-profile-city";
 import { DEFAULT_FILTER_STATE } from "@/features/job-map/types/filter";
 import { ApplicationTrackerView } from "../components/ApplicationTrackerView";
 import { JobBoardView } from "../components/JobBoardView";
@@ -33,7 +35,7 @@ class MapTabErrorBoundary extends Component<
   static getDerivedStateFromError(error: Error) {
     return {
       hasError: true,
-      message: error?.message || "Unable to load 3D Job Map.",
+      message: error?.message || "Unable to load India Map.",
     };
   }
 
@@ -43,7 +45,7 @@ class MapTabErrorBoundary extends Component<
         <div className="flex h-full w-full items-center justify-center bg-white p-6 text-center">
           <div className="max-w-sm rounded-2xl border border-slate-200 bg-white p-6">
             <h2 className="font-headline-md text-slate-900">
-              Could not initialize 3D Job Map
+              Could not initialize India Map
             </h2>
             <p className="mt-2 font-body-sm text-slate-600">
               {this.state.message}
@@ -84,8 +86,39 @@ export const CareerHubView: React.FC = () => {
   });
   const [isMapFullscreen, setIsMapFullscreen] = useState(false);
   const [targetRoleId, setTargetRoleId] = useState<string>("");
+  const [activeResumeText, setActiveResumeText] = useState(
+    state.profile.resumeText,
+  );
+
+  useEffect(() => {
+    setActiveResumeText(state.profile.resumeText);
+  }, [state.profile.resumeText]);
+
+  const effectiveResumeText = activeResumeText;
 
   const priorityLocation = usePriorityLocation();
+  const { profileCity } = useProfileCity(careerTab === "job-map");
+
+  // The untouched seed profile ("Arjun Menon") is demo data, not real
+  // `profiles.skills` from Supabase. Until the user changes those skills or
+  // pastes a resume in Resume Studio, no % Match may be computed from them.
+  const hasRealProfileSkills = useMemo(() => {
+    const skills = state.profile.skills.map((s) => s.trim()).filter(Boolean);
+    if (skills.length === 0) return false;
+    const seedSkills = INITIAL_DEVPULSE_STATE.profile.skills.map((s) =>
+      s.trim(),
+    );
+    if (skills.length !== seedSkills.length) return true;
+    return skills.some(
+      (skill, index) =>
+        skill.toLowerCase() !== seedSkills[index]?.toLowerCase(),
+    );
+  }, [state.profile.skills]);
+
+  const matchProfileSkills = useMemo(
+    () => (hasRealProfileSkills ? state.profile.skills : []),
+    [hasRealProfileSkills, state.profile.skills],
+  );
 
   useEffect(() => {
     if (typeof window === "undefined" || careerTab === "job-map") return;
@@ -108,17 +141,19 @@ export const CareerHubView: React.FC = () => {
 
   const mapUserProfile = useMemo<UserProfilePreference>(
     () => ({
-      preferredStacks: state.profile.skills,
+      preferredStacks: matchProfileSkills,
       preferredCity:
+        profileCity ||
         priorityLocation.nearMe?.label.split(",")[0]?.trim() ||
         state.profile.location.split(",")[0]?.trim() ||
         undefined,
-      resumeText: state.profile.resumeText,
+      resumeText: effectiveResumeText,
     }),
     [
-      state.profile.skills,
+      matchProfileSkills,
+      profileCity,
       state.profile.location,
-      state.profile.resumeText,
+      effectiveResumeText,
       priorityLocation.nearMe,
     ],
   );
@@ -152,8 +187,8 @@ export const CareerHubView: React.FC = () => {
     );
     return ranked.jobs.map((job) =>
       mapEnrichedJobToListing(job, savedJobIds.has(job.id), {
-        skills: state.profile.skills,
-        resumeText: state.profile.resumeText,
+        skills: matchProfileSkills,
+        resumeText: effectiveResumeText,
       }),
     );
   }, [
@@ -161,8 +196,8 @@ export const CareerHubView: React.FC = () => {
     rawLiveJobs,
     savedJobIds,
     mapUserProfile,
-    state.profile.skills,
-    state.profile.resumeText,
+    matchProfileSkills,
+    effectiveResumeText,
   ]);
 
   const allAvailableJobs = useMemo(() => {
@@ -255,10 +290,10 @@ export const CareerHubView: React.FC = () => {
       >
         {(
           [
-            { id: "jobs", label: "Job Board", count: 0 },
-            { id: "job-map", label: "3D Job Map", count: 0 },
+            { id: "jobs", label: "Jobs", count: 0 },
+            { id: "job-map", label: "Map", count: 0 },
             { id: "saved", label: "Saved", count: savedJobIds.size },
-            { id: "resume-analyzer", label: "Resume & Email", count: 0 },
+            { id: "resume-analyzer", label: "Prep Kit", count: 0 },
             {
               id: "applications",
               label: "Applications",
@@ -300,8 +335,8 @@ export const CareerHubView: React.FC = () => {
       {(careerTab === "jobs" || careerTab === "saved") && (
         <JobBoardView
           jobs={allAvailableJobs}
-          userSkills={state.profile.skills}
-          resumeText={state.profile.resumeText}
+          userSkills={matchProfileSkills}
+          resumeText={effectiveResumeText}
           trackedJobIds={trackedJobIds}
           liveLoading={liveLoading}
           liveError={liveError}
@@ -344,7 +379,7 @@ export const CareerHubView: React.FC = () => {
             <Suspense
               fallback={
                 <div
-                  className="flex h-full min-h-[420px] w-full items-center justify-center bg-[#EEF2F6] text-slate-600"
+                  className="flex h-full min-h-[420px] w-full items-center justify-center bg-[#F1F5F9] text-slate-600"
                   role="status"
                   aria-live="polite"
                 >
@@ -359,6 +394,7 @@ export const CareerHubView: React.FC = () => {
             >
               <LazyJobMapPortal
                 userProfile={mapUserProfile}
+                profileCity={profileCity}
                 externalBookmarkedIds={savedJobIds}
                 trackedJobIds={trackedJobIds}
                 isFullscreen={isMapFullscreen}
@@ -389,6 +425,7 @@ export const CareerHubView: React.FC = () => {
           targetRoleId={targetRoleId}
           onChangeTargetRoleId={setTargetRoleId}
           onToast={pushToast}
+          onResumeTextChange={setActiveResumeText}
         />
       )}
 

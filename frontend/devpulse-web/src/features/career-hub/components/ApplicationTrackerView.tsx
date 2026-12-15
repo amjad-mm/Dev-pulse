@@ -232,7 +232,7 @@ export function ApplicationTrackerView({
                 No tracked applications yet
               </p>
               <p className="mt-1.5 text-sm text-slate-500">
-                Track any role from the Job Board or 3D Map to manage stages and practice interview prep.
+                Track any role from Jobs or India Map to manage stages and practice interview prep.
               </p>
             </div>
           ) : (
