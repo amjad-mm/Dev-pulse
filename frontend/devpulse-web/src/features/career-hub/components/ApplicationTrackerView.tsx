@@ -9,6 +9,7 @@ import {
   type TargetJobContext,
 } from '@/features/job-map/lib/career-ai-client';
 import type { JobApplication, JobListing } from '@/shared/types/devpulse';
+import { filterRealApplications } from '../lib/application-records';
 import {
   getPastelChipClass,
   PASTEL_PILL_CLASSES,
@@ -19,6 +20,7 @@ interface ApplicationTrackerViewProps {
   jobs: JobListing[];
   studentSkills: string[];
   onUpdateStage: (appId: string, stage: JobApplication['stage']) => void;
+  onClearApplications?: () => void;
   onToast: (message: string) => void;
 }
 
@@ -63,9 +65,11 @@ export function ApplicationTrackerView({
   jobs,
   studentSkills,
   onUpdateStage,
+  onClearApplications,
   onToast,
 }: ApplicationTrackerViewProps) {
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  const [confirmingClear, setConfirmingClear] = useState(false);
   const [loadingPrep, setLoadingPrep] = useState(false);
   const [prepErrorByAppId, setPrepErrorByAppId] = useState<
     Record<string, string | null>
@@ -77,19 +81,34 @@ export function ApplicationTrackerView({
     {},
   );
 
+  const trackedApplications = useMemo(
+    () => filterRealApplications(applications),
+    [applications],
+  );
+
   const jobById = useMemo(
     () => new Map(jobs.map((j) => [j.id, j])),
     [jobs],
   );
 
   const activeApp = useMemo(
-    () => applications.find((a) => a.id === selectedAppId) ?? null,
-    [applications, selectedAppId],
+    () => trackedApplications.find((a) => a.id === selectedAppId) ?? null,
+    [trackedApplications, selectedAppId],
   );
 
   const activeJob = activeApp ? jobById.get(activeApp.jobId) : undefined;
   const activePrep = activeApp ? prepByAppId[activeApp.id] ?? null : null;
   const activePrepError = activeApp ? prepErrorByAppId[activeApp.id] ?? null : null;
+
+  const handleConfirmClear = () => {
+    onClearApplications?.();
+    setConfirmingClear(false);
+    setSelectedAppId(null);
+    setPrepByAppId({});
+    setPrepErrorByAppId({});
+    setExpandedHints({});
+    onToast('Cleared all tracked applications');
+  };
 
   const handleOpenPrep = async (app: JobApplication) => {
     setSelectedAppId(app.id);
@@ -159,7 +178,7 @@ export function ApplicationTrackerView({
     let applied = 0;
     let interview = 0;
     let shortlistedOrOffer = 0;
-    for (const app of applications) {
+    for (const app of trackedApplications) {
       if (app.stage === 'Applied') applied += 1;
       else if (app.stage === 'Interview') interview += 1;
       else if (app.stage === 'Shortlisted' || app.stage === 'Offer') {
@@ -167,7 +186,7 @@ export function ApplicationTrackerView({
       }
     }
     return { applied, interview, shortlistedOrOffer };
-  }, [applications]);
+  }, [trackedApplications]);
 
   return (
     <div className="space-y-5">
@@ -176,7 +195,7 @@ export function ApplicationTrackerView({
         <div className="rounded-2xl border border-violet-200/70 bg-violet-50/60 px-5 py-4">
           <p className="text-xs font-medium text-violet-700">Total Tracked</p>
           <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-            {applications.length}
+            {trackedApplications.length}
           </p>
         </div>
         <div className="rounded-2xl border border-sky-200/70 bg-sky-50/60 px-5 py-4">
@@ -215,18 +234,55 @@ export function ApplicationTrackerView({
                 Tracked Applications
               </h2>
               <p className="mt-0.5 text-sm text-slate-600">
-                {applications.length}{' '}
-                {applications.length === 1
+                {trackedApplications.length}{' '}
+                {trackedApplications.length === 1
                   ? 'active application'
                   : 'active applications'}
               </p>
             </div>
-            <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-violet-200/70 bg-white px-3 text-xs font-semibold text-violet-700 tabular-nums">
-              {applications.length}
-            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              {trackedApplications.length > 0 &&
+                onClearApplications &&
+                (confirmingClear ? (
+                  <div
+                    role="group"
+                    aria-label="Confirm clearing tracked applications"
+                    className="flex items-center gap-1.5"
+                  >
+                    <span className="text-xs font-medium text-rose-700">
+                      Clear all?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleConfirmClear}
+                      className="inline-flex h-7 items-center rounded-full bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                    >
+                      Yes, clear
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingClear(false)}
+                      className="inline-flex h-7 items-center rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingClear(true)}
+                    className="inline-flex h-7 items-center rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                  >
+                    Clear All
+                  </button>
+                ))}
+              <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-violet-200/70 bg-white px-3 text-xs font-semibold text-violet-700 tabular-nums">
+                {trackedApplications.length}
+              </span>
+            </div>
           </div>
 
-          {applications.length === 0 ? (
+          {trackedApplications.length === 0 ? (
             <div className="p-10 text-center">
               <p className="text-base font-semibold text-slate-900">
                 No tracked applications yet
@@ -237,7 +293,7 @@ export function ApplicationTrackerView({
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {applications.map((app) => {
+              {trackedApplications.map((app) => {
                 const matchedJob = jobById.get(app.jobId);
                 const isSelected = activeApp?.id === app.id;
                 const metaParts = [
@@ -260,6 +316,8 @@ export function ApplicationTrackerView({
                       <CompanyLogo
                         name={app.company}
                         logoUrl={matchedJob?.logoUrl}
+                        websiteUrl={matchedJob?.websiteUrl}
+                        hrEmail={matchedJob?.hrEmail}
                         size="md"
                       />
                       <div className="min-w-0">

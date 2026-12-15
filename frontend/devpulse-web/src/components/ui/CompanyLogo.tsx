@@ -3,6 +3,8 @@ import React, { useMemo, useState } from 'react';
 export interface CompanyLogoProps {
   name: string;
   logoUrl?: string | null;
+  websiteUrl?: string | null;
+  hrEmail?: string | null;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
@@ -81,6 +83,95 @@ const BLOCKED_LOGO_HOST_FRAGMENTS = [
   'cyberparks.in',
 ] as const;
 
+/** Free mail providers, job portals, and campus/portal domains that are never a company's own site. */
+const REJECTED_DOMAIN_SET = new Set<string>([
+  'gmail.com',
+  'yahoo.com',
+  'outlook.com',
+  'hotmail.com',
+  'icloud.com',
+  'proton.me',
+  'infopark.in',
+  'technopark.in',
+  'cyberparks.in',
+  'linkedin.com',
+  'indeed.com',
+  'naukri.com',
+  'greenhouse.io',
+  'lever.co',
+  'zohorecruit.com',
+  'zohorecruit.in',
+  'myworkdayjobs.com',
+]);
+
+function normalizeHostname(raw: string): string | null {
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed || /^(nan|null|none|undefined)$/i.test(trimmed)) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    const host = parsed.hostname
+      .toLowerCase()
+      .replace(/^www\./, '')
+      .replace(/\.+$/, '');
+    if (!host || !host.includes('.') || !/^[a-z0-9.-]+$/.test(host)) {
+      return null;
+    }
+    return host;
+  } catch {
+    return null;
+  }
+}
+
+function isRejectedCompanyDomain(host: string): boolean {
+  if (REJECTED_DOMAIN_SET.has(host)) return true;
+  for (const domain of REJECTED_DOMAIN_SET) {
+    if (host.endsWith(`.${domain}`)) return true;
+  }
+  return false;
+}
+
+/**
+ * Resolves the company's own domain: prefers the hostname from `websiteUrl`,
+ * then falls back to the domain part of `hrEmail` when the website is missing
+ * or belongs to a free mail / job-portal domain.
+ */
+export function extractCompanyDomain(
+  websiteUrl?: string | null,
+  hrEmail?: string | null,
+): string | null {
+  const websiteHost = websiteUrl ? normalizeHostname(websiteUrl) : null;
+  if (websiteHost && !isRejectedCompanyDomain(websiteHost)) {
+    return websiteHost;
+  }
+
+  const email = (hrEmail ?? '').trim().toLowerCase();
+  const atIndex = email.lastIndexOf('@');
+  if (atIndex <= 0 || atIndex >= email.length - 1) return null;
+  const emailHost = email
+    .slice(atIndex + 1)
+    .replace(/[.,;]+$/, '')
+    .replace(/^www\./, '');
+  if (
+    !emailHost ||
+    !emailHost.includes('.') ||
+    !/^[a-z0-9.-]+$/.test(emailHost)
+  ) {
+    return null;
+  }
+  if (isRejectedCompanyDomain(emailHost)) return null;
+  return emailHost;
+}
+
+/** Open Graph / social share art and banners are not square company logos. */
+const SOCIAL_OR_BANNER_IMAGE_RE =
+  /(?:^|[/_.-])(?:og[-_]?(?:image|card)|open[-_]?graph|social[-_]?(?:share|card|banner)|banner)(?:[/_.-]|$)/i;
+
 function isSafeLogoUrl(url?: string | null): string | null {
   if (!url) return null;
   const s = url.trim();
@@ -93,6 +184,8 @@ function isSafeLogoUrl(url?: string | null): string | null {
   if (lower.includes('favicon') || lower.includes('apple-touch-icon')) {
     return null;
   }
+  // Reject social share / banner artwork (e.g. dark horizontal OG images).
+  if (SOCIAL_OR_BANNER_IMAGE_RE.test(lower)) return null;
   if (
     lower.includes('logiology') &&
     /(?:favicon|icon|16|24|32)/.test(lower)
@@ -109,11 +202,51 @@ function isSafeLogoUrl(url?: string | null): string | null {
 export const CompanyLogo: React.FC<CompanyLogoProps> = ({
   name,
   logoUrl,
+  websiteUrl,
+  hrEmail,
   size = 'md',
   className = '',
 }) => {
-  const safeUrl = useMemo(() => isSafeLogoUrl(logoUrl), [logoUrl]);
-  const [failed, setFailed] = useState(false);
+  const domain = useMemo(
+    () => extractCompanyDomain(websiteUrl, hrEmail),
+    [websiteUrl, hrEmail],
+  );
+
+  const candidates = useMemo(() => {
+    const list: string[] = [];
+    const safeLogo = isSafeLogoUrl(logoUrl);
+    if (safeLogo) list.push(safeLogo);
+    if (domain) {
+      list.push(
+        `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`,
+      );
+      list.push(
+        `https://icons.duckduckgo.com/ip3/${encodeURIComponent(domain)}.ico`,
+      );
+    }
+    return list.filter((url, index) => list.indexOf(url) === index);
+  }, [logoUrl, domain]);
+
+  // Candidate fallback state is keyed to the source inputs so switching jobs or
+  // companies restarts the cascade from candidate 0 without an extra render.
+  const candidateKey = `${logoUrl ?? ''}|${websiteUrl ?? ''}|${hrEmail ?? ''}`;
+  const [fallbackState, setFallbackState] = useState<{
+    key: string;
+    index: number;
+  }>({ key: candidateKey, index: 0 });
+  const activeIndex =
+    fallbackState.key === candidateKey ? fallbackState.index : 0;
+  const activeSrc =
+    activeIndex >= 0 && activeIndex < candidates.length
+      ? candidates[activeIndex]
+      : null;
+
+  const advanceCandidate = () => {
+    setFallbackState((prev) => {
+      const currentIndex = prev.key === candidateKey ? prev.index : 0;
+      return { key: candidateKey, index: currentIndex + 1 };
+    });
+  };
 
   const initials = useMemo(() => getInitials(name), [name]);
   const tintClass = useMemo(() => {
@@ -122,7 +255,7 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
     return TINTS[hash % TINTS.length];
   }, [name]);
 
-  if (!safeUrl || failed) {
+  if (!activeSrc) {
     return (
       <div
         aria-label={cleanCompanyName(name)}
@@ -135,20 +268,28 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
 
   return (
     <div
-      className={`shrink-0 inline-flex items-center justify-center overflow-hidden border border-slate-200/80 bg-white p-1.5 ${SIZE_MAP[size]} ${className}`.trim()}
+      className={`shrink-0 inline-flex items-center justify-center overflow-hidden border border-slate-200/80 bg-white ${SIZE_MAP[size]} ${className}`.trim()}
     >
       <img
-        src={safeUrl}
+        key={activeSrc}
+        src={activeSrc}
         alt={`${cleanCompanyName(name)} logo`}
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
-        className="h-full w-full object-contain"
-        onError={() => setFailed(true)}
+        className="h-full w-full bg-white object-contain p-1.5"
+        onError={advanceCandidate}
         onLoad={(e) => {
           const img = e.currentTarget;
-          if (img.naturalWidth < 48 || img.naturalHeight < 48) {
-            setFailed(true);
+          const width = img.naturalWidth;
+          const height = img.naturalHeight;
+          if (!width || !height || width < 32 || height < 32) {
+            advanceCandidate();
+            return;
+          }
+          const ratio = width / height;
+          if (ratio > 2.6 || ratio < 0.38) {
+            advanceCandidate();
           }
         }}
       />

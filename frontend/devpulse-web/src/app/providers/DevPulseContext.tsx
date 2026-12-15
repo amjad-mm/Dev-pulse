@@ -11,7 +11,9 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { friendlySupabaseError } from '@/features/auth/lib/auth-errors';
 import { mapEnrichedJobToListing } from '@/features/career-hub/lib/map-job-adapter';
+import { filterRealApplications } from '@/features/career-hub/lib/application-records';
 import {
+  deleteUserJobApplicationsFromSupabase,
   fetchUserJobApplicationsFromSupabase,
   fetchUserJobBookmarksFromSupabase,
   setJobBookmarkInSupabase,
@@ -70,6 +72,7 @@ interface DevPulseContextValue {
   trackExternalApplication: (job: JobListing) => void;
   applyToJob: (jobId: string) => void;
   updateApplicationStage: (appId: string, stage: JobApplication['stage']) => void;
+  clearApplications: () => void;
   toggleJoinEvent: () => void;
   toggleBookmarkEvent: () => void;
   toggleQuestionUpvote: (questionId: string) => void;
@@ -121,14 +124,16 @@ function loadInitialState(): DevPulseState {
     if (rawApps) {
       const parsedApps = JSON.parse(rawApps) as JobApplication[];
       if (Array.isArray(parsedApps)) {
-        applications = parsedApps.filter(
-          (a) =>
-            a &&
-            typeof a.id === 'string' &&
-            typeof a.jobId === 'string' &&
-            typeof a.role === 'string' &&
-            typeof a.company === 'string' &&
-            VALID_STAGES.has(a.stage),
+        applications = filterRealApplications(
+          parsedApps.filter(
+            (a) =>
+              a &&
+              typeof a.id === 'string' &&
+              typeof a.jobId === 'string' &&
+              typeof a.role === 'string' &&
+              typeof a.company === 'string' &&
+              VALID_STAGES.has(a.stage),
+          ),
         );
       }
     }
@@ -544,6 +549,16 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [pushToast],
   );
 
+  const clearApplications = useCallback(() => {
+    setState((prev) => ({ ...prev, applications: [] }));
+    persistApplications([]);
+    void deleteUserJobApplicationsFromSupabase().then((res) => {
+      if (!res.skipped && !res.ok && res.error) {
+        pushToast(`Could not clear saved applications: ${res.error}`);
+      }
+    });
+  }, [pushToast]);
+
   const toggleJoinEvent = useCallback(() => {
     setState((prev) => ({ ...prev, joinedEvent: !prev.joinedEvent }));
   }, []);
@@ -729,6 +744,7 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       trackExternalApplication,
       applyToJob,
       updateApplicationStage,
+      clearApplications,
       toggleJoinEvent,
       toggleBookmarkEvent,
       toggleQuestionUpvote,
@@ -754,6 +770,7 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       trackExternalApplication,
       applyToJob,
       updateApplicationStage,
+      clearApplications,
       toggleJoinEvent,
       toggleBookmarkEvent,
       toggleQuestionUpvote,

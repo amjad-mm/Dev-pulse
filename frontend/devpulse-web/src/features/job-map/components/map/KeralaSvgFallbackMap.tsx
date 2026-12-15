@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { geoMercator, geoPath } from 'd3-geo';
 import type { RegionConfig } from '../../constants/regions';
 import {
+  CENTER_LAT,
+  CENTER_LNG,
+} from '../../lib/geo-projection';
+import {
   clampPointToLandmass,
   extractProjectedPolygons,
   type GeoFeatureCollection,
@@ -55,6 +59,17 @@ const SVG_HEIGHT = 760;
 const SVG_VERTICAL_SHIFT: Partial<Record<RegionId, number>> = {
   'all-india': -28,
   'south-india': -28,
+};
+/**
+ * World-space (x, z) centres of each region's sanitized mainland at the
+ * locked projection origin [CENTER_LNG, CENTER_LAT]. Used to translate the SVG
+ * projection so the fixed-origin landmass stays centred in the 900x760 viewBox.
+ */
+const SVG_CONTENT_CENTERS: Record<RegionId, [number, number]> = {
+  'all-india': [0.881, -0.477],
+  'south-india': [0.11, 3.816],
+  kerala: [-4.122, 16.432],
+  global: [0, 0],
 };
 const CARD_PADDING = 12;
 const CARD_MAX_WIDTH = 240;
@@ -157,17 +172,21 @@ export function KeralaSvgFallbackMap({
     };
   }, [region.geojsonPath]);
 
-  const projection = useMemo(
-    () =>
-      geoMercator()
-        .center(region.center)
-        .scale(region.svgScale * zoom)
-        .translate([
-          SVG_WIDTH / 2,
-          SVG_HEIGHT / 2 + (SVG_VERTICAL_SHIFT[region.id] ?? 0),
-        ]),
-    [region.center, region.id, region.svgScale, zoom],
-  );
+  const projection = useMemo(() => {
+    const [cx, cz] = SVG_CONTENT_CENTERS[region.id];
+    // Match the locked world projection's pixel-per-world-unit ratio so the
+    // SVG landmass and beacons share the exact same fixed-origin geometry.
+    const scaleRatio = (region.svgScale * zoom) / region.projectionScale;
+    const desiredCenterY =
+      SVG_HEIGHT / 2 + (SVG_VERTICAL_SHIFT[region.id] ?? 0);
+    return geoMercator()
+      .center([CENTER_LNG, CENTER_LAT])
+      .scale(region.svgScale * zoom)
+      .translate([
+        SVG_WIDTH / 2 - cx * 2 * scaleRatio,
+        desiredCenterY - cz * 2 * scaleRatio,
+      ]);
+  }, [region.id, region.projectionScale, region.svgScale, zoom]);
 
   const pathGenerator = useMemo(() => geoPath(projection), [projection]);
 
@@ -479,7 +498,7 @@ export function KeralaSvgFallbackMap({
                 </g>
               ) : (
                 showLabel && (
-                  <g transform={`translate(${-pillW / 2}, ${-discR - 32})`}>
+                  <g transform={`translate(${-pillW / 2}, ${-discR - 42})`}>
                     <rect
                       width={pillW}
                       height={24}

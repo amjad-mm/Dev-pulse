@@ -56,6 +56,14 @@ interface AttachedResumeFile {
 
 
 const MIN_RESUME_CHARS_FOR_EMAIL = 20;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Returns a trimmed, syntactically valid HR email or an empty string. */
+function normalizeHrEmail(value?: string | null): string {
+  const trimmed = (value ?? '').trim();
+  if (!trimmed || /^(nan|null|undefined|none)$/i.test(trimmed)) return '';
+  return EMAIL_PATTERN.test(trimmed) ? trimmed : '';
+}
 
 const TONE_CYCLE: ReadonlyArray<'direct' | 'concise' | 'warm'> = [
   'direct',
@@ -98,7 +106,10 @@ function buildMailtoHref(to: string, subject: string, body: string): string {
         .map((part) => encodeURIComponent(part))
         .join('@')
     : '';
-  return `mailto:${safeAddress}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const query: string[] = [];
+  if (subject.trim()) query.push(`subject=${encodeURIComponent(subject)}`);
+  if (body.trim()) query.push(`body=${encodeURIComponent(body)}`);
+  return `mailto:${safeAddress}${query.length > 0 ? `?${query.join('&')}` : ''}`;
 }
 
 export function ResumeAnalyzerView({
@@ -144,6 +155,7 @@ export function ResumeAnalyzerView({
   const [toneIndex, setToneIndex] = useState(0);
   const [hrEmailDraft, setHrEmailDraft] = useState<HrEmailOutput | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [toEmail, setToEmail] = useState('');
 
   const targetJob = useMemo(
     () => jobs.find((j) => j.id === targetRoleId) ?? jobs[0],
@@ -152,6 +164,10 @@ export function ResumeAnalyzerView({
   const targetContext = useMemo(
     () => toTargetJobContext(targetJob),
     [targetJob],
+  );
+  const targetHrEmail = useMemo(
+    () => normalizeHrEmail(targetJob?.hrEmail),
+    [targetJob?.hrEmail],
   );
 
   // Auto-grow the textarea within the CSS min/max height bounds.
@@ -204,6 +220,12 @@ export function ResumeAnalyzerView({
     setHrEmailDraft(null);
     setEmailError(null);
   }, [targetRoleId]);
+
+  // Pre-fill Quick Mail's To: field from the selected Target Job's HR email
+  // and reset/update it whenever the user switches Target Job.
+  useEffect(() => {
+    setToEmail(targetHrEmail);
+  }, [targetRoleId, targetHrEmail]);
 
   const resetResumeOutputs = () => {
     setAnalysisResult(null);
@@ -352,8 +374,9 @@ export function ResumeAnalyzerView({
     setEmailError(null);
     try {
       const email = await runDraftHrEmail(resumeText, targetContext, tone);
-      const realHrEmail = targetContext.hrEmail?.trim();
+      const realHrEmail = normalizeHrEmail(targetContext.hrEmail);
       setHrEmailDraft(realHrEmail ? { ...email, to: realHrEmail } : email);
+      setToEmail((prev) => realHrEmail || prev || normalizeHrEmail(email.to));
       setMode('email');
     } catch (err) {
       setEmailError(toCleanErrorMessage(err, 'Unable to draft the mail.'));
@@ -395,9 +418,8 @@ export function ResumeAnalyzerView({
 
   const handleCopyEmail = async () => {
     if (!hrEmailDraft) return;
-    const recipientLine = hrEmailDraft.to.trim()
-      ? `To: ${hrEmailDraft.to.trim()}\n`
-      : '';
+    const recipient = toEmail.trim();
+    const recipientLine = recipient ? `To: ${recipient}\n` : '';
     const full = `${recipientLine}Subject: ${hrEmailDraft.subject}\n\n${hrEmailDraft.body}`;
     try {
       await navigator.clipboard.writeText(full);
@@ -415,19 +437,27 @@ export function ResumeAnalyzerView({
       resumeText.trim().length >= MIN_RESUME_CHARS_FOR_EMAIL,
   );
   const atsScore = analysisResult?.atsScore ?? 0;
+  const resumeWordCount = resumeText.trim()
+    ? resumeText.trim().split(/\s+/).length
+    : 0;
+  const isShortResume = resumeWordCount < 15;
   const radius = 50;
   const circumference = 2 * Math.PI * radius;
   const strokeOffset =
     circumference - (Math.min(100, Math.max(0, atsScore)) / 100) * circumference;
 
-  // `to` already resolves to the job's real hrEmail, or blank when missing.
+  const trimmedToEmail = toEmail.trim();
+  // With a draft, send the full mailto; without one, still let the user open
+  // their mail app as soon as a recipient is prefilled or typed.
   const mailtoHref = hrEmailDraft
     ? buildMailtoHref(
-        hrEmailDraft.to,
+        trimmedToEmail,
         hrEmailDraft.subject,
         hrEmailDraft.body,
       )
-    : '';
+    : trimmedToEmail
+      ? buildMailtoHref(trimmedToEmail, '', '')
+      : '';
 
   const targetJobSelector = (
     <div>
@@ -459,6 +489,8 @@ export function ResumeAnalyzerView({
             <CompanyLogo
               name={targetContext.company}
               logoUrl={targetJob?.logoUrl}
+              websiteUrl={targetJob?.websiteUrl}
+              hrEmail={targetJob?.hrEmail}
               size="sm"
             />
           )}
@@ -866,14 +898,22 @@ export function ResumeAnalyzerView({
                     </div>
 
                     {atsScore === 0 && (
-                      <p
+                      <div
                         role="status"
-                        className="rounded-xl border border-amber-200/70 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900"
+                        className="space-y-1 rounded-xl border border-amber-200/70 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900"
                       >
-                        0% Fit — No matching tech skills detected yet. Add your
-                        languages, frameworks, or projects for an accurate
-                        breakdown.
-                      </p>
+                        {isShortResume && (
+                          <p>
+                            Short summary detected — paste your full resume or
+                            upload a PDF for an accurate skill breakdown.
+                          </p>
+                        )}
+                        <p>
+                          0% Fit — No matching tech skills detected yet. Add
+                          your languages, frameworks, or projects for an
+                          accurate breakdown.
+                        </p>
+                      </div>
                     )}
 
                     {/* Matched Skills */}
@@ -1053,6 +1093,25 @@ export function ResumeAnalyzerView({
                 aria-labelledby="resume-email-tab"
                 className="p-6 space-y-4 transition-opacity duration-200"
               >
+                {/* Recipient — auto-filled from the selected Target Job's HR email */}
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-sky-50/30 px-4 py-2.5 text-sm text-slate-700">
+                  <label
+                    htmlFor="hr-email-to"
+                    className="font-semibold text-slate-900 shrink-0"
+                  >
+                    To:
+                  </label>
+                  <input
+                    id="hr-email-to"
+                    name="hrEmailTo"
+                    type="email"
+                    value={toEmail}
+                    onChange={(e) => setToEmail(e.target.value)}
+                    placeholder="Enter email address"
+                    className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                  />
+                </div>
+
                 {draftingEmail && !hrEmailDraft ? (
                   <div className="h-72 rounded-xl bg-sky-50/40 animate-pulse" />
                 ) : emailError && !hrEmailDraft ? (
@@ -1083,27 +1142,6 @@ export function ResumeAnalyzerView({
                       </p>
                     )}
                     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                      <div className="flex items-center gap-2 border-b border-slate-100 bg-sky-50/30 px-4 py-2.5 text-sm text-slate-700">
-                        <label
-                          htmlFor="hr-email-to"
-                          className="font-semibold text-slate-900 shrink-0"
-                        >
-                          To:
-                        </label>
-                        <input
-                          id="hr-email-to"
-                          name="hrEmailTo"
-                          type="email"
-                          value={hrEmailDraft.to}
-                          onChange={(e) =>
-                            setHrEmailDraft((prev) =>
-                              prev ? { ...prev, to: e.target.value } : prev,
-                            )
-                          }
-                          placeholder="Enter email address"
-                          className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
-                        />
-                      </div>
                       <div className="border-b border-slate-100 bg-sky-50/20 px-4 py-3 text-sm text-slate-700">
                         <span className="font-semibold text-slate-900">
                           Subject:
@@ -1142,7 +1180,7 @@ export function ResumeAnalyzerView({
           {mode === 'email' && (
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 px-6 pt-4 pb-6">
               <div className="flex flex-wrap items-center gap-2">
-                {hrEmailDraft ? (
+                {mailtoHref ? (
                   <a
                     href={mailtoHref}
                     className="inline-flex h-10 items-center gap-2 rounded-full bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1F2937] transition-colors"

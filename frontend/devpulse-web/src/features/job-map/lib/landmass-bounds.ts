@@ -21,18 +21,31 @@ export interface GeoFeatureCollection {
 type Point2D = [number, number];
 export type Polygon2D = Point2D[];
 
-const EXCLUDED_ISLAND_NAME_RE = /andaman|nicobar|lakshadweep/i;
+const EXCLUDED_ISLAND_NAME_RE =
+  /andaman|nicobar|lakshadweep|maldives|sri\s*lanka/i;
 
-/** Andaman/Nicobar and Lakshadweep are rendered nowhere on the map. */
+/** Andaman/Nicobar, Lakshadweep, Maldives and Sri Lanka render nowhere on the map. */
 export function isExcludedIslandFeature(feature: GeoFeature): boolean {
-  const label = feature.properties?.name ?? feature.properties?.district ?? "";
+  const label = [
+    feature.properties?.name,
+    feature.properties?.district,
+  ]
+    .filter(Boolean)
+    .join(" ");
   return EXCLUDED_ISLAND_NAME_RE.test(label);
 }
 
 /**
- * Drops detached island polygons even when they belong to a mainland feature:
- * the Andaman & Nicobar chain (far east, below 16N) and Lakshadweep atolls
- * (west of Kerala, below 12.5N). Mainland coastal polygons are never matched.
+ * Drops detached island polygons even when they belong to a mainland feature.
+ *
+ * Strict exclusion rules:
+ *  - (b) rings with maxLat < 14.5 and maxLng < 74.3 (Lakshadweep / south-west atolls)
+ *  - (c) rings with minLng > 90.5 and maxLat < 16.0 (Andaman & Nicobar chain)
+ *  - (d) tiny disconnected offshore specks with bbox area < 0.04 sq degrees and maxLat < 15.0
+ *
+ * Gujarat polygons (lat >= 20.0, lng 68.1..74.5) and the mainland
+ * Maharashtra/Goa/Karnataka/Kerala coastline are explicitly protected and never
+ * matched by these rules.
  */
 export function isDetachedIslandPolygon(polygon: number[][][]): boolean {
   const outer = polygon[0];
@@ -40,6 +53,7 @@ export function isDetachedIslandPolygon(polygon: number[][][]): boolean {
 
   let minLng = Number.POSITIVE_INFINITY;
   let maxLng = Number.NEGATIVE_INFINITY;
+  let minLat = Number.POSITIVE_INFINITY;
   let maxLat = Number.NEGATIVE_INFINITY;
   for (const point of outer) {
     const lng = point[0];
@@ -47,12 +61,37 @@ export function isDetachedIslandPolygon(polygon: number[][][]): boolean {
     if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
     if (lng < minLng) minLng = lng;
     if (lng > maxLng) maxLng = lng;
+    if (lat < minLat) minLat = lat;
     if (lat > maxLat) maxLat = lat;
   }
-  if (!Number.isFinite(minLng) || !Number.isFinite(maxLat)) return false;
+  if (
+    !Number.isFinite(minLng) ||
+    !Number.isFinite(maxLng) ||
+    !Number.isFinite(minLat) ||
+    !Number.isFinite(maxLat)
+  ) {
+    return false;
+  }
 
-  if (minLng > 90 && maxLat < 16) return true;
-  if (maxLng < 74.5 && maxLat < 12.5) return true;
+  // Gujarat (Kutch, Saurashtra and its coastal specks) must stay 100% intact.
+  if (
+    minLat >= 20.0 &&
+    minLng >= 68.1 &&
+    maxLng <= 74.5
+  ) {
+    return false;
+  }
+
+  // (b) Lakshadweep / south-west offshore atolls.
+  if (maxLat < 14.5 && maxLng < 74.3) return true;
+
+  // (c) Andaman & Nicobar chain.
+  if (minLng > 90.5 && maxLat < 16.0) return true;
+
+  // (d) tiny disconnected offshore speck rings.
+  const bboxArea = (maxLat - minLat) * (maxLng - minLng);
+  if (bboxArea < 0.04 && maxLat < 15.0) return true;
+
   return false;
 }
 
@@ -126,9 +165,10 @@ export function extractProjectedPolygons(
   mode: "world" | "svg"
 ): Polygon2D[] {
   if (!geoData) return [];
+  const sanitized = sanitizeMainlandGeoData(geoData) ?? geoData;
   const polygons: Polygon2D[] = [];
 
-  for (const feature of geoData.features) {
+  for (const feature of sanitized.features) {
     if (isExcludedIslandFeature(feature)) continue;
     const rawPolys =
       feature.geometry.type === "Polygon"

@@ -781,6 +781,8 @@ export function JobBoardView({
                       <CompanyLogo
                         name={companyName}
                         logoUrl={job.logoUrl}
+                        websiteUrl={job.websiteUrl}
+                        hrEmail={job.hrEmail}
                         size="lg"
                       />
                       <div className="min-w-0">
@@ -943,6 +945,8 @@ export function JobBoardView({
                 <CompanyLogo
                   name={selectedJob.company}
                   logoUrl={selectedJob.logoUrl}
+                  websiteUrl={selectedJob.websiteUrl}
+                  hrEmail={selectedJob.hrEmail}
                   size="md"
                 />
                 <div className="min-w-0">

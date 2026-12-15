@@ -806,10 +806,16 @@ export function JobMapPortal({
       )}
 
       {/* 65/35 Split-View Body (Map Left 65% / Live Hub Directory Right 35%) */}
-      <div className="relative flex flex-1 min-h-0 flex-col lg:flex-row overflow-hidden">
+      <div
+        className={`relative flex flex-col overflow-hidden lg:flex-row ${
+          isFullscreen
+            ? 'h-full flex-1 min-h-0'
+            : 'h-[calc(100vh-300px)] min-h-[380px] max-h-[530px]'
+        }`}
+      >
         {/* Left 65% Interactive 3D Map */}
         <div
-          className="relative w-full lg:w-[65%] h-[340px] sm:h-[400px] lg:h-full min-h-0 bg-[#F1F5F9]"
+          className="relative w-full lg:w-[65%] h-[340px] sm:h-[400px] lg:h-full flex-1 lg:flex-none min-h-0 overflow-hidden bg-[#F1F5F9]"
           style={{ overscrollBehavior: 'contain', touchAction: 'none' }}
         >
           <JobMapCanvas
