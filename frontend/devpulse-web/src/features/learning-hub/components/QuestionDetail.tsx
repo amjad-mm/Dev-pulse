@@ -1,0 +1,446 @@
+import { useEffect, useRef } from 'react';
+import {
+  ArrowLeft,
+  ArrowUp,
+  Bookmark,
+  Check,
+  CheckCircle2,
+  Clock,
+  Link2,
+  MessageSquare,
+  MinusCircle,
+} from 'lucide-react';
+import { SmartImage } from '@/shared/components/SmartImage';
+import type {
+  LearningHubMutationResult,
+  LearningQuestion,
+} from '../types';
+import {
+  STACK_BADGE_TONE,
+  formatTopicLabel,
+  getVoteActionLabel,
+} from '../utils/format';
+import {
+  FOCUS_RING,
+  FOCUS_RING_WORKSPACE,
+} from '../utils/focus';
+import { AnswerForm } from './AnswerForm';
+import { CodeBlock } from './CodeBlock';
+import { ProseText } from './ProseText';
+
+export type CopyLinkState = 'idle' | 'copied' | 'error';
+
+interface QuestionDetailProps {
+  question: LearningQuestion;
+  saved: boolean;
+  votePending: boolean;
+  savePending: boolean;
+  pendingAcceptIds: ReadonlySet<string>;
+  currentUserId: string;
+  copyState: CopyLinkState;
+  onBack: () => void;
+  onCopyLink: () => void;
+  onToggleVote: (questionId: string) => void;
+  onToggleSave: (questionId: string) => void;
+  onAcceptAnswer: (
+    questionId: string,
+    answerId: string,
+    wasAccepted: boolean,
+  ) => void;
+  onSubmitAnswer: (
+    questionId: string,
+    body: string,
+    codeSnippet: string,
+  ) => Promise<LearningHubMutationResult<{ id: string }>>;
+}
+
+export function QuestionDetail({
+  question,
+  saved,
+  votePending,
+  savePending,
+  pendingAcceptIds,
+  currentUserId,
+  copyState,
+  onBack,
+  onCopyLink,
+  onToggleVote,
+  onToggleSave,
+  onAcceptAnswer,
+  onSubmitAnswer,
+}: QuestionDetailProps) {
+  const isQuestionAuthor = question.authorId === currentUserId;
+  const hasAnswers = question.answers.length > 0;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+  }, [question.id]);
+
+  const copyLabel =
+    copyState === 'copied'
+      ? 'Link copied'
+      : copyState === 'error'
+        ? 'Copy failed'
+        : 'Copy link';
+  const copyAriaLabel =
+    copyState === 'copied'
+      ? 'Question link copied to clipboard'
+      : copyState === 'error'
+        ? 'Could not copy link. Try again'
+        : 'Copy link to this question';
+
+  const focusAnswerForm = () => {
+    const field = document.getElementById('learning-answer-body');
+    if (field instanceof HTMLTextAreaElement) {
+      field.focus();
+      field.scrollIntoView({ block: 'center' });
+    }
+  };
+
+  return (
+    <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <button
+          type="button"
+          onClick={onBack}
+          className={`inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e6e7f1] bg-white px-3.5 text-[12.5px] font-medium text-[#18191d] shadow-2xs transition-colors hover:bg-[#fafafe] ${FOCUS_RING_WORKSPACE}`}
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to questions
+        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onToggleSave(question.id)}
+            disabled={savePending}
+            aria-pressed={saved}
+            aria-busy={savePending}
+            aria-label={
+              saved
+                ? `Remove from saved questions: ${question.title}`
+                : `Save question for later: ${question.title}`
+            }
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING_WORKSPACE} ${
+              saved
+                ? 'border-[#111216] bg-[#111216] text-white hover:bg-[#24262e]'
+                : 'border-[#e6e7f1] bg-white text-[#18191d] hover:bg-[#fafafe]'
+            }`}
+          >
+            {savePending ? (
+              <span
+                className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
+                aria-hidden="true"
+              />
+            ) : (
+              <Bookmark
+                className="h-3.5 w-3.5"
+                fill={saved ? 'currentColor' : 'none'}
+                aria-hidden="true"
+              />
+            )}
+            {saved ? 'Saved' : 'Save'}
+          </button>
+
+          <button
+            type="button"
+            onClick={onCopyLink}
+            aria-label={copyAriaLabel}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full border bg-white px-3.5 text-[12.5px] font-medium transition-colors hover:bg-[#fafafe] ${FOCUS_RING_WORKSPACE} ${
+              copyState === 'error'
+                ? 'border-error/40 text-[#b42318]'
+                : copyState === 'copied'
+                  ? 'border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]'
+                  : 'border-[#e6e7f1] text-[#18191d]'
+            }`}
+          >
+            {copyState === 'copied' ? (
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {copyLabel}
+          </button>
+        </div>
+      </div>
+
+      <article className="min-w-0 rounded-[20px] border border-[#e6e7f1] bg-white p-5 shadow-[0_4px_16px_-6px_rgba(17,18,22,0.06)] sm:p-7">
+        <div className="flex flex-wrap items-center gap-2 text-[12px]">
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${STACK_BADGE_TONE[question.stackTone]}`}
+          >
+            {question.stack ?? 'General'}
+          </span>
+
+          {question.solved && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#047857]">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Solved
+            </span>
+          )}
+
+          <span className="inline-flex items-center rounded-full border border-[#e6e7f1] bg-[#f6f6fb] px-2.5 py-0.5 text-[11.5px] font-medium text-[#3b3e4e]">
+            {question.difficulty}
+          </span>
+
+          {question.topic && (
+            <span className="inline-flex items-center rounded-full border border-[#e6e7f1] bg-white px-2.5 py-0.5 text-[11.5px] text-secondary-text">
+              {formatTopicLabel(question.topic)}
+            </span>
+          )}
+        </div>
+
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="mt-3.5 font-display text-[22px] font-bold leading-[1.28] tracking-[-0.02em] text-[#18191d] outline-none sm:text-[27px]"
+        >
+          {question.title}
+        </h1>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#eeeff6] pb-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <SmartImage
+              src={question.authorAvatar}
+              alt=""
+              className="h-8 w-8 shrink-0 rounded-full border border-[#e6e7f1] object-cover"
+              fallbackText={question.author.slice(0, 2)}
+            />
+            <span className="min-w-0">
+              <span className="block truncate text-[13px] font-semibold text-[#18191d]">
+                {question.author}
+              </span>
+              <span className="mt-0.5 block truncate text-[12px] text-secondary-text">
+                {question.authorMeta}
+              </span>
+            </span>
+          </div>
+          <span
+            className="hidden h-4 w-px bg-[#e6e7f1] sm:inline"
+            aria-hidden="true"
+          />
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] text-secondary-text">
+            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+            Asked {question.timeAgo}
+          </span>
+        </div>
+
+        <div className="mt-5">
+          <ProseText
+            text={question.body}
+            className="max-w-[74ch] text-[15px] leading-[1.75] text-[#22242d]"
+          />
+        </div>
+
+        {question.codeSnippet && (
+          <CodeBlock
+            code={question.codeSnippet}
+            label="Question code snippet"
+            className="mt-5"
+          />
+        )}
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#eeeff6] pt-4">
+          <button
+            type="button"
+            onClick={() => onToggleVote(question.id)}
+            disabled={votePending}
+            aria-pressed={question.upvotedByMe}
+            aria-busy={votePending}
+            aria-label={getVoteActionLabel(
+              question.upvotes,
+              question.upvotedByMe,
+              question.title,
+            )}
+            className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-[12.5px] font-semibold tabular-nums transition-colors disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING} ${
+              question.upvotedByMe
+                ? 'border-[#d4cafb] bg-[#ede9fe] text-[#5b21b6] hover:bg-[#e1dafd]'
+                : 'border-[#e6e7f1] bg-white text-[#18191d] hover:bg-[#fafafe]'
+            }`}
+          >
+            {votePending ? (
+              <span
+                className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
+                aria-hidden="true"
+              />
+            ) : (
+              <ArrowUp className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+            )}
+            <span>
+              {question.upvotes} {question.upvotes === 1 ? 'upvote' : 'upvotes'}
+            </span>
+          </button>
+
+          {question.solved ? (
+            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#047857]">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              Solved
+            </span>
+          ) : hasAnswers ? (
+            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-secondary-text">
+              <Clock className="h-4 w-4" aria-hidden="true" />
+              Open question
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-secondary-text">
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              Unanswered
+            </span>
+          )}
+        </div>
+      </article>
+
+      <section
+        aria-labelledby="learning-hub-answers-heading"
+        className="flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
+          <h2
+            id="learning-hub-answers-heading"
+            className="font-display text-[19px] font-bold tracking-[-0.015em] text-[#18191d]"
+          >
+            Answers{' '}
+            <span className="font-semibold text-secondary-text">
+              ({question.answers.length})
+            </span>
+          </h2>
+          {hasAnswers && (
+            <p className="text-[12px] text-secondary-text">
+              Accepted answers are marked by the question author.
+            </p>
+          )}
+        </div>
+
+        {!hasAnswers ? (
+          <div className="flex flex-col items-start gap-2.5 rounded-[18px] border border-[#e6e7f1] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(17,18,22,0.04)] sm:p-6">
+            <div className="flex items-center gap-2 text-[#18191d]">
+              <MessageSquare
+                className="h-4.5 w-4.5 text-[#6d4aff]"
+                aria-hidden="true"
+              />
+              <p className="text-[14px] font-semibold">No answers yet</p>
+            </div>
+            <p className="max-w-lg text-[13px] leading-relaxed text-secondary-text">
+              Be the first to share an explanation or fix. Clear, focused
+              answers help everyone who lands on this question.
+            </p>
+            <button
+              type="button"
+              onClick={focusAnswerForm}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e6e7f1] bg-white px-4 text-[12.5px] font-semibold text-[#18191d] transition-colors hover:bg-[#fafafe] ${FOCUS_RING}`}
+            >
+              Write an answer
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {question.answers.map((answer) => {
+              const accepting = pendingAcceptIds.has(answer.id);
+              return (
+                <article
+                  key={answer.id}
+                  className={`min-w-0 rounded-[18px] border p-5 transition-colors sm:p-6 ${
+                    answer.accepted
+                      ? 'border-[#a7f3d0] bg-[#f4fcf7] shadow-[inset_4px_0_0_#10b981,0_2px_10px_-4px_rgba(16,185,129,0.1)]'
+                      : 'border-[#e6e7f1] bg-white shadow-[0_2px_10px_-4px_rgba(17,18,22,0.04)]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <SmartImage
+                        src={answer.authorAvatar}
+                        alt=""
+                        className="h-8 w-8 shrink-0 rounded-full border border-[#e6e7f1] object-cover"
+                        fallbackText={answer.author.slice(0, 2)}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <p className="text-[13px] font-semibold text-[#18191d]">
+                            {answer.author}
+                          </p>
+                          {answer.accepted && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#d1fae5] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">
+                              <CheckCircle2
+                                className="h-3 w-3"
+                                aria-hidden="true"
+                              />
+                              Accepted answer
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[12px] text-secondary-text">
+                          {answer.authorRole} • {answer.createdAt}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isQuestionAuthor && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAcceptAnswer(
+                            question.id,
+                            answer.id,
+                            answer.accepted,
+                          )
+                        }
+                        disabled={accepting}
+                        aria-pressed={answer.accepted}
+                        aria-busy={accepting}
+                        aria-label={
+                          answer.accepted
+                            ? `Unmark answer by ${answer.author} as accepted`
+                            : `Accept answer by ${answer.author}`
+                        }
+                        className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition-colors disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING} ${
+                          answer.accepted
+                            ? 'border-[#86efac] bg-white text-[#047857] hover:bg-[#ecfdf5]'
+                            : 'border-[#e6e7f1] bg-white text-[#18191d] hover:bg-[#fafafe]'
+                        }`}
+                      >
+                        {accepting ? (
+                          <span
+                            className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
+                            aria-hidden="true"
+                          />
+                        ) : answer.accepted ? (
+                          <MinusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {accepting
+                          ? 'Updating...'
+                          : answer.accepted
+                            ? 'Unmark accepted'
+                            : 'Accept answer'}
+                      </button>
+                    )}
+                  </div>
+
+                  <ProseText
+                    text={answer.body}
+                    className="mt-3.5 max-w-[74ch] text-[14.5px] leading-[1.7] text-[#22242d]"
+                  />
+                  {answer.code && (
+                    <CodeBlock
+                      code={answer.code}
+                      label="Answer code snippet"
+                      className="mt-4"
+                    />
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <AnswerForm
+        key={question.id}
+        questionId={question.id}
+        onSubmit={onSubmitAnswer}
+      />
+    </div>
+  );
+}
