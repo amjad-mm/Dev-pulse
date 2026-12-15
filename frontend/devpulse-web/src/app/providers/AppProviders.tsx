@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { DevPulseProvider } from '@/app/providers/DevPulseContext';
+import { AuthProvider } from '@/features/auth/context/AuthContext';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,7 +22,9 @@ export function AppProviders({ children }: AppProvidersProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <DevPulseProvider>{children}</DevPulseProvider>
+        <AuthProvider>
+          <DevPulseProvider>{children}</DevPulseProvider>
+        </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
   );

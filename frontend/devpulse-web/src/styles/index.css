@@ -182,3 +182,256 @@
     transition: opacity 120ms ease;
   }
 }
+
+/* Auth hero scene */
+.auth-hero {
+  background:
+    radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.045), transparent 34%),
+    radial-gradient(circle at 24% 80%, rgba(129, 140, 248, 0.12), transparent 42%),
+    radial-gradient(circle at 80% 20%, rgba(34, 211, 238, 0.07), transparent 34%),
+    #050507;
+}
+
+.auth-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.055) 0.7px, transparent 0.7px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(circle at 50% 48%, black, transparent 72%);
+  opacity: 0.55;
+}
+
+@keyframes auth-bot-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-14px) rotate(2deg);
+  }
+}
+
+@keyframes auth-bot-glow {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.92);
+  }
+  46% {
+    opacity: 0.95;
+    transform: scale(1.07);
+  }
+  64% {
+    opacity: 0.62;
+    transform: scale(0.99);
+  }
+}
+
+@keyframes auth-bot-antenna {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes auth-bot-ear-left {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-3px);
+  }
+}
+
+@keyframes auth-bot-ear-right {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes auth-bot-face-a {
+  0%,
+  46%,
+  94%,
+  100% {
+    opacity: 1;
+  }
+  50%,
+  90% {
+    opacity: 0;
+  }
+}
+
+@keyframes auth-bot-face-b {
+  0%,
+  46%,
+  94%,
+  100% {
+    opacity: 0;
+  }
+  50%,
+  90% {
+    opacity: 1;
+  }
+}
+
+@keyframes auth-bot-eye-x {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(0.93) rotate(-4deg);
+  }
+}
+
+@keyframes auth-bot-blink {
+  0%,
+  42%,
+  46%,
+  100% {
+    transform: scaleY(1);
+  }
+  44% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes auth-bot-status {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes auth-bot-shadow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scaleX(1);
+  }
+  50% {
+    opacity: 0.28;
+    transform: scaleX(0.78);
+  }
+}
+
+@keyframes auth-bot-particle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(0) scale(0.8);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translateY(-10px) scale(1.1);
+  }
+}
+
+.auth-bot-float {
+  animation: auth-bot-float 5.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.auth-bot-glow {
+  animation: auth-bot-glow 5.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.auth-bot-antenna {
+  animation: auth-bot-antenna 2.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 76% 96%;
+}
+
+.auth-bot-ear--left {
+  animation: auth-bot-ear-left 5.6s ease-in-out infinite;
+}
+
+.auth-bot-ear--right {
+  animation: auth-bot-ear-right 5.6s ease-in-out infinite;
+}
+
+.auth-bot-face--a {
+  animation: auth-bot-face-a 10s ease-in-out infinite;
+}
+
+.auth-bot-face--b {
+  animation: auth-bot-face-b 10s ease-in-out infinite;
+}
+
+.auth-bot-eye-x {
+  animation: auth-bot-eye-x 3.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.auth-bot-eye-square {
+  animation: auth-bot-blink 5.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.auth-bot-status-dot {
+  animation: auth-bot-status 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.auth-bot-shadow {
+  animation: auth-bot-shadow 5.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.auth-bot-particle {
+  animation: auth-bot-particle 4.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-bot-float,
+  .auth-bot-glow,
+  .auth-bot-antenna,
+  .auth-bot-ear--left,
+  .auth-bot-ear--right,
+  .auth-bot-face--a,
+  .auth-bot-face--b,
+  .auth-bot-eye-x,
+  .auth-bot-eye-square,
+  .auth-bot-status-dot,
+  .auth-bot-shadow,
+  .auth-bot-particle {
+    animation: none !important;
+  }
+  .auth-bot-face--a {
+    opacity: 1;
+  }
+  .auth-bot-face--b {
+    opacity: 0;
+  }
+  .auth-bot-glow {
+    opacity: 0.68;
+  }
+  .auth-bot-status-dot {
+    opacity: 0.9;
+  }
+}
