@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { DevPulseProvider } from '@/app/providers/DevPulseContext';
 import { AuthProvider } from '@/features/auth/context/AuthContext';
+import { SettingsProvider } from '@/features/settings/context/SettingsContext';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,7 +24,9 @@ export function AppProviders({ children }: AppProvidersProps) {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
-          <DevPulseProvider>{children}</DevPulseProvider>
+          <SettingsProvider>
+            <DevPulseProvider>{children}</DevPulseProvider>
+          </SettingsProvider>
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

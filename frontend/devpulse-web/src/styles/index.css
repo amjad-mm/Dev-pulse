@@ -562,3 +562,120 @@
     opacity: 0.9;
   }
 }
+
+/* ============================================================================
+   GLOBAL USER SETTINGS EFFECTS
+   These attributes are set on <html> by SettingsProvider:
+   data-theme="light|dark", data-cursor-glow="on|off",
+   data-reduce-motion="true|false", data-density="comfortable|compact".
+   ============================================================================ */
+
+[data-theme="dark"] {
+  --color-workspace: #0b0c10;
+  --color-light-surface: #14151a;
+  --color-light-surface-subtle: #1b1d24;
+  --color-primary-text: #f4f5f8;
+  --color-secondary-text: #a2a6b4;
+  --color-border: #272a35;
+  color-scheme: dark;
+}
+
+[data-theme="dark"] body {
+  background-color: var(--color-workspace);
+  color: var(--color-primary-text);
+}
+
+/* Token-driven surfaces that opt into the shared workspace palette follow the
+   dark theme automatically. Feature pages using their own fixed palettes are
+   intentionally left untouched. */
+[data-theme="dark"] .bg-workspace {
+  background-color: var(--color-workspace);
+}
+
+[data-theme="dark"] .bg-light-surface {
+  background-color: var(--color-light-surface);
+}
+
+[data-theme="dark"] .bg-light-surface-subtle {
+  background-color: var(--color-light-surface-subtle);
+}
+
+[data-theme="dark"] .text-primary-text {
+  color: var(--color-primary-text);
+}
+
+[data-theme="dark"] .text-secondary-text {
+  color: var(--color-secondary-text);
+}
+
+[data-theme="dark"] .border-border {
+  border-color: var(--color-border);
+}
+
+[data-theme="dark"] ::selection {
+  background: rgba(148, 163, 184, 0.35);
+  color: #ffffff;
+}
+
+/* Cursor glow off — hide every cursor-following halo/glow layer. */
+[data-cursor-glow="off"] .ai-glow-halo,
+[data-cursor-glow="off"] .ai-glow-border,
+[data-cursor-glow="off"] .cursor-glow,
+[data-cursor-glow="off"] .glow-cursor {
+  display: none !important;
+  opacity: 0 !important;
+}
+
+[data-cursor-glow="off"] .ai-mode-btn,
+[data-cursor-glow="off"] .ai-input-shell {
+  background-image: none !important;
+}
+
+/* Reduce motion — collapse animation and transition durations app-wide,
+   including SVG SMIL pulses and JS-driven CSS animations. */
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+[data-reduce-motion="true"] .animate-pulse,
+[data-reduce-motion="true"] .animate-spin,
+[data-reduce-motion="true"] .animate-bounce,
+[data-reduce-motion="true"] .animate-ping {
+  animation: none !important;
+}
+
+[data-reduce-motion="true"] svg animate {
+  display: none;
+}
+
+/* Compact density — tighter shell and settings spacing. */
+[data-density="compact"] main {
+  padding: 1rem;
+}
+
+[data-density="compact"] .settings-card {
+  padding: 0.875rem;
+}
+
+[data-density="compact"] .settings-card > div:first-child {
+  margin-bottom: 0.75rem;
+}
+
+[data-density="compact"] #settings-profile,
+[data-density="compact"] #settings-career,
+[data-density="compact"] #settings-arena,
+[data-density="compact"] #settings-appearance,
+[data-density="compact"] #settings-notifications,
+[data-density="compact"] #settings-privacy,
+[data-density="compact"] #settings-security {
+  --settings-density-gap: 0.75rem;
+}
+
+[data-density="compact"] .settings-card + .settings-card {
+  margin-top: 0.25rem;
+}

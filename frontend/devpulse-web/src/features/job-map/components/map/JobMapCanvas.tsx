@@ -299,6 +299,7 @@ interface SceneContentProps {
   onSelectCluster: (cluster: HubCluster) => void;
   onHoverHubChange: (hubId: string | null) => void;
   onCameraDistanceChange: (distance: number) => void;
+  reduceMotion?: boolean;
 }
 
 function SceneContent({
@@ -323,6 +324,7 @@ function SceneContent({
   onSelectCluster,
   onHoverHubChange,
   onCameraDistanceChange,
+  reduceMotion = false,
 }: SceneContentProps) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
   const { camera, size, gl } = useThree();
@@ -574,6 +576,7 @@ function SceneContent({
             signalColor={signalColor}
             hasClosingSoon={closingSoonHubIds.has(cluster.id)}
             radiusScale={region.id === 'all-india' ? 1.15 : 1}
+            reduceMotion={reduceMotion}
             onSelect={onSelectCluster}
             onHoverChange={onHoverHubChange}
           />
@@ -586,8 +589,7 @@ function SceneContent({
         ref={controlsRef}
         makeDefault
         enableDamping
-        enableZoom={false}
-        dampingFactor={0.07}
+        enableZoom={false}        dampingFactor={0.07}
         minPolarAngle={0.25}
         maxPolarAngle={0.72}
         minAzimuthAngle={-0.35}
@@ -617,6 +619,7 @@ interface JobMapCanvasProps {
   onSelectCluster: (cluster: HubCluster) => void;
   onCameraDistanceChange: (distance: number) => void;
   lod: MapLod;
+  reduceMotion?: boolean;
 }
 
 export const JobMapCanvas = memo(function JobMapCanvas({
@@ -634,6 +637,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
   onSelectCluster,
   onCameraDistanceChange,
   lod,
+  reduceMotion = false,
 }: JobMapCanvasProps) {
   ensureThreeDeprecationFilter();
 
@@ -827,6 +831,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
       onZoomChange={onSvgZoomChange}
       onSelectCluster={onSelectCluster}
       lod={lod}
+      reduceMotion={reduceMotion}
     />
   );
 
@@ -890,6 +895,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
             onSelectCluster={onSelectCluster}
             onHoverHubChange={setHoveredHubId}
             onCameraDistanceChange={onCameraDistanceChange}
+            reduceMotion={reduceMotion}
           />
         </Canvas>
 

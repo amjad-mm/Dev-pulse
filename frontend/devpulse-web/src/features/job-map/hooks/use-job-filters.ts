@@ -2,28 +2,34 @@ import { useCallback, useEffect, useState } from "react";
 import { matchPlaceByQuery } from "../constants/india-places";
 import type { ITDomainId } from "../constants/it-domains";
 import {
+  type FilterDefaults,
   parseFiltersFromSearchParams,
   serializeFiltersToQuery,
 } from "../lib/url-sync";
 import { DEFAULT_FILTER_STATE, type MapFilterState } from "../types/filter";
 import type { ExperienceLevel, RegionId, WorkMode } from "../types/job";
 
-export function useJobFilters(profileCity?: string | null) {
+export function useJobFilters(
+  profileCity?: string | null,
+  defaults: FilterDefaults = {}
+) {
   const [filters, setFilters] = useState<MapFilterState>(() => {
-    if (typeof window === "undefined") return DEFAULT_FILTER_STATE;
-    return parseFiltersFromSearchParams(window.location.search);
+    if (typeof window === "undefined") {
+      return { ...DEFAULT_FILTER_STATE, ...defaults };
+    }
+    return parseFiltersFromSearchParams(window.location.search, defaults);
   });
 
   // Sync filter changes to URL query string without scroll jumps
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const nextQuery = serializeFiltersToQuery(filters);
+    const nextQuery = serializeFiltersToQuery(filters, defaults);
     const currentQuery = window.location.search;
     if (nextQuery !== currentQuery) {
       const nextUrl = `${window.location.pathname}${nextQuery}`;
       window.history.replaceState(null, "", nextUrl);
     }
-  }, [filters]);
+  }, [filters, defaults]);
 
   const setCityQuery = useCallback((cityQuery: string) => {
     const place = matchPlaceByQuery(cityQuery);

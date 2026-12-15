@@ -21,6 +21,8 @@ interface HexBeaconPillarProps {
   hasClosingSoon?: boolean;
   /** Multiplier for the base disc radius (e.g. 1.15 at All India national scale). */
   radiusScale?: number;
+  /** Freezes the 3D halo pulse when the user asked for reduced motion. */
+  reduceMotion?: boolean;
   onSelect: (cluster: HubCluster) => void;
   onHoverChange: (clusterId: string | null) => void;
 }
@@ -96,6 +98,7 @@ export const HexBeaconPillar = memo(function HexBeaconPillar({
   signalColor = null,
   hasClosingSoon = false,
   radiusScale = 1,
+  reduceMotion = false,
   onSelect,
   onHoverChange,
 }: HexBeaconPillarProps) {
@@ -120,7 +123,7 @@ export const HexBeaconPillar = memo(function HexBeaconPillar({
   // Continuous 3D pulsing is reserved for interaction so the demand-mode canvas
   // can idle at ~0% CPU/GPU. Closing-soon pins still advertise via their DOM
   // pill's CSS ping and a stronger static halo ring.
-  const shouldPulse = isSelected || isHovered;
+  const shouldPulse = (isSelected || isHovered) && !reduceMotion;
   const tier = cluster.priorityTier;
   const importance = isSelected || isHovered ? 1 : isRevealed ? 0.9 : 0.62;
   const radius =

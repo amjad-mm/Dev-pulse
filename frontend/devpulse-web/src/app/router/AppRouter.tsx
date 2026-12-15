@@ -11,6 +11,7 @@ import { HelpSupportPage } from '@/features/help-support';
 import { LearningHubPage } from '@/features/learning-hub';
 import { NotificationsPage } from '@/features/notifications';
 import { ProfilePage } from '@/features/profile';
+import { SettingsPage } from '@/features/settings';
 import { ProjectWorkspacePage } from '@/features/workspace';
 
 export function AppRouter() {
@@ -35,6 +36,11 @@ export function AppRouter() {
           <Route path="/career-hub" element={<CareerHubPage />} />
           <Route path="/help-support" element={<HelpSupportPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route
+            path="/settings"
+            element={<Navigate to="/settings/profile" replace />}
+          />
+          <Route path="/settings/:section" element={<SettingsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/admin" element={<AdminPage />} />
         </Route>
