@@ -26,6 +26,7 @@ import {
   fetchSavedProfileResume,
   saveProfileResume,
 } from '@/features/job-map/lib/supabase-client';
+import type { QuickMailTone } from '@/features/settings/types';
 import type { JobListing } from '@/shared/types/devpulse';
 import { extractTextFromResumeFile } from '../lib/pdf-resume-parser';
 import {
@@ -42,6 +43,8 @@ interface ResumeAnalyzerViewProps {
   onChangeTargetRoleId: (id: string) => void;
   onToast: (message: string) => void;
   onResumeTextChange?: (text: string) => void;
+  /** Career settings default for the first Quick Mail draft. */
+  initialTone?: QuickMailTone;
 }
 
 type StudioMode = 'match' | 'email';
@@ -70,6 +73,13 @@ const TONE_CYCLE: ReadonlyArray<'direct' | 'concise' | 'warm'> = [
   'concise',
   'warm',
 ];
+
+/** Settings uses "formal"; the mail API calls the same voice "concise". */
+const TONE_INDEX_BY_SETTING: Record<QuickMailTone, number> = {
+  direct: 0,
+  formal: 1,
+  warm: 2,
+};
 
 /** Collapses whitespace; the shared API client already strips provider names. */
 function toCleanErrorMessage(err: unknown, fallback: string): string {
@@ -121,6 +131,7 @@ export function ResumeAnalyzerView({
   onChangeTargetRoleId,
   onToast,
   onResumeTextChange,
+  initialTone = 'direct',
 }: ResumeAnalyzerViewProps) {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -152,7 +163,9 @@ export function ResumeAnalyzerView({
 
   const [draftingEmail, setDraftingEmail] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
-  const [toneIndex, setToneIndex] = useState(0);
+  const [toneIndex, setToneIndex] = useState(
+    () => TONE_INDEX_BY_SETTING[initialTone],
+  );
   const [hrEmailDraft, setHrEmailDraft] = useState<HrEmailOutput | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [toEmail, setToEmail] = useState('');
@@ -169,6 +182,10 @@ export function ResumeAnalyzerView({
     () => normalizeHrEmail(targetJob?.hrEmail),
     [targetJob?.hrEmail],
   );
+
+  useEffect(() => {
+    setToneIndex(TONE_INDEX_BY_SETTING[initialTone]);
+  }, [initialTone]);
 
   // Auto-grow the textarea within the CSS min/max height bounds.
   useEffect(() => {

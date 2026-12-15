@@ -4,10 +4,14 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useDevPulse } from "@/app/providers/DevPulseContext";
+import { useUserSettings } from "@/features/settings/context/SettingsContext";
 import { INITIAL_DEVPULSE_STATE } from "@/shared/data/seedData";
+import type { CareerTab, JobListing } from "@/shared/types/devpulse";
 import type { EnrichedJob, UserProfilePreference } from "@/features/job-map";
 import type { ITDomainId } from "@/features/job-map/constants/it-domains";
 import { filterAndRankJobs } from "@/features/job-map/lib/filter-engine";
@@ -21,7 +25,28 @@ import { useLiveBoardJobs } from "../hooks/useLiveBoardJobs";
 import { usePriorityLocation } from "../hooks/usePriorityLocation";
 import { filterRealApplications } from "../lib/application-records";
 import { mapEnrichedJobToListing } from "../lib/map-job-adapter";
-import type { JobListing } from "../types";
+
+const CAREER_TAB_TO_PARAM: Partial<Record<CareerTab, string>> = {
+  jobs: "jobs",
+  "job-map": "map",
+  saved: "saved",
+  "resume-analyzer": "prep",
+  applications: "applications",
+};
+
+const PARAM_TO_CAREER_TAB: Record<string, CareerTab> = {
+  jobs: "jobs",
+  map: "job-map",
+  saved: "saved",
+  prep: "resume-analyzer",
+  "resume-analyzer": "resume-analyzer",
+  applications: "applications",
+};
+
+function careerTabFromSearch(search: string): CareerTab | null {
+  const tab = new URLSearchParams(search).get("tab");
+  return tab ? PARAM_TO_CAREER_TAB[tab] ?? null : null;
+}
 
 const LazyJobMapPortal = React.lazy(() =>
   import("@/features/job-map").then((mod) => ({ default: mod.JobMapPortal })),
@@ -80,6 +105,39 @@ export const CareerHubView: React.FC = () => {
     clearApplications,
     pushToast,
   } = useDevPulse();
+  const { settings } = useUserSettings();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const lastTabSearchRef = useRef<string | null>(null);
+
+  // Account-menu links such as /career-hub?tab=saved or /career-hub?tab=prep
+  // select the right sub-tab even while the page is already mounted.
+  useEffect(() => {
+    if (location.search === lastTabSearchRef.current) return;
+    lastTabSearchRef.current = location.search;
+    const tab = careerTabFromSearch(location.search);
+    if (tab) setCareerTab(tab);
+  }, [location.search, setCareerTab]);
+
+  const handleSelectCareerTab = useCallback(
+    (tab: CareerTab) => {
+      setCareerTab(tab);
+      const params = new URLSearchParams(window.location.search);
+      const param = CAREER_TAB_TO_PARAM[tab];
+      if (param) params.set("tab", param);
+      else params.delete("tab");
+      const query = params.toString();
+      const nextSearch = query ? `?${query}` : "";
+      if (nextSearch !== window.location.search) {
+        lastTabSearchRef.current = nextSearch;
+        navigate(
+          { pathname: window.location.pathname, search: nextSearch },
+          { replace: true },
+        );
+      }
+    },
+    [navigate, setCareerTab],
+  );
 
   const [jobSource, setJobSource] = useState<"all" | "bridgeon">("all");
   const [selectedDomain, setSelectedDomain] = useState<ITDomainId>(() => {
@@ -117,9 +175,19 @@ export const CareerHubView: React.FC = () => {
     );
   }, [state.profile.skills]);
 
+  const settingsSkills = useMemo(
+    () => settings.career.skills.map((s) => s.trim()).filter(Boolean),
+    [settings.career.skills],
+  );
+
   const matchProfileSkills = useMemo(
-    () => (hasRealProfileSkills ? state.profile.skills : []),
-    [hasRealProfileSkills, state.profile.skills],
+    () =>
+      settingsSkills.length > 0
+        ? settingsSkills
+        : hasRealProfileSkills
+          ? state.profile.skills
+          : [],
+    [settingsSkills, hasRealProfileSkills, state.profile.skills],
   );
 
   useEffect(() => {
@@ -314,7 +382,7 @@ export const CareerHubView: React.FC = () => {
               key={tab.id}
               type="button"
               aria-current={active ? "page" : undefined}
-              onClick={() => setCareerTab(tab.id)}
+              onClick={() => handleSelectCareerTab(tab.id)}
               className={`rounded-full px-4 py-2 text-sm font-medium transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
                 active
                   ? "bg-[#111827] text-white"
@@ -434,6 +502,7 @@ export const CareerHubView: React.FC = () => {
           onChangeTargetRoleId={setTargetRoleId}
           onToast={pushToast}
           onResumeTextChange={setActiveResumeText}
+          initialTone={settings.career.quickMailTone}
         />
       )}
 

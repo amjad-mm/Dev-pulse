@@ -1,6 +1,6 @@
 import '../styles/tokens.css';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -16,6 +16,7 @@ import {
   type NearMeLocation,
   usePriorityLocation,
 } from '@/features/career-hub/hooks/usePriorityLocation';
+import { useUserSettings } from '@/features/settings/context/SettingsContext';
 import { matchPlaceByQuery } from '../constants/india-places';
 import type { ITDomainId } from '../constants/it-domains';
 import { isWithinRegionBounds, REGION_CONFIGS } from '../constants/regions';
@@ -49,7 +50,8 @@ import { DesktopJobDrawer } from './drawer/DesktopJobDrawer';
 import { HubDirectoryPanel } from './drawer/HubDirectoryPanel';
 import { MobileJobSheet } from './drawer/MobileJobSheet';
 import { FilterPanel } from './layout/FilterPanel';
-import { type CameraGoal, JobMapCanvas } from './map/JobMapCanvas';
+import { JobMapCanvas, type CameraGoal } from './map/JobMapCanvas';
+import { KeralaSvgFallbackMap } from './map/KeralaSvgFallbackMap';
 import { MapControlsHud } from './map/MapControlsHud';
 
 export interface PriorityLocationControls {
@@ -114,6 +116,22 @@ export function JobMapPortal({
 }: JobMapPortalProps) {
   const internalPriorityLocation = usePriorityLocation();
   const priorityLoc = externalPriorityLocation ?? internalPriorityLocation;
+  const { settings } = useUserSettings();
+  const reduceMotion = settings.appearance.reduceMotion;
+  const liteMap = settings.appearance.mapRenderMode === 'lite_svg';
+
+  const mapDefaults = useMemo(
+    () => ({
+      region: settings.career.defaultMapRegion,
+      radiusEnabled: settings.career.radiusEnabledByDefault,
+      radiusKm: settings.career.defaultRadiusKm,
+    }),
+    [
+      settings.career.defaultMapRegion,
+      settings.career.radiusEnabledByDefault,
+      settings.career.defaultRadiusKm,
+    ],
+  );
 
   const {
     filters,
@@ -129,7 +147,31 @@ export function JobMapPortal({
     setRegion,
     clearCity,
     resetAllFilters,
-  } = useJobFilters(profileCity);
+  } = useJobFilters(profileCity, mapDefaults);
+
+  // A radius first turned on by Settings needs a real centre. Seed it once from
+  // the saved profile city, but never override a city the user already picked.
+  const seededDefaultRadiusRef = useRef(false);
+  useEffect(() => {
+    if (seededDefaultRadiusRef.current) return;
+    if (!settings.career.radiusEnabledByDefault) {
+      seededDefaultRadiusRef.current = true;
+      return;
+    }
+    if (filters.centerLat !== null && filters.centerLng !== null) {
+      seededDefaultRadiusRef.current = true;
+      return;
+    }
+    if (!profileCity) return;
+    seededDefaultRadiusRef.current = true;
+    setCityQuery(profileCity);
+  }, [
+    filters.centerLat,
+    filters.centerLng,
+    profileCity,
+    setCityQuery,
+    settings.career.radiusEnabledByDefault,
+  ]);
 
   // Keep internal filter domain in sync when controlled by CareerHubPage
   useEffect(() => {
@@ -818,22 +860,40 @@ export function JobMapPortal({
           className="relative w-full lg:w-[65%] h-[340px] sm:h-[400px] lg:h-full flex-1 lg:flex-none min-h-0 overflow-hidden bg-[#F1F5F9]"
           style={{ overscrollBehavior: 'contain', touchAction: 'none' }}
         >
-          <JobMapCanvas
-            region={regionConfig}
-            hubs={hubs}
-            selectedHubId={selectedHubId}
-            activeCenter={ringCenter}
-            radiusEnabled={showProximityRing}
-            radiusKm={activeRadiusKm}
-            cameraGoal={cameraGoal}
-            zoomStepRequest={zoomStepRequest}
-            svgZoom={svgZoom}
-            activeSignal={activeSignal}
-            onSvgZoomChange={setSvgZoom}
-            onSelectCluster={handleSelectCluster}
-            onCameraDistanceChange={handleCameraDistanceChange}
-            lod={mapLod}
-          />
+          {liteMap ? (
+            <KeralaSvgFallbackMap
+              region={regionConfig}
+              hubs={hubs}
+              selectedHubId={selectedHubId}
+              activeCenter={ringCenter}
+              radiusEnabled={showProximityRing}
+              radiusKm={activeRadiusKm}
+              zoom={svgZoom}
+              activeSignal={activeSignal}
+              onZoomChange={setSvgZoom}
+              onSelectCluster={handleSelectCluster}
+              lod={mapLod}
+              reduceMotion={reduceMotion}
+            />
+          ) : (
+            <JobMapCanvas
+              region={regionConfig}
+              hubs={hubs}
+              selectedHubId={selectedHubId}
+              activeCenter={ringCenter}
+              radiusEnabled={showProximityRing}
+              radiusKm={activeRadiusKm}
+              cameraGoal={cameraGoal}
+              zoomStepRequest={zoomStepRequest}
+              svgZoom={svgZoom}
+              activeSignal={activeSignal}
+              onSvgZoomChange={setSvgZoom}
+              onSelectCluster={handleSelectCluster}
+              onCameraDistanceChange={handleCameraDistanceChange}
+              lod={mapLod}
+              reduceMotion={reduceMotion}
+            />
+          )}
 
           {/* Floating live-signal filter bar (all pins + directory react) */}
           <div

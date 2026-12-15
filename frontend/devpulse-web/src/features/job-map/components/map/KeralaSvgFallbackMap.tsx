@@ -37,6 +37,8 @@ interface KeralaSvgFallbackMapProps {
   onZoomChange: (zoom: number) => void;
   onSelectCluster?: (cluster: HubCluster) => void;
   lod?: MapLod;
+  /** Suppresses SMIL halo pulsing when the user asked for reduced motion. */
+  reduceMotion?: boolean;
 }
 
 interface BreakdownChipLayout {
@@ -133,6 +135,7 @@ export function KeralaSvgFallbackMap({
   onZoomChange,
   onSelectCluster,
   lod = 'detail',
+  reduceMotion = false,
 }: KeralaSvgFallbackMapProps) {
   const [geoData, setGeoData] = useState<GeoFeatureCollection | null>(null);
   const [hoveredHubId, setHoveredHubId] = useState<string | null>(null);
@@ -339,7 +342,8 @@ export function KeralaSvgFallbackMap({
           const hasClosingSoon = breakdown.some(
             (item) => item.key === 'closing_soon',
           );
-          const shouldPulse = isSel || isHov || hasClosingSoon;
+          const shouldPulse =
+            !reduceMotion && (isSel || isHov || hasClosingSoon);
           const showLabel = lod === 'detail' || isHigh || isSel || isHov;
           const discR = isSel ? 13 : isHigh ? 11.5 : 9;
 
