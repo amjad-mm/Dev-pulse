@@ -13,6 +13,7 @@ import {
 interface RegionSlabMeshProps {
   region: RegionConfig;
   projection: GeoProjection;
+  isDark?: boolean;
 }
 
 function buildRingShape(
@@ -30,7 +31,11 @@ function buildRingShape(
   return shape;
 }
 
-export function RegionSlabMesh({ region, projection }: RegionSlabMeshProps) {
+export function RegionSlabMesh({
+  region,
+  projection,
+  isDark = false,
+}: RegionSlabMeshProps) {
   const [geoData, setGeoData] = useState<GeoFeatureCollection | null>(null);
 
   useEffect(() => {
@@ -120,8 +125,8 @@ export function RegionSlabMesh({ region, projection }: RegionSlabMeshProps) {
     }
 
     if (geos.length > 0 && Number.isFinite(northY) && Number.isFinite(southY)) {
-      const northColor = new THREE.Color("#F8FAFC");
-      const southColor = new THREE.Color("#DBEAFE");
+      const northColor = new THREE.Color(isDark ? "#1e2433" : "#F8FAFC");
+      const southColor = new THREE.Color(isDark ? "#171d2b" : "#DBEAFE");
       const vertexColor = new THREE.Color();
       const span = Math.max(1e-6, northY - southY);
 
@@ -144,7 +149,7 @@ export function RegionSlabMesh({ region, projection }: RegionSlabMeshProps) {
     }
 
     return { districtGeometries: geos, outlineGeometry: outline };
-  }, [geoData, projection, region.slabDepth]);
+  }, [geoData, projection, region.slabDepth, isDark]);
 
   useEffect(() => {
     return () => {
@@ -158,22 +163,22 @@ export function RegionSlabMesh({ region, projection }: RegionSlabMeshProps) {
       new THREE.MeshStandardMaterial({
         color: "#ffffff",
         vertexColors: true,
-        emissive: "#f8fafc",
-        emissiveIntensity: 0.08,
+        emissive: isDark ? "#0b0c10" : "#f8fafc",
+        emissiveIntensity: isDark ? 0.05 : 0.08,
         roughness: 0.92,
         metalness: 0.02,
       }),
-    []
+    [isDark]
   );
 
   const sideWallMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#CBD5E1",
+        color: isDark ? "#111827" : "#CBD5E1",
         roughness: 0.9,
         metalness: 0.03,
       }),
-    []
+    [isDark]
   );
 
   const slabMaterials = useMemo(
@@ -184,11 +189,11 @@ export function RegionSlabMesh({ region, projection }: RegionSlabMeshProps) {
   const outlineMaterial = useMemo(
     () =>
       new THREE.LineBasicMaterial({
-        color: "#94A3B8",
+        color: isDark ? "#334155" : "#94A3B8",
         transparent: true,
-        opacity: 0.5,
+        opacity: isDark ? 0.9 : 0.5,
       }),
-    []
+    [isDark]
   );
 
   useEffect(() => {

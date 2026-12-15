@@ -211,7 +211,7 @@ export function CareerSection() {
         title="Saved Resume"
         description="Used for Best Fit matching and the Prep Kit."
         action={
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+          <span className="inline-flex items-center gap-1 rounded-full border border-success-border bg-success-surface px-2.5 py-1 text-[11px] font-semibold text-success-text">
             <Lock className="h-3 w-3" aria-hidden="true" />
             Private via RLS
           </span>
@@ -270,7 +270,7 @@ export function CareerSection() {
                   type="button"
                   onClick={() => setConfirmingDelete(true)}
                   aria-label="Delete saved resume"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-red-50 hover:text-red-600"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-danger-surface hover:text-danger-text"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -278,8 +278,8 @@ export function CareerSection() {
             </div>
 
             {confirmingDelete && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5">
-                <p className="text-xs font-medium text-red-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger-border bg-danger-surface px-3.5 py-2.5">
+                <p className="text-xs font-medium text-danger-text">
                   Delete the saved resume from your profile and this device?
                 </p>
                 <div className="flex items-center gap-1.5">
@@ -287,7 +287,7 @@ export function CareerSection() {
                     type="button"
                     onClick={() => setConfirmingDelete(false)}
                     disabled={deleting}
-                    className="h-7 rounded-full px-3 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                    className="h-7 max-sm:min-h-10 rounded-full px-3 text-xs font-medium text-danger-text hover:bg-light-surface disabled:opacity-50"
                   >
                     Cancel
                   </button>
@@ -295,7 +295,7 @@ export function CareerSection() {
                     type="button"
                     onClick={() => void handleDeleteResume()}
                     disabled={deleting}
-                    className="h-7 rounded-full bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                    className="h-7 max-sm:min-h-10 rounded-full bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                   >
                     {deleting ? 'Deleting…' : 'Delete'}
                   </button>
@@ -321,7 +321,7 @@ export function CareerSection() {
                     type="button"
                     onClick={() => void handleSaveText()}
                     disabled={savingText || !draftText.trim()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#111216] px-3.5 text-xs font-semibold text-white disabled:opacity-50"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3.5 text-xs font-semibold text-accent-contrast disabled:opacity-50"
                   >
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     {savingText ? 'Saving…' : 'Save text'}
@@ -349,7 +349,7 @@ export function CareerSection() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={readingFile}
-              className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-full bg-[#111216] px-4 text-sm font-semibold text-white disabled:opacity-50"
+              className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-accent-contrast disabled:opacity-50"
             >
               <Upload className="h-4 w-4" aria-hidden="true" />
               {readingFile ? 'Reading…' : 'Upload PDF'}
@@ -366,14 +366,14 @@ export function CareerSection() {
           {currentSkills.map((skill) => (
             <span
               key={skill}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-light-surface-subtle py-1 pl-3 pr-2 text-[13px] font-medium text-primary-text"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-light-surface-subtle py-1 max-sm:h-9 pl-3 pr-2 text-[13px] font-medium text-primary-text"
             >
               {skill}
               <button
                 type="button"
                 onClick={() => removeSkill(skill)}
                 aria-label={`Remove ${skill}`}
-                className="flex h-[18px] w-[18px] items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-red-50 hover:text-red-600"
+                className="flex h-[18px] w-[18px] max-sm:h-7 max-sm:w-7 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-danger-surface hover:text-danger-text"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -398,13 +398,13 @@ export function CareerSection() {
                 }}
                 placeholder="Skill name"
                 aria-label="New skill"
-                className="h-6 w-28 bg-transparent px-1 text-[13px] text-primary-text outline-none placeholder:text-secondary-text/70"
+                className="h-6 w-28 bg-transparent px-1 text-[13px] text-primary-text outline-none placeholder:text-secondary-text"
               />
               <button
                 type="button"
                 onClick={() => addSkill(skillDraft)}
                 disabled={!skillDraft.trim()}
-                className="flex h-5 w-5 items-center justify-center rounded-full bg-[#111216] text-white disabled:opacity-40"
+                className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-contrast disabled:opacity-40"
                 aria-label="Add skill"
               >
                 <Check className="h-3 w-3" aria-hidden="true" />
@@ -414,7 +414,7 @@ export function CareerSection() {
             <button
               type="button"
               onClick={() => setAddingSkill(true)}
-              className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-border px-3 text-[13px] font-medium text-secondary-text transition-colors hover:border-primary-text hover:text-primary-text"
+              className="inline-flex h-7 max-sm:h-9 items-center gap-1 rounded-full border border-dashed border-border px-3 text-[13px] font-medium text-secondary-text transition-colors hover:border-primary-text hover:text-primary-text"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Add skill
@@ -431,7 +431,7 @@ export function CareerSection() {
                   key={suggestion}
                   type="button"
                   onClick={() => addSkill(suggestion)}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-light-surface px-3 text-xs font-medium text-primary-text transition-colors hover:bg-light-surface-subtle"
+                  className="inline-flex h-7 max-sm:h-9 items-center gap-1 rounded-full border border-border bg-light-surface px-3 text-xs font-medium text-primary-text transition-colors hover:bg-light-surface-subtle"
                 >
                   <Plus className="h-3 w-3" aria-hidden="true" />
                   {suggestion}
@@ -553,7 +553,7 @@ export function CareerSection() {
                   },
                 }))
               }
-              className="mt-2 h-2 w-full cursor-pointer accent-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+              className="mt-2 h-2 w-full cursor-pointer accent-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-40"
             />
             <div className="mt-0.5 flex justify-between text-[11px] text-secondary-text">
               <span>5 km</span>

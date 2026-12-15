@@ -20,10 +20,30 @@ export function useJobFilters(
     return parseFiltersFromSearchParams(window.location.search, defaults);
   });
 
-  // Sync filter changes to URL query string without scroll jumps
+  // Sync filter changes to URL query string without scroll jumps.
+  // Non-filter params (notably `tab=map`) are preserved so reloads keep the tab.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const nextQuery = serializeFiltersToQuery(filters, defaults);
+    const filterQuery = serializeFiltersToQuery(filters, defaults);
+    const filterParams = new URLSearchParams(filterQuery);
+    const merged = new URLSearchParams(window.location.search);
+    for (const key of [
+      "region",
+      "city",
+      "radius",
+      "domain",
+      "stack",
+      "exp",
+      "mode",
+      "rec",
+    ]) {
+      merged.delete(key);
+    }
+    filterParams.forEach((value, key) => {
+      merged.set(key, value);
+    });
+    const mergedQs = merged.toString();
+    const nextQuery = mergedQs ? `?${mergedQs}` : "";
     const currentQuery = window.location.search;
     if (nextQuery !== currentQuery) {
       const nextUrl = `${window.location.pathname}${nextQuery}`;

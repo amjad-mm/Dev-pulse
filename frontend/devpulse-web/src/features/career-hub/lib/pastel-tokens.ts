@@ -106,11 +106,11 @@ export function getITDomainChipClass(
   active: boolean,
 ): string {
   if (active) {
-    return 'border-[#111827] bg-[#111827] text-white';
+    return 'border-accent bg-accent text-accent-contrast';
   }
   const tone = DOMAIN_TONE_MAP[domainId];
   if (!tone) {
-    return 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:text-slate-900';
+    return 'border-border bg-light-surface text-primary-text hover:border-accent-border hover:text-primary-text';
   }
   return `border ${PASTEL_PILL_CLASSES[tone]} hover:brightness-97`;
 }

@@ -129,9 +129,9 @@ export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
       tabIndex={-1}
       role="menu"
       aria-label="Account menu"
-      className="w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg outline-none"
+      className="w-64 overflow-hidden rounded-2xl border border-border bg-light-surface text-primary-text shadow-lg outline-none"
     >
-      <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5">
+      <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
         <SmartImage
           src={profileForm.avatarUrl || profile?.avatar_url || undefined}
           alt={displayName}
@@ -139,10 +139,10 @@ export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
           fallbackIcon="person"
         />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-slate-900">
+          <p className="truncate text-sm font-semibold text-primary-text">
             {displayName}
           </p>
-          <p className="truncate text-xs text-slate-500">
+          <p className="truncate text-xs text-secondary-text">
             @{username} &middot; {role}
           </p>
         </div>
@@ -155,16 +155,16 @@ export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
             type="button"
             role="menuitem"
             onClick={() => goTo(to)}
-            className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+            className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] font-medium text-primary-text transition-colors hover:bg-workspace"
           >
-            <Icon className="h-4 w-4 text-slate-400" aria-hidden="true" />
+            <Icon className="h-4 w-4 text-secondary-text" aria-hidden="true" />
             <span>{label}</span>
           </button>
         ))}
       </div>
 
-      <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5">
-        <span className="text-[13px] font-medium text-slate-700">Appearance</span>
+      <div className="flex items-center justify-between border-t border-border px-4 py-2.5">
+        <span className="text-[13px] font-medium text-primary-text">Appearance</span>
         <button
           type="button"
           role="switch"
@@ -173,31 +173,33 @@ export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
           onClick={toggleAppearance}
           className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
             isDark
-              ? 'border-slate-700 bg-slate-900'
-              : 'border-slate-200 bg-slate-100'
+              ? 'border-accent bg-accent'
+              : 'border-border bg-light-surface-subtle'
           }`}
         >
           <span
-            className={`inline-flex h-5 w-5 items-center justify-center rounded-full bg-white shadow-sm transition-transform ${
-              isDark ? 'translate-x-5' : 'translate-x-0.5'
+            className={`inline-flex h-5 w-5 items-center justify-center rounded-full shadow-sm transition-transform ${
+              isDark
+                ? 'translate-x-5 bg-accent-contrast'
+                : 'translate-x-0.5 bg-white'
             }`}
           >
             {isDark ? (
-              <Moon className="h-3 w-3 text-slate-700" aria-hidden="true" />
+              <Moon className="h-3 w-3 text-accent" aria-hidden="true" />
             ) : (
-              <Sun className="h-3 w-3 text-amber-500" aria-hidden="true" />
+              <Sun className="h-3 w-3 text-warning-text" aria-hidden="true" />
             )}
           </span>
         </button>
       </div>
 
-      <div className="border-t border-slate-100 py-1.5">
+      <div className="border-t border-border py-1.5">
         <button
           type="button"
           role="menuitem"
           onClick={() => void handleLogout()}
           disabled={loggingOut}
-          className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-60"
+          className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] font-semibold text-danger-text transition-colors hover:bg-danger-surface disabled:opacity-60"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
           <span>{loggingOut ? 'Signing out…' : 'Log Out'}</span>

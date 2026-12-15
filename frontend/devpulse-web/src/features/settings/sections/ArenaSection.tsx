@@ -137,7 +137,7 @@ export function ArenaSection() {
 
       <SettingsCard
         title="Editor defaults"
-        description="Applied when you open a coding or SQL challenge."
+        description="Saved to your account preferences — automatically read by Arena & Learning Hub as module integration rolls out."
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -237,7 +237,7 @@ export function ArenaSection() {
             </div>
             <pre
               aria-label="Editor preview"
-              className="overflow-auto rounded-xl border border-slate-800 bg-[#0f172a] p-4 font-mono leading-relaxed text-slate-100"
+              className="overflow-auto rounded-xl border border-border bg-[#0f172a] p-4 font-mono leading-relaxed text-slate-100"
               style={{
                 fontSize: `${arena.editorFontSize}px`,
                 tabSize: arena.tabSize,
@@ -273,7 +273,7 @@ export function ArenaSection() {
                 className={cn(
                   'relative rounded-xl border p-3.5 text-left transition-colors',
                   active
-                    ? 'border-slate-900 bg-slate-900 text-white'
+                    ? 'border-accent-border bg-accent-soft text-primary-text'
                     : 'border-border bg-light-surface text-primary-text hover:bg-light-surface-subtle',
                 )}
               >
@@ -284,8 +284,8 @@ export function ArenaSection() {
                       className={cn(
                         'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold',
                         active
-                          ? 'bg-white/15 text-white'
-                          : 'bg-emerald-50 text-emerald-700',
+                          ? 'bg-accent text-accent-contrast'
+                          : 'bg-success-surface text-success-text',
                       )}
                     >
                       <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
@@ -293,12 +293,7 @@ export function ArenaSection() {
                     </span>
                   )}
                 </div>
-                <p
-                  className={cn(
-                    'mt-1 text-xs leading-relaxed',
-                    active ? 'text-white/70' : 'text-secondary-text',
-                  )}
-                >
+                <p className="mt-1 text-xs leading-relaxed text-secondary-text">
                   {goal.blurb}
                 </p>
                 <p className="mt-2 text-lg font-bold tabular-nums">

@@ -113,6 +113,11 @@ export function NotificationsSection() {
           </div>
         </div>
       </SettingsCard>
+
+      <p className="px-1 text-xs leading-relaxed text-secondary-text">
+        Preferences are saved to your account — automated delivery channels activate
+        in the next release.
+      </p>
     </div>
   );
 }

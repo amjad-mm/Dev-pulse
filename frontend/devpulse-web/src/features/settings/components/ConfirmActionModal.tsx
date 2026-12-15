@@ -56,23 +56,23 @@ export function ConfirmActionModal({
       }}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+        className="w-full max-w-md rounded-2xl border border-border bg-light-surface p-5 text-primary-text shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger-surface text-danger-strong">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <h2
               id="confirm-action-title"
-              className="text-base font-semibold text-slate-900"
+              className="text-base font-semibold text-primary-text"
             >
               {title}
             </h2>
             <p
               id="confirm-action-description"
-              className="mt-1 text-sm leading-relaxed text-slate-600"
+              className="mt-1 text-sm leading-relaxed text-secondary-text"
             >
               {description}
             </p>
@@ -82,7 +82,7 @@ export function ConfirmActionModal({
             onClick={onClose}
             disabled={pending}
             aria-label="Close confirmation"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-workspace hover:text-primary-text disabled:opacity-50"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -90,9 +90,9 @@ export function ConfirmActionModal({
 
         <label
           htmlFor="confirm-action-input"
-          className="mt-4 block text-xs font-medium text-slate-600"
+          className="mt-4 block text-xs font-medium text-secondary-text"
         >
-          Type <span className="font-mono font-bold text-slate-900">{confirmWord}</span>{' '}
+          Type <span className="font-mono font-bold text-primary-text">{confirmWord}</span>{' '}
           to continue
         </label>
         <input
@@ -103,7 +103,7 @@ export function ConfirmActionModal({
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
           disabled={pending}
-          className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none focus:border-slate-900 focus:bg-white disabled:opacity-60"
+          className="mt-1.5 h-10 w-full rounded-xl border border-border bg-workspace px-3.5 text-sm text-primary-text placeholder:text-secondary-text outline-none focus:border-accent-border focus:bg-light-surface disabled:opacity-60"
           placeholder={confirmWord}
         />
 
@@ -112,7 +112,7 @@ export function ConfirmActionModal({
             type="button"
             onClick={onClose}
             disabled={pending}
-            className="inline-flex h-9 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex h-9 items-center rounded-full border border-border bg-light-surface px-4 text-sm font-medium text-primary-text transition-colors hover:bg-workspace disabled:opacity-50"
           >
             Cancel
           </button>

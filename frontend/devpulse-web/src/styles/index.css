@@ -6,8 +6,25 @@
   --color-light-surface-subtle: #f4f5fa;
   --color-dark-card: #111216;
   --color-primary-text: #18191d;
-  --color-secondary-text: #6e717d;
+  --color-secondary-text: #646775;
   --color-border: #eaebf2;
+
+  /* Interactive accent + status semantics (light defaults, dark overrides below) */
+  --color-accent: #111216;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #eef2ff;
+  --color-accent-border: #6366f1;
+  --color-success-surface: #ecfdf5;
+  --color-success-border: #a7f3d0;
+  --color-success-text: #065f46;
+  --color-success-muted: #047857;
+  --color-warning-surface: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-warning-text: #92400e;
+  --color-danger-surface: #fef2f2;
+  --color-danger-border: #fecaca;
+  --color-danger-text: #b91c1c;
+  --color-danger-strong: #c10007;
 
   --color-mint: #c7f2d9;
   --color-on-mint: #105231;
@@ -112,6 +129,23 @@
   --g-red: #ea4335;
   --g-yellow: #fbbc05;
   --g-green: #34a853;
+
+  --color-secondary-text: #646775;
+  --color-accent: #111216;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #eef2ff;
+  --color-accent-border: #6366f1;
+  --color-success-surface: #ecfdf5;
+  --color-success-border: #a7f3d0;
+  --color-success-text: #065f46;
+  --color-success-muted: #047857;
+  --color-warning-surface: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-warning-text: #92400e;
+  --color-danger-surface: #fef2f2;
+  --color-danger-border: #fecaca;
+  --color-danger-text: #b91c1c;
+  --color-danger-strong: #c10007;
 }
 
 /* === 1. CURSOR-TRACKING RICH GLOW PILL BUTTON (ZERO AUTO-SPIN) === */
@@ -577,6 +611,22 @@
   --color-primary-text: #f4f5f8;
   --color-secondary-text: #a2a6b4;
   --color-border: #272a35;
+
+  --color-accent: #f4f5f8;
+  --color-accent-contrast: #111216;
+  --color-accent-soft: rgba(99, 102, 241, 0.14);
+  --color-accent-border: #818cf8;
+  --color-success-surface: rgba(16, 185, 129, 0.12);
+  --color-success-border: rgba(16, 185, 129, 0.35);
+  --color-success-text: #6ee7b7;
+  --color-success-muted: #34d399;
+  --color-warning-surface: rgba(245, 158, 11, 0.12);
+  --color-warning-border: rgba(245, 158, 11, 0.35);
+  --color-warning-text: #fcd34d;
+  --color-danger-surface: rgba(239, 68, 68, 0.12);
+  --color-danger-border: rgba(239, 68, 68, 0.38);
+  --color-danger-text: #fca5a5;
+  --color-danger-strong: #f87171;
   color-scheme: dark;
 }
 
@@ -610,6 +660,230 @@
 
 [data-theme="dark"] .border-border {
   border-color: var(--color-border);
+}
+
+[data-theme="dark"] .bg-accent {
+  background-color: var(--color-accent);
+}
+
+[data-theme="dark"] .text-accent-contrast {
+  color: var(--color-accent-contrast);
+}
+
+[data-theme="dark"] .bg-accent-soft {
+  background-color: var(--color-accent-soft);
+}
+
+[data-theme="dark"] .border-accent-border {
+  border-color: var(--color-accent-border);
+}
+
+[data-theme="dark"] .bg-success-surface {
+  background-color: var(--color-success-surface);
+}
+
+[data-theme="dark"] .border-success-border {
+  border-color: var(--color-success-border);
+}
+
+[data-theme="dark"] .text-success-text {
+  color: var(--color-success-text);
+}
+
+[data-theme="dark"] .text-success-muted {
+  color: var(--color-success-muted);
+}
+
+[data-theme="dark"] .bg-warning-surface {
+  background-color: var(--color-warning-surface);
+}
+
+[data-theme="dark"] .border-warning-border {
+  border-color: var(--color-warning-border);
+}
+
+[data-theme="dark"] .text-warning-text {
+  color: var(--color-warning-text);
+}
+
+[data-theme="dark"] .bg-danger-surface {
+  background-color: var(--color-danger-surface);
+}
+
+[data-theme="dark"] .border-danger-border {
+  border-color: var(--color-danger-border);
+}
+
+[data-theme="dark"] .text-danger-text {
+  color: var(--color-danger-text);
+}
+
+[data-theme="dark"] .text-danger-strong {
+  color: var(--color-danger-strong);
+}
+
+/* Dark-mode AI pill / input surfaces (light stays pure #ffffff). */
+[data-theme="dark"] .ai-mode-btn,
+[data-theme="dark"] .ai-input-shell {
+  background: #272a35;
+}
+
+/* Keep the selected state of glow-pill buttons visible in dark mode. */
+[data-theme="dark"] .ai-mode-btn[data-active="true"] {
+  background: #6366f1;
+}
+
+[data-theme="dark"] .ai-mode-btn-inner {
+  background: #14151a !important;
+  color: #f4f5f8;
+}
+
+[data-theme="dark"] .ai-input-surface {
+  background: #14151a;
+  border: 1px solid #272a35;
+}
+
+[data-theme="dark"] .ai-input-textarea {
+  background: #14151a;
+  color: #f4f5f8;
+}
+
+[data-theme="dark"] .ai-input-textarea::placeholder {
+  color: #8b90a0;
+}
+
+[data-theme="dark"] .ai-input-shell:focus-within {
+  background: #3a3f4e;
+}
+
+/* Shared Job Map canvas surface (light: #F1F5F9, dark: #0f1117). */
+.jm-map-viewport {
+  background-color: #f1f5f9;
+}
+
+[data-theme="dark"] .jm-map-viewport {
+  background-color: #0f1117;
+}
+
+/* Career Hub / Job Map soft pastel accents mapped to dark surfaces + text. */
+[data-theme="dark"] .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+[data-theme="dark"] .bg-amber-50\/60 {
+  background-color: rgba(245, 158, 11, 0.1);
+}
+[data-theme="dark"] .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+[data-theme="dark"] .bg-emerald-50\/60 {
+  background-color: rgba(16, 185, 129, 0.1);
+}
+[data-theme="dark"] .bg-pink-50 {
+  background-color: rgba(236, 72, 153, 0.14);
+}
+[data-theme="dark"] .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+[data-theme="dark"] .bg-rose-50\/50,
+[data-theme="dark"] .bg-rose-50\/60 {
+  background-color: rgba(244, 63, 94, 0.1);
+}
+[data-theme="dark"] .bg-sky-50 {
+  background-color: rgba(14, 165, 233, 0.14);
+}
+[data-theme="dark"] .bg-sky-50\/20,
+[data-theme="dark"] .bg-sky-50\/30,
+[data-theme="dark"] .bg-sky-50\/40 {
+  background-color: rgba(14, 165, 233, 0.08);
+}
+[data-theme="dark"] .bg-sky-50\/60 {
+  background-color: rgba(14, 165, 233, 0.12);
+}
+[data-theme="dark"] .bg-violet-50 {
+  background-color: rgba(139, 92, 246, 0.14);
+}
+[data-theme="dark"] .bg-violet-50\/40,
+[data-theme="dark"] .bg-violet-50\/60 {
+  background-color: rgba(139, 92, 246, 0.1);
+}
+[data-theme="dark"] .hover\:bg-emerald-100:hover {
+  background-color: rgba(16, 185, 129, 0.22);
+}
+[data-theme="dark"] .hover\:bg-emerald-100\/70:hover {
+  background-color: rgba(16, 185, 129, 0.18);
+}
+[data-theme="dark"] .hover\:bg-rose-50:hover {
+  background-color: rgba(244, 63, 94, 0.18);
+}
+[data-theme="dark"] .hover\:border-rose-200:hover {
+  border-color: rgba(244, 63, 94, 0.4);
+}
+[data-theme="dark"] .hover\:text-rose-700:hover {
+  color: #fda4af;
+}
+
+[data-theme="dark"] .border-amber-200\/70 {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+[data-theme="dark"] .border-emerald-200,
+[data-theme="dark"] .border-emerald-200\/70,
+[data-theme="dark"] .border-emerald-200\/80 {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+[data-theme="dark"] .border-pink-200\/70 {
+  border-color: rgba(236, 72, 153, 0.35);
+}
+[data-theme="dark"] .border-rose-200,
+[data-theme="dark"] .border-rose-200\/70 {
+  border-color: rgba(244, 63, 94, 0.38);
+}
+[data-theme="dark"] .border-sky-100\/80 {
+  border-color: rgba(14, 165, 233, 0.22);
+}
+[data-theme="dark"] .border-sky-200,
+[data-theme="dark"] .border-sky-200\/70,
+[data-theme="dark"] .border-sky-200\/80 {
+  border-color: rgba(14, 165, 233, 0.35);
+}
+[data-theme="dark"] .border-violet-100\/80 {
+  border-color: rgba(139, 92, 246, 0.22);
+}
+[data-theme="dark"] .border-violet-200\/70,
+[data-theme="dark"] .border-violet-200\/80 {
+  border-color: rgba(139, 92, 246, 0.38);
+}
+
+[data-theme="dark"] .text-amber-800,
+[data-theme="dark"] .text-amber-900 {
+  color: #fcd34d;
+}
+[data-theme="dark"] .text-emerald-100 {
+  color: #d1fae5;
+}
+[data-theme="dark"] .text-emerald-600 {
+  color: #34d399;
+}
+[data-theme="dark"] .text-emerald-700,
+[data-theme="dark"] .text-emerald-800 {
+  color: #6ee7b7;
+}
+[data-theme="dark"] .text-pink-700 {
+  color: #f9a8d4;
+}
+[data-theme="dark"] .text-rose-700 {
+  color: #fda4af;
+}
+[data-theme="dark"] .text-sky-700 {
+  color: #7dd3fc;
+}
+[data-theme="dark"] .text-sky-950 {
+  color: #e0f2fe;
+}
+[data-theme="dark"] .text-violet-700 {
+  color: #c4b5fd;
+}
+[data-theme="dark"] .text-violet-950 {
+  color: #ede9fe;
 }
 
 [data-theme="dark"] ::selection {

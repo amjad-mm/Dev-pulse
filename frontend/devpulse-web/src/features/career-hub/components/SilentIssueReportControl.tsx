@@ -34,7 +34,7 @@ export function SilentIssueReportControl({
     <button
       type="button"
       onClick={handleReport}
-      className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+      className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary-text hover:text-primary-text transition-colors cursor-pointer"
     >
       <Flag className="h-3.5 w-3.5" aria-hidden="true" />
       <span>Report an issue</span>
