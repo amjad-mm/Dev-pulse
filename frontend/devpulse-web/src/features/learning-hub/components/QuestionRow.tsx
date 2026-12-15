@@ -1,0 +1,300 @@
+import { Link } from 'react-router-dom';
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  Bookmark,
+  CheckCircle2,
+  Clock,
+  MessageSquare,
+  Star,
+  TrendingUp,
+} from 'lucide-react';
+import { SmartImage } from '@/shared/components/SmartImage';
+import type { LearningQuestion } from '../types';
+import {
+  getQuestionHighlightKind,
+  type QuestionHighlightKind,
+} from '../utils/discovery';
+import {
+  STACK_BADGE_TONE,
+  formatAnswerCount,
+  formatExcerpt,
+  getVoteActionLabel,
+} from '../utils/format';
+import { FOCUS_RING } from '../utils/focus';
+import { getQuestionLocation } from '../utils/links';
+
+interface QuestionRowProps {
+  question: LearningQuestion;
+  saved: boolean;
+  votePending: boolean;
+  savePending: boolean;
+  onToggleVote: (questionId: string) => void;
+  onToggleSave: (questionId: string) => void;
+}
+
+const HIGHLIGHT_META: Record<
+  QuestionHighlightKind,
+  {
+    label: string;
+    className: string;
+    Icon: typeof TrendingUp;
+  }
+> = {
+  trending: {
+    label: 'Trending',
+    className: 'border-[#e3dcff] bg-[#f4f1ff] text-[#6d28d9]',
+    Icon: TrendingUp,
+  },
+  popular: {
+    label: 'Popular',
+    className: 'border-[#fde68a] bg-[#fffbeb] text-[#b45309]',
+    Icon: Star,
+  },
+  recent: {
+    label: 'Recent',
+    className: 'border-[#bbf7d0] bg-[#ecfdf5] text-[#047857]',
+    Icon: Clock,
+  },
+};
+
+export function QuestionRow({
+  question,
+  saved,
+  votePending,
+  savePending,
+  onToggleVote,
+  onToggleSave,
+}: QuestionRowProps) {
+  const questionLocation = getQuestionLocation(question.id);
+  const highlightKind = getQuestionHighlightKind(question);
+  const highlight = HIGHLIGHT_META[highlightKind];
+  const HighlightIcon = highlight.Icon;
+
+  const answerAria = question.solved
+    ? `Solved with ${formatAnswerCount(question.answers.length)}. View question: ${question.title}`
+    : `${formatAnswerCount(question.answers.length)}. View question: ${question.title}`;
+
+  return (
+    <article className="lh-question-card group/card rounded-[18px] border px-4 py-4 sm:px-5 sm:py-4.5">
+      <div className="flex items-stretch gap-3.5 sm:gap-5">
+        {/* Left: Vertical voting column */}
+        <div className="flex w-10 shrink-0 flex-col items-center justify-center gap-0.5 self-center rounded-xl py-1 sm:w-11">
+          <button
+            type="button"
+            onClick={() => onToggleVote(question.id)}
+            disabled={votePending}
+            aria-pressed={question.upvotedByMe}
+            aria-busy={votePending}
+            aria-label={getVoteActionLabel(
+              question.upvotes,
+              question.upvotedByMe,
+              question.title,
+            )}
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING} ${
+              question.upvotedByMe
+                ? 'bg-[#ede9fe] text-[#5b21b6] hover:bg-[#e1dafd]'
+                : 'text-[#6e717d] hover:bg-[#f4f5fa] hover:text-[#18191d]'
+            }`}
+          >
+            {votePending ? (
+              <span
+                className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
+                aria-hidden="true"
+              />
+            ) : (
+              <ArrowUp className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+            )}
+          </button>
+
+          <span className="py-0.5 text-[16px] font-bold leading-tight tabular-nums text-[#18191d] sm:text-[17px]">
+            {question.upvotes}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (question.upvotedByMe) {
+                onToggleVote(question.id);
+              }
+            }}
+            disabled={!question.upvotedByMe || votePending}
+            aria-label={
+              question.upvotedByMe
+                ? `Remove your upvote from: ${question.title}`
+                : `Downvote unavailable unless removing your upvote`
+            }
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${FOCUS_RING} ${
+              question.upvotedByMe
+                ? 'text-[#6e717d] hover:bg-[#f4f5fa] hover:text-[#18191d]'
+                : 'cursor-default text-[#c2c5d3]'
+            }`}
+          >
+            <ArrowDown className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Middle + Right responsive container */}
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 sm:flex-row sm:items-stretch sm:gap-4">
+          {/* Middle: Badges, title, description, author metadata */}
+          <div className="flex min-w-0 flex-1 flex-col justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${STACK_BADGE_TONE[question.stackTone]}`}
+                >
+                  {question.stack ?? 'General'}
+                </span>
+
+                {question.solved && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#047857]">
+                    <CheckCircle2
+                      className="h-3.5 w-3.5"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
+                    Solved
+                  </span>
+                )}
+
+                <span className="inline-flex items-center rounded-full border border-[#e6e7f1] bg-[#f6f6fb] px-2.5 py-0.5 text-[11.5px] font-medium text-[#3b3e4e]">
+                  {question.difficulty}
+                </span>
+
+                {/* Compact highlight pill on mobile only (desktop sits in right column) */}
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:hidden ${highlight.className}`}
+                >
+                  <HighlightIcon
+                    className="h-3 w-3"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                  {highlight.label}
+                </span>
+              </div>
+
+              <h2 className="mt-2 font-display text-[16px] font-bold leading-[1.35] tracking-[-0.015em] text-[#18191d] sm:text-[17px]">
+                <Link
+                  to={questionLocation}
+                  className={`block break-words rounded-sm decoration-[#6d4aff]/45 underline-offset-[3px] transition-colors hover:text-[#3b2082] hover:underline ${FOCUS_RING}`}
+                >
+                  {question.title}
+                </Link>
+              </h2>
+
+              <p className="mt-1 line-clamp-2 max-w-[74ch] text-[13px] leading-[1.58] text-[#5e6273]">
+                {formatExcerpt(question.excerpt)}
+              </p>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#6e717d]">
+              <div className="flex min-w-0 items-center gap-2">
+                <SmartImage
+                  src={question.authorAvatar}
+                  alt=""
+                  className="h-6 w-6 shrink-0 rounded-full border border-[#e6e7f1] object-cover"
+                  fallbackText={question.author.slice(0, 2)}
+                />
+                <span className="truncate font-semibold text-[#18191d]">
+                  {question.author}
+                </span>
+              </div>
+              <span aria-hidden="true" className="text-[#c5c8d6]">
+                •
+              </span>
+              <span className="shrink-0">{question.timeAgo}</span>
+              {question.authorMeta && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="hidden text-[#c5c8d6] md:inline"
+                  >
+                    •
+                  </span>
+                  <span className="hidden truncate md:inline">
+                    {question.authorMeta}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Right: Popularity badge (top), Answer count + Bookmark + Arrow (bottom) */}
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#f0f1f7] pt-2.5 sm:flex-col sm:items-end sm:justify-between sm:border-t-0 sm:pt-0">
+            <span
+              className={`hidden items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-semibold sm:inline-flex ${highlight.className}`}
+            >
+              <HighlightIcon
+                className="h-3.5 w-3.5"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              {highlight.label}
+            </span>
+
+            <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+              <Link
+                to={questionLocation}
+                aria-label={answerAria}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-[#4a4e5c] transition-colors hover:bg-[#f4f5fa] hover:text-[#18191d] ${FOCUS_RING}`}
+              >
+                <MessageSquare
+                  className="h-3.5 w-3.5 text-[#6e717d]"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                <span className="tabular-nums">
+                  {formatAnswerCount(question.answers.length)}
+                </span>
+              </Link>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => onToggleSave(question.id)}
+                  disabled={savePending}
+                  aria-pressed={saved}
+                  aria-busy={savePending}
+                  aria-label={
+                    saved
+                      ? `Remove from saved questions: ${question.title}`
+                      : `Save question for later: ${question.title}`
+                  }
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-all duration-150 disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING} ${
+                    saved
+                      ? 'border-[#111216] bg-[#111216] text-white hover:bg-[#24262e]'
+                      : 'border-transparent bg-transparent text-[#5e6273] hover:bg-[#f4f5fa] hover:text-[#18191d]'
+                  }`}
+                >
+                  {savePending ? (
+                    <span
+                      className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Bookmark
+                      className="h-4 w-4"
+                      strokeWidth={2}
+                      fill={saved ? 'currentColor' : 'none'}
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+
+                <Link
+                  to={questionLocation}
+                  aria-label={`Open question: ${question.title}`}
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5e6273] transition-all duration-150 hover:bg-[#f4f5fa] hover:text-[#18191d] group-hover/card:translate-x-0.5 ${FOCUS_RING}`}
+                >
+                  <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
