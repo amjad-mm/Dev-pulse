@@ -122,6 +122,8 @@ export function JobDetailContent({
             <CompanyLogo
               name={pin.company.name}
               logoUrl={pin.company.logoUrl}
+              websiteUrl={pin.company.websiteUrl}
+              hrEmail={job.hrEmail}
               size="lg"
             />
             <div className="min-w-0">

@@ -102,7 +102,12 @@ interface ProjectedOverlayItem {
   id: string;
   worldPos: [number, number, number];
   screenOffset?: [number, number];
+  /** Extra screen-space gap between the pill's bottom edge and its projected anchor. */
+  labelGap?: number;
 }
+
+/** Keeps hub pills cleanly above their disc beacon at every zoom level. */
+const HUB_LABEL_GAP_PX = 12;
 
 interface SceneZoomApi {
   zoomByWheel: (
@@ -176,6 +181,7 @@ function OverlayProjector({
       h: number;
       hw: number;
       hh: number;
+      gap: number;
     }> = [];
 
     // Read layout dimensions first before mutating transforms to avoid layout thrashing
@@ -205,6 +211,7 @@ function OverlayProjector({
         h,
         hw: w / 2 + 6,
         hh: h / 2 + 5,
+        gap: item.labelGap ?? 0,
       });
     }
 
@@ -222,8 +229,8 @@ function OverlayProjector({
         for (let j = i + 1; j < projected.length; j += 1) {
           const b = projected[j];
           const dx = a.sx - b.sx;
-          const acy = a.sy - a.h / 2;
-          const bcy = b.sy - b.h / 2;
+          const acy = a.sy - a.gap - a.h / 2;
+          const bcy = b.sy - b.gap - b.h / 2;
           const dy = acy - bcy;
 
           const minW = a.hw + b.hw;
@@ -251,7 +258,7 @@ function OverlayProjector({
       for (const entry of projected) {
         const minSx = entry.hw + marginX;
         const maxSx = Math.max(minSx, maxW - entry.hw - marginX);
-        const minSy = entry.h + marginTop;
+        const minSy = entry.h + entry.gap + marginTop;
         const maxSy = Math.max(minSy, maxH - marginBottom);
         entry.sx = Math.min(maxSx, Math.max(minSx, entry.sx));
         entry.sy = Math.min(maxSy, Math.max(minSy, entry.sy));
@@ -263,7 +270,7 @@ function OverlayProjector({
     for (const entry of projected) {
       entry.el.style.opacity = '1';
       entry.el.style.pointerEvents = '';
-      entry.el.style.transform = `translate3d(${entry.sx.toFixed(1)}px, ${entry.sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+      entry.el.style.transform = `translate3d(${entry.sx.toFixed(1)}px, ${entry.sy.toFixed(1)}px, 0) translate(-50%, -100%) translateY(-${entry.gap}px)`;
     }
   });
 
@@ -566,6 +573,7 @@ function SceneContent({
             activeSignal={activeSignal}
             signalColor={signalColor}
             hasClosingSoon={closingSoonHubIds.has(cluster.id)}
+            radiusScale={region.id === 'all-india' ? 1.15 : 1}
             onSelect={onSelectCluster}
             onHoverChange={onHoverHubChange}
           />
@@ -760,14 +768,15 @@ export const JobMapCanvas = memo(function JobMapCanvas({
         id: `hub-pill-${hub.id}`,
         worldPos: [
           bx + (isBengaluru ? 0.14 : isKerala ? -0.16 : 0),
-          by + labelLift + (isBengaluru ? 0.14 : isKerala ? 0.06 : 0.08),
+          by + labelLift + (isBengaluru ? 0.14 : 0.08),
           bz + (isBengaluru ? -0.1 : isKerala ? 0.12 : 0),
         ],
         screenOffset: isBengaluru
           ? [18, -10]
           : isKerala
-            ? [-20, 10]
+            ? [-20, -6]
             : undefined,
+        labelGap: HUB_LABEL_GAP_PX,
       });
     }
 

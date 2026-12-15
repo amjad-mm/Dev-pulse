@@ -71,6 +71,8 @@ const DirectoryJobCard = memo(function DirectoryJobCard({
           <CompanyLogo
             name={companyName}
             logoUrl={job.company.logoUrl}
+            websiteUrl={job.company.websiteUrl}
+            hrEmail={job.hrEmail}
             size="md"
           />
           <div className="min-w-0">

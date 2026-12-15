@@ -19,13 +19,15 @@ interface HexBeaconPillarProps {
   activeSignal?: MapSignalKey;
   signalColor?: string | null;
   hasClosingSoon?: boolean;
+  /** Multiplier for the base disc radius (e.g. 1.15 at All India national scale). */
+  radiusScale?: number;
   onSelect: (cluster: HubCluster) => void;
   onHoverChange: (clusterId: string | null) => void;
 }
 
-/** Labels float just above the low-profile disc stack. */
+/** Labels float clearly above the low-profile disc stack so the pin stays visible. */
 export function getBeaconLabelLift(): number {
-  return 0.16;
+  return 0.26;
 }
 
 interface BeaconPalette {
@@ -93,6 +95,7 @@ export const HexBeaconPillar = memo(function HexBeaconPillar({
   activeSignal = 'all',
   signalColor = null,
   hasClosingSoon = false,
+  radiusScale = 1,
   onSelect,
   onHoverChange,
 }: HexBeaconPillarProps) {
@@ -122,7 +125,8 @@ export const HexBeaconPillar = memo(function HexBeaconPillar({
   const importance = isSelected || isHovered ? 1 : isRevealed ? 0.9 : 0.62;
   const radius =
     (isSelected ? 0.098 : isHovered ? 0.09 : tier === 'high' ? 0.082 : 0.07) *
-    (isRevealed ? 1 : 0.86);
+    (isRevealed ? 1 : 0.86) *
+    radiusScale;
 
   // Deterministic phase per hub so the few pulsing pins breathe out of sync.
   const pulsePhase = useMemo(() => {

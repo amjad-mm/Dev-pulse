@@ -19,6 +19,7 @@ import { JobBoardView } from "../components/JobBoardView";
 import { ResumeAnalyzerView } from "../components/ResumeAnalyzerView";
 import { useLiveBoardJobs } from "../hooks/useLiveBoardJobs";
 import { usePriorityLocation } from "../hooks/usePriorityLocation";
+import { filterRealApplications } from "../lib/application-records";
 import { mapEnrichedJobToListing } from "../lib/map-job-adapter";
 import type { JobListing } from "../types";
 
@@ -76,6 +77,7 @@ export const CareerHubView: React.FC = () => {
     trackExternalApplication,
     applyToJob,
     updateApplicationStage,
+    clearApplications,
     pushToast,
   } = useDevPulse();
 
@@ -163,9 +165,14 @@ export const CareerHubView: React.FC = () => {
     [state.jobs],
   );
 
-  const trackedJobIds = useMemo(
-    () => new Set(state.applications.map((a) => a.jobId)),
+  const trackedApplications = useMemo(
+    () => filterRealApplications(state.applications),
     [state.applications],
+  );
+
+  const trackedJobIds = useMemo(
+    () => new Set(trackedApplications.map((a) => a.jobId)),
+    [trackedApplications],
   );
 
   const {
@@ -297,7 +304,7 @@ export const CareerHubView: React.FC = () => {
             {
               id: "applications",
               label: "Applications",
-              count: state.applications.length,
+              count: trackedApplications.length,
             },
           ] as const
         ).map((tab) => {
@@ -373,7 +380,7 @@ export const CareerHubView: React.FC = () => {
           className={
             isMapFullscreen
               ? "fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-white"
-              : "relative w-full min-h-[430px] lg:h-[calc(100vh-226px)] lg:min-h-[560px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs"
+              : "relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs"
           }
         >
           <MapTabErrorBoundary>
@@ -433,10 +440,11 @@ export const CareerHubView: React.FC = () => {
       {/* Subview 4: Application Tracker & AI Technical Prep Drawer */}
       {careerTab === "applications" && (
         <ApplicationTrackerView
-          applications={state.applications}
+          applications={trackedApplications}
           jobs={allAvailableJobs}
           studentSkills={state.profile.skills}
           onUpdateStage={updateApplicationStage}
+          onClearApplications={clearApplications}
           onToast={pushToast}
         />
       )}

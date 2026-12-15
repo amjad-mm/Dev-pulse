@@ -9,7 +9,9 @@ import React, {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { mapEnrichedJobToListing } from '@/features/career-hub/lib/map-job-adapter';
+import { filterRealApplications } from '@/features/career-hub/lib/application-records';
 import {
+  deleteUserJobApplicationsFromSupabase,
   fetchUserJobApplicationsFromSupabase,
   fetchUserJobBookmarksFromSupabase,
   getSupabaseBrowserClient,
@@ -84,6 +86,7 @@ interface DevPulseContextValue {
   trackExternalApplication: (job: JobListing) => void;
   applyToJob: (jobId: string) => void;
   updateApplicationStage: (appId: string, stage: JobApplication['stage']) => void;
+  clearApplications: () => void;
   togglePostLike: (postId: string) => void;
   togglePostBookmark: (postId: string) => void;
   addPost: (input: AddPostInput) => void;
@@ -141,14 +144,16 @@ function loadInitialState(): DevPulseState {
     if (rawApps) {
       const parsedApps = JSON.parse(rawApps) as JobApplication[];
       if (Array.isArray(parsedApps)) {
-        applications = parsedApps.filter(
-          (a) =>
-            a &&
-            typeof a.id === 'string' &&
-            typeof a.jobId === 'string' &&
-            typeof a.role === 'string' &&
-            typeof a.company === 'string' &&
-            VALID_STAGES.has(a.stage),
+        applications = filterRealApplications(
+          parsedApps.filter(
+            (a) =>
+              a &&
+              typeof a.id === 'string' &&
+              typeof a.jobId === 'string' &&
+              typeof a.role === 'string' &&
+              typeof a.company === 'string' &&
+              VALID_STAGES.has(a.stage),
+          ),
         );
       }
     }
@@ -503,6 +508,16 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [pushToast],
   );
 
+  const clearApplications = useCallback(() => {
+    setState((prev) => ({ ...prev, applications: [] }));
+    persistApplications([]);
+    void deleteUserJobApplicationsFromSupabase().then((res) => {
+      if (!res.skipped && !res.ok && res.error) {
+        pushToast(`Could not clear saved applications: ${res.error}`);
+      }
+    });
+  }, [pushToast]);
+
   const togglePostLike = useCallback((postId: string) => {
     setState((prev) => ({
       ...prev,
@@ -787,6 +802,7 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       trackExternalApplication,
       applyToJob,
       updateApplicationStage,
+      clearApplications,
       togglePostLike,
       togglePostBookmark,
       addPost,
@@ -818,6 +834,7 @@ export const DevPulseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       trackExternalApplication,
       applyToJob,
       updateApplicationStage,
+      clearApplications,
       togglePostLike,
       togglePostBookmark,
       addPost,

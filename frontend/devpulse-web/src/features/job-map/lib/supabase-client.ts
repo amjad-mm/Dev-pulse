@@ -891,6 +891,41 @@ export async function upsertJobApplicationInSupabase(
   }
 }
 
+export async function deleteUserJobApplicationsFromSupabase(): Promise<{
+  ok: boolean;
+  skipped?: boolean;
+  error?: string;
+}> {
+  const client = getSupabaseBrowserClient();
+  if (!client) return { ok: false, skipped: true };
+
+  try {
+    const { data: authData, error: authError } = await client.auth.getUser();
+    const userId = authData.user?.id;
+    if (authError || !userId) {
+      return { ok: false, skipped: true };
+    }
+
+    const { error } = await client
+      .from('user_job_applications')
+      .delete()
+      .eq('user_id', userId);
+
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Unable to clear applications.',
+    };
+  }
+}
+
 export async function updateJobApplicationStageInSupabase(
   jobId: string,
   stage: SyncedApplicationStage,
