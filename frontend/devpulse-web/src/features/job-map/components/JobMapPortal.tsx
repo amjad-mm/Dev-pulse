@@ -624,13 +624,6 @@ export function JobMapPortal({
     [onToggleBookmarkJob, toggleLocalBookmark, trackEvent],
   );
 
-  const handleSilentReportToast = useCallback(
-    (message: string) => {
-      onToast?.(message);
-    },
-    [onToast],
-  );
-
   const ringCenter = useMemo(() => {
     if (priorityLoc.nearMe) {
       return {
@@ -1079,7 +1072,6 @@ export function JobMapPortal({
             onToggleBookmark={handleToggleBookmark}
             onAnalyzeResume={onAnalyzeResume}
             onTrackApplication={onTrackApplication}
-            onSilentReportToast={handleSilentReportToast}
             onApplyClick={(job) => {
               trackEvent('apply_click', {
                 companyId: job.companyId,
@@ -1118,7 +1110,6 @@ export function JobMapPortal({
             onToggleBookmark={handleToggleBookmark}
             onAnalyzeResume={onAnalyzeResume}
             onTrackApplication={onTrackApplication}
-            onSilentReportToast={handleSilentReportToast}
             onApplyClick={(job) => {
               trackEvent('apply_click', {
                 companyId: job.companyId,

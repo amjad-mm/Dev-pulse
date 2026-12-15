@@ -30,7 +30,6 @@ interface MobileJobSheetProps {
   onToggleBookmark: (job: EnrichedJob) => void;
   onAnalyzeResume?: (job: EnrichedJob) => void;
   onTrackApplication?: (job: EnrichedJob) => void;
-  onSilentReportToast: (message: string) => void;
   onApplyClick?: (job: EnrichedJob) => void;
   onClose: () => void;
 }
@@ -60,7 +59,6 @@ export function MobileJobSheet({
   onToggleBookmark,
   onAnalyzeResume,
   onTrackApplication,
-  onSilentReportToast,
   onApplyClick,
   onClose,
 }: MobileJobSheetProps) {
@@ -109,7 +107,6 @@ export function MobileJobSheet({
                 onToggleBookmark={onToggleBookmark}
                 onAnalyzeResume={onAnalyzeResume}
                 onTrackApplication={onTrackApplication}
-                onSilentReportToast={onSilentReportToast}
                 onApplyClick={onApplyClick}
               />
             ) : (

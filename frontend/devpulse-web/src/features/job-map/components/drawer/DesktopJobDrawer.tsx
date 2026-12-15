@@ -14,7 +14,6 @@ interface DesktopJobDrawerProps {
   onToggleBookmark: (job: EnrichedJob) => void;
   onAnalyzeResume?: (job: EnrichedJob) => void;
   onTrackApplication?: (job: EnrichedJob) => void;
-  onSilentReportToast: (message: string) => void;
   onApplyClick?: (job: EnrichedJob) => void;
   onClose: () => void;
 }
@@ -31,7 +30,6 @@ export function DesktopJobDrawer({
   onToggleBookmark,
   onAnalyzeResume,
   onTrackApplication,
-  onSilentReportToast,
   onApplyClick,
   onClose,
 }: DesktopJobDrawerProps) {
@@ -79,7 +77,6 @@ export function DesktopJobDrawer({
           onToggleBookmark={onToggleBookmark}
           onAnalyzeResume={onAnalyzeResume}
           onTrackApplication={onTrackApplication}
-          onSilentReportToast={onSilentReportToast}
           onApplyClick={onApplyClick}
         />
       </div>
