@@ -36,7 +36,7 @@ export function EmptyFeedState({
           </h2>
           <p className="mx-auto max-w-md text-[13px] leading-relaxed text-secondary-text">
             Start the knowledge base by asking the first technical question. It
-            will be saved in this browser.
+            will be shared with the DevPulse community.
           </p>
         </div>
         <button
@@ -79,7 +79,7 @@ export function EmptyFeedState({
         </h2>
         <p className="mx-auto max-w-md text-[13px] leading-relaxed text-secondary-text">
           {isEmptySaved
-            ? 'Use Save on any question to keep it here for later on this device.'
+            ? 'Use Save on any question to keep it here for later.'
             : isSavedTab
               ? 'Try clearing your search or filters to see the questions you saved.'
               : 'Try a different search, stack, topic, difficulty, or status, or clear everything to see all threads.'}

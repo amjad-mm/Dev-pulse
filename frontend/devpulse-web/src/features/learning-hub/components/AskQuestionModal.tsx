@@ -126,12 +126,24 @@ export function AskQuestionModal({
 
   const validate = (): boolean => {
     const nextErrors: AskErrors = {};
-    if (!title.trim()) {
+    const trimmedTitle = title.trim();
+    const trimmedBody = body.trim();
+    if (!trimmedTitle) {
       nextErrors.title = 'Enter a title for your question.';
+    } else if (trimmedTitle.length < 5) {
+      nextErrors.title = 'Question title must be at least 5 characters.';
+    } else if (trimmedTitle.length > 220) {
+      nextErrors.title = 'Question title must be 220 characters or fewer.';
     }
-    if (!body.trim()) {
+    if (!trimmedBody) {
       nextErrors.body =
         'Describe what you tried and what happened instead.';
+    } else if (trimmedBody.length < 10) {
+      nextErrors.body =
+        'Question description must be at least 10 characters.';
+    } else if (trimmedBody.length > 8000) {
+      nextErrors.body =
+        'Question description must be 8000 characters or fewer.';
     }
     setErrors(nextErrors);
     if (nextErrors.title) {

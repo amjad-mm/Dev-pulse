@@ -1,12 +1,20 @@
-import type { LearningHubService } from './learningHubService';
-import { localLearningHubService } from './localLearningHubService';
+import type {
+  LearningHubService,
+  LearningHubSnapshotQuery,
+} from './learningHubService';
+import {
+  createSupabaseLearningHubService,
+  supabaseLearningHubService,
+} from './supabaseLearningHubService';
 
 /**
  * Single service entry point for the Learning Hub feature.
  *
- * Swap this export for a Supabase-backed implementation of LearningHubService
- * when backend integration is ready; hooks and UI components stay unchanged.
+ * Production reads and writes go exclusively through the singleton Supabase
+ * client. There is no local demo fallback or automatic sample seeding.
  */
-export const learningHubService: LearningHubService = localLearningHubService;
+export const learningHubService: LearningHubService =
+  supabaseLearningHubService;
 
-export type { LearningHubService };
+export { createSupabaseLearningHubService };
+export type { LearningHubService, LearningHubSnapshotQuery };

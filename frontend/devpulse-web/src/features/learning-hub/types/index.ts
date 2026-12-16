@@ -6,6 +6,15 @@ export type LearningTopic =
 
 export type LearningDifficulty = 'Beginner' | 'Intermediate' | 'Advanced';
 
+export type LearningTab =
+  | 'all'
+  | 'recent'
+  | 'popular'
+  | 'trending'
+  | 'saved';
+
+export type LearningStatusFilter = 'all' | 'open' | 'solved';
+
 export type LearningStackTone =
   | 'mint'
   | 'soft-blue'
@@ -15,34 +24,24 @@ export type LearningStackTone =
   | 'subtle';
 
 /**
- * Source of the current Learning Hub user.
- *
- * - `local-demo` uses the stable local Arjun Menon identity.
- * - `authenticated` is reserved for the future real authentication integration.
+ * Author identity from the authenticated user's profile. It is joined from
+ * public.profiles when a question or answer is read so every viewer sees the
+ * original author's details.
  */
-export type LearningActorSource = 'local-demo' | 'authenticated';
-
-/**
- * Identity of the user performing Learning Hub operations.
- *
- * `userId` is a stable local demo identifier in the current phase. After
- * authentication integration it will be the authenticated database profile ID.
- */
-export interface LearningActor {
-  userId: string;
-  source: LearningActorSource;
-}
-
-/**
- * Presentation profile for an author. Kept separate from the actor identity so
- * that authentication can change independently from how authors are displayed.
- */
-export interface LearningProfile {
-  id: string;
+export interface LearningAuthor {
   displayName: string;
   role: string;
   batch: string;
   avatarUrl: string;
+}
+
+/**
+ * Authenticated user performing a Learning Hub operation. Supplied by the
+ * Learning Hub hook from the existing application auth context.
+ */
+export interface LearningActor extends LearningAuthor {
+  userId: string;
+  isSuperAdmin?: boolean;
 }
 
 export interface LearningAnswer {
@@ -56,6 +55,8 @@ export interface LearningAnswer {
   codeSnippet?: string;
   createdAt: string;
   accepted: boolean;
+  upvotes: number;
+  upvotedByMe: boolean;
 }
 
 export interface LearningQuestion {
@@ -64,6 +65,8 @@ export interface LearningQuestion {
   title: string;
   excerpt: string;
   stack: string | null;
+  /** Raw tech_stack column as stored on the question row. */
+  techStack: string | null;
   stackTone: LearningStackTone;
   topic: string | null;
   difficulty: string;
@@ -72,7 +75,7 @@ export interface LearningQuestion {
   authorAvatar: string;
   createdAt: string;
   createdAtIso: string;
-  /** Newest timestamp across the question, its answers, and its votes. */
+  /** Newest timestamp across the question and its answers. */
   lastActivityIso: string;
   timeAgo: string;
   body: string;
@@ -82,6 +85,8 @@ export interface LearningQuestion {
   upvoted: boolean;
   upvotedByMe: boolean;
   answers: LearningAnswer[];
+  /** Authoritative answers_count maintained by the database trigger. */
+  answersCount: number;
 }
 
 export interface LearningHubStorageNotice {
@@ -90,12 +95,32 @@ export interface LearningHubStorageNotice {
   backupKey?: string;
 }
 
+export interface LearningHubStats {
+  totalQuestions: number;
+  totalAnswers: number;
+  solvedQuestions: number;
+  openQuestions: number;
+}
+
+export interface LearningHubCategoryCount {
+  id: string;
+  count: number;
+}
+
 export interface LearningHubSnapshot {
   questions: LearningQuestion[];
+  focusedQuestion: LearningQuestion | null;
   currentUserId: string;
   notice: LearningHubStorageNotice | null;
-  /** Locally saved question IDs that still reference an available question. */
+  /** All question IDs saved by the signed-in user in public.saved_questions. */
   savedQuestionIds: string[];
+  /** Server-ranked top 3 questions from the last 7 days for the sidebar. */
+  popularThisWeek: LearningQuestion[];
+  /** Total matching rows for the active query (not just the loaded page). */
+  totalCount: number;
+  hasMore: boolean;
+  stats: LearningHubStats;
+  categoryCounts: LearningHubCategoryCount[];
 }
 
 export interface CreateLearningQuestionInput {
@@ -121,6 +146,7 @@ export interface SetLearningAnswerAcceptedInput {
 
 export type LearningHubMutationFailureCode =
   | 'validation-failed'
+  | 'unauthenticated'
   | 'not-found'
   | 'permission-denied'
   | 'storage-error'
@@ -137,60 +163,19 @@ export type LearningHubMutationResult<T> =
   | { ok: true; data: T }
   | LearningHubMutationFailure;
 
-/**
- * Local persistence shape. Counters and solved state are intentionally not
- * stored here; they are derived from answers, votes, and acceptedAnswerId.
- */
-export interface StoredLearningQuestion {
-  id: string;
-  authorId: string;
-  title: string;
-  body: string;
-  codeSnippet: string | null;
-  difficulty: LearningDifficulty;
-  techStack: string;
-  topic: LearningTopic;
-  createdAt: string;
-  acceptedAnswerId: string | null;
-}
-
-export interface StoredLearningAnswer {
-  id: string;
-  questionId: string;
-  authorId: string;
-  body: string;
-  codeSnippet: string | null;
-  createdAt: string;
-}
-
-export interface StoredQuestionVote {
-  questionId: string;
-  userId: string;
-  createdAt: string;
-}
-
-export interface StoredLearningHubState {
-  version: 1;
-  questions: StoredLearningQuestion[];
-  answers: StoredLearningAnswer[];
-  votes: StoredQuestionVote[];
-  savedQuestionIds: string[];
-}
-
 export interface LearningProfileSummary {
   id: string;
   full_name: string | null;
+  username: string | null;
   avatar_url: string | null;
   batch_code: string | null;
   role: string | null;
 }
 
-export interface LearningQuestionVoteRow {
-  user_id: string | null;
-}
-
 export interface LearningAnswerRow {
   id: string;
+  question_id: string;
+  author_id: string;
   body: string;
   code_snippet: string | null;
   is_accepted: boolean | null;
@@ -201,18 +186,20 @@ export interface LearningAnswerRow {
 
 export interface LearningQuestionRow {
   id: string;
+  author_id: string;
   title: string;
   body: string;
   code_snippet: string | null;
-  difficulty: string;
+  stack_tag: string | null;
   tech_stack: string | null;
   topic: string | null;
+  difficulty: string | null;
   is_solved: boolean | null;
   created_at: string;
   accepted_answer_id: string | null;
+  upvotes_count: number | null;
+  answers_count: number | null;
   author: LearningProfileSummary | LearningProfileSummary[] | null;
-  answers: LearningAnswerRow[] | null;
-  question_votes: LearningQuestionVoteRow[] | null;
 }
 
 export interface TechCategory {

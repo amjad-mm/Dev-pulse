@@ -10,6 +10,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { AskQuestionModal } from '../components/AskQuestionModal';
+import { DeleteQuestionDialog } from '../components/DeleteQuestionDialog';
 import {
   DiscoveryToolbar,
   type ActiveFilterToken,
@@ -19,7 +20,6 @@ import { HeroBanner } from '../components/HeroBanner';
 import {
   InitialErrorPanel,
   RefreshErrorNotice,
-  StorageNoticeBanner,
 } from '../components/NoticeBanners';
 import {
   QuestionDetail,
@@ -39,12 +39,12 @@ import type {
   CreateLearningQuestionInput,
   LearningDifficulty,
   LearningHubMutationResult,
+  LearningQuestion,
   LearningTopic,
 } from '../types';
 import { copyTextToClipboard } from '../utils/clipboard';
 import {
   STATUS_FILTER_OPTIONS,
-  filterAndSortQuestions,
   type DiscoveryTab,
   type QuestionStatusFilter,
 } from '../utils/discovery';
@@ -62,25 +62,10 @@ function getUnexpectedMessage(error: unknown, fallback: string): string {
 
 export const LearningHubView = () => {
   const { pushToast } = useDevPulse();
-  const {
-    questions,
-    savedQuestionIds,
-    currentUserId,
-    notice,
-    loading,
-    error,
-    refetch,
-    createQuestion,
-    submitAnswer,
-    toggleQuestionVote,
-    toggleQuestionSaved,
-    setAnswerAccepted,
-  } = useLearningHub();
-
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedQuestionId = searchParams.get('question')?.trim() || null;
 
-  // Discovery state
+  // Discovery state drives server-side queries, filters, counts, and pagination.
   const [search, setSearch] = useState('');
   const [selectedStacks, setSelectedStacks] = useState<string[]>([]);
   const [topicFilter, setTopicFilter] = useState<'all' | LearningTopic>('all');
@@ -91,17 +76,65 @@ export const LearningHubView = () => {
     useState<QuestionStatusFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [activeTab, setActiveTab] = useState<DiscoveryTab>('all');
+
+  const {
+    questions,
+    focusedQuestion,
+    savedQuestionIds,
+    popularThisWeek,
+    currentUserId,
+    totalCount,
+    hasMore,
+    stats,
+    categoryCounts,
+    loading,
+    loadingMore,
+    focusLoading,
+    error,
+    refetch,
+    loadMore,
+    createQuestion,
+    deleteQuestion,
+    submitAnswer,
+    toggleQuestionVote,
+    toggleAnswerVote,
+    toggleQuestionSaved,
+    setAnswerAccepted,
+  } = useLearningHub({
+    search,
+    stacks: selectedStacks,
+    topic: topicFilter,
+    difficulty: difficultyFilter,
+    status: statusFilter,
+    category: categoryFilter,
+    tab: activeTab,
+    focusQuestionId: selectedQuestionId,
+  });
+
   const [askModalOpen, setAskModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<LearningQuestion | null>(
+    null,
+  );
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Per-item pending mutation state
   const [votingIds, setVotingIds] = useState<Set<string>>(() => new Set());
+  const [votingAnswerIds, setVotingAnswerIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [savingIds, setSavingIds] = useState<Set<string>>(() => new Set());
   const [acceptingIds, setAcceptingIds] = useState<Set<string>>(
     () => new Set(),
   );
+  const [deletingIds, setDeletingIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const votingRef = useRef<Set<string>>(new Set());
+  const votingAnswerRef = useRef<Set<string>>(new Set());
   const savingRef = useRef<Set<string>>(new Set());
   const acceptingRef = useRef<Set<string>>(new Set());
+  const deletingRef = useRef<Set<string>>(new Set());
+  const deleteReturnFocusRef = useRef<HTMLElement | null>(null);
 
   // Feedback state
   const [liveMessage, setLiveMessage] = useState('');
@@ -213,39 +246,15 @@ export const LearningHubView = () => {
     [savedQuestionIds],
   );
 
-  const visibleQuestions = useMemo(
-    () =>
-      filterAndSortQuestions(questions, {
-        search,
-        topic: topicFilter,
-        difficulty: difficultyFilter,
-        status: statusFilter,
-        category: categoryFilter,
-        stacks: selectedStacks,
-        tab: activeTab,
-        savedIds,
-      }),
-    [
-      questions,
-      search,
-      topicFilter,
-      difficultyFilter,
-      statusFilter,
-      categoryFilter,
-      selectedStacks,
-      activeTab,
-      savedIds,
-    ],
-  );
-
-  const selectedQuestion = useMemo(
-    () =>
-      selectedQuestionId
-        ? questions.find((question) => question.id === selectedQuestionId) ??
-          null
-        : null,
-    [questions, selectedQuestionId],
-  );
+  const selectedQuestion = useMemo(() => {
+    if (!selectedQuestionId) return null;
+    return (
+      questions.find((question) => question.id === selectedQuestionId) ??
+      (focusedQuestion && focusedQuestion.id === selectedQuestionId
+        ? focusedQuestion
+        : null)
+    );
+  }, [questions, focusedQuestion, selectedQuestionId]);
 
   const toggleStackSelection = useCallback((stackValue: string) => {
     setSelectedStacks((prev) =>
@@ -351,6 +360,70 @@ export const LearningHubView = () => {
   const openAskModal = useCallback(() => setAskModalOpen(true), []);
   const closeAskModal = useCallback(() => setAskModalOpen(false), []);
 
+  const requestDeleteQuestion = useCallback(
+    (question: LearningQuestion, trigger?: HTMLElement | null) => {
+      if (deletingRef.current.size > 0) return;
+      deleteReturnFocusRef.current = trigger ?? null;
+      setDeleteError(null);
+      setDeleteTarget(question);
+    },
+    [],
+  );
+
+  const cancelDeleteQuestion = useCallback(() => {
+    if (deletingRef.current.size > 0) return;
+    setDeleteError(null);
+    setDeleteTarget(null);
+  }, []);
+
+  const confirmDeleteQuestion = useCallback(async () => {
+    const target = deleteTarget;
+    if (!target || deletingRef.current.has(target.id)) return;
+    deletingRef.current.add(target.id);
+    setDeleteError(null);
+    setDeletingIds((prev) => {
+      const next = new Set(prev);
+      next.add(target.id);
+      return next;
+    });
+
+    try {
+      const result = await deleteQuestion(target.id);
+      if (result.ok) {
+        announce('Question deleted.');
+        setDeleteError(null);
+        setDeleteTarget(null);
+        if (selectedQuestionId === target.id) {
+          closeQuestion();
+        }
+      } else {
+        setDeleteError(result.message);
+        announce(result.message);
+      }
+    } catch (err: unknown) {
+      const message = getUnexpectedMessage(
+        err,
+        'Question could not be deleted. Please try again.',
+      );
+      setDeleteError(message);
+      announce(message);
+    } finally {
+      deletingRef.current.delete(target.id);
+      setDeletingIds((prev) => {
+        if (!prev.has(target.id)) return prev;
+        const next = new Set(prev);
+        next.delete(target.id);
+        return next;
+      });
+    }
+  }, [
+    announce,
+    closeQuestion,
+    deleteQuestion,
+    deleteTarget,
+    selectedQuestionId,
+  ]);
+
   const handleToggleVote = useCallback(
     async (questionId: string) => {
       if (votingRef.current.has(questionId)) return;
@@ -382,6 +455,41 @@ export const LearningHubView = () => {
       }
     },
     [announce, toggleQuestionVote],
+  );
+
+  const handleToggleAnswerVote = useCallback(
+    async (answerId: string) => {
+      if (votingAnswerRef.current.has(answerId)) return;
+      votingAnswerRef.current.add(answerId);
+      setVotingAnswerIds((prev) => new Set(prev).add(answerId));
+
+      try {
+        const result = await toggleAnswerVote(answerId);
+        if (!result.ok) {
+          announce(result.message);
+          return;
+        }
+        announce(
+          result.data.upvoted ? 'Answer upvote added.' : 'Answer upvote removed.',
+        );
+      } catch (err: unknown) {
+        announce(
+          getUnexpectedMessage(
+            err,
+            'Vote could not be updated. Please try again.',
+          ),
+        );
+      } finally {
+        votingAnswerRef.current.delete(answerId);
+        setVotingAnswerIds((prev) => {
+          if (!prev.has(answerId)) return prev;
+          const next = new Set(prev);
+          next.delete(answerId);
+          return next;
+        });
+      }
+    },
+    [announce, toggleAnswerVote],
   );
 
   const handleToggleSave = useCallback(
@@ -555,11 +663,8 @@ export const LearningHubView = () => {
   const showInitialError =
     Boolean(error) && questions.length === 0 && !loading;
   const showRefreshError = Boolean(error) && questions.length > 0;
-  const savedCount = savedIds.size;
-  const tabBaseCount =
-    activeTab === 'saved'
-      ? questions.filter((question) => savedIds.has(question.id)).length
-      : questions.length;
+  const savedCount = savedQuestionIds.length;
+  const remainingCount = Math.max(0, totalCount - questions.length);
 
   const liveRegion = (
     <div
@@ -588,14 +693,19 @@ export const LearningHubView = () => {
           votePending={votingIds.has(selectedQuestion.id)}
           savePending={savingIds.has(selectedQuestion.id)}
           pendingAcceptIds={acceptingIds}
+          pendingAnswerVoteIds={votingAnswerIds}
           currentUserId={currentUserId}
           copyState={copyState}
           onBack={closeQuestion}
           onCopyLink={() => {
             void handleCopyLink(selectedQuestion.id);
           }}
+          onDelete={requestDeleteQuestion}
           onToggleVote={(questionId) => {
             void handleToggleVote(questionId);
+          }}
+          onToggleAnswerVote={(answerId) => {
+            void handleToggleAnswerVote(answerId);
           }}
           onToggleSave={(questionId) => {
             void handleToggleSave(questionId);
@@ -606,9 +716,9 @@ export const LearningHubView = () => {
           onSubmitAnswer={handleSubmitAnswer}
         />
       );
-    } else if (showInitialLoading) {
+    } else if (loading || focusLoading) {
       content = <DetailSkeleton />;
-    } else if (error && questions.length === 0) {
+    } else if (error) {
       content = (
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
           <div>
@@ -624,7 +734,7 @@ export const LearningHubView = () => {
           <InitialErrorPanel
             message={error}
             onRetry={refetch}
-            refreshing={loading}
+            refreshing={loading || focusLoading}
           />
         </div>
       );
@@ -660,9 +770,9 @@ export const LearningHubView = () => {
               onTabChange={setActiveTab}
               activeFilters={activeFilters}
               onClearAllFilters={clearAllFilters}
-              shownCount={visibleQuestions.length}
-              totalCount={tabBaseCount}
-              loading={loading && questions.length === 0}
+              shownCount={questions.length}
+              totalCount={totalCount}
+              loading={loading}
               savedCount={savedCount}
               onAskQuestion={openAskModal}
             />
@@ -674,7 +784,9 @@ export const LearningHubView = () => {
                 </div>
                 <RightRail
                   loading
-                  questions={questions}
+                  stats={stats}
+                  categoryCounts={categoryCounts}
+                  popularQuestions={popularThisWeek}
                   activeCategory={categoryFilter}
                   onToggleCategory={handleCategoryToggle}
                   onResetCategory={handleResetCategory}
@@ -689,12 +801,13 @@ export const LearningHubView = () => {
                   aria-label="Question feed"
                   className="min-w-0 outline-none"
                 >
-                  {visibleQuestions.length > 0 ? (
+                  {questions.length > 0 ? (
                     <div className="flex flex-col gap-3.5">
-                      {visibleQuestions.map((question) => (
+                      {questions.map((question) => (
                         <QuestionRow
                           key={question.id}
                           question={question}
+                          currentUserId={currentUserId}
                           saved={savedIds.has(question.id)}
                           votePending={votingIds.has(question.id)}
                           savePending={savingIds.has(question.id)}
@@ -704,12 +817,40 @@ export const LearningHubView = () => {
                           onToggleSave={(questionId) => {
                             void handleToggleSave(questionId);
                           }}
+                          onDelete={requestDeleteQuestion}
                         />
                       ))}
+
+                      {hasMore && (
+                        <div className="mt-1 flex justify-center">
+                          <button
+                            type="button"
+                            onClick={loadMore}
+                            disabled={loadingMore}
+                            aria-busy={loadingMore}
+                            aria-label={
+                              remainingCount > 0
+                                ? `Load more questions (${remainingCount} remaining)`
+                                : 'Load more questions'
+                            }
+                            className={`inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#e6e7f1] bg-white px-5 text-[12.5px] font-semibold text-[#18191d] shadow-[0_2px_10px_-6px_rgba(17,18,22,0.08)] transition-colors hover:bg-[#fafafe] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING_WORKSPACE}`}
+                          >
+                            {loadingMore && (
+                              <span
+                                className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-[#c9ccd9] border-t-[#18191d]"
+                                aria-hidden="true"
+                              />
+                            )}
+                            {loadingMore
+                              ? 'Loading more...'
+                              : 'Load more questions'}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <EmptyFeedState
-                      totalQuestions={questions.length}
+                      totalQuestions={stats.totalQuestions}
                       savedCount={savedCount}
                       tab={activeTab}
                       onClearFilters={clearAllFilters}
@@ -721,7 +862,9 @@ export const LearningHubView = () => {
 
                 <RightRail
                   loading={false}
-                  questions={questions}
+                  stats={stats}
+                  categoryCounts={categoryCounts}
+                  popularQuestions={popularThisWeek}
                   activeCategory={categoryFilter}
                   onToggleCategory={handleCategoryToggle}
                   onResetCategory={handleResetCategory}
@@ -738,7 +881,6 @@ export const LearningHubView = () => {
   return (
     <div className="lh-page mx-auto flex w-full min-w-0 max-w-[1360px] flex-col gap-4 sm:gap-5">
       {liveRegion}
-      {notice && <StorageNoticeBanner notice={notice} />}
       {showRefreshError && (
         <RefreshErrorNotice
           message={error ?? 'Unable to load the latest Learning Hub data.'}
@@ -751,6 +893,17 @@ export const LearningHubView = () => {
         <AskQuestionModal
           onClose={closeAskModal}
           onPublish={handlePublishQuestion}
+        />
+      )}
+      {deleteTarget && (
+        <DeleteQuestionDialog
+          error={deleteError}
+          pending={deletingIds.has(deleteTarget.id)}
+          returnFocusTo={deleteReturnFocusRef.current}
+          onCancel={cancelDeleteQuestion}
+          onConfirm={() => {
+            void confirmDeleteQuestion();
+          }}
         />
       )}
     </div>

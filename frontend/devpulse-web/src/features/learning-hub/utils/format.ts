@@ -55,3 +55,13 @@ export function getVoteActionLabel(
   }`;
   return questionTitle ? `${base}: ${questionTitle}` : base;
 }
+
+export function getAnswerVoteActionLabel(
+  count: number,
+  upvoted: boolean,
+  answerAuthor: string,
+): string {
+  return `${count} ${count === 1 ? 'upvote' : 'upvotes'} — ${
+    upvoted ? 'remove your upvote' : 'upvote this answer'
+  } by ${answerAuthor}`;
+}

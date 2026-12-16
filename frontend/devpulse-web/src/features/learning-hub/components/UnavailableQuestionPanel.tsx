@@ -14,9 +14,8 @@ export function UnavailableQuestionPanel({ onBack }: { onBack: () => void }) {
           Question not available
         </h1>
         <p className="mx-auto max-w-md text-[13px] leading-relaxed text-secondary-text">
-          This link may point to a question that was removed, or to a question
-          saved in a different browser. Your other local questions are still
-          here.
+          This link may point to a question that was removed or does not exist.
+          Return to Learning Hub to browse the available questions.
         </p>
       </div>
       <button
