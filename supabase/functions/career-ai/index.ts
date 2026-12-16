@@ -3,6 +3,9 @@
 // Public responses never expose provider or model identity.
 
 const LOCAL_DEV_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const CLOUDFLARE_PROD_ORIGIN = "https://devpulse-web.pages.dev";
+const CLOUDFLARE_PREVIEW_ORIGIN_RE =
+  /^https:\/\/[a-z0-9-]+\.devpulse-web\.pages\.dev$/;
 
 const MAX_BODY_BYTES = 25 * 1024; // 25 KB
 const MAX_RESUME_CHARS = 12_000;
@@ -48,6 +51,8 @@ function getAllowedOrigins(): Set<string> {
 function isOriginAllowed(origin: string | null): boolean {
   if (!origin) return false;
   if (LOCAL_DEV_ORIGIN_RE.test(origin)) return true;
+  if (origin === CLOUDFLARE_PROD_ORIGIN) return true;
+  if (CLOUDFLARE_PREVIEW_ORIGIN_RE.test(origin)) return true;
   return getAllowedOrigins().has(origin);
 }
 
