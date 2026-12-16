@@ -13,7 +13,7 @@ interface CatalogEntry {
   category: ArenaCategory;
 }
 
-const CATALOG_CATEGORIES: ArenaCategory[] = ['coding', 'debugging', 'sql', 'logic'];
+const CATALOG_CATEGORIES: ArenaCategory[] = ['coding', 'logic'];
 
 /** Clamps a value/max ratio to a whole-number percentage between 0 and 100. */
 export function progressPercent(value: number, max: number): number {
@@ -22,7 +22,7 @@ export function progressPercent(value: number, max: number): number {
 }
 
 function emptyCategoryCounts(): Record<ArenaCategory, number> {
-  return { coding: 0, debugging: 0, sql: 0, logic: 0 };
+  return { coding: 0, logic: 0 };
 }
 
 /** Counts catalog entries per category. */

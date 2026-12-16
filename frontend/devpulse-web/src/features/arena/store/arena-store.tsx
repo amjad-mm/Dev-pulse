@@ -12,9 +12,7 @@ import type {
   ArenaSnapshot,
   ChallengeSubmissionInput,
   ReasoningSubmissionInput,
-  SqlAttemptInput,
   SubmissionOutcome,
-  SqlOutcome,
   TypingAttemptInput,
   TypingAttemptOutcome,
 } from '../types/arena';
@@ -30,7 +28,6 @@ interface ArenaContextValue {
   reload: () => Promise<void>;
   finishTyping: (input: TypingAttemptInput) => Promise<TypingAttemptOutcome>;
   submitChallenge: (input: ChallengeSubmissionInput) => Promise<SubmissionOutcome>;
-  submitSql: (input: SqlAttemptInput) => Promise<SqlOutcome>;
   submitReasoning: (input: ReasoningSubmissionInput) => Promise<SubmissionOutcome>;
   resetProgress: () => Promise<void>;
   startNewDemoSession: () => Promise<void>;
@@ -132,19 +129,6 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [handleSave],
   );
 
-  const submitSql = useCallback(
-    async (input: SqlAttemptInput) => {
-      try {
-        const outcome = await arenaRepository.submitSqlAttempt(input);
-        if (mounted.current) setSnapshot(outcome.snapshot);
-        return outcome;
-      } catch (error) {
-        return handleSave(error);
-      }
-    },
-    [handleSave],
-  );
-
   const submitReasoning = useCallback(
     async (input: ReasoningSubmissionInput) => {
       try {
@@ -216,7 +200,6 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       reload,
       finishTyping,
       submitChallenge,
-      submitSql,
       submitReasoning,
       resetProgress,
       startNewDemoSession,
@@ -232,7 +215,6 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       reload,
       finishTyping,
       submitChallenge,
-      submitSql,
       submitReasoning,
       resetProgress,
       startNewDemoSession,

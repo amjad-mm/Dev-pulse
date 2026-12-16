@@ -7,7 +7,6 @@
  */
 
 export const REASONING_MIN_WORDS = 8;
-export const DEBUGGING_MIN_WORDS = 6;
 
 const STOPWORDS = new Set([
   'a',
@@ -355,7 +354,7 @@ export function validateExplanation(input: {
   explanation: string;
   contextTerms: string[];
 }): ExplanationValidation {
-  const explanation = input.explanation ?? '';
+  const explanation = typeof input.explanation === 'string' ? input.explanation : '';
   const words = countExplanationWords(explanation);
   const relevance = hasRelevantTerm(explanation, input.contextTerms);
   return {

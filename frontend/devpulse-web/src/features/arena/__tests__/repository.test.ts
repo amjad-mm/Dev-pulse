@@ -46,12 +46,6 @@ const TYPING_INPUT: TypingAttemptInput = {
   durationSec: 15,
 };
 
-const DEBUGGING_INPUT = {
-  challengeId: 'debug-stale-closure',
-  optionId: 'b',
-  explanation: 'The empty dependency array keeps the ref closure on the latest callback',
-};
-
 const REASONING_INPUT = {
   challengeId: 'logic-scheduling',
   optionId: 'b',
@@ -92,20 +86,6 @@ function readPersisted(): Record<string, unknown> {
   const raw = storage.getItem(ARENA_STATE_KEY);
   expect(raw).not.toBeNull();
   return JSON.parse(raw as string) as Record<string, unknown>;
-}
-
-function sqlAttempt() {
-  const challenge = findChallenge('sql-top-earners');
-  if (!challenge || challenge.category !== 'sql') {
-    throw new Error('SQL fixture is missing from the challenge catalog.');
-  }
-  return {
-    challengeId: 'sql-top-earners',
-    query: 'SELECT batch_code, student_name, xp FROM student_scores',
-    columns: challenge.expected.columns,
-    rows: challenge.expected.rows,
-    valid: true,
-  };
 }
 
 beforeEach(() => {
@@ -259,30 +239,25 @@ describe('LocalArenaRepository challenge persistence', () => {
     expect(outcome.snapshot.submissions).toHaveLength(1);
   });
 
-  it('persists debugging, reasoning, and SQL passes', async () => {
+  it('persists coding and reasoning passes', async () => {
     const repository = new LocalArenaRepository();
-    const debugging = await repository.submitChallenge(DEBUGGING_INPUT);
-    expect(debugging.passed).toBe(true);
-    expect(debugging.xpAwarded).toBe(XP_RULES.debugging_solved);
+    const coding = await repository.submitChallenge({
+      challengeId: 'lru-cache',
+      code: GOOD_LRU,
+    });
+    expect(coding.passed).toBe(true);
+    expect(coding.xpAwarded).toBe(XP_RULES.challenge_solved);
 
     const reasoning = await repository.submitReasoningAnswer(REASONING_INPUT);
     expect(reasoning.passed).toBe(true);
     expect(reasoning.xpAwarded).toBe(XP_RULES.reasoning_solved);
 
-    const sql = await repository.submitSqlAttempt(sqlAttempt());
-    expect(sql.passed).toBe(true);
-    expect(sql.xpAwarded).toBe(XP_RULES.sql_blitz_solved);
-    expect(sql.sandboxValid).toBe(true);
-
     const expectedXp =
-      TRUSTED_BASELINE_XP +
-      XP_RULES.debugging_solved +
-      XP_RULES.reasoning_solved +
-      XP_RULES.sql_blitz_solved;
+      TRUSTED_BASELINE_XP + XP_RULES.challenge_solved + XP_RULES.reasoning_solved;
     const reloaded = await new LocalArenaRepository().load();
     expect(reloaded.totalXp).toBe(expectedXp);
     expect(reloaded.solvedChallengeIds.sort()).toEqual(
-      ['debug-stale-closure', 'logic-scheduling', 'sql-top-earners'].sort(),
+      ['lru-cache', 'logic-scheduling'].sort(),
     );
   });
 });

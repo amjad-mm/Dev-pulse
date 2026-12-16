@@ -17,38 +17,23 @@ import {
 } from './ui';
 import type { CheckLine } from '../lib/challenge-checks';
 
-type ChoiceKind = 'debugging' | 'logic';
-
-const COPY: Record<
-  ChoiceKind,
-  { title: string; intro: string; backLabel: string; actionLabel: string; minWords: number }
-> = {
-  debugging: {
-    title: 'Debugging Arena',
-    intro: 'Pick the real root cause, then explain the mechanism in your own words.',
-    backLabel: 'All debugging drills',
-    actionLabel: 'Submit diagnosis',
-    minWords: 6,
-  },
-  logic: {
-    title: 'Logical Reasoning',
-    intro: 'Choose the correct answer and justify it in at least eight words.',
-    backLabel: 'All reasoning puzzles',
-    actionLabel: 'Submit reasoning',
-    minWords: 8,
-  },
+const COPY = {
+  title: 'Logical Reasoning',
+  intro: 'Choose the correct answer and justify it in at least eight words.',
+  backLabel: 'All reasoning puzzles',
+  actionLabel: 'Submit reasoning',
+  minWords: 8,
 };
 
 export const ChoiceArena: React.FC<{
-  kind: ChoiceKind;
   activeChallengeId: string | null;
   onOpenChallenge: (challengeId: string) => void;
   onCloseChallenge: () => void;
-}> = ({ kind, activeChallengeId, onOpenChallenge, onCloseChallenge }) => {
+}> = ({ activeChallengeId, onOpenChallenge, onCloseChallenge }) => {
   const { snapshot } = useArena();
   const challenges = useMemo(
-    () => challengesByCategory(kind) as ArenaChallengeDefinition[],
-    [kind],
+    () => challengesByCategory('logic') as ArenaChallengeDefinition[],
+    [],
   );
 
   const active = useMemo(
@@ -63,7 +48,6 @@ export const ChoiceArena: React.FC<{
     return (
       <ChoiceWorkspace
         key={active.id}
-        kind={kind}
         challenge={active}
         solved={snapshot.solvedChallengeIds.includes(active.id)}
         onBack={onCloseChallenge}
@@ -72,7 +56,7 @@ export const ChoiceArena: React.FC<{
   }
 
   const solvedIds = snapshot?.solvedChallengeIds ?? [];
-  const copy = COPY[kind];
+  const copy = COPY;
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -89,8 +73,8 @@ export const ChoiceArena: React.FC<{
           return (
             <ChallengeCatalogCard
               key={challenge.id}
-              badgeLabel={kind === 'logic' ? 'Reasoning' : 'Debugging'}
-              badgeTone={kind === 'logic' ? 'soft-blue' : 'yellow'}
+              badgeLabel="Reasoning"
+              badgeTone="soft-blue"
               solved={solved}
               xp={challenge.xp}
               title={challenge.title}
@@ -108,13 +92,12 @@ export const ChoiceArena: React.FC<{
 };
 
 const ChoiceWorkspace: React.FC<{
-  kind: ChoiceKind;
   challenge: ArenaChallengeDefinition;
   solved: boolean;
   onBack: () => void;
-}> = ({ kind, challenge, solved, onBack }) => {
-  const { submitChallenge, submitReasoning } = useArena();
-  const copy = COPY[kind];
+}> = ({ challenge, solved, onBack }) => {
+  const { submitReasoning } = useArena();
+  const copy = COPY;
   const [optionId, setOptionId] = useState('');
   const [explanation, setExplanation] = useState('');
   const [checks, setChecks] = useState<CheckLine[] | null>(null);
@@ -155,18 +138,11 @@ const ChoiceWorkspace: React.FC<{
     setError(null);
     setSaveFailed(false);
     try {
-      const outcome =
-        kind === 'debugging'
-          ? await submitChallenge({
-              challengeId: challenge.id,
-              optionId,
-              explanation,
-            })
-          : await submitReasoning({
-              challengeId: challenge.id,
-              optionId,
-              explanation,
-            });
+      const outcome = await submitReasoning({
+        challengeId: challenge.id,
+        optionId,
+        explanation,
+      });
       setChecks(outcome.checks);
       setPassed(outcome.passed);
       setAwarded(outcome.xpAwarded);
@@ -209,9 +185,7 @@ const ChoiceWorkspace: React.FC<{
             <DifficultyBadge difficulty={challenge.difficulty} />
             <Pill tone="neutral">{challenge.duration}</Pill>
             <Pill tone="lavender">+{challenge.xp} XP on first success</Pill>
-            <Pill tone={kind === 'logic' ? 'soft-blue' : 'yellow'}>
-              {kind === 'logic' ? 'Reasoning' : 'Debugging'}
-            </Pill>
+            <Pill tone="soft-blue">Reasoning</Pill>
             {solved && <Pill tone="mint">Solved ✓</Pill>}
           </>
         }
@@ -314,7 +288,7 @@ const ChoiceWorkspace: React.FC<{
               value={explanation}
               onChange={(event) => setExplanation(event.target.value)}
               {...editorProtection}
-              placeholder="Explain the mechanism, not just the symptom…"
+              placeholder="Explain why the answer follows from the clues…"
               className="min-h-[112px] w-full resize-y rounded-xl border border-border bg-light-surface p-3 font-body-md text-primary-text focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender"
             />
             <span className="font-label-sm text-secondary-text">

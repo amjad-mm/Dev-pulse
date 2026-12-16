@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ArenaPersistedState,
-  SqlAttemptInput,
   TypingModeId,
   TypingAttemptInput,
 } from '../types/arena';
@@ -15,7 +14,6 @@ import {
   solvedChallengeIds,
   submitChallengeInState,
   submitReasoningInState,
-  submitSqlInState,
   totalXp,
 } from '../data/local/state';
 import {
@@ -69,27 +67,6 @@ const REASONING_INPUT = {
   explanation: 'The chain D A B C satisfies every ordering constraint',
 };
 
-const DEBUGGING_INPUT = {
-  challengeId: 'debug-stale-closure',
-  optionId: 'b',
-  explanation: 'The empty dependency array keeps the ref closure on the latest callback',
-};
-
-function sqlInput(overrides: Partial<SqlAttemptInput> = {}): SqlAttemptInput {
-  const challenge = findChallenge('sql-top-earners');
-  if (!challenge || challenge.category !== 'sql') {
-    throw new Error('SQL fixture is missing from the challenge catalog.');
-  }
-  return {
-    challengeId: 'sql-top-earners',
-    query: 'SELECT batch_code, student_name, xp FROM student_scores',
-    columns: challenge.expected.columns,
-    rows: challenge.expected.rows,
-    valid: true,
-    ...overrides,
-  };
-}
-
 function unlockedIds(state: ArenaPersistedState): string[] {
   return achievementViews(state)
     .filter((view) => view.unlocked)
@@ -128,7 +105,6 @@ describe('submitChallengeInState', () => {
     expect(first.passed).toBe(true);
     expect(first.xpAwarded).toBe(XP_RULES.challenge_solved);
     expect(first.alreadyClaimed).toBe(false);
-    expect(first.sandboxValid).toBe(true);
     expect(first.state.rewardReceipts).toEqual([
       {
         key: challengeReceiptKey('lru-cache', 'coding'),
@@ -165,35 +141,14 @@ describe('submitChallengeInState', () => {
     expect(totalXp(result.state)).toBe(TRUSTED_BASELINE_XP);
   });
 
-  it('rejects a challenge outside the coding and debugging categories', () => {
+  it('rejects a challenge outside the coding category', () => {
     const result = submitChallengeInState(createFreshState(), {
       challengeId: 'logic-scheduling',
       code: 'anything',
     });
     expect(result.passed).toBe(false);
     expect(result.xpAwarded).toBe(0);
-    expect(result.sandboxValid).toBe(false);
-    expect(result.checks[0].label).toBe('Unknown coding or debugging challenge');
-  });
-
-  it('awards debugging XP once and records the selected option', () => {
-    const first = submitChallengeInState(createFreshState(), DEBUGGING_INPUT);
-    expect(first.passed).toBe(true);
-    expect(first.xpAwarded).toBe(XP_RULES.debugging_solved);
-    expect(first.state.rewardReceipts[0].actionType).toBe('debugging_solved');
-    expect(first.state.progress.submissions[0].detail).toBe('Selected B');
-
-    const repeat = submitChallengeInState(first.state, DEBUGGING_INPUT);
-    expect(repeat.xpAwarded).toBe(0);
-    expect(repeat.alreadyClaimed).toBe(true);
-
-    const wrong = submitChallengeInState(createFreshState(), {
-      ...DEBUGGING_INPUT,
-      optionId: 'a',
-    });
-    expect(wrong.passed).toBe(false);
-    expect(wrong.xpAwarded).toBe(0);
-    expect(wrong.state.rewardReceipts).toEqual([]);
+    expect(result.checks[0].label).toBe('Unknown coding challenge');
   });
 });
 
@@ -234,64 +189,7 @@ describe('submitReasoningInState', () => {
       explanation: 'A sufficiently long explanation for this test case',
     });
     expect(result.passed).toBe(false);
-    expect(result.sandboxValid).toBe(false);
     expect(result.checks[0].label).toBe('Unknown reasoning challenge');
-  });
-});
-
-describe('submitSqlInState', () => {
-  it('awards SQL XP once for the expected result set', () => {
-    const first = submitSqlInState(createFreshState(), sqlInput());
-    expect(first.passed).toBe(true);
-    expect(first.xpAwarded).toBe(XP_RULES.sql_blitz_solved);
-    expect(first.sandboxValid).toBe(true);
-    expect(first.state.rewardReceipts[0].actionType).toBe('sql_blitz_solved');
-    expect(first.state.progress.submissions[0].mode).toBe('sql');
-
-    const repeat = submitSqlInState(first.state, sqlInput());
-    expect(repeat.xpAwarded).toBe(0);
-    expect(repeat.alreadyClaimed).toBe(true);
-  });
-
-  it('rejects an invalid query without awarding XP', () => {
-    const result = submitSqlInState(
-      createFreshState(),
-      sqlInput({ valid: false, error: 'Statement type "delete" is not allowed.' }),
-    );
-    expect(result.passed).toBe(false);
-    expect(result.xpAwarded).toBe(0);
-    expect(result.sandboxValid).toBe(false);
-    expect(result.checks[0].detail).toContain('delete');
-  });
-
-  it('rejects wrong columns and wrong row order', () => {
-    const wrongColumns = submitSqlInState(
-      createFreshState(),
-      sqlInput({ columns: ['wrong', 'student_name', 'xp'] }),
-    );
-    expect(wrongColumns.passed).toBe(false);
-    expect(wrongColumns.checks[0].passed).toBe(false);
-
-    const reversedRows = [...sqlInput().rows].reverse();
-    const wrongOrder = submitSqlInState(
-      createFreshState(),
-      sqlInput({ rows: reversedRows }),
-    );
-    expect(wrongOrder.passed).toBe(false);
-    expect(wrongOrder.checks[2].passed).toBe(false);
-  });
-
-  it('rejects a non-SQL challenge', () => {
-    const result = submitSqlInState(createFreshState(), {
-      challengeId: 'lru-cache',
-      query: 'SELECT 1',
-      columns: [],
-      rows: [],
-      valid: true,
-    });
-    expect(result.passed).toBe(false);
-    expect(result.sandboxValid).toBe(false);
-    expect(result.checks[0].label).toBe('Unknown SQL challenge');
   });
 });
 
@@ -443,11 +341,9 @@ describe('achievements', () => {
       code: GOOD_LRU,
     });
     expect(unlockedIds(coding.state)).toContain('first-blood');
+    expect(unlockedIds(coding.state)).not.toContain('triple-threat');
 
-    const sql = submitSqlInState(coding.state, sqlInput());
-    expect(unlockedIds(sql.state)).toContain('sql-solver');
-
-    const reasoning = submitReasoningInState(sql.state, REASONING_INPUT);
+    const reasoning = submitReasoningInState(coding.state, REASONING_INPUT);
     expect(unlockedIds(reasoning.state)).toContain('reasoning-thinker');
     expect(unlockedIds(reasoning.state)).toContain('triple-threat');
 
@@ -468,6 +364,31 @@ describe('achievements', () => {
     }));
     expect(earnedXp(state)).toBe(300);
     expect(unlockedIds(state)).toContain('xp-hunter');
+  });
+
+  it('persists XP Hunter unlock on the submission that crosses 300 earned XP', () => {
+    const state = createFreshState();
+    state.rewardReceipts = Array.from({ length: 5 }, (_, index) => ({
+      key: `challenge:test-${index}:coding`,
+      actionType: 'challenge_solved' as const,
+      referenceId: `test-${index}`,
+      points: 50,
+      awardedAt: NOW,
+    }));
+    expect(earnedXp(state)).toBe(250);
+
+    const result = submitChallengeInState(state, {
+      challengeId: 'lru-cache',
+      code: GOOD_LRU,
+    });
+    expect(result.passed).toBe(true);
+    expect(result.xpAwarded).toBe(50);
+    expect(earnedXp(result.state)).toBe(300);
+    expect(result.state.progress.achievements.map((unlock) => unlock.id)).toContain(
+      'xp-hunter',
+    );
+    const xpHunter = achievementViews(result.state).find((view) => view.id === 'xp-hunter');
+    expect(xpHunter?.unlockedAt).toBe(NOW);
   });
 });
 

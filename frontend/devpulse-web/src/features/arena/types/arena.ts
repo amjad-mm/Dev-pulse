@@ -5,12 +5,10 @@
  * Supabase-backed adapter without importing shared profile/auth state.
  */
 
-export type ArenaCategory = 'coding' | 'debugging' | 'sql' | 'logic';
+export type ArenaCategory = 'coding' | 'logic';
 
 export type RewardActionType =
   | 'challenge_solved'
-  | 'sql_blitz_solved'
-  | 'debugging_solved'
   | 'reasoning_solved'
   | 'typing_sprint_completed';
 
@@ -49,7 +47,7 @@ export interface ArenaSubmission {
   category: ArenaCategory;
   passed: boolean;
   submittedAt: string;
-  mode?: 'static' | 'sql' | 'reasoning';
+  mode?: 'static' | 'reasoning';
   detail?: string;
 }
 
@@ -100,31 +98,17 @@ export interface ArenaChallengeDefinition {
   starterCode: string;
   hint: string;
   testCases: ArenaTestCase[];
-  /** Multiple-choice options for debugging and reasoning challenges. */
+  /** Multiple-choice options for reasoning challenges. */
   options?: Array<{ id: string; label: string }>;
   /** Legacy/hash aliases used by the dashboard deep links. */
   aliases?: string[];
 }
 
-export interface SqlExpectedResult {
-  columns: string[];
-  rows: Array<Array<string | number | boolean | null>>;
-}
-
-export interface SqlChallengeDefinition extends ArenaChallengeDefinition {
-  category: 'sql';
-  schemaSql: string;
-  seedSql: string;
-  expected: SqlExpectedResult;
-}
-
 export interface CodingChallengeDefinition extends ArenaChallengeDefinition {
-  category: 'coding' | 'debugging' | 'logic';
+  category: 'coding' | 'logic';
 }
 
-export type ArenaChallengeCatalogEntry =
-  | CodingChallengeDefinition
-  | SqlChallengeDefinition;
+export type ArenaChallengeCatalogEntry = CodingChallengeDefinition;
 
 // ---------------------------------------------------------------------------
 // Typing
@@ -260,15 +244,6 @@ export interface ReasoningSubmissionInput {
   explanation: string;
 }
 
-export interface SqlAttemptInput {
-  challengeId: string;
-  query: string;
-  columns: string[];
-  rows: Array<Array<string | number | boolean | null>>;
-  valid: boolean;
-  error?: string;
-}
-
 export interface SubmissionOutcome {
   passed: boolean;
   xpAwarded: number;
@@ -279,15 +254,10 @@ export interface SubmissionOutcome {
   warning?: string;
 }
 
-export interface SqlOutcome extends SubmissionOutcome {
-  sandboxValid: boolean;
-}
-
 export interface ArenaRepository {
   load(): Promise<ArenaSnapshot>;
   recordTypingAttempt(input: TypingAttemptInput): Promise<TypingAttemptOutcome>;
   submitChallenge(input: ChallengeSubmissionInput): Promise<SubmissionOutcome>;
-  submitSqlAttempt(input: SqlAttemptInput): Promise<SqlOutcome>;
   submitReasoningAnswer(input: ReasoningSubmissionInput): Promise<SubmissionOutcome>;
   resetProgress(): Promise<ArenaSnapshot>;
   startNewDemoSession(): Promise<ArenaSnapshot>;

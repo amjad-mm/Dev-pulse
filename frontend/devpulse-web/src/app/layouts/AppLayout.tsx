@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
+import { ArenaSnowfall } from '@/features/arena/components/ArenaSnowfall';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
 import { AccountMenuDropdown } from '@/features/settings/components/AccountMenuDropdown';
@@ -79,24 +80,36 @@ export function AppLayout() {
           </div>
 
           {/* Primary Navigation */}
-          <nav className="space-y-0.5">
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] transition-colors',
-                    isActive
-                      ? 'bg-white font-semibold text-[#111216] shadow-xs'
-                      : 'font-medium text-[#A1A5B2] hover:bg-white/10 hover:text-white',
-                  )
-                }
-              >
-                <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
-                <span>{item.label}</span>
-              </NavLink>
-            ))}
+          <nav className="sidebar-primary-nav space-y-0.5">
+            {NAV_ITEMS.map((item) => {
+              const link = (
+                <NavLink
+                  to={item.to}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] transition-colors',
+                      isActive
+                        ? 'bg-white font-semibold text-[#111216] shadow-xs'
+                        : 'font-medium text-[#A1A5B2] hover:bg-white/10 hover:text-white',
+                    )
+                  }
+                >
+                  <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+
+              if (item.to !== '/arena') {
+                return <Fragment key={item.to}>{link}</Fragment>;
+              }
+
+              return (
+                <div key={item.to} className="arena-nav-slot">
+                  <ArenaSnowfall />
+                  {link}
+                </div>
+              );
+            })}
           </nav>
         </div>
 

@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ArenaPersistedState, SqlAttemptInput, TypingAttemptInput } from '../types/arena';
+import type { ArenaPersistedState, TypingAttemptInput } from '../types/arena';
 import {
   createFreshState,
   earnedXp,
   recordTypingAttemptInState,
   submitChallengeInState,
   submitReasoningInState,
-  submitSqlInState,
   totalXp,
 } from '../data/local/state';
 import { TRUSTED_BASELINE_XP, XP_RULES } from '../data/xp-rules';
@@ -48,9 +47,6 @@ import {
   completeSubmission,
   createSubmissionGuardState,
 } from '../lib/submission-guard';
-import { evaluateDebuggingChallenge } from '../lib/challenge-checks';
-import { runSandboxAttempt } from '../lib/sql/sandbox-protocol';
-import type { SandboxWorkerLike } from '../lib/sql/sandbox-protocol';
 
 const NOW = '2026-01-15T10:00:00.000Z';
 const NOW_MS = Date.parse(NOW);
@@ -95,38 +91,6 @@ const REASONING_INPUT = {
   optionId: 'b',
   explanation: 'The chain D A B C satisfies every ordering constraint',
 };
-
-function sqlInput(overrides: Partial<SqlAttemptInput> = {}): SqlAttemptInput {
-  const challenge = findChallenge('sql-top-earners');
-  if (!challenge || challenge.category !== 'sql') {
-    throw new Error('SQL fixture is missing from the challenge catalog.');
-  }
-  return {
-    challengeId: 'sql-top-earners',
-    query: 'SELECT batch_code, student_name, xp FROM student_scores',
-    columns: challenge.expected.columns,
-    rows: challenge.expected.rows,
-    valid: true,
-    ...overrides,
-  };
-}
-
-function createWorker(): {
-  worker: SandboxWorkerLike;
-  terminated: () => boolean;
-} {
-  let wasTerminated = false;
-  const worker: SandboxWorkerLike = {
-    postMessage: () => undefined,
-    terminate: () => {
-      wasTerminated = true;
-    },
-    onmessage: null,
-    onerror: null,
-    onmessageerror: null,
-  };
-  return { worker, terminated: () => wasTerminated };
-}
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -398,16 +362,6 @@ describe('P4-C reasoning explanation validation', () => {
       reasoning.checks.find((check) => check.label.includes('keyword list'))?.passed,
     ).toBe(false);
     expect(reasoning.state.rewardReceipts).toEqual([]);
-
-    const debugging = evaluateDebuggingChallenge(
-      'debug-stale-closure',
-      'b',
-      'ref closure latest ref closure latest',
-    );
-    expect(debugging.passed).toBe(false);
-    expect(
-      debugging.checks.find((check) => check.label.includes('mechanism'))?.passed,
-    ).toBe(false);
   });
 
   it('accepts legitimate alternative explanations without exact wording matching', () => {
@@ -492,6 +446,32 @@ describe('P4-C reasoning explanation validation', () => {
       expect(result.passed, entry.challengeId).toBe(true);
       expect(result.xpAwarded, entry.challengeId).toBe(XP_RULES.reasoning_solved);
     }
+  });
+
+  it('rejects malformed runtime explanation and option values without throwing', () => {
+    expect(() =>
+      validateExplanation({
+        explanation: null as unknown as string,
+        contextTerms: terms,
+      }),
+    ).not.toThrow();
+
+    const validation = validateExplanation({
+      explanation: 123 as unknown as string,
+      contextTerms: terms,
+    });
+    expect(validation).toMatchObject({ words: 0, relevant: false, keywordOnly: true });
+
+    const result = submitReasoningInState(createFreshState(), {
+      ...REASONING_INPUT,
+      optionId: 42 as unknown as string,
+      explanation: { text: 'order chain constraint' } as unknown as string,
+    });
+    expect(result.passed).toBe(false);
+    expect(result.xpAwarded).toBe(0);
+    expect(result.state.rewardReceipts).toEqual([]);
+    expect(result.checks[0].passed).toBe(false);
+    expect(result.checks[1].passed).toBe(false);
   });
 
   it('rejects distinct keyword-list answers without sentence structure', () => {
@@ -671,37 +651,25 @@ describe('P4-E submission protection and cooldown', () => {
     );
   });
 
-  it('awards no XP for a failed SQL attempt and allows a retry to succeed', () => {
-    const failed = submitSqlInState(
-      createFreshState(),
-      sqlInput({ valid: false, error: 'The query timed out.' }),
-    );
+  it('awards no XP for a failed submission before a later successful attempt', () => {
+    const starter = findChallenge('lru-cache')?.starterCode ?? '';
+    const failed = submitChallengeInState(createFreshState(), {
+      challengeId: 'lru-cache',
+      code: starter,
+    });
     expect(failed.passed).toBe(false);
     expect(failed.xpAwarded).toBe(0);
     expect(failed.state.rewardReceipts).toEqual([]);
 
-    const retry = submitSqlInState(failed.state, sqlInput());
-    expect(retry.passed).toBe(true);
-    expect(retry.xpAwarded).toBe(XP_RULES.sql_blitz_solved);
-    expect(totalXp(retry.state)).toBe(
-      TRUSTED_BASELINE_XP + XP_RULES.sql_blitz_solved,
+    const solved = submitChallengeInState(failed.state, {
+      challengeId: 'lru-cache',
+      code: GOOD_LRU,
+    });
+    expect(solved.passed).toBe(true);
+    expect(solved.xpAwarded).toBe(XP_RULES.challenge_solved);
+    expect(totalXp(solved.state)).toBe(
+      TRUSTED_BASELINE_XP + XP_RULES.challenge_solved,
     );
-  });
-
-  it('preserves SQL worker timeout termination and cleanup', async () => {
-    vi.useRealTimers();
-    const fake = createWorker();
-    const result = await runSandboxAttempt(
-      { id: 41, challengeId: 'sql-top-earners', userSql: 'SELECT 1' },
-      fake.worker,
-      { timeoutMs: 20 },
-    );
-    expect(result.ok).toBe(false);
-    expect(result.code).toBe('timeout');
-    expect(fake.terminated()).toBe(true);
-    expect(fake.worker.onmessage).toBeNull();
-    expect(fake.worker.onerror).toBeNull();
-    expect(fake.worker.onmessageerror).toBeNull();
   });
 });
 

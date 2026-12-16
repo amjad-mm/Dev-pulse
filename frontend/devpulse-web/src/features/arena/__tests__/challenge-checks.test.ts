@@ -3,7 +3,6 @@ import { findChallenge } from '../data/fixtures/challenges';
 import {
   evaluateChallenge,
   evaluateCodingChallenge,
-  evaluateDebuggingChallenge,
 } from '../lib/challenge-checks';
 
 const GOOD_LRU = `class LRUCache {
@@ -87,78 +86,12 @@ describe('evaluateCodingChallenge', () => {
   });
 });
 
-describe('evaluateDebuggingChallenge', () => {
-  it('passes the correct option with a mechanism explanation', () => {
-    const evaluation = evaluateDebuggingChallenge(
-      'debug-stale-closure',
-      'b',
-      'The empty dependency array keeps the ref closure on the latest callback',
-    );
-    expect(evaluation.passed).toBe(true);
-    expect(evaluation.checks.every((check) => check.passed)).toBe(true);
-  });
-
-  it('fails the wrong root cause option', () => {
-    const evaluation = evaluateDebuggingChallenge(
-      'debug-stale-closure',
-      'a',
-      'The ref closure keeps the latest callback',
-    );
-    expect(evaluation.passed).toBe(false);
-    expect(evaluation.checks.find((check) => check.label.includes('Root cause'))?.passed).toBe(false);
-  });
-
-  it('fails a too-short explanation', () => {
-    const evaluation = evaluateDebuggingChallenge('debug-stale-closure', 'b', 'ref');
-    expect(evaluation.passed).toBe(false);
-    expect(evaluation.checks.find((check) => check.label.includes('at least'))?.passed).toBe(false);
-  });
-
-  it('fails an explanation that does not name the mechanism', () => {
-    const evaluation = evaluateDebuggingChallenge(
-      'debug-stale-closure',
-      'b',
-      'The option b is correct because it is the right answer here',
-    );
-    expect(evaluation.passed).toBe(false);
-    expect(
-      evaluation.checks.find((check) => check.label.includes('mechanism'))?.passed,
-    ).toBe(false);
-  });
-
-  it('passes the effect dependency challenge with the right explanation', () => {
-    const evaluation = evaluateDebuggingChallenge(
-      'debug-effect-deps',
-      'b',
-      'The effect writes state that it also depends on, creating a dependency loop',
-    );
-    expect(evaluation.passed).toBe(true);
-  });
-
-  it('fails clearly for an unknown debugging challenge', () => {
-    const evaluation = evaluateDebuggingChallenge('unknown-debug', 'b', 'some explanation');
-    expect(evaluation.passed).toBe(false);
-    expect(evaluation.checks).toEqual([{ label: 'Known debugging challenge', passed: false }]);
-  });
-});
-
 describe('evaluateChallenge', () => {
   it('dispatches coding challenges to the coding evaluator', () => {
     const challenge = findChallenge('lru-cache');
     expect(challenge).toBeDefined();
     if (!challenge) return;
     expect(evaluateChallenge(challenge, { code: GOOD_LRU }).passed).toBe(true);
-  });
-
-  it('dispatches debugging challenges to the debugging evaluator', () => {
-    const challenge = findChallenge('debug-stale-closure');
-    expect(challenge).toBeDefined();
-    if (!challenge) return;
-    const evaluation = evaluateChallenge(challenge, {
-      optionId: 'b',
-      explanation: 'The empty dependency array keeps the ref closure on the latest callback',
-    });
-    expect(evaluation.passed).toBe(true);
   });
 
   it('rejects non-coding categories from the static evaluator', () => {

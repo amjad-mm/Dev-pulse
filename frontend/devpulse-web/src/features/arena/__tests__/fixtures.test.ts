@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   CHALLENGE_CATALOG,
-  SQL_CHALLENGES,
   challengesByCategory,
   findChallenge,
-  isSqlChallenge,
   resolveChallengeId,
 } from '../data/fixtures/challenges';
 import { REASONING_ANSWER_KEYS } from '../data/fixtures/reasoning-key.local';
@@ -18,14 +16,11 @@ import {
 } from '../data/xp-rules';
 import { achievementDefinitionsForTest } from '../data/local/state';
 import { countWords } from '../lib/typing-modes';
-import { SQL_LIMITS } from '../lib/sql/limits';
 
 describe('challenge catalog invariants', () => {
   it('contains the expected number of playable challenges', () => {
-    expect(CHALLENGE_CATALOG).toHaveLength(20);
+    expect(CHALLENGE_CATALOG).toHaveLength(12);
     expect(challengesByCategory('coding')).toHaveLength(4);
-    expect(challengesByCategory('debugging')).toHaveLength(4);
-    expect(challengesByCategory('sql')).toHaveLength(4);
     expect(challengesByCategory('logic')).toHaveLength(8);
   });
 
@@ -71,7 +66,7 @@ describe('challenge catalog invariants', () => {
 
   it('gives every multiple-choice challenge four unique options', () => {
     for (const challenge of CHALLENGE_CATALOG) {
-      if (challenge.category !== 'debugging' && challenge.category !== 'logic') continue;
+      if (challenge.category !== 'logic') continue;
       expect(challenge.options).toBeDefined();
       const options = challenge.options ?? [];
       expect(options).toHaveLength(4);
@@ -94,22 +89,14 @@ describe('challenge lookup', () => {
   it('resolves canonical ids and aliases', () => {
     expect(findChallenge('lru-cache')?.id).toBe('lru-cache');
     expect(findChallenge('ch-lru')?.id).toBe('lru-cache');
-    expect(findChallenge('ch-sql')?.id).toBe('sql-top-earners');
     expect(findChallenge('ch-logic')?.id).toBe('logic-scheduling');
     expect(findChallenge('missing-challenge')).toBeUndefined();
   });
 
   it('resolves aliases to canonical ids and leaves unknown ids alone', () => {
-    expect(resolveChallengeId('ch-sql')).toBe('sql-top-earners');
+    expect(resolveChallengeId('ch-sql')).toBe('ch-sql');
     expect(resolveChallengeId('lru-cache')).toBe('lru-cache');
     expect(resolveChallengeId('unknown')).toBe('unknown');
-  });
-
-  it('recognizes SQL challenges', () => {
-    expect(isSqlChallenge(SQL_CHALLENGES[0])).toBe(true);
-    const coding = findChallenge('lru-cache');
-    expect(coding).toBeDefined();
-    if (coding) expect(isSqlChallenge(coding)).toBe(false);
   });
 });
 
@@ -132,38 +119,6 @@ describe('reasoning answer keys', () => {
     for (const challenge of CHALLENGE_CATALOG) {
       if (challenge.category === 'logic') continue;
       expect(REASONING_ANSWER_KEYS[challenge.id]).toBeUndefined();
-    }
-  });
-});
-
-describe('SQL fixture invariants', () => {
-  it('defines schema, seed, and expected results for every SQL challenge', () => {
-    expect(SQL_CHALLENGES).toHaveLength(4);
-    for (const challenge of SQL_CHALLENGES) {
-      expect(challenge.schemaSql.length).toBeGreaterThan(0);
-      expect(challenge.seedSql.length).toBeGreaterThan(0);
-      expect(challenge.expected.columns.length).toBeGreaterThan(0);
-      expect(challenge.expected.rows.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('keeps expected rows rectangular and within the cell type union', () => {
-    for (const challenge of SQL_CHALLENGES) {
-      expect(new Set(challenge.expected.columns).size).toBe(challenge.expected.columns.length);
-      for (const row of challenge.expected.rows) {
-        expect(row).toHaveLength(challenge.expected.columns.length);
-        for (const cell of row) {
-          expect(cell === null || ['string', 'number', 'boolean'].includes(typeof cell)).toBe(true);
-        }
-      }
-    }
-  });
-
-  it('keeps SQL fixture SQL inside the sandbox size limits', () => {
-    for (const challenge of SQL_CHALLENGES) {
-      expect(challenge.schemaSql.length).toBeLessThanOrEqual(SQL_LIMITS.schemaBytes);
-      expect(challenge.seedSql.length).toBeLessThanOrEqual(SQL_LIMITS.seedBytes);
-      expect(challenge.starterCode.length).toBeLessThanOrEqual(SQL_LIMITS.queryChars);
     }
   });
 });

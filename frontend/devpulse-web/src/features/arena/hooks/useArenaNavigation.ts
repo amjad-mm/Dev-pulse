@@ -8,8 +8,6 @@ export type ArenaMode =
   | 'dashboard'
   | 'typing'
   | 'coding'
-  | 'debugging'
-  | 'sql'
   | 'logic'
   | 'leaderboard'
   | 'live';
@@ -18,8 +16,6 @@ const MODE_TO_SUBVIEW: Record<ArenaMode, ArenaSubView> = {
   dashboard: 'overview',
   typing: 'typing',
   coding: 'coding',
-  debugging: 'coding',
-  sql: 'sql',
   logic: 'hub',
   leaderboard: 'leaderboard',
   live: 'hub',
@@ -31,8 +27,6 @@ function subViewToMode(subView: ArenaSubView): ArenaMode {
       return 'typing';
     case 'coding':
       return 'coding';
-    case 'sql':
-      return 'sql';
     case 'leaderboard':
       return 'leaderboard';
     default:
@@ -44,10 +38,6 @@ function modeForCategory(category: ArenaCategory): ArenaMode {
   switch (category) {
     case 'coding':
       return 'coding';
-    case 'debugging':
-      return 'debugging';
-    case 'sql':
-      return 'sql';
     case 'logic':
       return 'logic';
     default:
@@ -116,7 +106,7 @@ export function useArenaNavigation(): ArenaNavigation {
   const go = useCallback(
     (next: ArenaMode) => {
       setMode(next);
-      if (next !== 'coding' && next !== 'debugging' && next !== 'sql' && next !== 'logic') {
+      if (next !== 'coding' && next !== 'logic') {
         setActiveChallengeId(null);
       }
       syncSubView(next);

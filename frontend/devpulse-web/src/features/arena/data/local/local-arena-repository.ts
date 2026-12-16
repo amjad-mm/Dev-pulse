@@ -5,9 +5,7 @@ import type {
   ArenaSnapshot,
   ChallengeSubmissionInput,
   ReasoningSubmissionInput,
-  SqlAttemptInput,
   SubmissionOutcome,
-  SqlOutcome,
   TypingAttemptInput,
   TypingAttemptOutcome,
 } from '../../types/arena';
@@ -32,7 +30,6 @@ import {
   resetProgressInState,
   submitChallengeInState,
   submitReasoningInState,
-  submitSqlInState,
 } from './state';
 import { buildSnapshot } from './snapshot';
 import { snapshotFromExternalRaw } from './external-sync';
@@ -297,22 +294,6 @@ export class LocalArenaRepository implements ArenaRepository {
         xpAwarded: result.xpAwarded,
         alreadyClaimed: result.alreadyClaimed,
         checks: result.checks,
-        snapshot: buildSnapshot(result.state),
-        ...(result.warning ? { warning: result.warning } : {}),
-      };
-    });
-  }
-
-  async submitSqlAttempt(input: SqlAttemptInput): Promise<SqlOutcome> {
-    return this.enqueue(() => {
-      const result = submitSqlInState(this.readState(), input);
-      this.persist(result.state);
-      return {
-        passed: result.passed,
-        xpAwarded: result.xpAwarded,
-        alreadyClaimed: result.alreadyClaimed,
-        checks: result.checks,
-        sandboxValid: result.sandboxValid,
         snapshot: buildSnapshot(result.state),
         ...(result.warning ? { warning: result.warning } : {}),
       };

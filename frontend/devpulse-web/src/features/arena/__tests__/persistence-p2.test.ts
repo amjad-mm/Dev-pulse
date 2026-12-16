@@ -53,10 +53,10 @@ const TYPING_INPUT: TypingAttemptInput = {
   durationSec: 15,
 };
 
-const DEBUGGING_INPUT = {
-  challengeId: 'debug-stale-closure',
+const REASONING_INPUT = {
+  challengeId: 'logic-scheduling',
   optionId: 'b',
-  explanation: 'The empty dependency array keeps the ref closure on the latest callback',
+  explanation: 'The chain D A B C satisfies every ordering constraint',
 };
 
 class MemoryStorage {
@@ -209,22 +209,22 @@ describe('P2 persistence reliability', () => {
   it('6. serializes concurrent mutations without losing updates', async () => {
     const repository = new LocalArenaRepository();
 
-    const [coding, typing, debugging] = await Promise.all([
+    const [coding, typing, reasoning] = await Promise.all([
       repository.submitChallenge({ challengeId: 'lru-cache', code: GOOD_LRU }),
       repository.recordTypingAttempt(TYPING_INPUT),
-      repository.submitChallenge(DEBUGGING_INPUT),
+      repository.submitReasoningAnswer(REASONING_INPUT),
     ]);
 
     expect(coding.passed).toBe(true);
     expect(typing.xpAwarded).toBe(XP_RULES.typing_sprint_completed);
-    expect(debugging.passed).toBe(true);
+    expect(reasoning.passed).toBe(true);
 
     const loaded = await repository.load();
     expect(loaded.totalXp).toBe(
       TRUSTED_BASELINE_XP +
         XP_RULES.challenge_solved +
         XP_RULES.typing_sprint_completed +
-        XP_RULES.debugging_solved,
+        XP_RULES.reasoning_solved,
     );
     expect(loaded.submissions).toHaveLength(2);
     expect(loaded.typingAttempts).toHaveLength(1);
