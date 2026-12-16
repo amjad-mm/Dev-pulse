@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
   FileText,
+  HelpCircle,
   LogOut,
   Moon,
   Settings as SettingsIcon,
@@ -29,6 +30,7 @@ interface QuickLink {
 const QUICK_LINKS: QuickLink[] = [
   { label: 'My Profile', to: '/profile', icon: User },
   { label: 'Settings', to: '/settings/profile', icon: SettingsIcon },
+  { label: 'Help & Support', to: '/help-support', icon: HelpCircle },
   { label: 'Saved Jobs', to: '/career-hub?tab=saved', icon: Bookmark },
   { label: 'Prep Kit', to: '/career-hub?tab=prep', icon: FileText },
 ];

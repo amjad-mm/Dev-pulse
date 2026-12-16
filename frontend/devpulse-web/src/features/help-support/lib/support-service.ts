@@ -37,6 +37,9 @@ export interface SubmitSupportTicketPayload {
   entityId?: string | null;
   entityLabel?: string | null;
   sourceRoute?: string | null;
+  /** Guest-mode reporter identity, pre-filled from the Settings profile. */
+  reporterName?: string | null;
+  reporterEmail?: string | null;
   /** Pass diagnostics only when the user left the diagnostics toggle ON. */
   diagnostics?: SupportDiagnostics | null;
 }
@@ -61,14 +64,33 @@ export interface SupportTicket {
   persisted?: boolean;
 }
 
-export interface SubmitSupportTicketResult {
+export interface SubmitSupportTicketSuccess {
+  ok: true;
   ticket: SupportTicket;
-  persisted: boolean;
+  persisted: true;
   id: string;
   ticket_code: string;
   status: SupportTicketStatus;
   created_at: string;
 }
+
+export interface SubmitSupportTicketFailure {
+  ok: false;
+  error: string;
+}
+
+export type SubmitSupportTicketResult =
+  | SubmitSupportTicketSuccess
+  | SubmitSupportTicketFailure;
+
+export interface MySupportTicketsSnapshot {
+  tickets: SupportTicket[];
+  /** True only when Supabase Auth returned a real signed-in user. */
+  cloudSignedIn: boolean;
+}
+
+export const SUPPORT_SUBMIT_ERROR_MESSAGE =
+  'Could not submit your ticket right now. Please check your connection and try again.';
 
 interface AuthIdentity {
   id: string;
@@ -233,7 +255,12 @@ function readLocalTickets(): SupportTicket[] {
       .map((row) =>
         mapTicketRow(row, Boolean((row as { persisted?: unknown })?.persisted)),
       )
-      .filter((ticket): ticket is SupportTicket => ticket !== null);
+      // Only keep tickets Supabase confirmed. Older builds cached optimistic
+      // "Open" tickets with persisted:false — never show those as real.
+      .filter(
+        (ticket): ticket is SupportTicket =>
+          ticket !== null && ticket.persisted === true,
+      );
   } catch {
     return [];
   }
@@ -356,26 +383,27 @@ export async function checkSystemHealth(): Promise<SystemHealth> {
 /**
  * Validates and submits a centralized support ticket.
  *
- * - Attaches real Supabase auth user_id + email when signed in.
+ * - Attaches real Supabase auth user_id + reporter name/email when signed in.
+ * - Falls back to the guest reporter name/email captured on the form.
  * - Attaches safe diagnostics only when provided (toggle ON).
- * - Inserts into `public.issue_reports` and tolerates anonymous/RLS cases
- *   where RETURNING the row is not permitted.
- * - Always appends a summary copy to localStorage so guest-mode users see
- *   their ticket immediately in My Tickets.
+ * - Reports success ONLY after Supabase confirms the insert. A failed insert
+ *   returns `{ ok: false, error }` and never caches a fake local ticket.
  */
 export async function submitSupportTicket(
   payload: SubmitSupportTicketPayload,
 ): Promise<SubmitSupportTicketResult> {
   const subject = cleanInline(payload.subject);
   if (subject.length < SUPPORT_SUBJECT_MIN) {
-    throw new Error(
-      `Subject must be at least ${SUPPORT_SUBJECT_MIN} characters.`,
-    );
+    return {
+      ok: false,
+      error: `Subject must be at least ${SUPPORT_SUBJECT_MIN} characters.`,
+    };
   }
   if (subject.length > SUPPORT_SUBJECT_MAX) {
-    throw new Error(
-      `Subject must be ${SUPPORT_SUBJECT_MAX} characters or fewer.`,
-    );
+    return {
+      ok: false,
+      error: `Subject must be ${SUPPORT_SUBJECT_MAX} characters or fewer.`,
+    };
   }
 
   const description =
@@ -383,14 +411,16 @@ export async function submitSupportTicket(
       ? payload.description.replace(/\r\n/g, '\n').trim()
       : '';
   if (description.length < SUPPORT_DESCRIPTION_MIN) {
-    throw new Error(
-      `Details must be at least ${SUPPORT_DESCRIPTION_MIN} characters.`,
-    );
+    return {
+      ok: false,
+      error: `Details must be at least ${SUPPORT_DESCRIPTION_MIN} characters.`,
+    };
   }
   if (description.length > SUPPORT_DESCRIPTION_MAX) {
-    throw new Error(
-      `Details must be ${SUPPORT_DESCRIPTION_MAX} characters or fewer.`,
-    );
+    return {
+      ok: false,
+      error: `Details must be ${SUPPORT_DESCRIPTION_MAX} characters or fewer.`,
+    };
   }
 
   const category: SupportCategory = isSupportCategory(payload.category)
@@ -401,9 +431,11 @@ export async function submitSupportTicket(
     : 'general';
 
   const client = getSupabaseClient();
-  const authIdentity = client
-    ? await getSupabaseAuthIdentity(client)
-    : null;
+  if (!client) {
+    return { ok: false, error: SUPPORT_SUBMIT_ERROR_MESSAGE };
+  }
+
+  const authIdentity = await getSupabaseAuthIdentity(client);
 
   const id = createUuid();
   const ticketCode = createTicketCode();
@@ -414,7 +446,44 @@ export async function submitSupportTicket(
   const entityLabel = cleanNullableText(payload.entityLabel, 240);
   const sourceRoute = cleanNullableText(payload.sourceRoute, 300);
 
-  let ticket: SupportTicket = {
+  // Supabase Auth identity wins; guests fall back to the Settings profile
+  // values so the ticket row is actionable for the Super Admin.
+  const reporterName =
+    authIdentity?.fullName ?? cleanNullableText(payload.reporterName, 120);
+  const reporterEmail =
+    authIdentity?.email ?? cleanNullableText(payload.reporterEmail, 160);
+
+  const insertRow = {
+    id,
+    ticket_code: ticketCode,
+    user_id: authIdentity?.id ?? null,
+    reporter_name: reporterName,
+    reporter_email: reporterEmail,
+    category,
+    module,
+    subject,
+    description,
+    entity_type: entityType,
+    entity_id: entityId,
+    entity_label: entityLabel,
+    source_route: sourceRoute,
+    diagnostics,
+    status: 'open',
+  };
+
+  try {
+    // Insert without a RETURNING representation: it works for guests
+    // (user_id = null) and authenticated reporters, and any returned error is
+    // a real failure we must surface instead of faking local success.
+    const { error } = await client.from('issue_reports').insert(insertRow);
+    if (error) {
+      return { ok: false, error: SUPPORT_SUBMIT_ERROR_MESSAGE };
+    }
+  } catch {
+    return { ok: false, error: SUPPORT_SUBMIT_ERROR_MESSAGE };
+  }
+
+  const ticket: SupportTicket = {
     id,
     ticket_code: ticketCode,
     category,
@@ -431,82 +500,15 @@ export async function submitSupportTicket(
     created_at: createdAt,
     updated_at: createdAt,
     resolved_at: null,
-    persisted: false,
+    persisted: true,
   };
-
-  let persisted = false;
-
-  if (client) {
-    const insertRow = {
-      id,
-      ticket_code: ticketCode,
-      user_id: authIdentity?.id ?? null,
-      reporter_name: authIdentity?.fullName ?? null,
-      reporter_email: authIdentity?.email ?? null,
-      category,
-      module,
-      subject,
-      description,
-      entity_type: entityType,
-      entity_id: entityId,
-      entity_label: entityLabel,
-      source_route: sourceRoute,
-      diagnostics,
-      status: 'open',
-    };
-
-    try {
-      if (authIdentity) {
-        const { data, error } = await client
-          .from('issue_reports')
-          .insert(insertRow)
-          .select('id, ticket_code, status, created_at')
-          .single();
-
-        if (!error && data) {
-          const row = data as Record<string, unknown>;
-          ticket = {
-            ...ticket,
-            id: typeof row.id === 'string' && row.id ? row.id : ticket.id,
-            ticket_code:
-              typeof row.ticket_code === 'string' && row.ticket_code
-                ? row.ticket_code
-                : ticket.ticket_code,
-            status: normalizeTicketStatus(row.status),
-            created_at:
-              typeof row.created_at === 'string' && row.created_at
-                ? row.created_at
-                : ticket.created_at,
-            persisted: true,
-          };
-          persisted = true;
-        } else {
-          // Some RLS setups allow INSERT but block RETURNING; retry without a
-          // representation so authenticated submissions still persist.
-          const retry = await client.from('issue_reports').insert(insertRow);
-          if (!retry.error) {
-            persisted = true;
-            ticket = { ...ticket, persisted: true };
-          }
-        }
-      } else {
-        // Guests insert with user_id = null and no RETURNING representation.
-        const { error } = await client.from('issue_reports').insert(insertRow);
-        if (!error) {
-          persisted = true;
-          ticket = { ...ticket, persisted: true };
-        }
-      }
-    } catch {
-      // Keep the local copy below so the submission is never lost.
-    }
-  }
 
   appendLocalTicket(ticket);
 
   return {
+    ok: true,
     ticket,
-    persisted,
+    persisted: true,
     id: ticket.id,
     ticket_code: ticket.ticket_code,
     status: ticket.status,
@@ -515,20 +517,21 @@ export async function submitSupportTicket(
 }
 
 /**
- * Fetches the signed-in user's tickets from `public.issue_reports`, merging
- * and de-duplicating them with locally stored guest tickets. Guests only see
- * real tickets they submitted on this device (never seed/demo rows).
+ * Fetches the signed-in user's tickets from `public.issue_reports` (RLS keeps
+ * anonymous GET impossible), merging and de-duplicating them with locally
+ * stored guest tickets. Guests only see real tickets they submitted on this
+ * device (never seed/demo rows).
  */
-export async function fetchMySupportTickets(): Promise<SupportTicket[]> {
+export async function fetchMySupportTickets(): Promise<MySupportTicketsSnapshot> {
   const localTickets = readLocalTickets();
   const client = getSupabaseClient();
   if (!client) {
-    return mergeTickets([], localTickets);
+    return { tickets: mergeTickets([], localTickets), cloudSignedIn: false };
   }
 
   const authIdentity = await getSupabaseAuthIdentity(client);
   if (!authIdentity) {
-    return mergeTickets([], localTickets);
+    return { tickets: mergeTickets([], localTickets), cloudSignedIn: false };
   }
 
   let cloudTickets: SupportTicket[] = [];
@@ -550,5 +553,8 @@ export async function fetchMySupportTickets(): Promise<SupportTicket[]> {
     cloudTickets = [];
   }
 
-  return mergeTickets(cloudTickets, localTickets);
+  return {
+    tickets: mergeTickets(cloudTickets, localTickets),
+    cloudSignedIn: true,
+  };
 }
