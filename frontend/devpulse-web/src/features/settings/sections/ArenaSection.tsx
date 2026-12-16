@@ -1,4 +1,4 @@
-import { Code2, Flame, Sparkles } from 'lucide-react';
+import { Check, Code2, Flame } from 'lucide-react';
 import { useUserSettings } from '../context/SettingsContext';
 import type {
   ArenaEditorLanguage,
@@ -9,8 +9,6 @@ import type {
 } from '../types';
 import {
   SegmentedControl,
-  SettingsCard,
-  SettingsDivider,
   SettingsField,
   SettingsSectionHeading,
   SettingsToggle,
@@ -129,198 +127,227 @@ export function ArenaSection() {
   const previewCode = applyIndent(SAMPLE_CODE[arena.defaultLanguage], arena.tabSize);
 
   return (
-    <div id="settings-arena" className="space-y-4">
+    <div className="space-y-4">
       <SettingsSectionHeading
         title="Arena"
         description="Editor defaults and the daily XP rhythm that fits your schedule."
       />
 
-      <SettingsCard
-        title="Editor defaults"
-        description="Saved to your account preferences — automatically read by Arena & Learning Hub as module integration rolls out."
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <SettingsField label="Default language" htmlFor="settings-arena-language">
-              <select
-                id="settings-arena-language"
-                name="defaultLanguage"
-                value={arena.defaultLanguage}
-                onChange={(event) =>
-                  updateSettings((prev) => ({
-                    ...prev,
-                    arena: {
-                      ...prev.arena,
-                      defaultLanguage: event.target.value as ArenaEditorLanguage,
-                    },
-                  }))
-                }
-                className={settingsInputClass}
-              >
-                {LANGUAGE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </SettingsField>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        {/* Editor bento */}
+        <section className="bento-card">
+          <h3 className="text-[15px] font-semibold text-primary-text">
+            Editor defaults
+          </h3>
+          <p className="mt-0.5 text-sm text-secondary-text">
+            Saved to your account and read by Arena and Learning Hub.
+          </p>
 
-            <div className="space-y-3">
-              <div>
-                <p className="mb-1.5 text-[13px] font-semibold text-primary-text">
-                  Font size
-                </p>
-                <SegmentedControl
-                  ariaLabel="Editor font size"
-                  options={FONT_OPTIONS}
-                  value={arena.editorFontSize}
-                  onChange={(value) =>
+          <div className="mt-4 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <SettingsField label="Default language" htmlFor="settings-arena-language">
+                <select
+                  id="settings-arena-language"
+                  name="defaultLanguage"
+                  value={arena.defaultLanguage}
+                  onChange={(event) =>
                     updateSettings((prev) => ({
                       ...prev,
-                      arena: { ...prev.arena, editorFontSize: value },
+                      arena: {
+                        ...prev.arena,
+                        defaultLanguage: event.target.value as ArenaEditorLanguage,
+                      },
                     }))
                   }
-                />
-              </div>
-              <div>
-                <p className="mb-1.5 text-[13px] font-semibold text-primary-text">
-                  Indent
-                </p>
-                <SegmentedControl
-                  ariaLabel="Editor tab size"
-                  options={TAB_OPTIONS}
-                  value={arena.tabSize}
-                  onChange={(value) =>
-                    updateSettings((prev) => ({
-                      ...prev,
-                      arena: { ...prev.arena, tabSize: value },
-                    }))
-                  }
-                />
-              </div>
-            </div>
-          </div>
+                  className={settingsInputClass}
+                >
+                  {LANGUAGE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </SettingsField>
 
-          <SettingsDivider />
-
-          <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-            <SettingsToggle
-              id="settings-word-wrap"
-              checked={arena.wordWrap}
-              label="Word wrap"
-              description="Long lines wrap inside the editor instead of scrolling."
-              onChange={(checked) =>
-                updateSettings((prev) => ({
-                  ...prev,
-                  arena: { ...prev.arena, wordWrap: checked },
-                }))
-              }
-            />
-            <SettingsToggle
-              id="settings-autosave"
-              checked={arena.autoSaveDrafts}
-              label="Auto-save drafts"
-              description="Keep challenge drafts on this device between sessions."
-              onChange={(checked) =>
-                updateSettings((prev) => ({
-                  ...prev,
-                  arena: { ...prev.arena, autoSaveDrafts: checked },
-                }))
-              }
-            />
-          </div>
-
-          <div>
-            <div className="mb-1.5 flex items-center gap-1.5">
-              <Code2 className="h-3.5 w-3.5 text-secondary-text" aria-hidden="true" />
-              <p className="text-xs font-medium text-secondary-text">Live preview</p>
-            </div>
-            <pre
-              aria-label="Editor preview"
-              className="overflow-auto rounded-xl border border-border bg-[#0f172a] p-4 font-mono leading-relaxed text-slate-100"
-              style={{
-                fontSize: `${arena.editorFontSize}px`,
-                tabSize: arena.tabSize,
-                whiteSpace: arena.wordWrap ? 'pre-wrap' : 'pre',
-                overflowX: arena.wordWrap ? 'hidden' : 'auto',
-              }}
-            >
-              {previewCode}
-            </pre>
-          </div>
-        </div>
-      </SettingsCard>
-
-      <SettingsCard
-        title="Daily XP Goal"
-        description="Aim for a target you can keep — streaks reset at midnight IST."
-        action={<Flame className="h-4 w-4 text-orange-500" aria-hidden="true" />}
-      >
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          {XP_GOALS.map((goal) => {
-            const active = arena.xpGoal === goal.value;
-            return (
-              <button
-                key={goal.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() =>
-                  updateSettings((prev) => ({
-                    ...prev,
-                    arena: { ...prev.arena, xpGoal: goal.value },
-                  }))
-                }
-                className={cn(
-                  'relative rounded-xl border p-3.5 text-left transition-colors',
-                  active
-                    ? 'border-accent-border bg-accent-soft text-primary-text'
-                    : 'border-border bg-light-surface text-primary-text hover:bg-light-surface-subtle',
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold">{goal.title}</span>
-                  {goal.recommended && (
-                    <span
-                      className={cn(
-                        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold',
-                        active
-                          ? 'bg-accent text-accent-contrast'
-                          : 'bg-success-surface text-success-text',
-                      )}
-                    >
-                      <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                      Recommended
-                    </span>
-                  )}
+              <div className="space-y-3">
+                <div>
+                  <p className="mb-1.5 text-[13px] font-semibold text-primary-text">
+                    Font size
+                  </p>
+                  <SegmentedControl
+                    ariaLabel="Editor font size"
+                    options={FONT_OPTIONS}
+                    value={arena.editorFontSize}
+                    onChange={(value) =>
+                      updateSettings((prev) => ({
+                        ...prev,
+                        arena: { ...prev.arena, editorFontSize: value },
+                      }))
+                    }
+                  />
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-secondary-text">
-                  {goal.blurb}
-                </p>
-                <p className="mt-2 text-lg font-bold tabular-nums">
-                  {goal.value} XP
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </SettingsCard>
+                <div>
+                  <p className="mb-1.5 text-[13px] font-semibold text-primary-text">
+                    Indent
+                  </p>
+                  <SegmentedControl
+                    ariaLabel="Editor tab size"
+                    options={TAB_OPTIONS}
+                    value={arena.tabSize}
+                    onChange={(value) =>
+                      updateSettings((prev) => ({
+                        ...prev,
+                        arena: { ...prev.arena, tabSize: value },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+            </div>
 
-      <SettingsCard title="Learning difficulty" description="Default filter on Learning Hub practice sets.">
-        <SegmentedControl
-          ariaLabel="Learning difficulty"
-          options={DIFFICULTY_OPTIONS}
-          value={arena.learningDifficulty}
-          onChange={(value) =>
-            updateSettings((prev) => ({
-              ...prev,
-              arena: { ...prev.arena, learningDifficulty: value },
-            }))
-          }
-        />
-        <p className="mt-3 text-xs text-secondary-text">
-          Streaks reset daily at 12:00 AM IST.
-        </p>
-      </SettingsCard>
+            <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+              <SettingsToggle
+                id="settings-word-wrap"
+                checked={arena.wordWrap}
+                label="Word wrap"
+                description="Long lines wrap inside the editor instead of scrolling."
+                onChange={(checked) =>
+                  updateSettings((prev) => ({
+                    ...prev,
+                    arena: { ...prev.arena, wordWrap: checked },
+                  }))
+                }
+              />
+              <SettingsToggle
+                id="settings-autosave"
+                checked={arena.autoSaveDrafts}
+                label="Auto-save drafts"
+                description="Keep challenge drafts on this device between sessions."
+                onChange={(checked) =>
+                  updateSettings((prev) => ({
+                    ...prev,
+                    arena: { ...prev.arena, autoSaveDrafts: checked },
+                  }))
+                }
+              />
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center gap-1.5">
+                <Code2 className="h-3.5 w-3.5 text-secondary-text" aria-hidden="true" />
+                <p className="text-xs font-medium text-secondary-text">Live preview</p>
+              </div>
+              <pre
+                aria-label="Editor preview"
+                className="overflow-auto rounded-xl border border-[#1e293b] bg-[#0f172a] p-4 font-mono leading-relaxed text-slate-100"
+                style={{
+                  fontSize: `${arena.editorFontSize}px`,
+                  tabSize: arena.tabSize,
+                  whiteSpace: arena.wordWrap ? 'pre-wrap' : 'pre',
+                  overflowX: arena.wordWrap ? 'hidden' : 'auto',
+                }}
+              >
+                {previewCode}
+              </pre>
+            </div>
+          </div>
+        </section>
+
+        <div className="space-y-4">
+          {/* XP goal bento */}
+          <section className="bento-card">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-[15px] font-semibold text-primary-text">
+                  Daily XP goal
+                </h3>
+                <p className="mt-0.5 text-sm text-secondary-text">
+                  Pick a target you can keep. Streaks reset at midnight IST.
+                </p>
+              </div>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-warning-surface text-warning-text">
+                <Flame className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+
+            <div className="mt-3 space-y-2">
+              {XP_GOALS.map((goal) => {
+                const active = arena.xpGoal === goal.value;
+                return (
+                  <button
+                    key={goal.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      updateSettings((prev) => ({
+                        ...prev,
+                        arena: { ...prev.arena, xpGoal: goal.value },
+                      }))
+                    }
+                    className={cn(
+                      'relative w-full rounded-xl border p-3 text-left transition-all duration-150 active:scale-[0.99]',
+                      active
+                        ? 'border-accent-border bg-accent-soft text-primary-text shadow-sm'
+                        : 'border-border bg-light-surface text-primary-text hover:bg-light-surface-subtle',
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold">{goal.title}</span>
+                      {goal.recommended && (
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                            active
+                              ? 'bg-accent text-accent-contrast'
+                              : 'bg-success-surface text-success-text',
+                          )}
+                        >
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                          Recommended
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 flex items-end justify-between gap-2">
+                      <p className="text-xs leading-relaxed text-secondary-text">
+                        {goal.blurb}
+                      </p>
+                      <p className="shrink-0 text-base font-bold tabular-nums">
+                        {goal.value} XP
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Learning difficulty */}
+          <section className="bento-card">
+            <h3 className="text-[15px] font-semibold text-primary-text">
+              Learning difficulty
+            </h3>
+            <p className="mt-0.5 text-sm text-secondary-text">
+              Default filter on Learning Hub practice sets.
+            </p>
+            <div className="mt-3">
+              <SegmentedControl
+                ariaLabel="Learning difficulty"
+                options={DIFFICULTY_OPTIONS}
+                value={arena.learningDifficulty}
+                onChange={(value) =>
+                  updateSettings((prev) => ({
+                    ...prev,
+                    arena: { ...prev.arena, learningDifficulty: value },
+                  }))
+                }
+              />
+            </div>
+            <p className="mt-3 text-xs text-secondary-text">
+              Streaks reset daily at 12:00 AM IST.
+            </p>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

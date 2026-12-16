@@ -1,21 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   Bookmark,
   FileText,
-  HelpCircle,
-  LogOut,
   Moon,
   Settings as SettingsIcon,
+  ShieldCheck,
   Sun,
   User,
   type LucideIcon,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
-import { SmartImage } from '@/shared/components/SmartImage';
-import { getSupabaseClient } from '@/shared/lib/supabase';
 import { useUserSettings } from '../context/SettingsContext';
+import { UserAvatar } from './UserAvatar';
 
 interface AccountMenuDropdownProps {
   onClose: () => void;
@@ -27,10 +24,14 @@ interface QuickLink {
   icon: LucideIcon;
 }
 
+/**
+ * Mirrors the sidebar utilities exactly once: profile, settings, saved jobs,
+ * prep kit. Signing out lives behind Settings → Security so it can never be
+ * triggered by a stray click.
+ */
 const QUICK_LINKS: QuickLink[] = [
   { label: 'My Profile', to: '/profile', icon: User },
   { label: 'Settings', to: '/settings/profile', icon: SettingsIcon },
-  { label: 'Help & Support', to: '/help-support', icon: HelpCircle },
   { label: 'Saved Jobs', to: '/career-hub?tab=saved', icon: Bookmark },
   { label: 'Prep Kit', to: '/career-hub?tab=prep', icon: FileText },
 ];
@@ -44,11 +45,9 @@ function roleLabel(role: string | undefined): string {
 
 export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
   const navigate = useNavigate();
-  const { profile, user, signOut } = useAuth();
-  const { pushToast } = useDevPulse();
+  const { profile, user } = useAuth();
   const { settings, profileForm, updateSettings } = useUserSettings();
   const cardRef = useRef<HTMLDivElement>(null);
-  const [loggingOut, setLoggingOut] = useState(false);
 
   const displayName =
     profileForm.fullName || profile?.full_name || user?.email || 'DevPulse Member';
@@ -58,6 +57,7 @@ export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
     (email ? email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '') : '') ||
     'devpulse';
   const role = roleLabel(profileForm.role || profile?.role);
+  const avatarUrl = profileForm.avatarUrl || profile?.avatar_url || undefined;
 
   const isDark = useMemo(() => {
     if (settings.appearance.theme !== 'system') {
@@ -106,39 +106,21 @@ export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
     }));
   };
 
-  const handleLogout = async () => {
-    if (loggingOut) return;
-    setLoggingOut(true);
-    try {
-      const client = getSupabaseClient();
-      if (client) {
-        await client.auth.signOut();
-      }
-      await signOut();
-      pushToast('Signed out of DevPulse');
-      onClose();
-      navigate('/login', { replace: true });
-    } catch {
-      pushToast('Could not sign out right now. Please retry.');
-    } finally {
-      setLoggingOut(false);
-    }
-  };
-
   return (
     <div
       ref={cardRef}
       tabIndex={-1}
       role="menu"
       aria-label="Account menu"
-      className="w-64 overflow-hidden rounded-2xl border border-border bg-light-surface text-primary-text shadow-lg outline-none"
+      className="settings-glass w-72 overflow-hidden rounded-2xl border border-border text-primary-text shadow-2xl outline-none"
     >
-      <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
-        <SmartImage
-          src={profileForm.avatarUrl || profile?.avatar_url || undefined}
-          alt={displayName}
-          className="h-10 w-10 shrink-0 rounded-full object-cover"
-          fallbackIcon="person"
+      <div className="flex items-center gap-3 border-b border-border/70 px-4 py-3.5">
+        <UserAvatar
+          avatarUrl={avatarUrl}
+          name={displayName}
+          size="lg"
+          className="!h-10 !w-10 !text-xs"
+          alt={`${displayName} avatar`}
         />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-primary-text">
@@ -157,7 +139,7 @@ export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
             type="button"
             role="menuitem"
             onClick={() => goTo(to)}
-            className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] font-medium text-primary-text transition-colors hover:bg-workspace"
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-primary-text transition-colors hover:bg-light-surface-subtle"
           >
             <Icon className="h-4 w-4 text-secondary-text" aria-hidden="true" />
             <span>{label}</span>
@@ -165,22 +147,26 @@ export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
         ))}
       </div>
 
-      <div className="flex items-center justify-between border-t border-border px-4 py-2.5">
-        <span className="text-[13px] font-medium text-primary-text">Appearance</span>
+      <div className="mx-3 h-px bg-border/70" />
+
+      <div className="flex items-center justify-between px-4 py-2.5">
+        <span className="text-[13px] font-medium text-primary-text">
+          Dark appearance
+        </span>
         <button
           type="button"
           role="switch"
           aria-checked={isDark}
           aria-label="Dark appearance"
           onClick={toggleAppearance}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 ${
             isDark
               ? 'border-accent bg-accent'
               : 'border-border bg-light-surface-subtle'
           }`}
         >
           <span
-            className={`inline-flex h-5 w-5 items-center justify-center rounded-full shadow-sm transition-transform ${
+            className={`settings-switch-thumb inline-flex h-5 w-5 items-center justify-center rounded-full shadow-sm ${
               isDark
                 ? 'translate-x-5 bg-accent-contrast'
                 : 'translate-x-0.5 bg-white'
@@ -195,16 +181,17 @@ export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
         </button>
       </div>
 
-      <div className="border-t border-border py-1.5">
+      <div className="mx-3 h-px bg-border/70" />
+
+      <div className="py-1.5">
         <button
           type="button"
           role="menuitem"
-          onClick={() => void handleLogout()}
-          disabled={loggingOut}
-          className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] font-semibold text-danger-text transition-colors hover:bg-danger-surface disabled:opacity-60"
+          onClick={() => goTo('/settings/security')}
+          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-primary-text transition-colors hover:bg-danger-surface/70"
         >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          <span>{loggingOut ? 'Signing out…' : 'Log Out'}</span>
+          <ShieldCheck className="h-4 w-4 text-danger-text" aria-hidden="true" />
+          <span>Security &amp; Sign Out</span>
         </button>
       </div>
     </div>

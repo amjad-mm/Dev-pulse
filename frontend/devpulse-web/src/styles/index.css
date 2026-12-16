@@ -612,8 +612,8 @@
   --color-secondary-text: #a2a6b4;
   --color-border: #272a35;
 
-  --color-accent: #f4f5f8;
-  --color-accent-contrast: #111216;
+  --color-accent: #6366f1;
+  --color-accent-contrast: #ffffff;
   --color-accent-soft: rgba(99, 102, 241, 0.14);
   --color-accent-border: #818cf8;
   --color-success-surface: rgba(16, 185, 129, 0.12);
@@ -1128,3 +1128,194 @@
 [data-density="compact"] .settings-card + .settings-card {
   margin-top: 0.25rem;
 }
+
+/* ============================================================================
+   SETTINGS WORKSPACE — MODEL 3 BENTO SYSTEM
+   Only the sticky tab bar, the unsaved-changes bar, and modals/dropdowns use
+   glass. Content cards stay opaque so text contrast survives any backdrop.
+   ============================================================================ */
+
+.bento-card {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-light-surface);
+  padding: 1.25rem;
+  box-shadow:
+    0 1px 2px rgba(17, 24, 39, 0.04),
+    0 10px 30px -24px rgba(17, 24, 39, 0.18);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease;
+}
+
+@media (hover: hover) {
+  .bento-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(99, 102, 241, 0.28);
+    box-shadow:
+      0 2px 4px rgba(17, 24, 39, 0.04),
+      0 22px 48px -28px rgba(17, 24, 39, 0.3);
+  }
+}
+
+[data-theme="dark"] .bento-card {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.03) inset,
+    0 18px 40px -32px rgba(0, 0, 0, 0.9);
+}
+
+[data-theme="dark"] .bento-card:hover {
+  border-color: rgba(129, 140, 248, 0.35);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 26px 54px -30px rgba(0, 0, 0, 0.95);
+}
+
+@keyframes bento-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.bento-enter {
+  animation: bento-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bento-stagger-1 {
+  animation-delay: 60ms;
+}
+.bento-stagger-2 {
+  animation-delay: 120ms;
+}
+.bento-stagger-3 {
+  animation-delay: 180ms;
+}
+.bento-stagger-4 {
+  animation-delay: 240ms;
+}
+
+@keyframes avatar-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.avatar-pop {
+  animation: avatar-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* Grid-based accordion: animates height without measuring the DOM. */
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+
+.accordion-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.accordion-panel > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Springy thumb for every appearance / preference switch. */
+.settings-switch-thumb {
+  transition:
+    transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 200ms ease;
+  will-change: transform;
+}
+
+/* Frosted glass — reserved for floating chrome only. */
+.settings-glass {
+  background-color: rgba(255, 255, 255, 0.78);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .settings-glass {
+    background-color: var(--color-light-surface);
+  }
+}
+
+[data-theme="dark"] .settings-glass {
+  background-color: rgba(20, 21, 26, 0.82);
+}
+
+/* Gliding pill indicator inside the sticky Settings tab bar. */
+.settings-tab-indicator {
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Anchored sections stop just below the sticky header. */
+.settings-anchor {
+  scroll-margin-top: 7.5rem;
+}
+
+.settings-search-kbd {
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+  background-color: var(--color-light-surface-subtle);
+  padding: 0.05rem 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-secondary-text);
+}
+
+/* Respect both the OS preference and the in-app Reduce motion setting. */
+@media (prefers-reduced-motion: reduce) {
+  .bento-enter,
+  .avatar-pop {
+    animation: none !important;
+  }
+  .bento-card,
+  .bento-card:hover,
+  .settings-switch-thumb,
+  .settings-tab-indicator,
+  .accordion-panel {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+[data-reduce-motion="true"] .bento-enter,
+[data-reduce-motion="true"] .avatar-pop {
+  animation: none !important;
+}
+
+[data-reduce-motion="true"] .bento-card,
+[data-reduce-motion="true"] .bento-card:hover,
+[data-reduce-motion="true"] .settings-switch-thumb,
+[data-reduce-motion="true"] .settings-tab-indicator,
+[data-reduce-motion="true"] .accordion-panel {
+  transition: none !important;
+  transform: none !important;
+}
+
