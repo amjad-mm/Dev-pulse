@@ -12,12 +12,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   localRefreshProfile,
   localSignIn,
+  requestLocalOtp,
   restoreLocalSession,
   localSignInWithOAuth,
   localSignOut,
   localSignUp,
   type LocalAuthUser,
   type LocalOAuthProvider,
+  type OtpPurpose,
+  type OtpRequestResult,
 } from '../lib/local-auth';
 import type { SignUpCredentials, UserProfile } from '../types';
 
@@ -30,9 +33,11 @@ export interface AuthContextValue {
   profileLoading: boolean;
   callbackError: string | null;
   clearCallbackError: () => void;
-  signIn: (email: string, password: string) => Promise<void>;
+  requestOtp: (email: string, purpose: OtpPurpose) => Promise<OtpRequestResult>;
+  signIn: (email: string, password: string, otp: string) => Promise<void>;
   signUp: (
     credentials: SignUpCredentials,
+    otp: string,
   ) => Promise<{ needsEmailConfirmation: boolean }>;
   signInWithOAuth: (provider: OAuthProvider) => Promise<void>;
   signOut: () => Promise<void>;
@@ -112,9 +117,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const requestOtp = useCallback(
+    (email: string, purpose: OtpPurpose) => requestLocalOtp(email, purpose),
+    [],
+  );
+
   const signIn = useCallback(
-    async (email: string, password: string) => {
-      const result = await localSignIn(email, password);
+    async (email: string, password: string, otp: string) => {
+      const result = await localSignIn(email, password, otp);
       applyUser(result.user);
       setProfile(result.profile);
     },
@@ -124,8 +134,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUp = useCallback(
     async (
       credentials: SignUpCredentials,
+      otp: string,
     ): Promise<{ needsEmailConfirmation: boolean }> => {
-      const result = await localSignUp(credentials);
+      const result = await localSignUp(credentials, otp);
       applyUser(result.user);
       setProfile(result.profile);
       return { needsEmailConfirmation: false };
@@ -159,6 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileLoading,
       callbackError,
       clearCallbackError,
+      requestOtp,
       signIn,
       signUp,
       signInWithOAuth,
@@ -172,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileLoading,
       callbackError,
       clearCallbackError,
+      requestOtp,
       signIn,
       signUp,
       signInWithOAuth,

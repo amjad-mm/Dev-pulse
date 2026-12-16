@@ -12,5 +12,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    watch: {
+      // The local-auth middleware writes signup records into db.json; ignoring
+      // it prevents a full page reload right after account creation.
+      ignored: ['**/db.json'],
+    },
   },
 });

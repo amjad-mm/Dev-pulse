@@ -43,7 +43,12 @@ const AUTH_CODE_MESSAGES: Record<string, string> = {
   same_password: 'Please choose a password different from your old one.',
   user_banned:
     'This account is currently unavailable. Please contact support.',
-  otp_expired: 'That link has expired. Please request a new one.',
+  otp_expired: 'That code has expired. Please request a new one.',
+  otp_required: 'Request a 6-digit verification code first.',
+  otp_invalid: 'That verification code is incorrect. Check the code and try again.',
+  otp_too_many_attempts: 'Too many incorrect codes. Please request a new verification code.',
+  otp_rate_limited: 'Please wait a moment before requesting another code.',
+  not_found: 'No account was found for this email. Check the address or create an account.',
   provider_disabled:
     'That sign-in provider is not available right now. Please use email instead.',
   oauth_provider_not_supported:

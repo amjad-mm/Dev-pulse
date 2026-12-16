@@ -27,15 +27,52 @@ export interface LocalAuthResult {
 
 export type LocalOAuthProvider = 'google' | 'github';
 
+export type OtpPurpose = 'signup' | 'login';
+
+export interface OtpRequestResult {
+  expiresInSeconds: number;
+  resendInSeconds: number;
+}
+
 interface LocalAuthError extends Error {
   code: string;
 }
+
+const KNOWN_ERROR_CODES = new Set([
+  'invalid_credentials',
+  'user_already_exists',
+  'user_banned',
+  'weak_password',
+  'invalid_input',
+  'not_found',
+  'otp_required',
+  'otp_invalid',
+  'otp_expired',
+  'otp_too_many_attempts',
+  'otp_rate_limited',
+]);
 
 function createAuthError(code: string, message: string): LocalAuthError {
   const error = new Error(message) as LocalAuthError;
   error.name = 'LocalAuthError';
   error.code = code;
   return error;
+}
+
+function errorCodeOf(payload: unknown): string | null {
+  if (!payload || typeof payload !== 'object' || !('error' in payload)) return null;
+  const code = String((payload as { error?: unknown }).error ?? '');
+  return code || null;
+}
+
+function toAuthError(payload: unknown, status: number): LocalAuthError {
+  const code = errorCodeOf(payload);
+  if (code && KNOWN_ERROR_CODES.has(code)) return createAuthError(code, code);
+  if (status === 404) return createAuthError('not_found', 'User was not found.');
+  return createAuthError(
+    'local_auth_unavailable',
+    'Local authentication service is unavailable.',
+  );
 }
 
 function asString(value: unknown, fallback = ''): string {
@@ -154,26 +191,7 @@ async function requestProfile(
   }
 
   if (!response.ok) {
-    const rawCode =
-      payload && typeof payload === 'object' && 'error' in payload
-        ? String((payload as { error?: unknown }).error ?? '')
-        : '';
-    if (
-      rawCode === 'invalid_credentials' ||
-      rawCode === 'user_already_exists' ||
-      rawCode === 'user_banned' ||
-      rawCode === 'weak_password' ||
-      rawCode === 'invalid_input'
-    ) {
-      throw createAuthError(rawCode, rawCode);
-    }
-    if (response.status === 404) {
-      throw createAuthError('not_found', 'User was not found.');
-    }
-    throw createAuthError(
-      'local_auth_unavailable',
-      'Local authentication service is unavailable.',
-    );
+    throw toAuthError(payload, response.status);
   }
 
   const rawUser =
@@ -183,13 +201,57 @@ async function requestProfile(
   return normalizeProfile(rawUser);
 }
 
+export async function requestLocalOtp(
+  email: string,
+  purpose: OtpPurpose,
+): Promise<OtpRequestResult> {
+  let response: Response;
+  try {
+    response = await fetch('/api/auth/otp/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim().toLowerCase(), purpose }),
+    });
+  } catch {
+    throw createAuthError(
+      'network_error',
+      'Failed to fetch local authentication service.',
+    );
+  }
+
+  let payload: unknown = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    throw toAuthError(payload, response.status);
+  }
+
+  const record =
+    payload && typeof payload === 'object'
+      ? (payload as Record<string, unknown>)
+      : {};
+  return {
+    expiresInSeconds: asNumber(record.expiresInSeconds, 300),
+    resendInSeconds: asNumber(record.resendInSeconds, 60),
+  };
+}
+
 export async function localSignIn(
   email: string,
   password: string,
+  otp: string,
 ): Promise<LocalAuthResult> {
   const profile = await requestProfile('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email: email.trim(), password }),
+    body: JSON.stringify({
+      email: email.trim(),
+      password,
+      otp: otp.replace(/\D/g, ''),
+    }),
   });
   writeSession(profile);
   return { user: toUser(profile), profile };
@@ -197,6 +259,7 @@ export async function localSignIn(
 
 export async function localSignUp(
   credentials: SignUpCredentials,
+  otp: string,
 ): Promise<LocalAuthResult> {
   const profile = await requestProfile('/api/auth/signup', {
     method: 'POST',
@@ -204,6 +267,7 @@ export async function localSignUp(
       email: credentials.email.trim(),
       password: credentials.password,
       fullName: credentials.fullName.trim(),
+      otp: otp.replace(/\D/g, ''),
     }),
   });
   writeSession(profile);
