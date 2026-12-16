@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   BadgeCheck,
-  ChevronDown,
-  Loader2,
+  Eye,
+  EyeOff,
   LogOut,
   Mail,
   Monitor,
@@ -14,16 +14,24 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { cn } from '@/utils/cn';
 import { useUserSettings } from '../context/SettingsContext';
 import { clearTrackedApplicationsEverywhere } from '../lib/settings-service';
 import { ConfirmActionModal } from '../components/ConfirmActionModal';
 import { DeleteAccountOtpModal } from '../components/DeleteAccountOtpModal';
-import { SettingsSectionHeading } from '../components/SettingsPrimitives';
+import {
+  InteractiveBentoCard,
+  SmoothAccordionRow,
+} from '../components/InteractivePrimitives';
+import {
+  SettingsSectionHeading,
+  settingsInputClass,
+} from '../components/SettingsPrimitives';
 
 type DangerAction = 'clear' | 'reset';
-type PasswordMode = 'current' | 'otp';
+type DisclosureId = 'email' | 'password';
 
 interface SessionSummary {
   source: 'cloud' | 'guest';
@@ -57,6 +65,29 @@ function describeDevice(): string {
   return `${browser} on ${os}`;
 }
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function passwordStrength(password: string): {
+  score: 0 | 1 | 2 | 3 | 4;
+  label: string;
+} {
+  if (!password) return { score: 0, label: 'Use at least 8 characters' };
+  let points = 0;
+  if (password.length >= 8) points += 1;
+  if (password.length >= 12) points += 1;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) points += 1;
+  if (/\d/.test(password) && /[^A-Za-z0-9]/.test(password)) points += 1;
+  const score = Math.min(4, points) as 0 | 1 | 2 | 3 | 4;
+  const labels = [
+    'Too short',
+    'Weak',
+    'Fair',
+    'Good',
+    'Strong',
+  ] as const;
+  return { score, label: labels[score] };
+}
+
 const DANGER_COPY: Record<
   DangerAction,
   { title: string; description: string; word: string; label: string }
@@ -66,66 +97,80 @@ const DANGER_COPY: Record<
     description:
       'This removes every tracked application from this device and your cloud records. Saved roles stay intact.',
     word: 'CLEAR',
-    label: 'Clear Applications',
+    label: 'Clear Tracked Applications',
   },
   reset: {
-    title: 'Reset all settings?',
+    title: 'Reset preferences?',
     description:
-      'Every setting — career, arena, appearance, notifications, and privacy — returns to its default. Your profile and resume are kept.',
+      'Appearance, Arena, notifications, privacy, and career defaults all return to their default values. Your profile and resume are kept.',
     word: 'RESET',
-    label: 'Reset Settings',
+    label: 'Reset Preferences',
   },
 };
 
-function DisclosureRow({
+const dangerButtonClass =
+  'inline-flex h-8 items-center gap-1.5 rounded-lg border border-danger-border bg-danger-surface px-3 text-[12px] font-semibold text-danger-text transition-colors duration-150 hover:border-danger-text/60 active:scale-[0.985] disabled:opacity-50 max-sm:min-h-10';
+
+const primaryDangerButtonClass =
+  'inline-flex h-8 items-center gap-1.5 rounded-lg bg-danger-strong px-3 text-[12px] font-semibold text-workspace transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:opacity-50 max-sm:min-h-10';
+
+const errorTextClass =
+  'rounded-lg border border-danger-border bg-danger-surface px-3 py-2 text-[12.5px] leading-relaxed text-danger-text';
+
+function EyeField({
   id,
-  title,
-  summary,
-  open,
-  onToggle,
-  children,
+  label,
+  visible,
+  onToggleVisible,
+  value,
+  onChange,
+  autoComplete,
+  inputRef,
+  placeholder,
 }: {
   id: string;
-  title: string;
-  summary: string;
-  open: boolean;
-  onToggle: () => void;
-  children: ReactNode;
+  label: string;
+  visible: boolean;
+  onToggleVisible: () => void;
+  value: string;
+  onChange: (next: string) => void;
+  autoComplete: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  placeholder?: string;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-light-surface-subtle/60">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-controls={`security-panel-${id}`}
-        className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors hover:bg-light-surface-subtle"
+    <div>
+      <label
+        htmlFor={id}
+        className="mb-1.5 block text-[13.5px] font-semibold text-primary-text"
       >
-        <span className="min-w-0">
-          <span className="block text-[13px] font-semibold text-primary-text">
-            {title}
-          </span>
-          <span className="mt-0.5 block truncate text-[11px] text-secondary-text">
-            {summary}
-          </span>
-        </span>
-        <ChevronDown
-          className={cn(
-            'h-4 w-4 shrink-0 text-secondary-text transition-transform duration-300',
-            open && 'rotate-180',
-          )}
-          aria-hidden="true"
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          ref={inputRef}
+          id={id}
+          name={id}
+          type={visible ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          className={cn(settingsInputClass, 'pr-10')}
         />
-      </button>
-      <div
-        id={`security-panel-${id}`}
-        data-open={open}
-        className="accordion-panel"
-        role="region"
-      >
-        <div>
-          <div className="px-3.5 pb-3.5">{children}</div>
-        </div>
+        <button
+          type="button"
+          onClick={onToggleVisible}
+          aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          aria-pressed={visible}
+          className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-secondary-text transition-colors duration-150 hover:bg-light-surface-subtle hover:text-primary-text active:scale-[0.985]"
+        >
+          {visible ? (
+            <EyeOff className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Eye className="h-4 w-4" aria-hidden="true" />
+          )}
+        </button>
       </div>
     </div>
   );
@@ -144,37 +189,30 @@ export function SecuritySection() {
     device: describeDevice(),
     expiresAt: null,
   }));
-  const [passwordOpen, setPasswordOpen] = useState(false);
-  const [sessionOpen, setSessionOpen] = useState(false);
-  const [mode, setMode] = useState<PasswordMode>('current');
+  const [openRow, setOpenRow] = useState<DisclosureId | null>(null);
+
+  // Account email disclosure
+  const [newEmail, setNewEmail] = useState('');
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [emailNotice, setEmailNotice] = useState<string | null>(null);
+  const [savingEmail, setSavingEmail] = useState(false);
+
+  // Password disclosure
   const [currentPassword, setCurrentPassword] = useState('');
-  const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [savingPassword, setSavingPassword] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
-  const [sendingOtp, setSendingOtp] = useState(false);
+  const currentPasswordRef = useRef<HTMLInputElement>(null);
+
+  const [signingOut, setSigningOut] = useState<'local' | 'global' | null>(null);
   const [dangerAction, setDangerAction] = useState<DangerAction | null>(null);
   const [actionPending, setActionPending] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const passwordInputRef = useRef<HTMLInputElement>(null);
-  const changePasswordButtonRef = useRef<HTMLButtonElement>(null);
-  const passwordWasOpenRef = useRef(false);
-
-  useEffect(() => {
-    if (passwordOpen) {
-      passwordWasOpenRef.current = true;
-      const handle = window.setTimeout(() => passwordInputRef.current?.focus(), 60);
-      return () => window.clearTimeout(handle);
-    }
-    if (passwordWasOpenRef.current) {
-      passwordWasOpenRef.current = false;
-      changePasswordButtonRef.current?.focus();
-    }
-    return undefined;
-  }, [passwordOpen]);
 
   useEffect(() => {
     let active = true;
@@ -198,7 +236,9 @@ export function SecuritySection() {
         if (!active) return;
         const supabaseUser = userData.user;
         setCloudEmail(supabaseUser?.email ?? '');
-        setVerified(Boolean(supabaseUser?.email_confirmed_at || supabaseUser?.confirmed_at));
+        setVerified(
+          Boolean(supabaseUser?.email_confirmed_at || supabaseUser?.confirmed_at),
+        );
         setSession({
           source: supabaseUser ? 'cloud' : 'guest',
           device: describeDevice(),
@@ -221,23 +261,87 @@ export function SecuritySection() {
     };
   }, [user]);
 
+  useEffect(() => {
+    if (openRow !== 'password') return undefined;
+    const handle = window.setTimeout(
+      () => currentPasswordRef.current?.focus(),
+      80,
+    );
+    return () => window.clearTimeout(handle);
+  }, [openRow]);
+
   const email = cloudEmail || profile?.email || user?.email || '';
   const isGuest = !user && !cloudEmail;
+  const strength = passwordStrength(newPassword);
 
   const resetPasswordForm = () => {
-    setPassword('');
-    setConfirmPassword('');
     setCurrentPassword('');
-    setOtpCode('');
-    setOtpSent(false);
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowCurrent(false);
+    setShowNew(false);
+    setShowConfirm(false);
     setPasswordError(null);
+  };
+
+  const toggleRow = (row: DisclosureId) => {
+    if (openRow === row) {
+      setOpenRow(null);
+      if (row === 'password') resetPasswordForm();
+      return;
+    }
+    if (row === 'password') resetPasswordForm();
+    if (row === 'email') {
+      setEmailError(null);
+      setEmailNotice(null);
+    }
+    setOpenRow(row);
+  };
+
+  const handleChangeEmail = async () => {
+    if (savingEmail) return;
+    setEmailError(null);
+    setEmailNotice(null);
+    const next = newEmail.trim();
+    if (!EMAIL_PATTERN.test(next)) {
+      setEmailError('Enter a valid email address.');
+      return;
+    }
+    if (email && next.toLowerCase() === email.toLowerCase()) {
+      setEmailError('That is already your account email.');
+      return;
+    }
+    const client = getSupabaseClient();
+    if (!client) {
+      setEmailError(
+        'Email changes need an active cloud session. Sign in again and try again.',
+      );
+      return;
+    }
+    setSavingEmail(true);
+    try {
+      const { error } = await client.auth.updateUser({ email: next });
+      if (error) throw error;
+      setEmailNotice(
+        `Confirmation link sent to ${next}. Open it to finish the change.`,
+      );
+      setNewEmail('');
+      pushToast('Confirmation link sent — check your inbox');
+    } catch (err) {
+      setEmailError(friendlyAuthError(err));
+    } finally {
+      setSavingEmail(false);
+    }
   };
 
   const handleSendReset = async () => {
     if (!email || sendingReset) return;
+    setPasswordError(null);
     const client = getSupabaseClient();
     if (!client) {
-      pushToast('Password reset is unavailable right now. Please try again later.');
+      setPasswordError(
+        'Password reset is unavailable right now. Please try again later.',
+      );
       return;
     }
     setSendingReset(true);
@@ -246,57 +350,31 @@ export function SecuritySection() {
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) throw error;
-      pushToast(`Reset link sent to ${email}`);
+      pushToast(`Reset email sent to ${email}`);
     } catch (err) {
-      pushToast(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Could not send the reset email',
-      );
+      setPasswordError(friendlyAuthError(err));
     } finally {
       setSendingReset(false);
     }
   };
 
-  const handleSendOtp = async () => {
-    if (!email || sendingOtp) return;
-    const client = getSupabaseClient();
-    if (!client) {
-      setPasswordError(
-        'Email verification is unavailable right now. Please try again later.',
-      );
-      return;
-    }
-    setSendingOtp(true);
-    setPasswordError(null);
-    try {
-      const { error } = await client.auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: false },
-      });
-      if (error) throw error;
-      setOtpSent(true);
-      setOtpCode('');
-      pushToast(`6-digit code sent to ${email}`);
-    } catch (err) {
-      setPasswordError(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Could not send the verification code',
-      );
-    } finally {
-      setSendingOtp(false);
-    }
-  };
-
   const handleChangePassword = async () => {
+    if (savingPassword) return;
     setPasswordError(null);
-    if (password.length < 8) {
-      setPasswordError('Use at least 8 characters.');
+    if (!currentPassword) {
+      setPasswordError('Enter your current password.');
       return;
     }
-    if (password !== confirmPassword) {
-      setPasswordError('Passwords do not match.');
+    if (newPassword.length < 8) {
+      setPasswordError('Use at least 8 characters for the new password.');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordError('Choose a new password that differs from the current one.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New passwords do not match.');
       return;
     }
     const client = getSupabaseClient();
@@ -308,61 +386,37 @@ export function SecuritySection() {
     }
     setSavingPassword(true);
     try {
-      if (mode === 'current') {
-        if (!currentPassword) {
-          setPasswordError('Enter your current password first.');
-          return;
-        }
-        const { error: verifyError } = await client.auth.signInWithPassword({
-          email,
-          password: currentPassword,
-        });
-        if (verifyError) {
-          setPasswordError('That current password is not correct.');
-          return;
-        }
-      } else {
-        if (!otpSent) {
-          setPasswordError('Send the 6-digit code first.');
-          return;
-        }
-        if (otpCode.replace(/\D/g, '').length !== 6) {
-          setPasswordError('Enter all 6 digits from the email.');
-          return;
-        }
-        const { error: otpError } = await client.auth.verifyOtp({
-          email,
-          token: otpCode.replace(/\D/g, ''),
-          type: 'email',
-        });
-        if (otpError) {
-          setPasswordError('That code could not be verified. Request a new one.');
-          return;
-        }
+      const { error: verifyError } = await client.auth.signInWithPassword({
+        email,
+        password: currentPassword,
+      });
+      if (verifyError) {
+        setPasswordError('That current password is not correct.');
+        return;
       }
-      const { error } = await client.auth.updateUser({ password });
+      const { error } = await client.auth.updateUser({ password: newPassword });
       if (error) throw error;
       pushToast('Password updated');
-      setPasswordOpen(false);
+      setOpenRow(null);
       resetPasswordForm();
     } catch (err) {
-      setPasswordError(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Could not update the password',
-      );
+      setPasswordError(friendlyAuthError(err));
     } finally {
       setSavingPassword(false);
     }
   };
 
   const handleSignOut = async (scope: 'local' | 'global') => {
+    if (signingOut) return;
+    setSigningOut(scope);
     try {
       await signOut(scope);
       pushToast(scope === 'global' ? 'Signed out on all devices' : 'Signed out');
       navigate('/login', { replace: true });
     } catch {
       pushToast('Could not sign out right now');
+    } finally {
+      setSigningOut(null);
     }
   };
 
@@ -385,7 +439,7 @@ export function SecuritySection() {
         );
       } else {
         await resetAllSettings();
-        pushToast('All settings restored to defaults');
+        pushToast('Preferences restored to defaults');
       }
       setDangerAction(null);
     } catch (err) {
@@ -399,25 +453,18 @@ export function SecuritySection() {
     }
   };
 
-  const passwordSummary =
-    mode === 'otp'
-      ? 'Verify with a 6-digit email code'
-      : 'Confirm with your current password';
-
   return (
     <div className="space-y-4">
       <SettingsSectionHeading
         title="Security"
-        description="Password, active sessions, and the irreversible actions."
+        description="Email, password, active sessions, and the irreversible actions."
       />
 
-      <section className="bento-card">
+      <InteractiveBentoCard index={0} className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[13px] font-medium text-secondary-text">
-              Signed in as
-            </p>
-            <p className="truncate text-sm font-semibold text-primary-text">
+            <p className="text-[12.5px] text-secondary-text">Signed in as</p>
+            <p className="truncate text-[13.5px] font-semibold text-primary-text">
               {email || 'Not signed in'}
             </p>
           </div>
@@ -438,232 +485,245 @@ export function SecuritySection() {
           )}
         </div>
 
-        <div className="mt-3 space-y-2">
-          <DisclosureRow
-            id="password"
-            title="Change password"
-            summary={passwordSummary}
-            open={passwordOpen}
-            onToggle={() => {
-              if (!passwordOpen) resetPasswordForm();
-              setPasswordOpen((prev) => !prev);
-            }}
+        <div className="mt-3.5 rounded-xl border border-border bg-light-surface-subtle/40 p-1">
+          <SmoothAccordionRow
+            id="security-email"
+            open={openRow === 'email'}
+            onToggle={() => toggleRow('email')}
+            title="Account Email"
+            description="The address used to sign in and receive account mail."
+            summary={email || 'No email on file'}
+            actionLabel="Change"
           >
-            <div className="rounded-xl border border-border bg-light-surface px-3.5 py-3">
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    { id: 'current', label: 'Current password' },
-                    { id: 'otp', label: 'Email code' },
-                  ] as const
-                ).map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => {
-                      setMode(option.id);
-                      setPasswordError(null);
+            <div className="space-y-3">
+              <div>
+                <label
+                  htmlFor="settings-new-email"
+                  className="mb-1.5 block text-[13.5px] font-semibold text-primary-text"
+                >
+                  New Email Address
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    id="settings-new-email"
+                    name="newEmail"
+                    type="email"
+                    autoComplete="email"
+                    value={newEmail}
+                    onChange={(event) => {
+                      setNewEmail(event.target.value);
+                      setEmailError(null);
+                      setEmailNotice(null);
                     }}
-                    aria-pressed={mode === option.id}
-                    className={cn(
-                      'rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors',
-                      mode === option.id
-                        ? 'border-accent-border bg-accent text-accent-contrast'
-                        : 'border-border bg-light-surface-subtle text-secondary-text hover:text-primary-text',
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="mt-3 space-y-2.5">
-                {mode === 'current' ? (
-                  <div>
-                    <label
-                      htmlFor="settings-current-password"
-                      className="mb-1 block text-xs font-medium text-secondary-text"
-                    >
-                      Current password
-                    </label>
-                    <input
-                      id="settings-current-password"
-                      name="currentPassword"
-                      type="password"
-                      autoComplete="current-password"
-                      value={currentPassword}
-                      onChange={(event) => setCurrentPassword(event.target.value)}
-                      className="h-9 w-full rounded-xl border border-border bg-light-surface px-3 text-sm text-primary-text outline-none transition-colors focus:border-accent-border"
-                    />
-                  </div>
-                ) : (
-                  <div>
-                    <label
-                      htmlFor="settings-otp-code"
-                      className="mb-1 block text-xs font-medium text-secondary-text"
-                    >
-                      6-digit email code
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        ref={passwordInputRef}
-                        id="settings-otp-code"
-                        name="emailOtp"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={6}
-                        value={otpCode}
-                        onChange={(event) =>
-                          setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))
-                        }
-                        className="h-9 w-32 rounded-xl border border-border bg-light-surface px-3 text-center text-sm font-semibold tracking-[0.3em] tabular-nums text-primary-text outline-none transition-colors focus:border-accent-border"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void handleSendOtp()}
-                        disabled={sendingOtp || !email}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3 text-xs font-semibold text-primary-text transition-colors hover:bg-light-surface-subtle disabled:opacity-50"
-                      >
-                        {sendingOtp ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        {otpSent ? 'Resend code' : 'Send code'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="settings-new-password"
-                      className="mb-1 block text-xs font-medium text-secondary-text"
-                    >
-                      New password
-                    </label>
-                    <input
-                      ref={mode === 'current' ? passwordInputRef : undefined}
-                      id="settings-new-password"
-                      name="newPassword"
-                      type="password"
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      className="h-9 w-full rounded-xl border border-border bg-light-surface px-3 text-sm text-primary-text outline-none transition-colors focus:border-accent-border"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="settings-confirm-password"
-                      className="mb-1 block text-xs font-medium text-secondary-text"
-                    >
-                      Confirm password
-                    </label>
-                    <input
-                      id="settings-confirm-password"
-                      name="confirmPassword"
-                      type="password"
-                      autoComplete="new-password"
-                      value={confirmPassword}
-                      onChange={(event) => setConfirmPassword(event.target.value)}
-                      className="h-9 w-full rounded-xl border border-border bg-light-surface px-3 text-sm text-primary-text outline-none transition-colors focus:border-accent-border"
-                    />
-                  </div>
-                </div>
-
-                {passwordError && (
-                  <p
-                    role="alert"
-                    className="rounded-lg border border-danger-border bg-danger-surface px-3 py-2 text-xs leading-relaxed text-danger-text"
-                  >
-                    {passwordError}
-                  </p>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2">
+                    placeholder="you@example.com"
+                    className={settingsInputClass}
+                  />
                   <button
                     type="button"
-                    onClick={() => void handleChangePassword()}
-                    disabled={savingPassword}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
-                  >
-                    {savingPassword && (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    )}
-                    {savingPassword ? 'Updating…' : 'Update password'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleSendReset()}
-                    disabled={!email || sendingReset}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-secondary-text transition-colors hover:bg-light-surface-subtle hover:text-primary-text disabled:opacity-50"
+                    onClick={() => void handleChangeEmail()}
+                    disabled={savingEmail || !newEmail.trim()}
+                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:opacity-50"
                   >
                     <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                    {sendingReset ? 'Sending…' : 'Email a reset link instead'}
+                    {savingEmail ? 'Sending…' : 'Change Email'}
                   </button>
                 </div>
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-secondary-text">
+                  We send a confirmation link to the new address before it replaces{' '}
+                  {email || 'your current email'}.
+                </p>
               </div>
+              {emailNotice && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-success-border bg-success-surface px-3 py-2 text-[12.5px] leading-relaxed text-success-text"
+                >
+                  {emailNotice}
+                </p>
+              )}
+              {emailError && (
+                <p role="alert" className={errorTextClass}>
+                  {emailError}
+                </p>
+              )}
             </div>
-          </DisclosureRow>
+          </SmoothAccordionRow>
 
-          <DisclosureRow
-            id="session"
-            title="Active session"
-            summary={`${session.device} · ${
-              session.source === 'cloud' ? 'Cloud session' : 'No active session'
-            }`}
-            open={sessionOpen}
-            onToggle={() => setSessionOpen((prev) => !prev)}
+          <SmoothAccordionRow
+            id="security-password"
+            open={openRow === 'password'}
+            onToggle={() => toggleRow('password')}
+            title="Change Password"
+            description="Confirm your current password, then choose a new one."
+            summary="Requires current password"
+            actionLabel="Change"
           >
-            <div className="rounded-xl border border-border bg-light-surface px-3.5 py-3">
-              <p className="flex items-center gap-2 text-[13px] font-semibold text-primary-text">
-                <Monitor className="h-4 w-4 text-secondary-text" aria-hidden="true" />
-                {session.device} · Active now
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-secondary-text">
-                {session.source === 'cloud'
-                  ? 'Cloud session with automatic token refresh.'
-                  : 'No active session.'}
-                {session.expiresAt
-                  ? ` Token refreshes ${new Date(session.expiresAt).toLocaleString()}.`
-                  : ''}
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-2">
+            <div className="space-y-3">
+              <EyeField
+                id="settings-current-password"
+                label="Current Password"
+                visible={showCurrent}
+                onToggleVisible={() => setShowCurrent((prev) => !prev)}
+                value={currentPassword}
+                onChange={(value) => {
+                  setCurrentPassword(value);
+                  setPasswordError(null);
+                }}
+                autoComplete="current-password"
+                inputRef={currentPasswordRef}
+                placeholder="Enter current password"
+              />
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <EyeField
+                    id="settings-new-password"
+                    label="New Password"
+                    visible={showNew}
+                    onToggleVisible={() => setShowNew((prev) => !prev)}
+                    value={newPassword}
+                    onChange={(value) => {
+                      setNewPassword(value);
+                      setPasswordError(null);
+                    }}
+                    autoComplete="new-password"
+                    placeholder="At least 8 characters"
+                  />
+                  <div className="mt-2">
+                    <div
+                      className="grid grid-cols-4 gap-1"
+                      role="meter"
+                      aria-label="Password strength"
+                      aria-valuemin={0}
+                      aria-valuemax={4}
+                      aria-valuenow={strength.score}
+                      aria-valuetext={strength.label}
+                    >
+                      {[0, 1, 2, 3].map((index) => (
+                        <span
+                          key={index}
+                          className={cn(
+                            'h-1 rounded-full transition-colors duration-150',
+                            index < strength.score
+                              ? 'bg-primary-text'
+                              : 'bg-border',
+                          )}
+                        />
+                      ))}
+                    </div>
+                    <p className="mt-1 text-[11.5px] text-secondary-text">
+                      Strength: {strength.label}
+                    </p>
+                  </div>
+                </div>
+
+                <EyeField
+                  id="settings-confirm-password"
+                  label="Confirm Password"
+                  visible={showConfirm}
+                  onToggleVisible={() => setShowConfirm((prev) => !prev)}
+                  value={confirmPassword}
+                  onChange={(value) => {
+                    setConfirmPassword(value);
+                    setPasswordError(null);
+                  }}
+                  autoComplete="new-password"
+                  placeholder="Repeat new password"
+                />
+              </div>
+
+              {passwordError && (
+                <p role="alert" className={errorTextClass}>
+                  {passwordError}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => void handleSignOut('local')}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3 text-xs font-medium text-primary-text transition-colors hover:bg-light-surface-subtle"
+                  onClick={() => void handleChangePassword()}
+                  disabled={savingPassword}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:opacity-50"
                 >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  Sign out
+                  {savingPassword ? 'Updating…' : 'Update Password'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => void handleSignOut('global')}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3 text-xs font-medium text-primary-text transition-colors hover:bg-light-surface-subtle"
+                  onClick={() => void handleSendReset()}
+                  disabled={!email || sendingReset}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-light-surface px-3.5 text-[13px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985] disabled:opacity-50"
                 >
-                  <UserX className="h-3.5 w-3.5" aria-hidden="true" />
-                  Sign out all devices
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  {sendingReset ? 'Sending…' : 'Send Reset Email'}
                 </button>
               </div>
             </div>
-          </DisclosureRow>
+          </SmoothAccordionRow>
         </div>
-      </section>
+      </InteractiveBentoCard>
+
+      <InteractiveBentoCard index={1} className="p-5">
+        <h3 className="text-[15px] font-semibold text-primary-text">
+          Active Sessions &amp; Sign Out
+        </h3>
+        <p className="mt-0.5 text-[12.5px] leading-relaxed text-secondary-text">
+          Devices currently signed in to your account.
+        </p>
+
+        <div className="mt-3.5 rounded-xl border border-border bg-light-surface-subtle p-3.5">
+          <p className="flex items-center gap-2 text-[13.5px] font-semibold text-primary-text">
+            <Monitor className="h-4 w-4 text-secondary-text" aria-hidden="true" />
+            {session.device} · Active now
+          </p>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-secondary-text">
+            {session.source === 'cloud'
+              ? 'Cloud session with automatic token refresh.'
+              : 'No active cloud session on this device.'}
+            {session.expiresAt
+              ? ` Token refreshes ${new Date(session.expiresAt).toLocaleString()}.`
+              : ''}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void handleSignOut('local')}
+              disabled={signingOut !== null}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-light-surface px-3.5 text-[13px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985] disabled:opacity-50"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign Out
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSignOut('global')}
+              disabled={signingOut !== null}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-light-surface px-3.5 text-[13px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985] disabled:opacity-50"
+            >
+              <UserX className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign Out All Devices
+            </button>
+          </div>
+        </div>
+      </InteractiveBentoCard>
 
       <section
         aria-labelledby="settings-danger-title"
-        className="bento-card border-danger-border"
+        className="settings-card dp-stagger rounded-2xl border border-danger-border bg-light-surface p-5"
+        style={{ animationDelay: '70ms' }}
       >
         <div className="flex items-center gap-2">
-          <ShieldAlert className="h-4 w-4 text-danger-strong" aria-hidden="true" />
-          <h3 id="settings-danger-title" className="text-[15px] font-semibold text-danger-strong">
-            Danger zone
-          </h3>
+          <ShieldAlert
+            className="h-4 w-4 text-danger-text"
+            aria-hidden="true"
+          />
+          <h2
+            id="settings-danger-title"
+            className="text-[15px] font-semibold text-danger-text"
+          >
+            Danger Zone
+          </h2>
         </div>
-        <p className="mt-0.5 text-sm text-secondary-text">
+        <p className="mt-0.5 text-[12.5px] leading-relaxed text-secondary-text">
           Irreversible actions. Each one asks for confirmation before anything
           changes.
         </p>
@@ -671,56 +731,58 @@ export function SecuritySection() {
         <div className="mt-3 divide-y divide-danger-border/60">
           <div className="flex flex-wrap items-center justify-between gap-2.5 py-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-primary-text">
-                Clear tracked applications
+              <p className="text-[13.5px] font-semibold text-primary-text">
+                Clear Tracked Applications
               </p>
-              <p className="mt-0.5 text-xs text-secondary-text">
+              <p className="mt-0.5 text-[12.5px] leading-relaxed text-secondary-text">
                 Removes every application stage you have tracked.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setDangerAction('clear')}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-danger-border bg-danger-surface px-3 text-xs font-semibold text-danger-text transition-colors hover:border-danger-text max-sm:min-h-10"
+              className={dangerButtonClass}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Clear
+              Clear Tracked Applications
             </button>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 py-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-primary-text">
-                Reset all settings
+              <p className="text-[13.5px] font-semibold text-primary-text">
+                Reset Preferences
               </p>
-              <p className="mt-0.5 text-xs text-secondary-text">
+              <p className="mt-0.5 text-[12.5px] leading-relaxed text-secondary-text">
                 Restores every preference to its default value.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setDangerAction('reset')}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-danger-border bg-danger-surface px-3 text-xs font-semibold text-danger-text transition-colors hover:border-danger-text max-sm:min-h-10"
+              className={dangerButtonClass}
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset
+              Reset Preferences
             </button>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 py-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-primary-text">Delete account</p>
-              <p className="mt-0.5 text-xs text-secondary-text">
+              <p className="text-[13.5px] font-semibold text-primary-text">
+                Delete Account
+              </p>
+              <p className="mt-0.5 text-[12.5px] leading-relaxed text-secondary-text">
                 Two-step email verification, then a permanent deletion request.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setDeleteOpen(true)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-danger-strong px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90 max-sm:min-h-10"
+              className={primaryDangerButtonClass}
             >
               <UserX className="h-3.5 w-3.5" aria-hidden="true" />
-              Delete account
+              Delete Account
             </button>
           </div>
         </div>
@@ -731,7 +793,9 @@ export function SecuritySection() {
         title={dangerAction ? DANGER_COPY[dangerAction].title : ''}
         description={dangerAction ? DANGER_COPY[dangerAction].description : ''}
         confirmWord={dangerAction ? DANGER_COPY[dangerAction].word : ''}
-        confirmLabel={dangerAction ? DANGER_COPY[dangerAction].label : 'Confirm'}
+        confirmLabel={
+          dangerAction ? DANGER_COPY[dangerAction].label : 'Confirm'
+        }
         pending={actionPending}
         onConfirm={() => void handleDangerConfirm()}
         onClose={closeDanger}

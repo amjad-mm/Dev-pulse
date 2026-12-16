@@ -4,6 +4,7 @@ import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { ArenaSnowfall } from '@/features/arena/components/ArenaSnowfall';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { AccountMenuDropdown } from '@/features/settings/components/AccountMenuDropdown';
+import { getRankTitleForXp } from '@/features/settings/lib/voxel-avatars';
 import { UserAvatar } from '@/features/settings/components/UserAvatar';
 import { useUserSettings } from '@/features/settings/context/SettingsContext';
 import { GlobalPlatformBanner } from '@/features/super-admin/components/GlobalPlatformBanner';
@@ -41,23 +42,23 @@ export function AppLayout() {
     'DevPulse Member';
   const displayRole = (() => {
     const role = profileForm.role || profile?.role || '';
-    if (role === 'super_admin') return 'Super Admin';
-    if (role === 'mentor') return 'Mentor';
-    if (role) return 'Student';
-    return 'Developer';
+    return role === 'mentor' ? 'Mentor' : 'Student';
   })();
   const displayAvatar = profileForm.avatarUrl || profile?.avatar_url || undefined;
   const displayEmail = profile?.email || user?.email || '';
+  const displayRank = getRankTitleForXp(
+    Number.isFinite(profile?.total_xp) ? (profile?.total_xp ?? 0) : 0,
+  );
 
   return (
     <div className="flex h-screen overflow-hidden bg-workspace text-primary-text">
       {/* Fixed full-height sidebar — the page itself never scrolls. */}
-      <aside className="hidden h-screen w-[228px] shrink-0 flex-col justify-between overflow-hidden bg-[#090A0D] px-3.5 py-3 text-white md:flex">
+      <aside data-app-sidebar className="hidden h-screen w-[228px] shrink-0 flex-col justify-between overflow-hidden bg-[#090A0D] px-3.5 py-3 text-white md:flex">
         <div>
           {/* Brand */}
           <div className="mb-3.5 flex items-center gap-2.5 px-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-[#090A0D]">
-              <span className="material-symbols-outlined text-[18px]">terminal</span>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">terminal</span>
             </div>
             <span className="text-[15px] font-bold tracking-tight text-white">
               {env.appName}
@@ -72,14 +73,14 @@ export function AppLayout() {
                   to={item.to}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] transition-colors',
+                      'flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors active:scale-[0.985]',
                       isActive
-                        ? 'bg-white font-semibold text-[#111216] shadow-xs'
-                        : 'font-medium text-[#A1A5B2] hover:bg-white/10 hover:text-white',
+                        ? 'bg-[#1F2128] font-semibold text-white'
+                        : 'font-medium text-[#A1A5B2] hover:bg-white/[0.06] hover:text-white',
                     )
                   }
                 >
-                  <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{item.icon}</span>
                   <span>{item.label}</span>
                 </NavLink>
               );
@@ -98,63 +99,35 @@ export function AppLayout() {
           </nav>
         </div>
 
-        {/* Bottom Streak Card + Utility Links + Profile */}
+        {/* Bottom Utility Links + Profile */}
         <div className="space-y-2">
-          <div className="rounded-2xl bg-yellow p-3 text-[#18191D]">
-            <div className="mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-lg bg-white/80">
-              <span className="material-symbols-outlined text-[15px] text-[#B45309]">
-                groups
-              </span>
-            </div>
-            <p className="text-center text-[12.5px] font-bold leading-tight">
-              Projects &amp; team workspaces
-            </p>
-            <p className="mt-0.5 text-center text-[11px] text-[#5F5528]">
-              Track tasks, milestones, and team progress in one shared space.
-            </p>
-            <div className="mt-1.5 flex justify-center">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#18191D]">
-                <span className="material-symbols-outlined text-[12px] text-[#EA580C]">
-                  verified
-                </span>
-                Phase 3
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/community')}
-              className="mt-2 h-7 w-full rounded-full bg-[#111216] text-[11.5px] font-semibold text-white transition-opacity hover:opacity-90"
-            >
-              Open Feed
-            </button>
-          </div>
-
           {/* Single source of truth for utility links: one Help, one Settings. */}
           <div className="space-y-0.5">
             <NavLink
               to="/help-support"
               className={({ isActive }) =>
                 cn(
-                  'flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-[12.5px] transition-colors',
+                  'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors active:scale-[0.985]',
                   isActive
-                    ? 'bg-white font-semibold text-[#111216]'
-                    : 'font-medium text-[#A1A5B2] hover:bg-white/10 hover:text-white',
+                    ? 'bg-[#1F2128] font-semibold text-white'
+                    : 'font-medium text-[#A1A5B2] hover:bg-white/[0.06] hover:text-white',
                 )
               }
             >
-              <span className="material-symbols-outlined text-[17px]">help</span>
+              <span className="material-symbols-outlined text-[17px]" aria-hidden="true">help</span>
               <span>Help &amp; Support</span>
             </NavLink>
             <NavLink
-              to="/settings/profile"
+              to="/settings/appearance"
+              data-sidebar-settings
               className={cn(
-                'flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-[12.5px] transition-colors',
+                'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors active:scale-[0.985]',
                 settingsActive
-                  ? 'bg-white font-semibold text-[#111216]'
-                  : 'font-medium text-[#A1A5B2] hover:bg-white/10 hover:text-white',
+                  ? 'bg-[#1F2128] font-semibold text-white'
+                  : 'font-medium text-[#A1A5B2] hover:bg-white/[0.06] hover:text-white',
               )}
             >
-              <span className="material-symbols-outlined text-[17px]">settings</span>
+              <span className="material-symbols-outlined text-[17px]" aria-hidden="true">settings</span>
               <span>Settings</span>
             </NavLink>
           </div>
@@ -163,7 +136,7 @@ export function AppLayout() {
             <button
               type="button"
               onClick={() => navigate('/profile')}
-              className="flex w-full min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-opacity hover:opacity-90"
+              className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-opacity hover:opacity-90 active:scale-[0.985]"
             >
               <UserAvatar
                 avatarUrl={displayAvatar}
@@ -175,7 +148,9 @@ export function AppLayout() {
                 <p className="truncate text-[12.5px] font-semibold text-white">
                   {displayName}
                 </p>
-                <p className="truncate text-[11px] text-[#8E93A2]">{displayRole}</p>
+                <p className="truncate text-[11px] text-[#8E93A2]">
+                  {displayRank} · {displayRole}
+                </p>
               </div>
             </button>
           </div>
@@ -188,7 +163,7 @@ export function AppLayout() {
         <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-light-surface px-4 sm:px-5">
           <div className="flex flex-1 min-w-0 items-center gap-2.5">
             <div className="relative flex flex-1 max-w-64 sm:max-w-80 min-w-0 items-center">
-              <span className="material-symbols-outlined pointer-events-none absolute left-3 text-[17px] text-secondary-text">
+              <span className="material-symbols-outlined pointer-events-none absolute left-3 text-[17px] text-secondary-text" aria-hidden="true">
                 search
               </span>
               <input
@@ -215,7 +190,7 @@ export function AppLayout() {
               aria-label="Notifications"
               className="relative flex h-9 w-9 items-center justify-center rounded-full text-primary-text transition-colors hover:bg-light-surface-subtle"
             >
-              <span className="material-symbols-outlined text-[19px]">notifications</span>
+              <span className="material-symbols-outlined text-[19px]" aria-hidden="true">notifications</span>
             </button>
 
             <div className="relative">
@@ -235,7 +210,7 @@ export function AppLayout() {
                   size="md"
                   alt={`${displayName} avatar`}
                 />
-                <span className="material-symbols-outlined text-[16px] text-secondary-text">
+                <span className="material-symbols-outlined text-[16px] text-secondary-text" aria-hidden="true">
                   keyboard_arrow_down
                 </span>
               </button>

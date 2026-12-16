@@ -8,15 +8,13 @@ import {
 } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
-  Archive,
+  Bell,
   Check,
   Code2,
   Lock,
   Palette,
   Search,
   ShieldCheck,
-  User,
-  Workflow,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -24,8 +22,6 @@ import { cn } from '@/utils/cn';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import { useUserSettings } from '../context/SettingsContext';
 import type { SettingsSectionId } from '../types';
-import { ProfileSection } from '../sections/ProfileSection';
-import { CareerSection } from '../sections/CareerSection';
 import { ArenaSection } from '../sections/ArenaSection';
 import { AppearanceSection } from '../sections/AppearanceSection';
 import { NotificationsSection } from '../sections/NotificationsSection';
@@ -40,74 +36,253 @@ interface SectionConfig {
 }
 
 const SECTIONS: SectionConfig[] = [
-  { id: 'profile', label: 'Profile', description: 'Name, avatar, and links', icon: User },
-  { id: 'career', label: 'Career', description: 'Resume, skills, map defaults', icon: Workflow },
-  { id: 'arena', label: 'Arena', description: 'Editor and XP goals', icon: Code2 },
-  { id: 'appearance', label: 'Appearance', description: 'Theme, map, motion', icon: Palette },
-  { id: 'notifications', label: 'Notifications', description: 'Alerts and digests', icon: Archive },
-  { id: 'privacy', label: 'Privacy', description: 'Visibility and data', icon: Lock },
-  { id: 'security', label: 'Security', description: 'Password and sessions', icon: ShieldCheck },
+  {
+    id: 'appearance',
+    label: 'Appearance',
+    description: 'Theme, map rendering, motion',
+    icon: Palette,
+  },
+  {
+    id: 'arena',
+    label: 'Arena',
+    description: 'Editor defaults and XP goal',
+    icon: Code2,
+  },
+  {
+    id: 'notifications',
+    label: 'Notifications',
+    description: 'Alerts and email digest',
+    icon: Bell,
+  },
+  {
+    id: 'privacy',
+    label: 'Privacy',
+    description: 'Visibility and your data',
+    icon: Lock,
+  },
+  {
+    id: 'security',
+    label: 'Security',
+    description: 'Email, password, sessions',
+    icon: ShieldCheck,
+  },
 ];
+
+type SearchTarget = SettingsSectionId | 'profile' | 'profile-career';
 
 interface SearchEntry {
   label: string;
-  section: SettingsSectionId;
+  target: SearchTarget;
+  group: string;
   keywords: string;
 }
 
 const SEARCH_INDEX: SearchEntry[] = [
-  { label: 'Full name', section: 'profile', keywords: 'display name identity' },
-  { label: 'Username', section: 'profile', keywords: 'handle social' },
-  { label: 'Role', section: 'profile', keywords: 'student mentor admin' },
-  { label: 'Home city', section: 'profile', keywords: 'location kerala india' },
-  { label: 'Bio', section: 'profile', keywords: 'headline about description' },
-  { label: 'Avatar photo', section: 'profile', keywords: 'picture image upload remove illustrations' },
-  { label: 'GitHub link', section: 'profile', keywords: 'developer links github url' },
-  { label: 'LinkedIn link', section: 'profile', keywords: 'developer links linkedin url' },
-  { label: 'Portfolio link', section: 'profile', keywords: 'developer links website url' },
-  { label: 'Saved resume', section: 'career', keywords: 'pdf upload replace delete prep kit' },
-  { label: 'Skills', section: 'career', keywords: 'react typescript node python postgresql java docker aws' },
-  { label: 'Default work mode', section: 'career', keywords: 'onsite hybrid remote jobs' },
-  { label: 'Map region', section: 'career', keywords: 'kerala south india all india map' },
-  { label: 'Radius search', section: 'career', keywords: 'distance km near me opt in slider' },
-  { label: 'Quick mail tone', section: 'career', keywords: 'email direct warm formal' },
-  { label: 'Editor language', section: 'arena', keywords: 'javascript typescript python java sql code' },
-  { label: 'Editor font size', section: 'arena', keywords: '13 14 16 px' },
-  { label: 'Tab size', section: 'arena', keywords: 'indent 2 4 spaces' },
-  { label: 'Word wrap', section: 'arena', keywords: 'editor line wrap' },
-  { label: 'Auto-save drafts', section: 'arena', keywords: 'editor autosave' },
-  { label: 'Daily XP goal', section: 'arena', keywords: 'casual steady intensive 50 100 200' },
-  { label: 'Learning difficulty', section: 'arena', keywords: 'beginner intermediate advanced' },
-  { label: 'Theme', section: 'appearance', keywords: 'light dark system mode' },
-  { label: 'Map rendering', section: 'appearance', keywords: 'webgl 3d 2d svg lite' },
-  { label: 'Cursor glow', section: 'appearance', keywords: 'effects halo' },
-  { label: 'Reduce motion', section: 'appearance', keywords: 'animation accessibility beacon pulse' },
-  { label: 'Interface density', section: 'appearance', keywords: 'compact comfortable spacing' },
-  { label: 'Closing-soon alerts', section: 'notifications', keywords: 'career deadline saved jobs' },
-  { label: 'Matching openings', section: 'notifications', keywords: 'career job alerts skills' },
-  { label: 'Daily streak reminder', section: 'notifications', keywords: 'arena streak midnight' },
-  { label: 'Weekly cohort rank', section: 'notifications', keywords: 'leaderboard arena' },
-  { label: 'Replies and mentions', section: 'notifications', keywords: 'community comments' },
-  { label: 'Email digest', section: 'notifications', keywords: 'off weekly email' },
-  { label: 'Leaderboard visibility', section: 'privacy', keywords: 'hide show rank' },
-  { label: 'Public profile links', section: 'privacy', keywords: 'github linkedin portfolio visibility' },
-  { label: 'Export data', section: 'privacy', keywords: 'download json my data' },
-  { label: 'Clear cache', section: 'privacy', keywords: 'local storage device data' },
-  { label: 'Change password', section: 'security', keywords: 'new password update' },
-  { label: 'Send reset email', section: 'security', keywords: 'forgot password reset' },
-  { label: 'Active sessions', section: 'security', keywords: 'devices sign out all' },
-  { label: 'Delete account', section: 'security', keywords: 'danger zone deletion' },
+  // Profile jumps (identity + career live on /profile)
+  {
+    label: 'Avatar Vault',
+    target: 'profile',
+    group: 'Profile',
+    keywords: 'avatar photo picture pixel vault illustrator',
+  },
+  {
+    label: 'Bio & Personal Details',
+    target: 'profile',
+    group: 'Profile',
+    keywords: 'bio about headline name username city personal details',
+  },
+  {
+    label: 'Saved Resume',
+    target: 'profile-career',
+    group: 'Career',
+    keywords: 'resume pdf upload preview edit delete career',
+  },
+  {
+    label: 'Core Tech Stack',
+    target: 'profile-career',
+    group: 'Career',
+    keywords: 'skills react typescript node python postgresql java docker aws',
+  },
+  {
+    label: 'Job Discovery & Map Defaults',
+    target: 'profile-career',
+    group: 'Career',
+    keywords: 'work mode map region radius quick mail tone jobs',
+  },
+  // Appearance
+  {
+    label: 'Theme',
+    target: 'appearance',
+    group: 'Appearance',
+    keywords: 'light dark system mode appearance',
+  },
+  {
+    label: 'Map rendering',
+    target: 'appearance',
+    group: 'Appearance',
+    keywords: 'auto 3d lite 2d svg map',
+  },
+  {
+    label: 'Cursor glow',
+    target: 'appearance',
+    group: 'Appearance',
+    keywords: 'effects halo sheen pointer',
+  },
+  {
+    label: 'Reduce motion',
+    target: 'appearance',
+    group: 'Appearance',
+    keywords: 'animation accessibility motion',
+  },
+  {
+    label: 'Layout density',
+    target: 'appearance',
+    group: 'Appearance',
+    keywords: 'compact comfortable spacing density',
+  },
+  // Arena
+  {
+    label: 'Editor language',
+    target: 'arena',
+    group: 'Arena',
+    keywords: 'javascript typescript python java sql code editor',
+  },
+  {
+    label: 'Editor font size',
+    target: 'arena',
+    group: 'Arena',
+    keywords: '13 14 16 px editor',
+  },
+  {
+    label: 'Indentation',
+    target: 'arena',
+    group: 'Arena',
+    keywords: 'tab size indent 2 4 spaces editor',
+  },
+  {
+    label: 'Word wrap',
+    target: 'arena',
+    group: 'Arena',
+    keywords: 'editor line wrap',
+  },
+  {
+    label: 'Auto-save drafts',
+    target: 'arena',
+    group: 'Arena',
+    keywords: 'editor autosave',
+  },
+  {
+    label: 'Daily XP goal',
+    target: 'arena',
+    group: 'Arena',
+    keywords: 'casual steady intensive 50 100 200 xp goal',
+  },
+  {
+    label: 'Learning difficulty',
+    target: 'arena',
+    group: 'Arena',
+    keywords: 'beginner intermediate advanced',
+  },
+  // Notifications
+  {
+    label: 'Closing-soon alerts',
+    target: 'notifications',
+    group: 'Notifications',
+    keywords: 'career deadline saved jobs alerts',
+  },
+  {
+    label: 'Matching openings',
+    target: 'notifications',
+    group: 'Notifications',
+    keywords: 'career job alerts skills',
+  },
+  {
+    label: 'Daily streak reminder',
+    target: 'notifications',
+    group: 'Notifications',
+    keywords: 'arena streak midnight reminder',
+  },
+  {
+    label: 'Weekly cohort rank',
+    target: 'notifications',
+    group: 'Notifications',
+    keywords: 'leaderboard arena weekly',
+  },
+  {
+    label: 'Replies and mentions',
+    target: 'notifications',
+    group: 'Notifications',
+    keywords: 'community comments replies mentions',
+  },
+  {
+    label: 'Email digest',
+    target: 'notifications',
+    group: 'Notifications',
+    keywords: 'off weekly email digest',
+  },
+  // Privacy
+  {
+    label: 'Leaderboard visibility',
+    target: 'privacy',
+    group: 'Privacy',
+    keywords: 'hide show rank leaderboard',
+  },
+  {
+    label: 'Public profile links',
+    target: 'privacy',
+    group: 'Privacy',
+    keywords: 'github linkedin portfolio visibility links',
+  },
+  {
+    label: 'Private by default',
+    target: 'privacy',
+    group: 'Privacy',
+    keywords: 'privacy data default private',
+  },
+  {
+    label: 'Export data',
+    target: 'privacy',
+    group: 'Privacy',
+    keywords: 'download json my data export',
+  },
+  {
+    label: 'Clear device cache',
+    target: 'privacy',
+    group: 'Privacy',
+    keywords: 'local storage device data cache clear',
+  },
+  // Security
+  {
+    label: 'Account email',
+    target: 'security',
+    group: 'Security',
+    keywords: 'email change address account',
+  },
+  {
+    label: 'Change password',
+    target: 'security',
+    group: 'Security',
+    keywords: 'new password update current',
+  },
+  {
+    label: 'Send reset email',
+    target: 'security',
+    group: 'Security',
+    keywords: 'forgot password reset email',
+  },
+  {
+    label: 'Active sessions',
+    target: 'security',
+    group: 'Security',
+    keywords: 'devices sign out all sessions',
+  },
+  {
+    label: 'Danger zone',
+    target: 'security',
+    group: 'Security',
+    keywords: 'clear tracked applications reset preferences delete account',
+  },
 ];
-
-const SECTION_LABELS: Record<SettingsSectionId, string> = {
-  profile: 'Profile',
-  career: 'Career',
-  arena: 'Arena',
-  appearance: 'Appearance',
-  notifications: 'Notifications',
-  privacy: 'Privacy',
-  security: 'Security',
-};
 
 function isSectionId(value: string | undefined): value is SettingsSectionId {
   return Boolean(value) && SECTIONS.some((section) => section.id === value);
@@ -115,14 +290,10 @@ function isSectionId(value: string | undefined): value is SettingsSectionId {
 
 function renderSection(section: SettingsSectionId) {
   switch (section) {
-    case 'profile':
-      return <ProfileSection />;
-    case 'career':
-      return <CareerSection />;
-    case 'arena':
-      return <ArenaSection />;
     case 'appearance':
       return <AppearanceSection />;
+    case 'arena':
+      return <ArenaSection />;
     case 'notifications':
       return <NotificationsSection />;
     case 'privacy':
@@ -130,7 +301,7 @@ function renderSection(section: SettingsSectionId) {
     case 'security':
       return <SecuritySection />;
     default:
-      return <ProfileSection />;
+      return <AppearanceSection />;
   }
 }
 
@@ -145,7 +316,7 @@ export function SettingsPage() {
   const [indicator, setIndicator] = useState({ left: 0, width: 0 });
   const activeSection: SettingsSectionId = isSectionId(section)
     ? section
-    : 'profile';
+    : 'appearance';
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -161,22 +332,38 @@ export function SettingsPage() {
 
   useLayoutEffect(() => {
     const container = tabsRef.current;
-    if (!container) return;
+    if (!container) return undefined;
+    let cancelled = false;
     const measure = () => {
       const active = container.querySelector<HTMLElement>(
         `[data-section-tab="${activeSection}"]`,
       );
       if (!active) return;
-      setIndicator({ left: active.offsetLeft, width: active.offsetWidth });
+      setIndicator((prev) =>
+        prev.left === active.offsetLeft && prev.width === active.offsetWidth
+          ? prev
+          : { left: active.offsetLeft, width: active.offsetWidth },
+      );
     };
     measure();
+    const frame = window.requestAnimationFrame(measure);
     const observer =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(measure)
         : null;
     observer?.observe(container);
+    // Re-measure when labels change width (e.g. once the web font lands).
+    container
+      .querySelectorAll<HTMLElement>('[data-section-tab]')
+      .forEach((tab) => observer?.observe(tab));
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    void fonts?.ready.then(() => {
+      if (!cancelled) measure();
+    });
     window.addEventListener('resize', measure);
     return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
       observer?.disconnect();
       window.removeEventListener('resize', measure);
     };
@@ -189,13 +376,21 @@ export function SettingsPage() {
       (entry) =>
         entry.label.toLowerCase().includes(term) ||
         entry.keywords.toLowerCase().includes(term) ||
-        SECTION_LABELS[entry.section].toLowerCase().includes(term),
+        entry.group.toLowerCase().includes(term),
     ).slice(0, 8);
   }, [query]);
 
   const jumpTo = useCallback(
-    (target: SettingsSectionId) => {
+    (target: SearchTarget) => {
       setQuery('');
+      if (target === 'profile') {
+        navigate('/profile');
+        return;
+      }
+      if (target === 'profile-career') {
+        navigate('/profile?tab=career');
+        return;
+      }
       if (target !== activeSection) {
         navigate(`/settings/${target}`);
       }
@@ -209,18 +404,18 @@ export function SettingsPage() {
   );
 
   if (!isSectionId(section)) {
-    return <Navigate to="/settings/profile" replace />;
+    return <Navigate to="/settings/appearance" replace />;
   }
 
   return (
     <div className="mx-auto w-full max-w-[1180px] pb-10">
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-primary-text">
+          <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-primary-text">
             Settings
           </h1>
-          <p className="mt-1 text-sm text-secondary-text">
-            Your account, career defaults, and workspace preferences.
+          <p className="mt-1 text-[12.5px] leading-relaxed text-secondary-text">
+            Appearance, Arena defaults, notifications, privacy, and security.
           </p>
         </div>
         {saveStatus !== 'idle' && (
@@ -228,11 +423,11 @@ export function SettingsPage() {
             role="status"
             aria-live="polite"
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold',
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold',
               saveStatus === 'saved'
                 ? 'border-success-border bg-success-surface text-success-text'
                 : saveStatus === 'saving'
-                  ? 'border-warning-border bg-warning-surface text-warning-text'
+                  ? 'border-border bg-light-surface-subtle text-secondary-text'
                   : 'border-danger-border bg-danger-surface text-danger-text',
             )}
           >
@@ -243,7 +438,7 @@ export function SettingsPage() {
                 className={cn(
                   'h-1.5 w-1.5 rounded-full',
                   saveStatus === 'saving'
-                    ? 'animate-pulse bg-warning-text'
+                    ? 'animate-pulse bg-secondary-text'
                     : 'bg-danger-strong',
                 )}
                 aria-hidden="true"
@@ -260,10 +455,10 @@ export function SettingsPage() {
 
       {/* One sticky surface: Ctrl+K search plus the gliding tab pill bar. */}
       <div className="sticky top-0 z-30 -mx-1 mb-5 px-1 pt-1">
-        <div className="settings-glass rounded-3xl border border-border p-2 shadow-[0_18px_44px_-32px_rgba(17,24,39,0.4)]">
+        <div className="settings-glass rounded-2xl border border-border p-2 shadow-[0_18px_44px_-32px_rgba(0,0,0,0.35)]">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary-text"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary-text"
               aria-hidden="true"
             />
             <input
@@ -276,12 +471,12 @@ export function SettingsPage() {
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && results[0]) {
                   event.preventDefault();
-                  jumpTo(results[0].section);
+                  jumpTo(results[0].target);
                 }
               }}
-              placeholder="Search every setting…"
-              aria-label="Search settings"
-              className="h-9 w-full rounded-full border border-border bg-light-surface/80 pl-10 pr-16 text-[13px] text-primary-text placeholder:text-secondary-text outline-none transition-colors focus:border-accent-border"
+              placeholder="Search settings…"
+              aria-label="Search settings (Ctrl+K)"
+              className="h-9 w-full rounded-xl border border-border bg-light-surface pl-9 pr-16 text-[13px] text-primary-text placeholder:text-secondary-text outline-none transition-colors duration-150 focus:border-primary-text"
             />
             <span className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1">
               <kbd className="settings-search-kbd">Ctrl</kbd>
@@ -295,36 +490,36 @@ export function SettingsPage() {
                   searchRef.current?.focus();
                 }}
                 aria-label="Clear settings search"
-                className="absolute right-14 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-light-surface-subtle hover:text-primary-text"
+                className="absolute right-14 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg text-secondary-text transition-colors duration-150 hover:bg-light-surface-subtle hover:text-primary-text"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
 
             {query.trim() && (
-              <div className="settings-glass absolute left-0 right-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-2xl border border-border shadow-2xl">
+              <div className="settings-glass absolute left-0 right-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-xl border border-border shadow-xl">
                 {results.length === 0 ? (
-                  <p className="px-4 py-3 text-sm text-secondary-text">
-                    No settings match “{query.trim()}”.
+                  <p className="px-4 py-3 text-[12.5px] text-secondary-text">
+                    No settings match &ldquo;{query.trim()}&rdquo;.
                   </p>
                 ) : (
                   <ul className="max-h-80 overflow-y-auto py-1">
                     {results.map((entry) => (
-                      <li key={`${entry.section}-${entry.label}`}>
+                      <li key={`${entry.group}-${entry.label}`}>
                         <button
                           type="button"
-                          onClick={() => jumpTo(entry.section)}
-                          className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-light-surface-subtle"
+                          onClick={() => jumpTo(entry.target)}
+                          className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
                         >
                           <span className="flex min-w-0 items-center gap-2">
                             <span className="shrink-0 rounded-full border border-border bg-light-surface-subtle px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-text">
-                              {SECTION_LABELS[entry.section]}
+                              {entry.group}
                             </span>
-                            <span className="truncate text-sm font-medium text-primary-text">
+                            <span className="truncate text-[13px] font-medium text-primary-text">
                               {entry.label}
                             </span>
                           </span>
-                          <span className="shrink-0 text-xs font-semibold text-primary-text">
+                          <span className="shrink-0 text-[11.5px] font-semibold text-secondary-text">
                             Jump →
                           </span>
                         </button>
@@ -340,14 +535,13 @@ export function SettingsPage() {
             ref={tabsRef}
             role="tablist"
             aria-label="Settings sections"
-            className="no-scrollbar relative mt-2 flex gap-1 overflow-x-auto rounded-full bg-light-surface-subtle/70 p-1"
+            className="no-scrollbar relative mt-2 flex gap-1 overflow-x-auto rounded-xl bg-light-surface-subtle/70 p-1"
           >
             <span
-              className="settings-tab-indicator pointer-events-none absolute bottom-1 top-1 rounded-full bg-accent shadow-sm"
+              className="settings-tab-indicator pointer-events-none absolute bottom-1 left-0 top-1 rounded-[9px] bg-accent shadow-sm"
               style={{
-                left: 0,
                 width: indicator.width,
-                transform: `translateX(${indicator.left}px)`,
+                transform: `translate3d(${indicator.left}px, 0, 0)`,
               }}
               aria-hidden="true"
             />
@@ -366,7 +560,7 @@ export function SettingsPage() {
                     if (!active) navigate(`/settings/${sectionItem.id}`);
                   }}
                   className={cn(
-                    'relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-200',
+                    'relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-200 active:scale-[0.985]',
                     active
                       ? 'text-accent-contrast'
                       : 'text-secondary-text hover:text-primary-text',

@@ -251,7 +251,7 @@ export function DeleteAccountOtpModal({
                 type="button"
                 onClick={() => void requestCode()}
                 disabled={sending || resendIn > 0 || !email}
-                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-danger-strong px-4 text-sm font-semibold text-white transition-all duration-150 hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-danger-strong px-4 text-sm font-semibold text-workspace transition-all duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {sending ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -339,7 +339,7 @@ export function DeleteAccountOtpModal({
                 type="button"
                 onClick={() => void verifyAndDelete()}
                 disabled={verifying || digits.join('').length !== OTP_LENGTH}
-                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-danger-strong px-4 text-sm font-semibold text-white transition-all duration-150 hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-danger-strong px-4 text-sm font-semibold text-workspace transition-all duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {verifying ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
