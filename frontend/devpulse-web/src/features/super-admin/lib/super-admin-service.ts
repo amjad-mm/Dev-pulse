@@ -71,9 +71,6 @@ const TICKET_COLUMNS =
 const JOB_COLUMNS =
   'id, title, salary_range, hr_email, hr_phone, apply_url, status, source_name, created_at, updated_at, companies!inner(name, city, district)';
 
-const AUDIT_COLUMNS =
-  'id, admin_id, admin_email, action, target_type, target_id, metadata, created_at';
-
 const ADMIN_USER_COLUMNS =
   'id, full_name, email, role, city, total_xp, current_streak, created_at';
 
@@ -227,14 +224,23 @@ function mapJobRow(raw: Record<string, unknown>): AdminJobRow {
 }
 
 function mapAuditRow(raw: Record<string, unknown>): AdminAuditLogRow {
+  // Normalize the actor_* / details contract and the legacy
+  // admin_id / metadata shape into one UI row.
+  const details = isRecord(raw.details)
+    ? raw.details
+    : isRecord(raw.metadata)
+      ? raw.metadata
+      : {};
   return {
     id: asString(raw.id),
-    admin_id: asNullableString(raw.admin_id),
-    admin_email: asNullableString(raw.admin_email),
+    admin_id:
+      asNullableString(raw.actor_id) ?? asNullableString(raw.admin_id),
+    admin_email:
+      asNullableString(raw.actor_email) ?? asNullableString(raw.admin_email),
     action: asString(raw.action),
-    target_type: asString(raw.target_type),
+    target_type: asString(raw.target_type) || 'system',
     target_id: asNullableString(raw.target_id),
-    metadata: isRecord(raw.metadata) ? raw.metadata : {},
+    metadata: details,
     created_at: asString(raw.created_at),
   };
 }
@@ -252,9 +258,16 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-async function resolveAuditActor(
+interface AdminAuditEntry {
+  action: string;
+  targetType?: string;
+  targetId?: string | null;
+  details?: Record<string, unknown>;
+}
+
+async function resolveAuditActorSafe(
   client: SupabaseClient,
-): Promise<{ user_id: string; email: string | null }> {
+): Promise<{ user_id: string; email: string | null } | null> {
   try {
     const { data, error } = await client.auth.getUser();
     if (!error && data.user) {
@@ -272,34 +285,73 @@ async function resolveAuditActor(
       email: cachedAdminIdentity.email || null,
     };
   }
-  throw new Error(
-    'No verified Super Admin session is available to record this action.',
-  );
+  return null;
 }
 
-async function insertAuditLog(
-  client: SupabaseClient,
-  entry: {
-    action: string;
-    target_type: string;
-    target_id: string | null;
-    metadata: Record<string, unknown>;
-  },
-): Promise<void> {
-  const actor = await resolveAuditActor(client);
-  const { error } = await client.from('admin_audit_logs').insert({
-    admin_id: actor.user_id,
-    admin_email: actor.email,
-    action: entry.action,
-    target_type: entry.target_type,
-    target_id: entry.target_id,
-    metadata: entry.metadata,
-    created_at: new Date().toISOString(),
-  });
-  if (error) {
-    throw new Error(
-      `Action completed, but the admin audit log insert failed: ${getErrorMessage(error, 'unknown database error')}`,
-    );
+/**
+ * Best-effort audit writer. Audit logging must never throw or block the
+ * primary mutation, so every insert shape is guarded and legacy projects that
+ * only expose admin_id / metadata still receive a usable audit row.
+ */
+async function writeAdminAuditLogSafe(entry: AdminAuditEntry): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    if (!client) return;
+
+    const action = entry.action.trim();
+    if (!action) return;
+
+    const actor = await resolveAuditActorSafe(client);
+    const targetType = entry.targetType?.trim() || 'system';
+    const targetId = entry.targetId ?? null;
+    const details =
+      entry.details && isRecord(entry.details) ? entry.details : {};
+    const createdAt = new Date().toISOString();
+
+    const fullRow = {
+      admin_id: actor?.user_id ?? null,
+      admin_email: actor?.email ?? null,
+      actor_id: actor?.user_id ?? null,
+      actor_email: actor?.email ?? null,
+      action,
+      target_type: targetType,
+      target_id: targetId,
+      metadata: details,
+      details,
+      created_at: createdAt,
+    };
+
+    const fullAttempt = await client
+      .from('admin_audit_logs')
+      .insert(fullRow);
+    if (!fullAttempt.error) return;
+
+    // Live databases that were upgraded to the actor/details contract but do
+    // not expose the legacy admin columns.
+    const actorAttempt = await client.from('admin_audit_logs').insert({
+      actor_id: actor?.user_id ?? null,
+      actor_email: actor?.email ?? null,
+      action,
+      target_type: targetType,
+      target_id: targetId,
+      details,
+      created_at: createdAt,
+    });
+    if (!actorAttempt.error) return;
+
+    // Legacy 0007 shape.
+    await client.from('admin_audit_logs').insert({
+      admin_id: actor?.user_id ?? null,
+      admin_email: actor?.email ?? null,
+      action,
+      target_type: targetType,
+      target_id: targetId,
+      metadata: details,
+      created_at: createdAt,
+    });
+  } catch {
+    // Deliberately swallowed: a failed audit write must never surface as an
+    // error for the action the Super Admin just completed.
   }
 }
 
@@ -800,11 +852,11 @@ export async function updateSupportTicket(
   }
 
   const updated = mapTicketRow(data as Record<string, unknown>);
-  await insertAuditLog(client, {
+  void writeAdminAuditLogSafe({
     action: 'ticket_updated',
-    target_type: 'issue_report',
-    target_id: updated.id || ticketId,
-    metadata: {
+    targetType: 'issue_report',
+    targetId: updated.id || ticketId,
+    details: {
       ticket_code: updated.ticket_code,
       status: updated.status,
       has_admin_reply: trimmedReply.length > 0,
@@ -935,11 +987,11 @@ export async function toggleJobArchive(
   });
   const updatedActive = updated.is_active;
 
-  await insertAuditLog(client, {
+  void writeAdminAuditLogSafe({
     action: nextActive ? 'job_restored' : 'job_archived',
-    target_type: 'job',
-    target_id: id,
-    metadata: {
+    targetType: 'job',
+    targetId: id,
+    details: {
       title: asString(updatedRow.title),
       is_active: updatedActive,
     },
@@ -974,11 +1026,11 @@ export async function deleteJobById(jobId: string): Promise<void> {
     );
   }
 
-  await insertAuditLog(client, {
+  void writeAdminAuditLogSafe({
     action: 'job_deleted',
-    target_type: 'job',
-    target_id: id,
-    metadata: {
+    targetType: 'job',
+    targetId: id,
+    details: {
       title: asString(deletedRow.title),
     },
   });
@@ -1319,11 +1371,11 @@ export async function createVerifiedJob(
     updated_at: asString(createdRow.updated_at) || now,
   };
 
-  await insertAuditLog(client, {
+  void writeAdminAuditLogSafe({
     action: 'job_created',
-    target_type: 'job',
-    target_id: created.id,
-    metadata: {
+    targetType: 'job',
+    targetId: created.id,
+    details: {
       title: created.title,
       company_name: companyName,
       city,
@@ -1345,7 +1397,7 @@ export async function fetchRecentAuditLogs(
   const safeLimit = clampLimit(limit, 15);
   const { data, error } = await client
     .from('admin_audit_logs')
-    .select(AUDIT_COLUMNS)
+    .select('*')
     .order('created_at', { ascending: false })
     .limit(safeLimit);
 
@@ -1691,7 +1743,7 @@ export async function updatePlatformControls(
   patch: PlatformControlsPatch,
 ): Promise<PlatformControls> {
   const client = requireClient();
-  const actor = await resolveAuditActor(client);
+  const actor = await resolveAuditActorSafe(client);
   const now = new Date().toISOString();
 
   const { data, error } = await client
@@ -1701,7 +1753,7 @@ export async function updatePlatformControls(
         id: 1,
         ...patch,
         updated_at: now,
-        updated_by: actor.user_id,
+        updated_by: actor?.user_id ?? null,
       },
       { onConflict: 'id' },
     )
@@ -1720,11 +1772,11 @@ export async function updatePlatformControls(
   const controls = mapPlatformControls(data);
   emitPlatformControlsUpdated(controls);
 
-  await insertAuditLog(client, {
+  void writeAdminAuditLogSafe({
     action: 'platform_controls_updated',
-    target_type: 'platform_controls',
-    target_id: '1',
-    metadata: {
+    targetType: 'platform_controls',
+    targetId: '1',
+    details: {
       changed_keys: Object.keys(patch).sort(),
       banner_enabled: controls.banner_enabled,
       maintenance_mode: controls.maintenance_mode,

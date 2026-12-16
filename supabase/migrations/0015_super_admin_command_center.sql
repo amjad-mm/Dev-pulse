@@ -80,10 +80,23 @@ CREATE TABLE IF NOT EXISTS public.admin_audit_logs (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Keep fresh installs and already-migrated projects on the exact same shape.
+-- The actor_* / details columns are the resilient audit contract used by the
+-- Super Admin client, while admin_id / metadata remain for older RPCs.
+ALTER TABLE public.admin_audit_logs
+  ADD COLUMN IF NOT EXISTS actor_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS actor_email text,
+  ADD COLUMN IF NOT EXISTS target_type text NOT NULL DEFAULT 'system',
+  ADD COLUMN IF NOT EXISTS target_id text,
+  ADD COLUMN IF NOT EXISTS details jsonb NOT NULL DEFAULT '{}'::jsonb;
+
 ALTER TABLE public.admin_audit_logs
   ADD COLUMN IF NOT EXISTS admin_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS admin_email text,
   ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+ALTER TABLE public.admin_audit_logs
+  ALTER COLUMN target_type SET DEFAULT 'system';
 
 CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_created ON public.admin_audit_logs (created_at DESC);
 

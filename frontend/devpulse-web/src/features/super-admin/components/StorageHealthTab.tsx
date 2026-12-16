@@ -8,12 +8,18 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
+  fetchRecentAuditLogs,
   fetchStorageBreakdown,
   runStoragePrune,
   type StoragePruneResult,
 } from '../lib/super-admin-service';
-import { formatByteSize, getErrorMessage } from '../lib/format';
-import type { StorageBreakdown } from '../types';
+import {
+  formatActionLabel,
+  formatByteSize,
+  formatRelativeTime,
+  getErrorMessage,
+} from '../lib/format';
+import type { AdminAuditLogRow, StorageBreakdown } from '../types';
 import {
   EmptyState,
   ErrorBanner,
@@ -99,6 +105,8 @@ export function StorageHealthTab({
   const [runningAction, setRunningAction] = useState<PruneAction | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<StoragePruneResult | null>(null);
+  const [persistedCleanup, setPersistedCleanup] =
+    useState<AdminAuditLogRow | null>(null);
 
   const { toast, showToast, dismissToast } = useToast();
 
@@ -124,6 +132,17 @@ export function StorageHealthTab({
     } finally {
       setLoading(false);
     }
+
+    // Persisted cleanup history comes from the audit log, so LAST CLEANUP
+    // survives a page reload instead of only reflecting this session.
+    try {
+      const logs = await fetchRecentAuditLogs(50);
+      setPersistedCleanup(
+        logs.find((log) => log.target_type === 'storage_cleanup') ?? null,
+      );
+    } catch {
+      setPersistedCleanup(null);
+    }
   }, []);
 
   useEffect(() => {
@@ -141,6 +160,17 @@ export function StorageHealthTab({
   const usedPercent = dbLimit > 0 ? (dbBytes / dbLimit) * 100 : 0;
   const clampedPercent = Math.min(100, Math.max(0, usedPercent));
   const freeBytes = Math.max(0, dbLimit - dbBytes);
+
+  const persistedRows = persistedCleanup
+    ? Number(persistedCleanup.metadata?.deleted_rows)
+    : Number.NaN;
+  const cleanupRows = lastResult
+    ? lastResult.deleted_rows
+    : Number.isFinite(persistedRows)
+      ? persistedRows
+      : null;
+  const cleanupAction = lastResult?.action ?? persistedCleanup?.action ?? null;
+  const cleanupWhen = persistedCleanup?.created_at ?? null;
 
   const closeActionModal = () => {
     if (runningAction) return;
@@ -242,7 +272,8 @@ export function StorageHealthTab({
               </div>
               <p className="mt-2 text-[11px] leading-relaxed text-[var(--sa-text-muted)]">
                 {formatByteSize(freeBytes)} free before the 500 MB free-tier
-                limit.
+                limit. Sizes include indexes, TOAST, and PostgreSQL overhead,
+                so the live row data alone may be smaller.
               </p>
             </div>
 
@@ -278,13 +309,18 @@ export function StorageHealthTab({
                 Last cleanup
               </p>
               <p className="mt-1 text-lg font-bold text-[var(--sa-text)]">
-                {lastResult
-                  ? `${lastResult.deleted_rows.toLocaleString('en-IN')} rows`
+                {cleanupRows !== null
+                  ? `${cleanupRows.toLocaleString('en-IN')} rows`
                   : 'None yet'}
               </p>
-              <p className="mt-0.5 truncate text-[11px] text-[var(--sa-text-muted)]">
-                {lastResult
-                  ? lastResult.action.replace(/_/g, ' ')
+              <p
+                className="mt-0.5 truncate text-[11px] text-[var(--sa-text-muted)]"
+                title={cleanupWhen ?? undefined}
+              >
+                {cleanupAction
+                  ? `${formatActionLabel(cleanupAction)}${
+                      cleanupWhen ? ` · ${formatRelativeTime(cleanupWhen)}` : ''
+                    }`
                   : 'Audited in admin_audit_logs'}
               </p>
             </div>
@@ -356,6 +392,12 @@ export function StorageHealthTab({
                 })}
               </ul>
             )}
+            {sortedTables.length > 0 ? (
+              <p className="border-t border-[var(--sa-border)] bg-[var(--sa-surface-3)] px-4 py-2.5 text-[10px] leading-relaxed text-[var(--sa-text-muted)] sm:px-5">
+                Bars are scaled relative to the largest tracked table (largest =
+                100%), not to the 500 MB database limit.
+              </p>
+            ) : null}
           </section>
 
           {/* Safe cleanup actions */}

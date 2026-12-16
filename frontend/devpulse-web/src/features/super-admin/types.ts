@@ -8,6 +8,8 @@ export type AdminTab =
 
 export type AdminThemeMode = 'light' | 'dark' | 'system';
 
+export type AdminControlsSubTab = 'platform' | 'access' | 'audit';
+
 export interface AdminIdentity {
   user_id: string;
   email: string;

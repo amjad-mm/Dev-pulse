@@ -59,10 +59,44 @@ export function formatByteSize(bytes: number): string {
   return `${(bytes / 1048576).toFixed(2)} MB`;
 }
 
+const ACTION_LABELS: Record<string, string> = {
+  'ip approve': 'IP Approved',
+  ip_approve: 'IP Approved',
+  'ip block': 'IP Blocked',
+  ip_block: 'IP Blocked',
+  ip_approved: 'IP Approved',
+  ip_blocked: 'IP Blocked',
+  'ticket updated': 'Ticket Updated',
+  ticket_updated: 'Ticket Updated',
+  'controls updated': 'Controls Saved',
+  controls_updated: 'Controls Saved',
+  'platform controls updated': 'Controls Saved',
+  platform_controls_updated: 'Controls Saved',
+  'purge archived jobs': 'Archived Jobs Pruned',
+  prune_archived_jobs: 'Archived Jobs Pruned',
+  'clear resolved tickets': 'Resolved Tickets Cleared',
+  clear_resolved_tickets: 'Resolved Tickets Cleared',
+  'trim audit logs': 'Audit Logs Trimmed',
+  trim_audit_logs: 'Audit Logs Trimmed',
+  'purge all archived jobs': 'All Archived Jobs Purged',
+  purge_all_archived_jobs: 'All Archived Jobs Purged',
+};
+
+const ACTION_ACRONYMS = new Set(['ip', 'ai', 'cv', 'hr', 'rls']);
+
 export function formatActionLabel(action: string): string {
-  const cleaned = action.trim().replace(/[_-]+/g, ' ');
+  const cleaned = action.trim().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
   if (!cleaned) return 'Unknown action';
-  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  const mapped = ACTION_LABELS[cleaned.toLowerCase()] ?? ACTION_LABELS[action.trim()];
+  if (mapped) return mapped;
+  return cleaned
+    .split(' ')
+    .map((word) => {
+      const lower = word.toLowerCase();
+      if (ACTION_ACRONYMS.has(lower)) return lower.toUpperCase();
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(' ');
 }
 
 export function formatLabel(value: string | null | undefined): string {

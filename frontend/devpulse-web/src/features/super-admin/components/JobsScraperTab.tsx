@@ -124,6 +124,36 @@ function scrapeStatusClass(status: string | null): string {
   return 'sa-pill sa-pill-neutral';
 }
 
+/**
+ * Normalizes job location display so a district that is repeated as both city
+ * and state (e.g. Malappuram / Malappuram) renders exactly once.
+ */
+function formatJobLocation(
+  city: string | null,
+  state: string | null,
+): { primary: string; secondary: string | null; full: string } {
+  const cleanCity = (city ?? '').trim();
+  const cleanState = (state ?? '').trim();
+
+  if (!cleanCity && !cleanState) {
+    return { primary: '—', secondary: null, full: 'Location not recorded' };
+  }
+  if (!cleanCity) {
+    return { primary: cleanState, secondary: null, full: cleanState };
+  }
+  if (!cleanState) {
+    return { primary: cleanCity, secondary: null, full: cleanCity };
+  }
+  if (cleanCity.toLowerCase() === cleanState.toLowerCase()) {
+    return { primary: cleanCity, secondary: null, full: cleanCity };
+  }
+  return {
+    primary: cleanCity,
+    secondary: cleanState,
+    full: `${cleanCity}, ${cleanState}`,
+  };
+}
+
 function validateJobForm(form: JobFormState): JobFormErrors {
   const errors: JobFormErrors = {};
 
@@ -779,6 +809,7 @@ export function JobsScraperTab({
                 <tbody className="divide-y divide-[var(--sa-border)]">
                   {jobs.map((job) => {
                     const isBusy = actionBusyId === job.id;
+                    const location = formatJobLocation(job.city, job.state);
                     return (
                       <tr key={job.id} className="sa-table-row align-top">
                         <td className="max-w-[320px] px-4 py-3.5">
@@ -814,11 +845,13 @@ export function JobsScraperTab({
                             />
                             <span>
                               <span className="block font-medium">
-                                {job.city || '—'}
+                                {location.primary}
                               </span>
-                              <span className="mt-0.5 block text-[11px] text-[var(--sa-text-muted)]">
-                                {job.state || '—'}
-                              </span>
+                              {location.secondary ? (
+                                <span className="mt-0.5 block text-[11px] text-[var(--sa-text-muted)]">
+                                  {location.secondary}
+                                </span>
+                              ) : null}
                             </span>
                           </p>
                         </td>
@@ -1185,9 +1218,9 @@ export function JobsScraperTab({
                   updateField('description', event.target.value)
                 }
                 disabled={submitting}
-                rows={4}
+                rows={3}
                 placeholder="Responsibilities, qualifications, or application notes (one per line)…"
-                className="sa-input sa-textarea !min-h-[6.5rem]"
+                className="sa-input sa-textarea min-h-[84px] w-full resize-y"
               />
             </div>
           </form>
@@ -1198,8 +1231,8 @@ export function JobsScraperTab({
       {inspectJob ? (
         <Modal
           title={inspectJob.title}
-          description={`${inspectJob.company_name} · ${inspectJob.city || 'Unknown city'}${
-            inspectJob.state ? `, ${inspectJob.state}` : ''
+          description={`${inspectJob.company_name} · ${
+            formatJobLocation(inspectJob.city, inspectJob.state).full
           }`}
           icon={Eye}
           onClose={() => setInspectJob(null)}
