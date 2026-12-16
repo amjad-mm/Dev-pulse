@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type {
   TypingAttemptOutcome,
   TypingModeId,
@@ -32,63 +39,543 @@ import {
   shouldCompletePassageSprint,
 } from '../lib/typing';
 import { TypingSprintClock } from '../lib/typing-session';
-import {
-  BackButton,
-  FOCUS_RING,
-  LocalPreviewNotice,
-  Panel,
-  Pill,
-  PrimaryButton,
-  SecondaryButton,
-} from './ui';
+import { TYPING_PASSAGES } from '../data/fixtures/typing-texts';
+import { BackButton, FOCUS_RING, FOCUS_RING_DARK } from './ui';
 
-type Phase = 'setup' | 'running' | 'finished';
+type Phase = 'running' | 'finished';
+type ModeGroup = 'time' | 'words' | 'custom';
 
 const TYPING_INTERRUPTION_GAP_MS = 3_000;
 const TYPING_INTERRUPTED_NOTICE =
   'Timer interrupted (tab hidden or device slept). Elapsed time still counts, and the sprint will continue safely.';
 
-function formatClock(totalSeconds: number): string {
-  const safe = Math.max(0, Math.round(totalSeconds));
-  const mins = Math.floor(safe / 60);
-  const secs = safe % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+const DEFAULT_SETUP: TypingSetup = {
+  modeId: 'time-30',
+  targetType: 'time',
+  targetValue: 30,
+};
+const DEFAULT_TIME_MODE: TypingModeId = 'time-30';
+const DEFAULT_WORDS_MODE: TypingModeId = 'words-25';
+const TIME_PRESETS = TYPING_MODES.filter((mode) => mode.group === 'time');
+const WORD_PRESETS = TYPING_MODES.filter((mode) => mode.group === 'words');
+const MODE_OPTIONS: Array<{ id: ModeGroup; label: string }> = [
+  { id: 'time', label: 'time' },
+  { id: 'words', label: 'words' },
+  { id: 'custom', label: 'custom' },
+];
+const CUSTOM_TYPE_OPTIONS: Array<{ value: TypingTargetType; label: string }> = [
+  { value: 'time', label: 'Custom time' },
+  { value: 'words', label: 'Custom word count' },
+];
+const IST_REWARD_TOOLTIP =
+  'The first completed typing sprint of each IST calendar day awards 20 XP. Every later sprint that day still records WPM, accuracy, and duration, but awards 0 XP.';
+const KEYCAP_CLASS =
+  'rounded border border-border bg-light-surface-subtle px-1.5 py-0.5 font-mono text-[0.68rem] text-primary-text';
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+/**
+ * Builds the visible sprint passage. Built-in sprints rotate their starting
+ * passage on every restart so a fresh sprint never repeats the previous text,
+ * while custom passages are always used exactly as supplied.
+ */
+export function buildSprintText(setup: TypingSetup, variant = 0): string {
+  if (setup.passage && setup.passage.trim().length > 0) {
+    return buildTypingText(setup);
+  }
+  if (TYPING_PASSAGES.length === 0) return buildTypingText(setup);
+  const offset =
+    ((Math.trunc(variant) % TYPING_PASSAGES.length) + TYPING_PASSAGES.length) %
+    TYPING_PASSAGES.length;
+  const rotated = [
+    ...TYPING_PASSAGES.slice(offset),
+    ...TYPING_PASSAGES.slice(0, offset),
+  ].join(' ');
+  return buildTypingText({ ...setup, passage: rotated });
 }
 
-const PRESETS = TYPING_MODES.filter((mode) => mode.id !== 'custom');
+/** Completed words for the words-mode HUD, based on the target word breaks. */
+export function completedWordCount(
+  targetText: string,
+  typedText: string,
+): number {
+  if (!targetText || !typedText) return 0;
+  const limit = Math.min(typedText.length, targetText.length);
+  let words = 0;
+  for (let index = 0; index < limit; index += 1) {
+    if (targetText[index] === ' ') words += 1;
+  }
+  if (typedText.length >= targetText.length) words += 1;
+  const totalWords = countWords(targetText);
+  return Math.max(0, Math.min(words, totalWords));
+}
 
-const TypingMetric: React.FC<{
-  label: string;
-  value: string;
-  toneClass: string;
-  labelClass?: string;
-  valueClass?: string;
-}> = ({
-  label,
-  value,
-  toneClass,
-  labelClass = 'text-secondary-text',
-  valueClass = 'text-primary-text',
+export function describeTypingSetup(setup: TypingSetup): string {
+  const target =
+    setup.targetType === 'time'
+      ? `${setup.targetValue}s`
+      : `${setup.targetValue} words`;
+  return `${setup.modeId === 'custom' ? 'custom' : setup.targetType} · ${target}`;
+}
+
+interface TypingConfigBarProps {
+  activeMode: ModeGroup;
+  setup: TypingSetup;
+  rewardToday: boolean;
+  daysEarned: number;
+  customOpen: boolean;
+  dimmed: boolean;
+  onModeSelect: (mode: ModeGroup) => void;
+  onPresetSelect: (modeId: TypingModeId) => void;
+  onToggleCustom: () => void;
+}
+
+export const TypingConfigBar: React.FC<TypingConfigBarProps> = ({
+  activeMode,
+  setup,
+  rewardToday,
+  daysEarned,
+  customOpen,
+  dimmed,
+  onModeSelect,
+  onPresetSelect,
+  onToggleCustom,
+}) => {
+  const presets = activeMode === 'words' ? WORD_PRESETS : TIME_PRESETS;
+  const rewardTooltip = `${daysEarned} IST day${daysEarned === 1 ? '' : 's'} earned so far. ${IST_REWARD_TOOLTIP}`;
+
+  return (
+    <div className="relative flex w-full flex-col items-center">
+      <div
+        data-testid="typing-config-bar"
+        data-dimmed={dimmed ? 'true' : 'false'}
+        className={`flex w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-white/10 bg-dark-card p-1.5 text-white shadow-lg transition-opacity duration-300 hover:opacity-100 focus-within:opacity-100 sm:w-auto sm:flex-nowrap sm:rounded-full ${
+          dimmed ? 'opacity-[0.35]' : 'opacity-100'
+        }`}
+      >
+        <div role="group" aria-label="Sprint mode" className="flex items-center gap-0.5">
+          {MODE_OPTIONS.map((option) => {
+            const active = activeMode === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onModeSelect(option.id)}
+                className={`rounded-full px-2.5 py-1.5 font-body-sm lowercase transition-colors ${FOCUS_RING_DARK} ${
+                  active
+                    ? 'bg-white/10 text-[#facc15]'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <span aria-hidden="true" className="mx-0.5 hidden h-5 w-px shrink-0 bg-white/15 sm:block" />
+
+        <div role="group" aria-label="Sprint preset" className="flex items-center gap-0.5">
+          {activeMode === 'custom' ? (
+            <button
+              type="button"
+              aria-expanded={customOpen}
+              aria-controls="typing-custom-drawer"
+              onClick={onToggleCustom}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 font-body-sm transition-colors ${FOCUS_RING_DARK} ${
+                customOpen || setup.modeId === 'custom'
+                  ? 'bg-white/10 text-[#facc15]'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                tune
+              </span>
+              {setup.modeId === 'custom' ? describeTypingSetup(setup) : 'Custom'}
+            </button>
+          ) : (
+            presets.map((preset) => {
+              const active = setup.modeId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={preset.label}
+                  title={preset.label}
+                  onClick={() => onPresetSelect(preset.id)}
+                  className={`min-w-[2.25rem] rounded-full px-2.5 py-1.5 font-mono text-[0.8125rem] tabular-nums transition-colors ${FOCUS_RING_DARK} ${
+                    active
+                      ? 'bg-[#facc15] font-semibold text-[#161616]'
+                      : 'text-zinc-400 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  {preset.targetValue}
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        <span aria-hidden="true" className="mx-0.5 hidden h-5 w-px shrink-0 bg-white/15 sm:block" />
+
+        <span
+          title={rewardTooltip}
+          aria-label={rewardToday ? '20 XP earned today' : '20 XP available today'}
+          className="inline-flex shrink-0 cursor-help items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 font-label-sm text-zinc-300"
+        >
+          <span
+            aria-hidden="true"
+            className={rewardToday ? 'text-emerald-300' : 'text-[#facc15]'}
+          >
+            {rewardToday ? '✓' : '⚡'}
+          </span>
+          {rewardToday ? '20 XP earned today' : '20 XP available today'}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+interface TypingCustomDrawerProps {
+  customType: TypingTargetType;
+  customTime: number;
+  customWords: number;
+  customPassage: string;
+  customError: string | null;
+  onTypeChange: (type: TypingTargetType) => void;
+  onTimeChange: (value: number) => void;
+  onWordsChange: (value: number) => void;
+  onPassageChange: (value: string) => void;
+  onApply: () => void;
+  onClose: () => void;
+}
+
+export const TypingCustomDrawer: React.FC<TypingCustomDrawerProps> = ({
+  customType,
+  customTime,
+  customWords,
+  customPassage,
+  customError,
+  onTypeChange,
+  onTimeChange,
+  onWordsChange,
+  onPassageChange,
+  onApply,
+  onClose,
 }) => (
-  <div className={`min-w-0 rounded-2xl border border-border p-2.5 shadow-xs sm:p-5 ${toneClass}`}>
-    <span className={`block font-label-sm sm:font-body-sm ${labelClass}`}>{label}</span>
-    <p
-      className={`mt-1 break-words font-stat-lg-mobile tabular-nums sm:font-stat-lg ${valueClass}`}
-    >
-      {value}
-    </p>
-  </div>
+  <section
+    id="typing-custom-drawer"
+    data-testid="typing-custom-drawer"
+    aria-labelledby="typing-custom-heading"
+    className="arena-typing-drawer w-full rounded-2xl border border-white/10 bg-[#17191f] p-4 text-white shadow-xl sm:p-5"
+  >
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h2 id="typing-custom-heading" className="font-title-md text-white">
+          Custom sprint
+        </h2>
+        <p className="mt-0.5 font-label-sm text-zinc-500">
+          Pick a time or word target, then apply to type immediately.
+        </p>
+      </div>
+      <button
+        type="button"
+        aria-label="Close custom sprint settings"
+        onClick={onClose}
+        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white ${FOCUS_RING_DARK}`}
+      >
+        <span aria-hidden="true" className="text-base leading-none">
+          ×
+        </span>
+      </button>
+    </div>
+
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <div
+        role="group"
+        aria-label="Custom sprint type"
+        className="flex items-center gap-1 rounded-full bg-white/5 p-1"
+      >
+        {CUSTOM_TYPE_OPTIONS.map((option) => {
+          const active = customType === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onTypeChange(option.value)}
+              className={`rounded-full px-3 py-1 font-label-sm transition-colors ${FOCUS_RING_DARK} ${
+                active
+                  ? 'bg-[#facc15] font-semibold text-[#161616]'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+      <span className="font-label-sm tabular-nums text-zinc-500">
+        {customPassage.length.toLocaleString()} /{' '}
+        {CUSTOM_PASSAGE_MAX.toLocaleString()} characters
+      </span>
+    </div>
+
+    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]">
+      <label className="flex min-w-0 flex-col gap-1.5 font-label-sm text-zinc-400">
+        {customType === 'time'
+          ? `Duration (${CUSTOM_TIME_MIN}–${CUSTOM_TIME_MAX}s)`
+          : `Word count (${CUSTOM_WORDS_MIN}–${CUSTOM_WORDS_MAX})`}
+        <input
+          autoFocus
+          type="number"
+          min={customType === 'time' ? CUSTOM_TIME_MIN : CUSTOM_WORDS_MIN}
+          max={customType === 'time' ? CUSTOM_TIME_MAX : CUSTOM_WORDS_MAX}
+          value={customType === 'time' ? customTime : customWords}
+          onChange={(event) =>
+            customType === 'time'
+              ? onTimeChange(Number(event.target.value))
+              : onWordsChange(Number(event.target.value))
+          }
+          className="h-10 w-full rounded-xl border border-white/15 bg-white/5 px-3 font-mono text-sm tabular-nums text-white focus:border-[#facc15] focus:outline-none focus:ring-2 focus:ring-[#facc15]/60"
+        />
+      </label>
+
+      <label className="flex min-w-0 flex-col gap-1.5 font-label-sm text-zinc-400">
+        Custom passage (optional, up to {CUSTOM_PASSAGE_MAX.toLocaleString()} characters)
+        <textarea
+          rows={3}
+          maxLength={CUSTOM_PASSAGE_MAX}
+          value={customPassage}
+          onChange={(event) => onPassageChange(event.target.value)}
+          placeholder="Leave blank to use the built-in passages."
+          className="min-h-[84px] w-full resize-y rounded-xl border border-white/15 bg-white/5 p-3 font-body-sm text-white placeholder:text-zinc-600 focus:border-[#facc15] focus:outline-none focus:ring-2 focus:ring-[#facc15]/60"
+        />
+      </label>
+    </div>
+
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+      <span className="font-label-sm text-zinc-500">
+        {countWords(customPassage)} word(s) in your passage
+      </span>
+      <button
+        type="button"
+        onClick={onApply}
+        className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#facc15] px-4 font-body-sm font-semibold text-[#161616] transition-colors hover:bg-[#eab308] active:scale-[0.98] ${FOCUS_RING_DARK}`}
+      >
+        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+          bolt
+        </span>
+        Apply &amp; Ready
+      </button>
+    </div>
+
+    {customError && (
+      <p
+        role="alert"
+        className="mt-3 flex items-start gap-2 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 font-body-sm text-rose-200"
+      >
+        <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px]" aria-hidden="true">
+          error
+        </span>
+        <span className="min-w-0 break-words">{customError}</span>
+      </p>
+    )}
+  </section>
 );
+
+interface TypingResultCardProps {
+  setup: TypingSetup;
+  wpm: number;
+  accuracy: number;
+  correctChars: number;
+  typedChars: number;
+  durationSec: number;
+  outcome: TypingAttemptOutcome | null;
+  notice: string | null;
+  submitting: boolean;
+  announcement: string;
+  onNextSprint: () => void;
+  onRepeatSprint: () => void;
+}
+
+export const TypingResultCard: React.FC<TypingResultCardProps> = ({
+  setup,
+  wpm,
+  accuracy,
+  correctChars,
+  typedChars,
+  durationSec,
+  outcome,
+  notice,
+  submitting,
+  announcement,
+  onNextSprint,
+  onRepeatSprint,
+}) => {
+  const showXp = Boolean(outcome && outcome.xpAwarded > 0);
+  const showWarning = Boolean(outcome?.warning);
+  const alreadyEarned = outcome?.alreadyEarnedToday ?? false;
+  const rewardHeading = showWarning
+    ? 'Attempt flagged — no XP added'
+    : showXp
+      ? `+${outcome?.xpAwarded ?? 0} XP earned`
+      : alreadyEarned
+        ? '0 XP — daily reward already earned'
+        : '0 XP — no reward added';
+  const rewardBody = showWarning
+    ? null
+    : showXp
+      ? `First completed typing sprint today (IST ${outcome?.attempt.istDate ?? ''}). Daily reward claimed and typing evidence saved.`
+      : alreadyEarned
+        ? "Today's 20 XP was claimed by an earlier sprint. This sprint's WPM, accuracy, and typing evidence are still preserved."
+        : 'This sprint did not qualify for the daily typing reward.';
+  const rewardTone = showWarning
+    ? 'border-[#facc15]/35 bg-[#facc15]/10 text-[#fde68a]'
+    : showXp
+      ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-100'
+      : 'border-white/10 bg-white/[0.04] text-zinc-200';
+
+  return (
+    <section
+      data-testid="typing-result"
+      aria-labelledby="typing-result-heading"
+      className="arena-typing-result flex min-w-0 flex-col items-center gap-5 rounded-2xl border border-white/10 bg-dark-card p-6 text-center text-white shadow-xl sm:p-9"
+    >
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </p>
+
+      <div>
+        <p className="font-label-sm uppercase tracking-[0.22em] text-[#facc15]">
+          Typing Sprint
+        </p>
+        <h2 id="typing-result-heading" className="mt-1 font-headline-lg text-white">
+          Sprint Complete
+        </h2>
+      </div>
+
+      <div className="grid w-full max-w-md grid-cols-2 gap-3 sm:gap-4">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-5">
+          <p className="font-label-sm uppercase tracking-[0.18em] text-zinc-400">WPM</p>
+          <p className="mt-2 font-mono text-4xl font-bold tabular-nums text-[#facc15] sm:text-5xl">
+            {Math.max(0, Math.round(wpm))}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-5">
+          <p className="font-label-sm uppercase tracking-[0.18em] text-zinc-400">
+            Accuracy
+          </p>
+          <p className="mt-2 font-mono text-4xl font-bold tabular-nums text-zinc-100 sm:text-5xl">
+            {Math.min(100, Math.max(0, Math.round(accuracy)))}%
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-2 font-label-sm text-zinc-300">
+        <span
+          title={`${correctChars.toLocaleString()} correct characters`}
+          className="rounded-full border border-white/10 bg-white/5 px-3 py-1 tabular-nums"
+        >
+          {typedChars.toLocaleString()} characters
+        </span>
+        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 tabular-nums">
+          {Math.max(0, Math.round(durationSec))}s duration
+        </span>
+        <span className="rounded-full border border-[#facc15]/30 bg-[#facc15]/10 px-3 py-1 tabular-nums text-[#facc15]">
+          {describeTypingSetup(setup)}
+        </span>
+      </div>
+
+      {(submitting || outcome || notice) && (
+        <div className={`w-full max-w-lg rounded-2xl border px-4 py-3.5 text-left ${rewardTone}`}>
+          {submitting ? (
+            <div className="flex items-center gap-2 font-body-sm">
+              <span
+                className="h-2 w-2 animate-pulse rounded-full bg-current motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              Saving attempt…
+            </div>
+          ) : outcome ? (
+            <div className="flex min-w-0 items-start gap-3">
+              <span
+                className="material-symbols-outlined mt-0.5 shrink-0 text-[20px]"
+                aria-hidden="true"
+              >
+                {showWarning ? 'warning' : showXp ? 'workspace_premium' : 'info'}
+              </span>
+              <div className="min-w-0">
+                <p className="font-title-md">{rewardHeading}</p>
+                {showWarning ? (
+                  <p role="alert" className="mt-1 break-words font-body-sm font-medium">
+                    {outcome.warning}
+                  </p>
+                ) : (
+                  <>
+                    <p className="mt-1 break-words font-body-sm">{rewardBody}</p>
+                    <p className="mt-1 break-words font-label-sm opacity-80">
+                      Recorded {outcome.attempt.wpm} WPM at {outcome.attempt.accuracy}%
+                      accuracy over {outcome.attempt.durationSec}s.
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : notice ? (
+            <p role="alert" className="flex items-start gap-2 font-body-sm">
+              <span
+                className="material-symbols-outlined mt-0.5 shrink-0 text-[16px]"
+                aria-hidden="true"
+              >
+                error
+              </span>
+              <span className="min-w-0 break-words">{notice}</span>
+            </p>
+          ) : null}
+        </div>
+      )}
+
+      <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:justify-center">
+        <button
+          type="button"
+          data-testid="typing-next-sprint"
+          onClick={onNextSprint}
+          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#facc15] px-5 font-body-sm font-semibold text-[#161616] transition-colors hover:bg-[#eab308] active:scale-[0.98] ${FOCUS_RING_DARK}`}
+        >
+          <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+            skip_next
+          </span>
+          Next sprint
+        </button>
+        <button
+          type="button"
+          data-testid="typing-repeat-sprint"
+          onClick={onRepeatSprint}
+          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-5 font-body-sm text-white transition-colors hover:bg-white/10 active:scale-[0.98] ${FOCUS_RING_DARK}`}
+        >
+          <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+            replay
+          </span>
+          Repeat
+        </button>
+      </div>
+    </section>
+  );
+};
 
 export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { snapshot, finishTyping } = useArena();
 
-  const [phase, setPhase] = useState<Phase>('setup');
-  const phaseRef = useRef<Phase>('setup');
-  const [setup, setSetup] = useState<TypingSetup | null>(null);
-  const setupRef = useRef<TypingSetup | null>(null);
-  const [targetText, setTargetText] = useState('');
-  const targetRef = useRef('');
+  const [phase, setPhase] = useState<Phase>('running');
+  const phaseRef = useRef<Phase>('running');
+  const [setup, setSetup] = useState<TypingSetup>(DEFAULT_SETUP);
+  const setupRef = useRef<TypingSetup>(DEFAULT_SETUP);
+  const [targetText, setTargetText] = useState(() => buildSprintText(DEFAULT_SETUP, 0));
+  const targetRef = useRef(targetText);
   const [typed, setTyped] = useState('');
   const typedRef = useRef('');
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -97,6 +584,7 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const clock = clockRef.current;
   const finishLock = useRef(false);
   const sprintIdRef = useRef(0);
+  const passageVariantRef = useRef(0);
   const interruptedRef = useRef(false);
   const interruptionNotifiedRef = useRef(false);
   const lastTickRef = useRef<{ wallMs: number; monotonicMs: number } | null>(null);
@@ -104,40 +592,101 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [notice, setNotice] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [sprintSeq, setSprintSeq] = useState(0);
 
+  const [isFocused, setIsFocused] = useState(false);
+  const isFocusedRef = useRef(false);
+  const [activelyTyping, setActivelyTyping] = useState(false);
+  const dimTimerRef = useRef<number | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const activeCharRef = useRef<HTMLSpanElement>(null);
+  const [scrollOffset, setScrollOffset] = useState(0);
+  const [layoutTick, setLayoutTick] = useState(0);
+
+  const [tabArmed, setTabArmed] = useState(false);
+  const tabArmedRef = useRef(false);
+  const tabTimerRef = useRef<number | null>(null);
+
+  const [lastTimeMode, setLastTimeMode] = useState<TypingModeId>(DEFAULT_TIME_MODE);
+  const [lastWordsMode, setLastWordsMode] = useState<TypingModeId>(DEFAULT_WORDS_MODE);
+
+  const [customOpen, setCustomOpen] = useState(false);
+  const customOpenRef = useRef(false);
+  customOpenRef.current = customOpen;
   const [customType, setCustomType] = useState<TypingTargetType>('time');
   const [customTime, setCustomTime] = useState(60);
   const [customWords, setCustomWords] = useState(25);
   const [customPassage, setCustomPassage] = useState('');
   const [customError, setCustomError] = useState<string | null>(null);
 
+  const stopTypingActivity = useCallback(() => {
+    if (typeof window !== 'undefined' && dimTimerRef.current !== null) {
+      window.clearTimeout(dimTimerRef.current);
+      dimTimerRef.current = null;
+    }
+    setActivelyTyping(false);
+  }, []);
+
+  const markTypingActivity = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    setActivelyTyping(true);
+    if (dimTimerRef.current !== null) window.clearTimeout(dimTimerRef.current);
+    dimTimerRef.current = window.setTimeout(() => {
+      dimTimerRef.current = null;
+      setActivelyTyping(false);
+    }, 1_200);
+  }, []);
+
+  const syncFocus = useCallback(
+    (focused: boolean) => {
+      isFocusedRef.current = focused;
+      setIsFocused(focused);
+      if (!focused) stopTypingActivity();
+    },
+    [stopTypingActivity],
+  );
+
+  const focusTypingInput = useCallback(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    const focused =
+      typeof document !== 'undefined' && document.activeElement === input;
+    isFocusedRef.current = focused;
+    setIsFocused(focused);
+    if (!focused) stopTypingActivity();
+  }, [stopTypingActivity]);
+
+  const disarmTab = useCallback(() => {
+    tabArmedRef.current = false;
+    setTabArmed(false);
+    if (typeof window !== 'undefined' && tabTimerRef.current !== null) {
+      window.clearTimeout(tabTimerRef.current);
+      tabTimerRef.current = null;
+    }
+  }, []);
+
+  const armTab = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    tabArmedRef.current = true;
+    setTabArmed(true);
+    if (tabTimerRef.current !== null) window.clearTimeout(tabTimerRef.current);
+    tabTimerRef.current = window.setTimeout(() => {
+      tabArmedRef.current = false;
+      setTabArmed(false);
+      tabTimerRef.current = null;
+    }, 2_500);
+  }, []);
+
   const handleBlockedInput = useCallback((message: string) => {
     setNotice(message);
     setAnnouncement(message);
   }, []);
-  const editorProtection = useAnswerEditorProtection(handleBlockedInput, { typingSprint: true });
-
-  const resetToSetup = useCallback(() => {
-    sprintIdRef.current += 1;
-    phaseRef.current = 'setup';
-    finishLock.current = false;
-    clock.reset();
-    interruptedRef.current = false;
-    interruptionNotifiedRef.current = false;
-    lastTickRef.current = null;
-    setupRef.current = null;
-    targetRef.current = '';
-    typedRef.current = '';
-    setPhase('setup');
-    setSetup(null);
-    setTargetText('');
-    setTyped('');
-    setElapsedSec(0);
-    setOutcome(null);
-    setNotice(null);
-    setAnnouncement('');
-    setSubmitting(false);
-  }, []);
+  const editorProtection = useAnswerEditorProtection(handleBlockedInput, {
+    typingSprint: true,
+  });
 
   const markInterrupted = useCallback(() => {
     interruptedRef.current = true;
@@ -148,14 +697,19 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     }
   }, []);
 
-  const abortSprintForClock = useCallback((warning: string) => {
-    if (phaseRef.current !== 'running' || finishLock.current) return;
-    finishLock.current = true;
-    phaseRef.current = 'finished';
-    setPhase('finished');
-    setNotice(warning);
-    setAnnouncement(warning);
-  }, []);
+  const abortSprintForClock = useCallback(
+    (warning: string) => {
+      if (phaseRef.current !== 'running' || finishLock.current) return;
+      finishLock.current = true;
+      phaseRef.current = 'finished';
+      setPhase('finished');
+      setStarted(false);
+      stopTypingActivity();
+      setNotice(warning);
+      setAnnouncement(warning);
+    },
+    [stopTypingActivity],
+  );
 
   const finishSprint = useCallback(
     async (natural: boolean, fixedDuration?: number) => {
@@ -178,6 +732,8 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       phaseRef.current = 'finished';
       setPhase('finished');
       setElapsedSec(duration);
+      setStarted(false);
+      stopTypingActivity();
 
       if (!natural || !hasRecordableTypedText(typedText)) {
         const message =
@@ -221,7 +777,7 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         if (sprintIdRef.current === sprintId) setSubmitting(false);
       }
     },
-    [clock, finishTyping],
+    [clock, finishTyping, stopTypingActivity],
   );
 
   useEffect(() => {
@@ -263,10 +819,7 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       lastTickRef.current = { wallMs: nowWall, monotonicMs: nowMono };
       const seconds = clock.elapsedSeconds(nowWall);
       setElapsedSec((prev) => (prev === seconds ? prev : seconds));
-      if (
-        setup.targetType === 'time' &&
-        clock.isExpired(setup.targetValue, nowWall)
-      ) {
+      if (setup.targetType === 'time' && clock.isExpired(setup.targetValue, nowWall)) {
         void finishSprint(true, setup.targetValue);
       }
     }, 250);
@@ -306,12 +859,50 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [abortSprintForClock, clock, markInterrupted, phase]);
 
+  useEffect(() => {
+    if (phase !== 'running') return;
+    focusTypingInput();
+  }, [focusTypingInput, phase, sprintSeq]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleResize = () => setLayoutTick((value) => value + 1);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (typeof window !== 'undefined' && tabTimerRef.current !== null) {
+        window.clearTimeout(tabTimerRef.current);
+      }
+      if (typeof window !== 'undefined' && dimTimerRef.current !== null) {
+        window.clearTimeout(dimTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const closeCustomDrawer = useCallback(() => {
+    setCustomOpen(false);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => focusTypingInput(), 0);
+    }
+  }, [focusTypingInput]);
+
   const begin = useCallback(
-    (nextSetup: TypingSetup) => {
-      const text = buildTypingText(nextSetup);
+    (
+      nextSetup: TypingSetup,
+      options: { freshPassage?: boolean; text?: string } = {},
+    ): boolean => {
+      let text = typeof options.text === 'string' ? options.text : '';
+      if (!text) {
+        if (options.freshPassage) passageVariantRef.current += 1;
+        text = buildSprintText(nextSetup, passageVariantRef.current);
+      }
       if (!text || text.trim().length === 0) {
         setCustomError('This passage does not contain enough text for the chosen target.');
-        return;
+        return false;
       }
       const nowWall = Date.now();
       const nowMono = monotonicNow();
@@ -333,21 +924,50 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       setNotice(null);
       setAnnouncement('');
       setSubmitting(false);
+      setStarted(false);
+      stopTypingActivity();
+      setScrollOffset(0);
+      setCustomOpen(false);
+      setCustomError(null);
+      disarmTab();
+      phaseRef.current = 'running';
       setPhase('running');
+      setSprintSeq((value) => value + 1);
+      return true;
     },
-    [clock],
+    [clock, disarmTab, stopTypingActivity],
   );
 
   const startPreset = useCallback(
     (modeId: TypingModeId) => {
       const mode = getTypingMode(modeId);
-      begin({
-        modeId: mode.id,
-        targetType: mode.targetType,
-        targetValue: mode.targetValue,
-      });
+      if (mode.group === 'time') setLastTimeMode(mode.id);
+      if (mode.group === 'words') setLastWordsMode(mode.id);
+      begin(
+        {
+          modeId: mode.id,
+          targetType: mode.targetType,
+          targetValue: mode.targetValue,
+        },
+        { freshPassage: true },
+      );
     },
     [begin],
+  );
+
+  const handleModeSelect = useCallback(
+    (mode: ModeGroup) => {
+      if (mode === 'custom') {
+        if (customOpenRef.current) {
+          closeCustomDrawer();
+        } else {
+          setCustomOpen(true);
+        }
+        return;
+      }
+      startPreset(mode === 'time' ? lastTimeMode : lastWordsMode);
+    },
+    [closeCustomDrawer, lastTimeMode, lastWordsMode, startPreset],
   );
 
   const startCustom = useCallback(() => {
@@ -362,8 +982,16 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       return;
     }
     setCustomError(null);
-    begin(result.setup);
+    begin(result.setup, { freshPassage: true });
   }, [begin, customPassage, customTime, customType, customWords]);
+
+  const restartCurrent = useCallback(() => {
+    begin(setupRef.current, { freshPassage: true });
+  }, [begin]);
+
+  const repeatCurrent = useCallback(() => {
+    begin(setupRef.current, { text: targetRef.current });
+  }, [begin]);
 
   const handleChange = useCallback(
     (value: string) => {
@@ -376,9 +1004,12 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       if (clock.maybeStart(typedRef.current, next, nowWall)) {
         lastTickRef.current = { wallMs: nowWall, monotonicMs: monotonicNow() };
         setElapsedSec(0);
+        setStarted(true);
+        disarmTab();
       }
       typedRef.current = next;
       setTyped(next);
+      markTypingActivity();
       if (
         shouldCompletePassageSprint({
           targetType: currentSetup.targetType,
@@ -390,8 +1021,136 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         void finishSprint(true, seconds);
       }
     },
-    [clock, finishSprint],
+    [clock, disarmTab, finishSprint, markTypingActivity],
   );
+
+  const handleCanvasClick = useCallback(() => {
+    if (phaseRef.current !== 'running') return;
+    focusTypingInput();
+  }, [focusTypingInput]);
+
+  const handleToggleCustom = useCallback(() => {
+    if (customOpenRef.current) {
+      closeCustomDrawer();
+    } else {
+      setCustomOpen(true);
+    }
+  }, [closeCustomDrawer]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+
+      if (customOpenRef.current) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeCustomDrawer();
+        }
+        return;
+      }
+      if (phaseRef.current !== 'running') return;
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        disarmTab();
+        restartCurrent();
+        return;
+      }
+      if (!isFocusedRef.current) return;
+
+      if (
+        event.key === 'Tab' &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        event.preventDefault();
+        armTab();
+        return;
+      }
+      if (event.key === 'Enter' && tabArmedRef.current) {
+        event.preventDefault();
+        disarmTab();
+        restartCurrent();
+        return;
+      }
+      if (tabArmedRef.current && event.key !== 'Tab') disarmTab();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [armTab, closeCustomDrawer, disarmTab, restartCurrent]);
+
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      phase !== 'running' ||
+      isFocused ||
+      customOpen
+    ) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (
+        event.key === 'Escape' ||
+        event.key === 'Tab' ||
+        event.key === 'Shift' ||
+        event.key === 'Control' ||
+        event.key === 'Alt' ||
+        event.key === 'Meta' ||
+        event.key === 'CapsLock' ||
+        event.key.startsWith('Arrow')
+      ) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          tag === 'BUTTON' ||
+          tag === 'A' ||
+          target.isContentEditable
+        ) {
+          return;
+        }
+      }
+      if (
+        event.key.length === 1 ||
+        event.key === 'Enter' ||
+        event.key === 'Backspace' ||
+        event.key === 'Delete'
+      ) {
+        event.preventDefault();
+        focusTypingInput();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [customOpen, focusTypingInput, isFocused, phase]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (phase !== 'running') return;
+    const viewport = viewportRef.current;
+    const active = activeCharRef.current;
+    if (!viewport || !active || typeof window === 'undefined') return;
+    const computed = window.getComputedStyle(active);
+    const parsedLineHeight = Number.parseFloat(computed.lineHeight);
+    const lineHeight =
+      Number.isFinite(parsedLineHeight) && parsedLineHeight > 0
+        ? parsedLineHeight
+        : 40;
+    const lineIndex = Math.max(0, Math.round(active.offsetTop / lineHeight));
+    const nextOffset = Math.max(0, (lineIndex - 1) * lineHeight);
+    setScrollOffset((previous) =>
+      Math.abs(previous - nextOffset) < 1 ? previous : nextOffset,
+    );
+  }, [layoutTick, phase, targetText, typed.length]);
 
   const liveMetrics = useMemo(
     () => computeSprintMetrics({ targetText, typedText: typed, elapsedSec }),
@@ -400,454 +1159,275 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
   const daysEarned = snapshot?.typingEvidence.length ?? 0;
   const rewardToday = snapshot?.typingRewardToday ?? false;
+  const activeMode: ModeGroup =
+    customOpen || setup.modeId === 'custom' ? 'custom' : setup.targetType;
+  const configDimmed =
+    phase === 'running' && started && activelyTyping && isFocused && !customOpen;
+  const showFocusHint = phase === 'running' && !isFocused && !customOpen;
+  const primaryValue =
+    setup.targetType === 'time'
+      ? String(Math.max(0, setup.targetValue - elapsedSec))
+      : `${completedWordCount(targetText, typed)}/${setup.targetValue}`;
+  const primaryLabel = setup.targetType === 'time' ? 'sec' : 'words';
 
-  if (phase === 'setup') {
-    return (
-      <div className="flex min-w-0 flex-col gap-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+  const finalWpm = outcome?.attempt.wpm ?? liveMetrics.wpm;
+  const finalAccuracy = outcome?.attempt.accuracy ?? liveMetrics.accuracy;
+  const finalCorrectChars = outcome?.attempt.correctChars ?? liveMetrics.correctChars;
+  const finalTypedChars = outcome?.attempt.typedChars ?? liveMetrics.typedChars;
+  const finalDuration = outcome?.attempt.durationSec ?? elapsedSec;
+
+  return (
+    <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-3 sm:gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <BackButton label="Arena" onClick={onBack} />
           <div className="min-w-0">
-            <BackButton onClick={onBack} className="mb-2" />
-            <h1 className="font-headline-lg text-primary-text">Normal English Typing Sprint</h1>
-            <p className="mt-1 max-w-2xl font-body-sm text-secondary-text">
-              Nine formats: four timed, four word-count, and one fully custom sprint.
+            <h1 className="font-headline-md text-primary-text">Typing Sprint</h1>
+            <p className="mt-0.5 break-words font-label-sm text-secondary-text">
+              {phase === 'running'
+                ? 'Type the passage to start — the clock starts on your first key.'
+                : 'Sprint complete — review your result, then go again.'}
             </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={rewardToday ? 'mint' : 'yellow'}>
-              {rewardToday ? 'Today’s 20 XP claimed' : 'Today’s 20 XP available'}
-            </Pill>
-            <Pill tone="lavender">
-              {daysEarned} IST day{daysEarned === 1 ? '' : 's'} earned
-            </Pill>
           </div>
         </div>
-
-        <LocalPreviewNotice />
-
-        <Panel className="flex min-w-0 items-start gap-3 bg-light-surface-subtle">
-          <span
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-yellow text-on-yellow"
-            aria-hidden="true"
-          >
-            <span className="material-symbols-outlined text-[18px]">bolt</span>
-          </span>
-          <div className="min-w-0">
-            <h2 className="font-title-md text-primary-text">How the typing reward works</h2>
-            <p className="mt-1 break-words font-body-sm text-secondary-text">
-              The first completed sprint of each IST calendar day awards 20 XP. Every later
-              sprint that day still records WPM, accuracy, and duration, but awards 0 XP. Your
-              evidence is kept as one tiny record per earned day, with no 366-entry cap.
-            </p>
-          </div>
-        </Panel>
-
-        <section className="flex flex-col gap-3">
-          <div>
-            <h2 className="font-headline-md text-primary-text">Timed sprints</h2>
-            <p className="mt-1 font-body-sm text-secondary-text">
-              The clock starts when you type your first character and stops at the target time.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {PRESETS.filter((mode) => mode.group === 'time').map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => startPreset(mode.id)}
-                className={`flex min-w-0 flex-col items-start gap-2 rounded-2xl border border-border bg-light-surface p-4 text-left shadow-xs transition-all duration-150 hover:border-lavender hover:bg-lavender/20 hover:shadow-md active:scale-[0.99] ${FOCUS_RING}`}
-              >
-                <span
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-lavender/60 text-on-lavender"
-                  aria-hidden="true"
-                >
-                  <span className="material-symbols-outlined text-[18px]">timer</span>
-                </span>
-                <span className="min-w-0">
-                  <span className="block break-words font-title-md text-primary-text">
-                    {mode.label}
-                  </span>
-                  <span className="block font-label-sm text-secondary-text">
-                    {mode.targetValue}s
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="flex flex-col gap-3">
-          <div>
-            <h2 className="font-headline-md text-primary-text">Word-count sprints</h2>
-            <p className="mt-1 font-body-sm text-secondary-text">
-              Finish the exact passage to complete the sprint.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {PRESETS.filter((mode) => mode.group === 'words').map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => startPreset(mode.id)}
-                className={`flex min-w-0 flex-col items-start gap-2 rounded-2xl border border-border bg-light-surface p-4 text-left shadow-xs transition-all duration-150 hover:border-pink hover:bg-pink/20 hover:shadow-md active:scale-[0.99] ${FOCUS_RING}`}
-              >
-                <span
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-pink/60 text-on-pink"
-                  aria-hidden="true"
-                >
-                  <span className="material-symbols-outlined text-[18px]">segment</span>
-                </span>
-                <span className="min-w-0">
-                  <span className="block break-words font-title-md text-primary-text">
-                    {mode.label}
-                  </span>
-                  <span className="block font-label-sm text-secondary-text">
-                    {mode.targetValue} words
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <Panel className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="font-headline-md text-primary-text">Custom sprint</h2>
-              <p className="mt-1 font-body-sm text-secondary-text">
-                Choose a time, a word count, and optionally your own passage.
-              </p>
-            </div>
-            <Pill tone="soft-blue">Custom time • custom words • custom passage</Pill>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                { value: 'time', label: 'Custom time' },
-                { value: 'words', label: 'Custom word count' },
-              ] as const
-            ).map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={customType === option.value}
-                onClick={() => setCustomType(option.value)}
-                className={`rounded-full px-3.5 py-1.5 font-label-sm transition-colors ${
-                  customType === option.value
-                    ? 'bg-dark-card text-white'
-                    : 'border border-border bg-light-surface text-secondary-text hover:bg-light-surface-subtle hover:text-primary-text'
-                } ${FOCUS_RING}`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {customType === 'time' ? (
-              <label className="flex min-w-0 flex-col gap-1.5 font-body-sm text-secondary-text">
-                Duration in seconds ({CUSTOM_TIME_MIN}–{CUSTOM_TIME_MAX})
-                <input
-                  type="number"
-                  min={CUSTOM_TIME_MIN}
-                  max={CUSTOM_TIME_MAX}
-                  value={customTime}
-                  onChange={(event) => setCustomTime(Number(event.target.value))}
-                  className="h-10 w-full rounded-xl border border-border bg-light-surface px-3 font-body-md text-primary-text focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender"
-                />
-              </label>
-            ) : (
-              <label className="flex min-w-0 flex-col gap-1.5 font-body-sm text-secondary-text">
-                Word count ({CUSTOM_WORDS_MIN}–{CUSTOM_WORDS_MAX})
-                <input
-                  type="number"
-                  min={CUSTOM_WORDS_MIN}
-                  max={CUSTOM_WORDS_MAX}
-                  value={customWords}
-                  onChange={(event) => setCustomWords(Number(event.target.value))}
-                  className="h-10 w-full rounded-xl border border-border bg-light-surface px-3 font-body-md text-primary-text focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender"
-                />
-              </label>
-            )}
-
-            <label className="flex min-w-0 flex-col gap-1.5 font-body-sm text-secondary-text">
-              Custom passage (optional, up to {CUSTOM_PASSAGE_MAX} characters)
-              <textarea
-                rows={3}
-                value={customPassage}
-                onChange={(event) => setCustomPassage(event.target.value)}
-                placeholder="Leave blank to use the built-in normal-English passages."
-                className="min-h-[96px] w-full resize-y rounded-xl border border-border bg-light-surface p-3 font-body-sm text-primary-text placeholder:text-secondary-text focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender"
-              />
-            </label>
-          </div>
-
-          <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <span className="font-label-sm text-secondary-text">
-              {countWords(customPassage)} word(s) in your passage
-            </span>
-            <PrimaryButton onClick={startCustom} className="w-full sm:w-auto">
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                play_arrow
-              </span>
-              Start custom sprint
-            </PrimaryButton>
-          </div>
-
-          {customError && (
-            <p
-              role="alert"
-              className="flex items-start gap-2 rounded-xl bg-pink p-3 font-body-sm text-on-pink"
-            >
-              <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px]" aria-hidden="true">
-                error
-              </span>
-              <span className="min-w-0 break-words">{customError}</span>
-            </p>
-          )}
-        </Panel>
       </div>
-    );
-  }
 
-  if (phase === 'finished') {
-    const showXp = outcome && outcome.xpAwarded > 0;
-    const showWarning = Boolean(outcome?.warning);
-    return (
-      <div className="flex min-w-0 flex-col gap-5">
-        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-          {announcement}
-        </p>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-headline-lg text-primary-text">Sprint result</h1>
-          <SecondaryButton onClick={resetToSetup}>
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              replay
-            </span>
-            New sprint
-          </SecondaryButton>
-        </div>
+      <div className="flex w-full flex-col items-center gap-2">
+        <TypingConfigBar
+          activeMode={activeMode}
+          setup={setup}
+          rewardToday={rewardToday}
+          daysEarned={daysEarned}
+          customOpen={customOpen}
+          dimmed={configDimmed}
+          onModeSelect={handleModeSelect}
+          onPresetSelect={startPreset}
+          onToggleCustom={handleToggleCustom}
+        />
+        {customOpen && (
+          <TypingCustomDrawer
+            customType={customType}
+            customTime={customTime}
+            customWords={customWords}
+            customPassage={customPassage}
+            customError={customError}
+            onTypeChange={(value) => {
+              setCustomType(value);
+              setCustomError(null);
+            }}
+            onTimeChange={(value) => {
+              setCustomTime(value);
+              setCustomError(null);
+            }}
+            onWordsChange={(value) => {
+              setCustomWords(value);
+              setCustomError(null);
+            }}
+            onPassageChange={(value) => {
+              setCustomPassage(value);
+              setCustomError(null);
+            }}
+            onApply={startCustom}
+            onClose={closeCustomDrawer}
+          />
+        )}
+      </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <TypingMetric
-            label="Speed"
-            value={`${liveMetrics.wpm} WPM`}
-            toneClass="bg-pink/40"
-          />
-          <TypingMetric
-            label="Accuracy"
-            value={`${liveMetrics.accuracy}%`}
-            toneClass="bg-mint/50"
-          />
-          <TypingMetric
-            label="Progress"
-            value={`${liveMetrics.progress}%`}
-            toneClass="bg-lavender/50"
-          />
-          <TypingMetric
-            label="Duration"
-            value={formatClock(elapsedSec)}
-            toneClass="bg-yellow/60"
-            labelClass="text-on-yellow"
-            valueClass="text-on-yellow"
-          />
-        </div>
+      {phase === 'finished' ? (
+        <TypingResultCard
+          setup={setup}
+          wpm={finalWpm}
+          accuracy={finalAccuracy}
+          correctChars={finalCorrectChars}
+          typedChars={finalTypedChars}
+          durationSec={finalDuration}
+          outcome={outcome}
+          notice={notice}
+          submitting={submitting}
+          announcement={announcement}
+          onNextSprint={restartCurrent}
+          onRepeatSprint={repeatCurrent}
+        />
+      ) : (
+        <>
+          <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {announcement}
+          </p>
 
-        <Panel
-          className={`flex min-w-0 flex-col gap-2 ${
-            showWarning ? 'bg-yellow text-on-yellow' : showXp ? 'bg-mint text-on-mint' : ''
-          }`}
-        >
-          {submitting && (
-            <div className="flex items-center gap-2 font-body-md">
-              <span
-                className="h-4 w-4 animate-pulse rounded-full bg-current motion-reduce:animate-none"
-                aria-hidden="true"
-              />
-              Saving attempt…
-            </div>
-          )}
-          {!submitting && outcome && (
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="material-symbols-outlined mt-0.5 shrink-0 text-[22px]" aria-hidden="true">
-                {showWarning ? 'warning' : showXp ? 'workspace_premium' : 'info'}
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="break-words font-headline-md">
-                  {showWarning
-                    ? 'Attempt flagged — no XP added'
-                    : showXp
-                      ? `+${outcome.xpAwarded} XP earned for ${outcome.attempt.istDate}`
-                      : 'Metrics saved — no XP added'}
-                </h2>
-                {outcome.warning && (
-                  <p role="alert" className="mt-1 break-words font-body-sm font-medium">
-                    {outcome.warning}
-                  </p>
-                )}
-                {!showWarning && (
-                  <>
-                    <p className="mt-1 break-words font-body-sm">
-                      {showXp
-                        ? 'This was the first completed typing sprint of the IST day.'
-                        : outcome.alreadyEarnedToday
-                          ? 'The daily typing reward for today was already earned by an earlier sprint.'
-                          : 'This sprint did not qualify for the daily typing reward.'}
-                    </p>
-                    <p className="mt-1 break-words font-body-sm">
-                      Recorded {outcome.attempt.wpm} WPM at {outcome.attempt.accuracy}% accuracy
-                      over {outcome.attempt.durationSec}s in mode “{outcome.attempt.modeId}”.
-                    </p>
-                  </>
-                )}
+          <section
+            data-testid="typing-stage"
+            aria-label="Typing sprint stage"
+            onClick={handleCanvasClick}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => event.preventDefault()}
+            className="arena-typing-stage relative flex min-w-0 flex-col gap-5 overflow-hidden rounded-2xl border border-white/10 bg-[#0b0c10] p-5 text-white shadow-xl sm:p-7"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-baseline gap-2">
+                <span
+                  data-testid="typing-primary-metric"
+                  className="font-mono text-2xl font-bold tabular-nums text-[#facc15] sm:text-3xl"
+                >
+                  {primaryValue}
+                </span>
+                <span className="font-label-sm uppercase tracking-[0.2em] text-zinc-500">
+                  {primaryLabel}
+                </span>
+              </div>
+              <div className="flex items-center gap-4 font-label-sm text-zinc-500 sm:gap-6">
+                <span className="inline-flex items-baseline gap-1.5">
+                  <span className="font-mono text-base font-semibold tabular-nums text-zinc-100">
+                    {liveMetrics.wpm}
+                  </span>
+                  <span className="uppercase tracking-[0.16em]">WPM</span>
+                </span>
+                <span className="inline-flex items-baseline gap-1.5">
+                  <span className="font-mono text-base font-semibold tabular-nums text-zinc-100">
+                    {liveMetrics.accuracy}%
+                  </span>
+                  <span className="uppercase tracking-[0.16em]">Accuracy</span>
+                </span>
               </div>
             </div>
-          )}
-          {!submitting && !outcome && notice && (
+
+            <div className="relative">
+              <div
+                ref={viewportRef}
+                data-testid="typing-viewport"
+                aria-hidden="true"
+                className="arena-typing-viewport relative overflow-hidden"
+              >
+                <div
+                  className="arena-typing-track relative"
+                  style={{ transform: `translate3d(0, -${scrollOffset}px, 0)` }}
+                >
+                  <p className="arena-typing-passage whitespace-pre-wrap break-words select-none text-zinc-500">
+                    {targetText.split('').map((character, index) => {
+                      const isTyped = index < typed.length;
+                      const isCorrect = isTyped && typed[index] === character;
+                      const isActive = index === typed.length;
+                      let tone = 'text-zinc-500';
+                      if (isTyped) {
+                        if (isCorrect) {
+                          tone = 'text-zinc-100';
+                        } else if (character === ' ' || typed[index] === ' ') {
+                          tone =
+                            'rounded-[2px] bg-rose-500/25 text-rose-300 underline decoration-rose-400/80 decoration-2 underline-offset-[3px]';
+                        } else {
+                          tone = 'text-rose-400';
+                        }
+                      }
+                      return (
+                        <span
+                          key={index}
+                          ref={isActive ? activeCharRef : undefined}
+                          className={`${tone}${isActive ? ' arena-typing-caret' : ''}`}
+                        >
+                          {character}
+                        </span>
+                      );
+                    })}
+                    {typed.length >= targetText.length && (
+                      <span
+                        ref={activeCharRef}
+                        className="arena-typing-caret arena-typing-caret--end"
+                        aria-hidden="true"
+                      >
+                        &#8203;
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {showFocusHint && (
+                <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-[#0b0c10]/55 backdrop-blur-[2px]">
+                  <button
+                    type="button"
+                    onClick={handleCanvasClick}
+                    className={`rounded-full border border-white/15 bg-white/10 px-4 py-2 font-body-sm text-zinc-100 shadow-lg backdrop-blur-md transition-colors hover:bg-white/15 ${FOCUS_RING_DARK}`}
+                  >
+                    Click here or press any key to focus
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <textarea
+              ref={inputRef}
+              data-testid="typing-input"
+              autoFocus
+              tabIndex={-1}
+              rows={1}
+              value={typed}
+              onChange={(event) => handleChange(event.target.value)}
+              onFocus={() => syncFocus(true)}
+              onBlur={() => syncFocus(false)}
+              {...editorProtection}
+              spellCheck={false}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              aria-label="Typing input"
+              aria-describedby="typing-sprint-guide"
+              className="sr-only"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+              <span className="font-label-sm tabular-nums text-zinc-500">
+                {typed.length.toLocaleString()} / {targetText.length.toLocaleString()}{' '}
+                characters
+              </span>
+              <span
+                id="typing-sprint-guide"
+                className="min-w-0 font-label-sm text-zinc-500"
+              >
+                Pasting, copy, cut, and drag-and-drop are disabled
+              </span>
+            </div>
+          </section>
+
+          <div className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              data-testid="typing-restart"
+              onClick={restartCurrent}
+              aria-label="Restart sprint"
+              title="Restart sprint"
+              className={`inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-light-surface text-xl text-primary-text shadow-xs transition-colors hover:border-[#eab308] hover:bg-[#fef3b2] hover:text-on-yellow active:scale-[0.97] ${FOCUS_RING}`}
+            >
+              <span aria-hidden="true">↻</span>
+            </button>
+            <p className="text-center font-label-sm text-secondary-text">
+              {tabArmed ? (
+                <span>
+                  Press <kbd className={KEYCAP_CLASS}>Enter</kbd> to restart
+                </span>
+              ) : (
+                <>
+                  <kbd className={KEYCAP_CLASS}>Tab</kbd> +{' '}
+                  <kbd className={KEYCAP_CLASS}>Enter</kbd> or{' '}
+                  <kbd className={KEYCAP_CLASS}>Esc</kbd> — restart sprint
+                </>
+              )}
+            </p>
+          </div>
+
+          {notice && (
             <p
               role="alert"
               className="flex items-start gap-2 rounded-xl bg-pink p-3 font-body-sm text-on-pink"
             >
-              <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px]" aria-hidden="true">
-                error
+              <span
+                className="material-symbols-outlined mt-0.5 shrink-0 text-[16px]"
+                aria-hidden="true"
+              >
+                warning
               </span>
               <span className="min-w-0 break-words">{notice}</span>
             </p>
           )}
-        </Panel>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <PrimaryButton onClick={resetToSetup} className="w-full sm:w-auto">
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              replay
-            </span>
-            Pick another sprint
-          </PrimaryButton>
-          <SecondaryButton onClick={onBack} className="w-full sm:w-auto">
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              space_dashboard
-            </span>
-            Back to Arena dashboard
-          </SecondaryButton>
-        </div>
-      </div>
-    );
-  }
-
-  const windowStart = Math.max(0, typed.length - 140);
-  const windowEnd = Math.min(targetText.length, windowStart + 460);
-  const visible = targetText.slice(windowStart, windowEnd);
-  const remainingSeconds =
-    setup?.targetType === 'time' ? Math.max(0, setup.targetValue - elapsedSec) : elapsedSec;
-
-  return (
-    <div className="flex min-w-0 flex-col gap-5">
-      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {announcement}
-      </p>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-start gap-3">
-          <SecondaryButton onClick={resetToSetup}>
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              close
-            </span>
-            Abandon
-          </SecondaryButton>
-          <div className="min-w-0">
-            <h1 className="break-words font-headline-lg text-primary-text">
-              {setup ? getTypingMode(setup.modeId).label : 'Typing sprint'}
-            </h1>
-            <p className="font-body-sm text-secondary-text">
-              {setup?.targetType === 'time'
-                ? `Timed sprint • ${setup.targetValue}s`
-                : `Word-count sprint • ${setup?.targetValue} words`}
-            </p>
-          </div>
-        </div>
-        <Pill tone="yellow" className="shrink-0 tabular-nums">
-          {setup?.targetType === 'time' ? formatClock(remainingSeconds) : formatClock(elapsedSec)}
-        </Pill>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
-        <TypingMetric
-          label="Speed"
-          value={`${liveMetrics.wpm} WPM`}
-          toneClass="bg-pink/40"
-        />
-        <TypingMetric
-          label="Accuracy"
-          value={`${liveMetrics.accuracy}%`}
-          toneClass="bg-mint/50"
-        />
-        <TypingMetric
-          label="Progress"
-          value={`${liveMetrics.progress}%`}
-          toneClass="bg-lavender/50"
-        />
-      </div>
-
-      <section className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-dark-card p-4 text-white shadow-xs sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-title-md text-white">Type the passage</span>
-          <span className="font-label-sm text-white/70">
-            {windowStart > 0 ? '…' : ''} normal English • no code
-          </span>
-        </div>
-
-        <div className="max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-white/5 p-3.5 font-body-md leading-relaxed whitespace-pre-wrap break-words select-none sm:p-4">
-          {visible.split('').map((character, offset) => {
-            const index = windowStart + offset;
-            let className = 'text-white/40';
-            if (index < typed.length) {
-              className = typed[index] === character ? 'text-mint' : 'bg-error/40 text-white';
-            } else if (index === typed.length) {
-              className = 'bg-yellow text-[#202124]';
-            }
-            return (
-              <span key={index} className={className}>
-                {character}
-              </span>
-            );
-          })}
-        </div>
-
-        <textarea
-          autoFocus
-          rows={5}
-          value={typed}
-          onChange={(event) => handleChange(event.target.value)}
-          {...editorProtection}
-          spellCheck={false}
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          aria-label="Typing input"
-          aria-describedby="typing-sprint-guide"
-          placeholder="Start typing the passage…"
-          className="w-full rounded-xl bg-white p-3.5 font-body-md text-[#202124] focus:outline-none focus:ring-2 focus:ring-lavender sm:p-4"
-        />
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-label-sm text-white/70 tabular-nums">
-            {typed.length.toLocaleString()} / {targetText.length.toLocaleString()} characters
-          </span>
-          <span id="typing-sprint-guide" className="min-w-0 font-label-sm text-white/70">
-            Pasting, drag-and-drop, copy, and cut are disabled during a sprint. Type the passage.
-          </span>
-        </div>
-      </section>
-
-      {notice && (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-xl bg-pink p-3 font-body-sm text-on-pink"
-        >
-          <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px]" aria-hidden="true">
-            warning
-          </span>
-          <span className="min-w-0 break-words">{notice}</span>
-        </p>
+        </>
       )}
     </div>
   );

@@ -1,35 +1,19 @@
 import React from 'react';
 import type { ArenaMode } from '../hooks/useArenaNavigation';
-import type {
-  ArenaCategory,
-  ArenaSnapshot,
-  CodingChallengeDefinition,
-} from '../types/arena';
+import type { ArenaSnapshot } from '../types/arena';
 import { CHALLENGE_CATALOG } from '../data/fixtures/challenges';
-import { TYPING_PASSAGES } from '../data/fixtures/typing-texts';
-import { SmartImage } from '@/shared/components/SmartImage';
 import {
-  DifficultyBadge,
   FOCUS_RING,
-  LocalPreviewNotice,
   Panel,
   Pill,
-  PrimaryButton,
   ProgressBar,
   SectionHeading,
   type Tone,
 } from './ui';
-import { ArenaIntroBanner } from './ArenaIntroBanner';
 import { ArenaModeCard, type ArenaModeCardModel } from './ArenaModeCard';
-import {
-  CodingPreview,
-  LiveBattlePreview,
-  LogicPreview,
-  TypingPreview,
-} from './ModePreviews';
+import { OdometerNumber } from './OdometerNumber';
 import '../styles/arena-ui.css';
 import {
-  bestTypingAccuracy,
   bestTypingWpm,
   claimedTypingDays,
   solvedCount,
@@ -38,24 +22,6 @@ import {
 } from '../store/arena-selectors';
 import { allCategoryProgress } from '../lib/arena-progress';
 import { initialsForName } from '../lib/live-battle/simulation';
-
-const DIFFICULTY_ORDER = ['Easy', 'Medium', 'Hard'] as const;
-
-function difficultyRangeFor(category: ArenaCategory): string {
-  const present = DIFFICULTY_ORDER.filter((difficulty) =>
-    CHALLENGE_CATALOG.some(
-      (challenge) => challenge.category === category && challenge.difficulty === difficulty,
-    ),
-  );
-  if (present.length === 0) return '';
-  if (present.length === 1) return present[0];
-  return `${present[0]}–${present[present.length - 1]}`;
-}
-
-const MODE_DIFFICULTY_RANGE: Partial<Record<ArenaCategory, string>> = {
-  coding: difficultyRangeFor('coding'),
-  logic: difficultyRangeFor('logic'),
-};
 
 type ModeMeta = Pick<
   ArenaModeCardModel,
@@ -66,51 +32,50 @@ type ModeMeta = Pick<
   | 'ctaLabel'
   | 'accent'
   | 'eyebrow'
+  | 'badgeLabel'
   | 'category'
-  | 'metaLabel'
 >;
 
 const MODE_META: ModeMeta[] = [
   {
     mode: 'typing',
     title: 'Typing Sprint',
-    description: 'Timed and word-count sprints with a 20 XP daily reward.',
+    description: 'Build speed and accuracy in short, focused sprints.',
     icon: 'keyboard',
     ctaLabel: 'Enter Arena',
-    accent: 'sky',
-    eyebrow: 'Speed & accuracy',
-    metaLabel: '9 sprint formats · Normal English',
+    accent: 'amber',
+    eyebrow: 'Speed & Accuracy',
+    badgeLabel: '20 XP daily',
   },
   {
     mode: 'coding',
     title: 'Coding Challenges',
-    description: 'Work through guided coding prompts and static checks.',
+    description: 'Solve guided coding prompts with instant static checks.',
     icon: 'code',
     ctaLabel: 'Enter Arena',
     accent: 'violet',
-    eyebrow: 'Code challenges',
+    eyebrow: 'Code Challenges',
     category: 'coding',
   },
   {
     mode: 'logic',
     title: 'Logical Reasoning',
-    description: 'Short reasoning puzzles with a written justification.',
+    description: 'Reason through puzzles and explain your answer.',
     icon: 'psychology',
     ctaLabel: 'Enter Arena',
-    accent: 'indigo',
-    eyebrow: 'Reasoning puzzles',
+    accent: 'emerald',
+    eyebrow: 'Reasoning Puzzles',
     category: 'logic',
   },
   {
     mode: 'live',
     title: 'Live Battle',
-    description:
-      'Go head-to-head in a local 1v1 reasoning battle: answer trusted reasoning puzzles faster than your mock rival.',
+    description: 'Face a mock rival in a fast 1v1 reasoning battle.',
     icon: 'compare_arrows',
     ctaLabel: 'Play Now',
-    accent: 'amber',
-    eyebrow: '1v1 competition',
-    metaLabel: 'Local simulation · no XP',
+    accent: 'indigo',
+    eyebrow: '1v1 Competition',
+    badgeLabel: 'Local demo',
   },
 ];
 
@@ -123,9 +88,13 @@ const ICON_TONE_CLASS: Record<Tone, string> = {
   neutral: 'bg-light-surface-subtle text-secondary-text border border-border',
 };
 
-const ArenaIcon: React.FC<{ icon: string; tone: Tone }> = ({ icon, tone }) => (
+const ArenaIcon: React.FC<{ icon: string; tone: Tone; className?: string }> = ({
+  icon,
+  tone,
+  className = '',
+}) => (
   <span
-    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full ${ICON_TONE_CLASS[tone]}`}
+    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full ${ICON_TONE_CLASS[tone]} ${className}`}
     aria-hidden="true"
   >
     <span className="material-symbols-outlined text-[18px]">{icon}</span>
@@ -139,11 +108,13 @@ const ArenaStatCard: React.FC<{
   icon: string;
   tone: Tone;
   badge?: React.ReactNode;
-}> = ({ label, value, helper, icon, tone, badge }) => (
-  <Panel className="flex min-w-0 flex-col justify-between gap-2">
+  panelClassName?: string;
+  iconClassName?: string;
+}> = ({ label, value, helper, icon, tone, badge, panelClassName = '', iconClassName = '' }) => (
+  <Panel className={`flex min-w-0 flex-col justify-between gap-2 ${panelClassName}`.trim()}>
     <div className="flex items-start justify-between gap-2">
       <span className="font-label-sm uppercase tracking-[0.1em] text-secondary-text">{label}</span>
-      <ArenaIcon icon={icon} tone={tone} />
+      <ArenaIcon icon={icon} tone={tone} className={iconClassName} />
     </div>
     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
       <span className="font-stat-lg-mobile text-primary-text tabular-nums xl:font-stat-lg">
@@ -155,124 +126,61 @@ const ArenaStatCard: React.FC<{
   </Panel>
 );
 
-const RANK_TONE = [
-  'bg-yellow text-on-yellow',
-  'bg-lavender text-on-lavender',
-  'bg-mint text-on-mint',
-];
+const PODIUM_TONES = ['gold', 'silver', 'bronze'] as const;
 
 export const DashboardMode: React.FC<{
   snapshot: ArenaSnapshot;
   onOpenMode: (mode: ArenaMode) => void;
-  onOpenChallenge: (challengeId: string) => void;
-}> = ({ snapshot, onOpenMode, onOpenChallenge }) => {
+}> = ({ snapshot, onOpenMode }) => {
   const rank = viewerRank(snapshot);
   const solved = solvedCount(snapshot);
   const typingCount = claimedTypingDays(snapshot);
   const bestWpm = bestTypingWpm(snapshot);
-  const bestAccuracy = bestTypingAccuracy(snapshot);
   const topThree = topLeaderboardRows(snapshot, 3);
+  const topXp = topThree[0]?.xp ?? 0;
   const unlocked = snapshot.achievements.filter((achievement) => achievement.unlocked);
-  const featured = CHALLENGE_CATALOG.find((challenge) => challenge.category === 'coding');
-  const logicChallenge = CHALLENGE_CATALOG.find(
-    (challenge): challenge is CodingChallengeDefinition => challenge.category === 'logic',
-  );
-  const featuredSolved = featured
-    ? snapshot.solvedChallengeIds.includes(featured.id)
-    : false;
   const categoryProgress = allCategoryProgress(snapshot.solvedChallengeIds);
-  const viewerInitials = initialsForName(snapshot.viewer.name);
-
-  const renderPreview = (mode: ArenaMode): React.ReactNode => {
-    switch (mode) {
-      case 'typing':
-        return (
-          <TypingPreview
-            bestWpm={bestWpm}
-            bestAccuracy={bestAccuracy}
-            passage={TYPING_PASSAGES[0] ?? ''}
-          />
-        );
-      case 'coding':
-        return featured ? (
-          <CodingPreview
-            language={featured.language}
-            difficulty={featured.difficulty}
-            testCaseCount={featured.testCases.length}
-            code={featured.starterCode}
-          />
-        ) : null;
-      case 'logic':
-        return logicChallenge?.options ? (
-          <LogicPreview
-            difficulty={logicChallenge.difficulty}
-            prompt={logicChallenge.promptDetails}
-            options={logicChallenge.options}
-            totalPuzzles={categoryProgress.logic.total}
-          />
-        ) : null;
-      case 'live':
-        return (
-          <LiveBattlePreview
-            viewerName={snapshot.viewer.name}
-            viewerInitials={viewerInitials}
-          />
-        );
-      default:
-        return null;
-    }
-  };
 
   return (
     <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
-      <ArenaIntroBanner />
-
-      <section aria-labelledby="arena-snapshot-heading" className="flex min-w-0 flex-col gap-3">
-        <SectionHeading
-          id="arena-snapshot-heading"
-          title="Your arena snapshot"
-          description="A local-first view of your XP, rank, solved challenges, and typing practice."
-          action={<Pill tone="lavender">Local preview</Pill>}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <ArenaStatCard
+          label="Total XP"
+          value={<OdometerNumber value={snapshot.totalXp} />}
+          badge={
+            <Pill tone="mint" className="arena-kpi__badge tabular-nums">
+              +{snapshot.earnedXp} earned
+            </Pill>
+          }
+          helper={`Baseline ${snapshot.baselineXp.toLocaleString()} + receipts`}
+          icon="bolt"
+          tone="lavender"
+          panelClassName="arena-kpi arena-kpi--xp"
         />
-
-        <LocalPreviewNotice />
-
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <ArenaStatCard
-            label="Total XP"
-            value={snapshot.totalXp.toLocaleString()}
-            badge={
-              <Pill tone="mint" className="tabular-nums">
-                +{snapshot.earnedXp} earned
-              </Pill>
-            }
-            helper={`Baseline ${snapshot.baselineXp.toLocaleString()} + receipts`}
-            icon="bolt"
-            tone="lavender"
-          />
-          <ArenaStatCard
-            label="Cohort rank"
-            value={`#${rank}`}
-            helper="Local preview standing"
-            icon="military_tech"
-            tone="pink"
-          />
-          <ArenaStatCard
-            label="Challenges solved"
-            value={solved}
-            helper={`${CHALLENGE_CATALOG.length} in the local catalog`}
-            icon="task_alt"
-            tone="mint"
-          />
-          <ArenaStatCard
-            label="Typing reward today"
-            value={snapshot.typingRewardToday ? 'Claimed' : 'Available'}
-            helper={`${typingCount} IST day${typingCount === 1 ? '' : 's'} earned · best ${bestWpm} WPM`}
-            icon="local_fire_department"
-            tone="yellow"
-          />
-        </div>
-      </section>
+        <ArenaStatCard
+          label="Cohort rank"
+          value={<OdometerNumber value={`#${rank}`} />}
+          helper="Local preview standing"
+          icon="military_tech"
+          tone="pink"
+        />
+        <ArenaStatCard
+          label="Challenges solved"
+          value={solved}
+          helper={`${CHALLENGE_CATALOG.length} in the local catalog`}
+          icon="task_alt"
+          tone="mint"
+        />
+        <ArenaStatCard
+          label="Typing reward today"
+          value={snapshot.typingRewardToday ? 'Claimed' : 'Available'}
+          helper={`${typingCount} IST day${typingCount === 1 ? '' : 's'} earned · best ${bestWpm} WPM`}
+          icon="local_fire_department"
+          tone="yellow"
+          panelClassName="arena-kpi arena-kpi--typing"
+          iconClassName="arena-kpi__icon"
+        />
+      </div>
 
       <section
         id="arena-modes"
@@ -285,25 +193,21 @@ export const DashboardMode: React.FC<{
           description="Four focused ways to practice: Typing Sprint, Coding Challenges, Logical Reasoning, and Live Battle, which runs entirely in this browser with mock opponents."
           action={<Pill tone="lavender">4 playable modes</Pill>}
         />
-        <div className="arena-mode-grid">
+        <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {MODE_META.map((card) => {
             const progress = card.category ? categoryProgress[card.category] : null;
             const detailLine =
               card.mode === 'typing'
                 ? `${typingCount} IST day${typingCount === 1 ? '' : 's'} earned · best ${bestWpm} WPM`
                 : card.mode === 'live'
-                  ? 'Deterministic mock opponents · 3–5 questions · 60–180s'
+                  ? '3–5 questions • 60–180s'
                   : null;
             return (
               <ArenaModeCard
                 key={card.mode}
                 card={{
                   ...card,
-                  preview: renderPreview(card.mode),
                   progress,
-                  difficultyRange: card.category
-                    ? MODE_DIFFICULTY_RANGE[card.category] ?? null
-                    : null,
                   detailLine,
                 }}
                 onOpenMode={onOpenMode}
@@ -313,51 +217,13 @@ export const DashboardMode: React.FC<{
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-2">
-        <Panel className="flex min-w-0 flex-col gap-3">
+      <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-5 xl:grid-cols-2">
+        <Panel
+          aria-labelledby="arena-achievements-heading"
+          className="flex h-full min-w-0 flex-col gap-3"
+        >
           <SectionHeading
-            title="Recommended challenge"
-            description="A hand-picked coding warm-up. The same challenge is featured on every visit."
-          />
-          <div className="grid flex-1 grid-cols-1 gap-3 lg:grid-cols-2">
-            {featured && (
-              <div className="flex min-w-0 flex-col gap-2.5 rounded-xl bg-dark-card p-4 text-white">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Pill tone={featuredSolved ? 'mint' : 'lavender'}>
-                    {featuredSolved ? 'Solved' : 'Recommended'}
-                  </Pill>
-                  <span className="font-label-sm text-white/70 tabular-nums">
-                    +{featured.xp} XP once
-                  </span>
-                </div>
-                <h3 className="break-words font-title-md text-white">{featured.title}</h3>
-                <p className="break-words font-body-sm text-white/75">{featured.description}</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <DifficultyBadge difficulty={featured.difficulty} />
-                  <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-label-sm text-white">
-                    {featured.duration}
-                  </span>
-                  <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-code text-[10px] uppercase tracking-[0.08em] text-white/80">
-                    {featured.language}
-                  </span>
-                </div>
-                <PrimaryButton
-                  tone="mint"
-                  className="mt-auto w-full"
-                  onClick={() => onOpenChallenge(featured.id)}
-                >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    {featuredSolved ? 'visibility' : 'play_arrow'}
-                  </span>
-                  {featuredSolved ? 'Review challenge' : 'Start challenge'}
-                </PrimaryButton>
-              </div>
-            )}
-          </div>
-        </Panel>
-
-        <Panel className="flex min-w-0 flex-col gap-3">
-          <SectionHeading
+            id="arena-achievements-heading"
             title="Achievements"
             description={`${unlocked.length} of ${snapshot.achievements.length} unlocked in this local demo.`}
           />
@@ -371,14 +237,22 @@ export const DashboardMode: React.FC<{
             {snapshot.achievements.map((achievement) => (
               <div
                 key={achievement.id}
-                className={`flex min-w-0 items-center gap-3 rounded-xl p-3 ${
+                data-achievement-id={achievement.id}
+                data-achievement-state={achievement.unlocked ? 'unlocked' : 'locked'}
+                className={`arena-achievement relative flex min-w-0 items-center gap-3 overflow-hidden rounded-xl p-3 ${
                   achievement.unlocked
-                    ? 'bg-mint/70 text-on-mint'
-                    : 'border border-dashed border-border bg-light-surface-subtle text-secondary-text'
+                    ? 'arena-achievement-unlocked bg-mint/70 text-on-mint'
+                    : 'arena-achievement-locked border border-dashed border-border bg-light-surface-subtle text-secondary-text'
                 }`}
               >
+                {achievement.unlocked && (
+                  <span
+                    className="arena-achievement__foil pointer-events-none absolute inset-0 z-0"
+                    aria-hidden="true"
+                  />
+                )}
                 <span
-                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                  className={`arena-achievement__icon relative z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                     achievement.unlocked ? 'bg-white text-on-mint' : 'bg-white text-secondary-text'
                   }`}
                   aria-hidden="true"
@@ -387,7 +261,7 @@ export const DashboardMode: React.FC<{
                     {achievement.unlocked ? achievement.icon : 'lock'}
                   </span>
                 </span>
-                <div className="min-w-0">
+                <div className="relative z-10 min-w-0">
                   <p className="break-words font-title-md">
                     {achievement.title}
                     <span className="sr-only">
@@ -403,8 +277,12 @@ export const DashboardMode: React.FC<{
           </div>
         </Panel>
 
-        <Panel className="flex min-w-0 flex-col gap-3 xl:col-span-2">
+        <Panel
+          aria-labelledby="arena-top-three-heading"
+          className="flex h-full min-w-0 flex-col gap-3"
+        >
           <SectionHeading
+            id="arena-top-three-heading"
             title="Top 3 leaderboard"
             description="Local preview data, refreshed from your derived XP."
             action={
@@ -425,43 +303,88 @@ export const DashboardMode: React.FC<{
               No leaderboard entries yet. Solve a challenge to appear here.
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-2 xl:grid-cols-3">
-              {topThree.map((row, index) => (
-                <div
-                  key={row.name}
-                  className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-light-surface-subtle px-3 py-2.5"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
+            <ol className="flex flex-1 flex-col gap-2" aria-label="Top 3 players">
+              {topThree.map((row, index) => {
+                const podiumTier = index + 1;
+                const podiumTone = PODIUM_TONES[index] ?? 'bronze';
+                const xpRatio =
+                  topXp > 0 ? Math.min(100, Math.round((row.xp / topXp) * 100)) : 100;
+
+                return (
+                  <li
+                    key={row.name}
+                    data-podium-tier={podiumTier}
+                    data-podium-tone={podiumTone}
+                    data-xp-ratio={xpRatio}
+                    style={{ '--arena-xp-ratio': `${xpRatio}%` } as React.CSSProperties}
+                    className={`arena-podium-row arena-podium-row--${podiumTone} relative flex min-w-0 flex-1 items-center justify-between gap-3 overflow-hidden rounded-xl border border-border bg-light-surface-subtle p-3 ${
+                      row.isMe ? 'arena-podium-row--me ring-1 ring-lavender/60' : ''
+                    }`}
+                  >
                     <span
-                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${RANK_TONE[index]}`}
+                      aria-hidden="true"
+                      data-arena-xp-bar={podiumTier}
+                      className="arena-podium__xp-bar pointer-events-none absolute inset-x-0 bottom-0 z-0 h-1 overflow-hidden"
                     >
-                      #{row.rank}
+                      <span className="arena-podium__xp-fill block h-full rounded-r-full" />
                     </span>
-                    <SmartImage
-                      src={row.avatar}
-                      alt=""
-                      className="h-8 w-8 shrink-0 rounded-full border border-white object-cover"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <p className="truncate font-body-sm font-medium" title={row.name}>
-                          {row.name}
-                        </p>
-                        {row.isMe && (
-                          <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 font-label-sm text-secondary-text">
-                            You
+                    <div className="relative z-10 flex min-w-0 items-center gap-3">
+                      <span className="arena-podium__rank-wrap relative inline-flex shrink-0 items-center justify-center">
+                        <span
+                          className={`arena-podium__rank arena-podium__rank--${podiumTone} inline-flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums`}
+                          aria-label={`Rank ${row.rank}`}
+                        >
+                          #{row.rank}
+                        </span>
+                        {podiumTier === 1 && (
+                          <span
+                            className="arena-podium__crown pointer-events-none absolute -right-1.5 -top-2 inline-flex h-4 w-4 items-center justify-center"
+                            aria-hidden="true"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              className="h-3.5 w-3.5"
+                              fill="none"
+                              focusable="false"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M4 8.5 7.6 11 12 5.4 16.4 11 20 8.5l-1.7 8.3H5.7L4 8.5Z"
+                                fill="currentColor"
+                              />
+                              <circle cx="12" cy="4" r="1.3" fill="currentColor" />
+                            </svg>
+                            <span className="arena-podium__spark" aria-hidden="true" />
                           </span>
                         )}
+                      </span>
+                      <span
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-white font-label-sm font-semibold text-secondary-text"
+                        aria-hidden="true"
+                      >
+                        {initialsForName(row.name)}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <p className="truncate font-title-md text-primary-text" title={row.name}>
+                            {row.name}
+                          </p>
+                          {row.isMe && (
+                            <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 font-label-sm text-secondary-text">
+                              You
+                            </span>
+                          )}
+                        </div>
+                        <p className="truncate font-label-sm text-secondary-text">{row.batch}</p>
                       </div>
-                      <p className="truncate font-label-sm text-secondary-text">{row.batch}</p>
                     </div>
-                  </div>
-                  <span className="shrink-0 whitespace-nowrap font-label-sm tabular-nums">
-                    {row.xp.toLocaleString()} XP
-                  </span>
-                </div>
-              ))}
-            </div>
+                    <span className="relative z-10 shrink-0 whitespace-nowrap font-body-sm font-medium tabular-nums text-primary-text">
+                      {row.xp.toLocaleString()} XP
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
           )}
           {snapshot.typingEvidence.length > 0 && (
             <p className="font-label-sm text-secondary-text">
