@@ -2,12 +2,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppProviders } from '@/app/providers/AppProviders';
 import { AppRouter } from '@/app/router/AppRouter';
+import { SuperAdminHotkeyHost } from '@/features/super-admin/components/SuperAdminHotkeyHost';
 import '@/styles/index.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppProviders>
       <AppRouter />
+      <SuperAdminHotkeyHost />
     </AppProviders>
   </StrictMode>,
 );

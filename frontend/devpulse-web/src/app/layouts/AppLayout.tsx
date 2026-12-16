@@ -5,6 +5,7 @@ import { useAuth } from '@/features/auth/context/AuthContext';
 import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
 import { AccountMenuDropdown } from '@/features/settings/components/AccountMenuDropdown';
 import { useUserSettings } from '@/features/settings/context/SettingsContext';
+import { GlobalPlatformBanner } from '@/features/super-admin/components/GlobalPlatformBanner';
 import { SmartImage } from '@/shared/components/SmartImage';
 import { cn } from '@/utils/cn';
 import { env } from '@/utils/env';
@@ -273,6 +274,7 @@ export function AppLayout() {
         </header>
 
         <main className="flex-1 overflow-y-auto p-5 md:p-6">
+          <GlobalPlatformBanner />
           <Outlet />
         </main>
       </div>

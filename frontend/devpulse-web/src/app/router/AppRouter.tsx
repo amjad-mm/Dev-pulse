@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/app/layouts/AppLayout';
 import { AuthLayout } from '@/app/layouts/AuthLayout';
-import { AdminPage } from '@/features/admin';
 import { ArenaPage } from '@/features/arena';
 import { LoginPage, RequireAuth, SignupPage } from '@/features/auth';
 import { CareerHubPage } from '@/features/career-hub';
@@ -42,7 +41,6 @@ export function AppRouter() {
           />
           <Route path="/settings/:section" element={<SettingsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/admin" element={<AdminPage />} />
         </Route>
       </Route>
 
