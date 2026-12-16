@@ -18,6 +18,7 @@ import type {
 import {
   STACK_BADGE_TONE,
   formatTopicLabel,
+  getAnswerVoteActionLabel,
   getVoteActionLabel,
 } from '../utils/format';
 import {
@@ -37,11 +38,13 @@ interface QuestionDetailProps {
   votePending: boolean;
   savePending: boolean;
   pendingAcceptIds: ReadonlySet<string>;
+  pendingAnswerVoteIds: ReadonlySet<string>;
   currentUserId: string;
   copyState: CopyLinkState;
   onBack: () => void;
   onCopyLink: () => void;
   onToggleVote: (questionId: string) => void;
+  onToggleAnswerVote: (answerId: string) => void;
   onToggleSave: (questionId: string) => void;
   onDelete: (question: LearningQuestion, trigger?: HTMLElement | null) => void;
   onAcceptAnswer: (
@@ -62,11 +65,13 @@ export function QuestionDetail({
   votePending,
   savePending,
   pendingAcceptIds,
+  pendingAnswerVoteIds,
   currentUserId,
   copyState,
   onBack,
   onCopyLink,
   onToggleVote,
+  onToggleAnswerVote,
   onToggleSave,
   onDelete,
   onAcceptAnswer,
@@ -74,7 +79,8 @@ export function QuestionDetail({
 }: QuestionDetailProps) {
   const isQuestionAuthor =
     Boolean(currentUserId) && question.authorId === currentUserId;
-  const hasAnswers = question.answers.length > 0;
+  const answerCount = question.answersCount;
+  const hasAnswers = answerCount > 0;
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -317,7 +323,7 @@ export function QuestionDetail({
           >
             Answers{' '}
             <span className="font-semibold text-secondary-text">
-              ({question.answers.length})
+              ({answerCount})
             </span>
           </h2>
           {hasAnswers && (
@@ -352,6 +358,7 @@ export function QuestionDetail({
           <div className="flex flex-col gap-3">
             {question.answers.map((answer) => {
               const accepting = pendingAcceptIds.has(answer.id);
+              const answerVotePending = pendingAnswerVoteIds.has(answer.id);
               return (
                 <article
                   key={answer.id}
@@ -443,6 +450,43 @@ export function QuestionDetail({
                       className="mt-4"
                     />
                   )}
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#eef0f6] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => onToggleAnswerVote(answer.id)}
+                      disabled={answerVotePending}
+                      aria-pressed={answer.upvotedByMe}
+                      aria-busy={answerVotePending}
+                      aria-label={getAnswerVoteActionLabel(
+                        answer.upvotes,
+                        answer.upvotedByMe,
+                        answer.author,
+                      )}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold tabular-nums transition-colors disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING} ${
+                        answer.upvotedByMe
+                          ? 'border-[#d4cafb] bg-[#ede9fe] text-[#5b21b6] hover:bg-[#e1dafd]'
+                          : 'border-[#e6e7f1] bg-white text-[#18191d] hover:bg-[#fafafe]'
+                      }`}
+                    >
+                      {answerVotePending ? (
+                        <span
+                          className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <ArrowUp
+                          className="h-3.5 w-3.5"
+                          strokeWidth={2.2}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>
+                        {answer.upvotes}{' '}
+                        {answer.upvotes === 1 ? 'upvote' : 'upvotes'}
+                      </span>
+                    </button>
+                  </div>
                 </article>
               );
             })}

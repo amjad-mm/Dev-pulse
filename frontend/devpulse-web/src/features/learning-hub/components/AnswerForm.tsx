@@ -40,8 +40,19 @@ export function AnswerForm({ questionId, onSubmit }: AnswerFormProps) {
     if (submitting) return;
 
     setFormError(null);
-    if (!body.trim()) {
+    const trimmedBody = body.trim();
+    if (!trimmedBody) {
       setBodyError('Write your answer before posting.');
+      bodyRef.current?.focus();
+      return;
+    }
+    if (trimmedBody.length < 5) {
+      setBodyError('Answer must be at least 5 characters.');
+      bodyRef.current?.focus();
+      return;
+    }
+    if (trimmedBody.length > 8000) {
+      setBodyError('Answer must be 8000 characters or fewer.');
       bodyRef.current?.focus();
       return;
     }

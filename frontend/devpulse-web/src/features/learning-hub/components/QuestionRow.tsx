@@ -80,8 +80,8 @@ export function QuestionRow({
     Boolean(currentUserId) && question.authorId === currentUserId;
 
   const answerAria = question.solved
-    ? `Solved with ${formatAnswerCount(question.answers.length)}. View question: ${question.title}`
-    : `${formatAnswerCount(question.answers.length)}. View question: ${question.title}`;
+    ? `Solved with ${formatAnswerCount(question.answersCount)}. View question: ${question.title}`
+    : `${formatAnswerCount(question.answersCount)}. View question: ${question.title}`;
 
   return (
     <article className="lh-question-card group/card rounded-[18px] border px-4 py-4 sm:px-5 sm:py-4.5">
@@ -252,7 +252,7 @@ export function QuestionRow({
                   aria-hidden="true"
                 />
                 <span className="tabular-nums">
-                  {formatAnswerCount(question.answers.length)}
+                  {formatAnswerCount(question.answersCount)}
                 </span>
               </Link>
 
