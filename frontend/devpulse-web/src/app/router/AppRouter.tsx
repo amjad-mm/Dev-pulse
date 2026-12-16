@@ -2,7 +2,13 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/app/layouts/AppLayout';
 import { AuthLayout } from '@/app/layouts/AuthLayout';
 import { ArenaPage } from '@/features/arena';
-import { LoginPage, RequireAuth, SignupPage } from '@/features/auth';
+import {
+  AuthCallbackPage,
+  LoginPage,
+  RequireAuth,
+  ResetPasswordPage,
+  SignupPage,
+} from '@/features/auth';
 import { CareerHubPage } from '@/features/career-hub';
 import { CommunityPage } from '@/features/community';
 import { DashboardPage } from '@/features/dashboard';
@@ -19,6 +25,8 @@ export function AppRouter() {
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
       </Route>
 
       <Route element={<RequireAuth />}>

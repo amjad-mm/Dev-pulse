@@ -32,9 +32,9 @@ const AUTH_CODE_MESSAGES: Record<string, string> = {
     'Please confirm your email address before signing in.',
   email_not_confirmed_or_invalid: 'Please confirm your email address before signing in.',
   user_already_exists:
-    'An account with this email already exists. Try signing in instead.',
+    'An account with this email already exists. Please sign in instead.',
   email_exists:
-    'An account with this email already exists. Try signing in instead.',
+    'An account with this email already exists. Please sign in instead.',
   weak_password: 'Please choose a stronger password (at least 8 characters).',
   over_email_send_rate_limit:
     'Too many attempts. Please wait a moment and try again.',
@@ -53,10 +53,6 @@ const AUTH_CODE_MESSAGES: Record<string, string> = {
     'That sign-in provider is not available right now. Please use email instead.',
   oauth_provider_not_supported:
     'That sign-in provider is not available right now. Please use email instead.',
-  oauth_local_disabled:
-    'Social sign-in is unavailable while local authentication is active. Use email and password instead.',
-  local_auth_unavailable:
-    'Local sign-in service is unavailable. Start the app with npm run dev and try again.',
   invalid_input: 'Please check the details you entered and try again.',
   network_error:
     'We could not reach the server. Check your connection and try again.',
@@ -77,7 +73,7 @@ export function friendlyAuthError(error: unknown): string {
     return 'Please confirm your email address before signing in.';
   }
   if (normalized.includes('already registered') || normalized.includes('already exists')) {
-    return 'An account with this email already exists. Try signing in instead.';
+    return 'An account with this email already exists. Please sign in instead.';
   }
   if (normalized.includes('password') && (normalized.includes('weak') || normalized.includes('at least'))) {
     return 'Please choose a stronger password (at least 8 characters).';
