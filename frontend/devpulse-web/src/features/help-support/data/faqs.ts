@@ -35,22 +35,22 @@ export const FAQ_CATEGORIES: readonly FaqCategoryMeta[] = [
   {
     id: 'career_map',
     label: 'Career Hub & Map',
-    description: 'Resumes, Best Fit, Job Map signals and listings.',
+    description: 'Job map, region filters, and radius tools',
   },
   {
     id: 'arena_streaks',
     label: 'Arena & Streaks',
-    description: 'Daily XP streaks, coding submissions and rank.',
+    description: 'Code editor, XP tracking, and learning goals',
   },
   {
     id: 'account_privacy',
     label: 'Account & Privacy',
-    description: 'Resume visibility, shared devices and passwords.',
+    description: 'Profile settings, RLS security, and session data',
   },
   {
     id: 'learning_community',
     label: 'Learning & Community',
-    description: 'Tracks, Q&A, posts and team projects.',
+    description: 'Courses, cohort leaderboards, and posting rules',
   },
 ] as const;
 
@@ -119,7 +119,7 @@ export const FAQS: readonly FaqItem[] = [
     category: 'career_map',
     question: 'How do I report an expired or broken job listing?',
     answer:
-      'Click “Report an issue” on the job card in Career Hub or in the Job Map detail drawer. It opens Help & Support → Report an Issue with the job title, company, listing ID and source page already filled in as context, and preselects the Broken Job Link category. Add any details (for example, “apply link returns 404”) and submit — you can track the ticket and any DevPulse Team reply under My Tickets.',
+      'Click “Report an issue” on the job card in Career Hub or in the Job Map detail drawer. It opens Help & Support → Report an Issue with the job title, company, listing ID and source page already filled in as context, and preselects the Broken / Expired Job category. Add any details (for example, “apply link returns 404”) and submit — you can track the ticket and any DevPulse Team reply under My Tickets.',
     keywords: [
       'report',
       'expired',
@@ -231,7 +231,7 @@ export const FAQS: readonly FaqItem[] = [
     category: 'account_privacy',
     question: 'How do I reset my password or recover access to my account?',
     answer:
-      'If you cannot sign in, submit an Account Help request from the Report an Issue tab with your registered email and a short description of the problem — never include your current or new password in a ticket. The DevPulse team verifies account ownership and helps you reset your password. When creating a new password, use at least 8 characters and sign out of any shared devices afterward.',
+      'If you cannot sign in, submit an Account & Auth request from the Report an Issue tab with your registered email and a short description of the problem — never include your current or new password in a ticket. The DevPulse team verifies account ownership and helps you reset your password. When creating a new password, use at least 8 characters and sign out of any shared devices afterward.',
     keywords: [
       'password',
       'reset',

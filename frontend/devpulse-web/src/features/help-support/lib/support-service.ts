@@ -14,10 +14,7 @@ export const SUPPORT_SUBJECT_MAX = 140;
 export const SUPPORT_DESCRIPTION_MIN = 15;
 export const SUPPORT_DESCRIPTION_MAX = 2000;
 
-const HEALTH_CHECK_TIMEOUT_MS = 4000;
 const MAX_LOCAL_TICKETS = 100;
-
-export type SystemHealth = 'operational' | 'degraded';
 
 export type SupportTicketStatus = 'open' | 'in_review' | 'resolved';
 
@@ -370,39 +367,6 @@ async function getSupabaseAuthIdentity(
     };
   } catch {
     return null;
-  }
-}
-
-/**
- * Lightweight head/count ping against `public.jobs` with a 4s timeout.
- * Powers the honest header status badge on the Help & Support page.
- */
-export async function checkSystemHealth(): Promise<SystemHealth> {
-  const client = getSupabaseClient();
-  if (!client) return 'degraded';
-
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const ping = (async () => {
-      const { error } = await client
-        .from('jobs')
-        .select('id', { head: true, count: 'exact' });
-      if (error) throw error;
-    })();
-
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error('System health check timed out')),
-        HEALTH_CHECK_TIMEOUT_MS,
-      );
-    });
-
-    await Promise.race([ping, timeout]);
-    return 'operational';
-  } catch {
-    return 'degraded';
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
   }
 }
 

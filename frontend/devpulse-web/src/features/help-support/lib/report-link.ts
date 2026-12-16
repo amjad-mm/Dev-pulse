@@ -8,8 +8,9 @@
 export const SUPPORT_CATEGORIES = [
   'bug',
   'job_listing',
-  'feature',
   'account',
+  'feature',
+  'other',
 ] as const;
 
 export type SupportCategory = (typeof SUPPORT_CATEGORIES)[number];
@@ -30,20 +31,21 @@ export type SupportModule = (typeof SUPPORT_MODULES)[number];
 
 export const SUPPORT_CATEGORY_LABELS: Record<SupportCategory, string> = {
   bug: 'Bug Report',
-  job_listing: 'Broken Job Link',
-  feature: 'Feature Idea',
-  account: 'Account Help',
+  job_listing: 'Broken / Expired Job',
+  account: 'Account & Auth',
+  feature: 'Feature Request',
+  other: 'Other',
 };
 
 export const SUPPORT_MODULE_LABELS: Record<SupportModule, string> = {
-  career_hub: 'Career Hub & Job Map',
-  job_map: 'Career Hub & Job Map',
+  career_hub: 'Career Hub & Map',
+  job_map: 'Career Hub & Map',
   prep_kit: 'Prep Kit & Resume',
-  arena: 'Arena',
+  arena: 'Arena & Streaks',
   learning_hub: 'Learning Hub',
   community: 'Community',
-  profile: 'Account & Settings',
-  settings: 'Account & Settings',
+  profile: 'Profile & Settings',
+  settings: 'Profile & Settings',
   general: 'General',
 };
 
