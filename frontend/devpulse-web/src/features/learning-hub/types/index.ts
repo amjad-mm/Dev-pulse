@@ -15,34 +15,23 @@ export type LearningStackTone =
   | 'subtle';
 
 /**
- * Source of the current Learning Hub user.
- *
- * - `local-demo` uses the stable local Arjun Menon identity.
- * - `authenticated` is reserved for the future real authentication integration.
+ * Author identity captured from the authenticated user when a question or
+ * answer is created. It is stored with the record so another signed-in user
+ * still sees the original author's details.
  */
-export type LearningActorSource = 'local-demo' | 'authenticated';
-
-/**
- * Identity of the user performing Learning Hub operations.
- *
- * `userId` is a stable local demo identifier in the current phase. After
- * authentication integration it will be the authenticated database profile ID.
- */
-export interface LearningActor {
-  userId: string;
-  source: LearningActorSource;
-}
-
-/**
- * Presentation profile for an author. Kept separate from the actor identity so
- * that authentication can change independently from how authors are displayed.
- */
-export interface LearningProfile {
-  id: string;
+export interface LearningAuthor {
   displayName: string;
   role: string;
   batch: string;
   avatarUrl: string;
+}
+
+/**
+ * Authenticated user performing a Learning Hub operation. Supplied by the
+ * Learning Hub hook from the existing application auth context.
+ */
+export interface LearningActor extends LearningAuthor {
+  userId: string;
 }
 
 export interface LearningAnswer {
@@ -121,6 +110,7 @@ export interface SetLearningAnswerAcceptedInput {
 
 export type LearningHubMutationFailureCode =
   | 'validation-failed'
+  | 'unauthenticated'
   | 'not-found'
   | 'permission-denied'
   | 'storage-error'
@@ -144,6 +134,7 @@ export type LearningHubMutationResult<T> =
 export interface StoredLearningQuestion {
   id: string;
   authorId: string;
+  author?: LearningAuthor;
   title: string;
   body: string;
   codeSnippet: string | null;
@@ -158,6 +149,7 @@ export interface StoredLearningAnswer {
   id: string;
   questionId: string;
   authorId: string;
+  author?: LearningAuthor;
   body: string;
   codeSnippet: string | null;
   createdAt: string;

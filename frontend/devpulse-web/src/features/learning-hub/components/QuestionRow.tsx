@@ -8,9 +8,9 @@ import {
   Clock,
   MessageSquare,
   Star,
+  Trash2,
   TrendingUp,
 } from 'lucide-react';
-import { SmartImage } from '@/shared/components/SmartImage';
 import type { LearningQuestion } from '../types';
 import {
   getQuestionHighlightKind,
@@ -24,14 +24,17 @@ import {
 } from '../utils/format';
 import { FOCUS_RING } from '../utils/focus';
 import { getQuestionLocation } from '../utils/links';
+import { AuthorAvatar } from './AuthorAvatar';
 
 interface QuestionRowProps {
   question: LearningQuestion;
+  currentUserId: string;
   saved: boolean;
   votePending: boolean;
   savePending: boolean;
   onToggleVote: (questionId: string) => void;
   onToggleSave: (questionId: string) => void;
+  onDelete: (question: LearningQuestion, trigger?: HTMLElement | null) => void;
 }
 
 const HIGHLIGHT_META: Record<
@@ -61,16 +64,20 @@ const HIGHLIGHT_META: Record<
 
 export function QuestionRow({
   question,
+  currentUserId,
   saved,
   votePending,
   savePending,
   onToggleVote,
   onToggleSave,
+  onDelete,
 }: QuestionRowProps) {
   const questionLocation = getQuestionLocation(question.id);
   const highlightKind = getQuestionHighlightKind(question);
   const highlight = HIGHLIGHT_META[highlightKind];
   const HighlightIcon = highlight.Icon;
+  const isOwnQuestion =
+    Boolean(currentUserId) && question.authorId === currentUserId;
 
   const answerAria = question.solved
     ? `Solved with ${formatAnswerCount(question.answers.length)}. View question: ${question.title}`
@@ -191,10 +198,10 @@ export function QuestionRow({
 
             <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#6e717d]">
               <div className="flex min-w-0 items-center gap-2">
-                <SmartImage
-                  src={question.authorAvatar}
-                  alt=""
-                  className="h-6 w-6 shrink-0 rounded-full border border-[#e6e7f1] object-cover"
+                <AuthorAvatar
+                  name={question.author}
+                  avatarUrl={question.authorAvatar}
+                  size="sm"
                 />
                 <span className="truncate font-semibold text-[#18191d]">
                   {question.author}
@@ -250,6 +257,24 @@ export function QuestionRow({
               </Link>
 
               <div className="flex items-center gap-1">
+                {isOwnQuestion && (
+                  <button
+                    type="button"
+                    onClick={(event) =>
+                      onDelete(question, event.currentTarget)
+                    }
+                    aria-label={`Delete question: ${question.title}`}
+                    title="Delete question"
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent bg-transparent text-[#5e6273] transition-all duration-150 hover:bg-[#fef3f2] hover:text-[#b42318] ${FOCUS_RING}`}
+                  >
+                    <Trash2
+                      className="h-4 w-4"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => onToggleSave(question.id)}

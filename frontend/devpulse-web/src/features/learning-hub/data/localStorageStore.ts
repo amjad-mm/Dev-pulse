@@ -1,4 +1,5 @@
 import type {
+  LearningAuthor,
   LearningDifficulty,
   LearningHubStorageNotice,
   LearningTopic,
@@ -7,10 +8,26 @@ import type {
   StoredLearningQuestion,
   StoredQuestionVote,
 } from '../types';
-import { createSeedLearningHubState } from './sampleQuestions';
 
 export const LEARNING_HUB_STORAGE_KEY = 'devpulse_learning_hub_local_v1';
 const CORRUPT_BACKUP_PREFIX = `${LEARNING_HUB_STORAGE_KEY}_backup_`;
+
+/**
+ * One-time cleanup marker. Earlier builds seeded sample questions and existing
+ * browsers may still hold old demo/test questions. The first load after this
+ * release clears all pre-existing Learning Hub question data and records this
+ * marker so questions created afterward are kept normally across reloads.
+ */
+const EXISTING_QUESTIONS_CLEANUP_KEY = `${LEARNING_HUB_STORAGE_KEY}_existing_questions_cleared_v1`;
+const EXISTING_QUESTIONS_CLEANUP_VALUE = 'done';
+
+/**
+ * Previously auto-seeded fixture records used these deterministic ID
+ * prefixes. They are filtered out on load so existing browsers stop showing
+ * the removed sample questions without touching genuine user-created records.
+ */
+const LEGACY_SAMPLE_QUESTION_PREFIX = 'sample-question-';
+const LEGACY_SAMPLE_ANSWER_PREFIX = 'sample-answer-';
 
 /**
  * Keeps a recovery notice visible across repeated snapshot reads (including
@@ -60,6 +77,7 @@ interface SanitizeResult {
   repairedAcceptedAnswers: number;
   droppedSavedRefs: number;
   clearedSavedList: boolean;
+  legacyFixturesRemoved: boolean;
   changed: boolean;
 }
 
@@ -95,11 +113,24 @@ function isDifficulty(value: string): value is LearningDifficulty {
   return VALID_DIFFICULTIES.has(value);
 }
 
+function parseAuthor(value: unknown): LearningAuthor | undefined {
+  if (!isRecord(value)) return undefined;
+  const displayName = readNonEmptyString(value.displayName);
+  if (!displayName) return undefined;
+  return {
+    displayName,
+    role: readOptionalString(value.role) ?? '',
+    batch: readOptionalString(value.batch) ?? '',
+    avatarUrl: readOptionalString(value.avatarUrl) ?? '',
+  };
+}
+
 function parseQuestion(value: unknown): StoredLearningQuestion | null {
   if (!isRecord(value)) return null;
 
   const id = readNonEmptyString(value.id);
   const authorId = readNonEmptyString(value.authorId);
+  const author = parseAuthor(value.author);
   const title = readNonEmptyString(value.title);
   const body = readNonEmptyString(value.body);
   const techStack = readNonEmptyString(value.techStack);
@@ -127,6 +158,7 @@ function parseQuestion(value: unknown): StoredLearningQuestion | null {
   return {
     id,
     authorId,
+    author,
     title,
     body,
     codeSnippet: readOptionalString(value.codeSnippet),
@@ -144,6 +176,7 @@ function parseAnswer(value: unknown): StoredLearningAnswer | null {
   const id = readNonEmptyString(value.id);
   const questionId = readNonEmptyString(value.questionId);
   const authorId = readNonEmptyString(value.authorId);
+  const author = parseAuthor(value.author);
   const body = readNonEmptyString(value.body);
   const createdAt = readTimestamp(value.createdAt);
 
@@ -155,6 +188,7 @@ function parseAnswer(value: unknown): StoredLearningAnswer | null {
     id,
     questionId,
     authorId,
+    author,
     body,
     codeSnippet: readOptionalString(value.codeSnippet),
     createdAt,
@@ -190,11 +224,18 @@ function sanitizeStoredState(value: unknown): SanitizeResult | null {
   let repairedAcceptedAnswers = 0;
   let droppedSavedRefs = 0;
   let clearedSavedList = false;
+  let legacyFixturesRemoved = false;
 
   const questionIds = new Set<string>();
+  const legacySampleQuestionIds = new Set<string>();
   const questions: StoredLearningQuestion[] = [];
   for (const rawQuestion of value.questions) {
     const question = parseQuestion(rawQuestion);
+    if (question && question.id.startsWith(LEGACY_SAMPLE_QUESTION_PREFIX)) {
+      legacyFixturesRemoved = true;
+      legacySampleQuestionIds.add(question.id);
+      continue;
+    }
     if (!question || questionIds.has(question.id)) {
       droppedQuestions += 1;
       continue;
@@ -208,6 +249,14 @@ function sanitizeStoredState(value: unknown): SanitizeResult | null {
   const answers: StoredLearningAnswer[] = [];
   for (const rawAnswer of value.answers) {
     const answer = parseAnswer(rawAnswer);
+    if (answer && answer.id.startsWith(LEGACY_SAMPLE_ANSWER_PREFIX)) {
+      legacyFixturesRemoved = true;
+      continue;
+    }
+    if (answer && legacySampleQuestionIds.has(answer.questionId)) {
+      legacyFixturesRemoved = true;
+      continue;
+    }
     if (!answer || answerIds.has(answer.id) || !questionIds.has(answer.questionId)) {
       droppedAnswers += 1;
       continue;
@@ -236,6 +285,10 @@ function sanitizeStoredState(value: unknown): SanitizeResult | null {
   const votes: StoredQuestionVote[] = [];
   for (const rawVote of value.votes) {
     const vote = parseVote(rawVote);
+    if (vote && legacySampleQuestionIds.has(vote.questionId)) {
+      legacyFixturesRemoved = true;
+      continue;
+    }
     if (!vote || !questionIds.has(vote.questionId)) {
       droppedVotes += 1;
       continue;
@@ -258,6 +311,10 @@ function sanitizeStoredState(value: unknown): SanitizeResult | null {
       const savedIds = new Set<string>();
       for (const rawSavedId of rawSavedQuestionIds) {
         const savedId = readNonEmptyString(rawSavedId);
+        if (savedId && legacySampleQuestionIds.has(savedId)) {
+          legacyFixturesRemoved = true;
+          continue;
+        }
         if (!savedId || !questionIds.has(savedId) || savedIds.has(savedId)) {
           droppedSavedRefs += 1;
           continue;
@@ -290,6 +347,7 @@ function sanitizeStoredState(value: unknown): SanitizeResult | null {
     repairedAcceptedAnswers,
     droppedSavedRefs,
     clearedSavedList,
+    legacyFixturesRemoved,
     changed,
   };
 }
@@ -383,7 +441,13 @@ function backupCorruptValue(rawValue: string): BackupResult {
 }
 
 function createInitialState(): StoredLearningHubState {
-  return createSeedLearningHubState();
+  return {
+    version: 1,
+    questions: [],
+    answers: [],
+    votes: [],
+    savedQuestionIds: [],
+  };
 }
 
 function repairPartiallyCorruptState(
@@ -468,11 +532,11 @@ function recoverFromTopLevelCorruption(rawValue: string): LoadStoredStateResult 
     );
   }
 
-  const seedState = createInitialState();
-  const saveResult = saveStoredState(seedState);
+  const emptyState = createInitialState();
+  const saveResult = saveStoredState(emptyState);
   if (!saveResult.ok) {
     throw new Error(
-      `Stored Learning Hub data was corrupted and backed up, but sample data could not be saved (${saveResult.message}). Existing data was left untouched.`,
+      `Stored Learning Hub data was corrupted and backed up, but the reset state could not be saved (${saveResult.message}). Existing data was left untouched.`,
     );
   }
 
@@ -480,25 +544,121 @@ function recoverFromTopLevelCorruption(rawValue: string): LoadStoredStateResult 
     kind: 'recovery',
     backupKey: backup.key,
     message:
-      'Stored Learning Hub data was corrupted. The previous data was backed up in this browser and the sample questions were restored.',
+      'Stored Learning Hub data was corrupted. The previous data was backed up in this browser and the Learning Hub was reset.',
   };
   pendingStorageNotice = notice;
 
   return {
-    state: seedState,
+    state: emptyState,
     recoveredFromCorruption: true,
     notice,
   };
 }
 
 /**
+ * Clears all questions, answers, votes, and saved references that existed
+ * before this release, plus question-specific corrupt-data backups. Runs at
+ * most once per browser and returns null when the cleanup marker is present.
+ */
+function runExistingQuestionsCleanup(): LoadStoredStateResult | null {
+  if (typeof window === 'undefined') return null;
+
+  let storage: Storage;
+  try {
+    storage = window.localStorage;
+  } catch {
+    throw new Error(
+      'Could not read Learning Hub data from browser storage. Check browser storage permissions and try again.',
+    );
+  }
+
+  let cleanupMarker: string | null;
+  try {
+    cleanupMarker = storage.getItem(EXISTING_QUESTIONS_CLEANUP_KEY);
+  } catch {
+    throw new Error(
+      'Could not read Learning Hub data from browser storage. Check browser storage permissions and try again.',
+    );
+  }
+  if (cleanupMarker === EXISTING_QUESTIONS_CLEANUP_VALUE) return null;
+
+  const emptyState = createInitialState();
+  let stateCleared = false;
+  try {
+    storage.setItem(LEARNING_HUB_STORAGE_KEY, JSON.stringify(emptyState));
+    stateCleared = true;
+  } catch {
+    try {
+      storage.removeItem(LEARNING_HUB_STORAGE_KEY);
+      stateCleared = true;
+    } catch {
+      stateCleared = false;
+    }
+  }
+
+  if (!stateCleared) {
+    return {
+      state: emptyState,
+      recoveredFromCorruption: false,
+      notice: {
+        kind: 'storage-warning',
+        message:
+          'Existing Learning Hub questions could not be cleared from browser storage. Check browser storage permissions or available space and try again.',
+      },
+    };
+  }
+
+  try {
+    for (const backupKey of listBackupKeysNewestFirst(storage)) {
+      try {
+        storage.removeItem(backupKey);
+      } catch {
+        // Ignore individual backup cleanup failures; clear main state anyway.
+      }
+    }
+  } catch {
+    // Ignore backup enumeration failures in restricted storage environments.
+  }
+
+  pendingStorageNotice = null;
+
+  try {
+    storage.setItem(
+      EXISTING_QUESTIONS_CLEANUP_KEY,
+      EXISTING_QUESTIONS_CLEANUP_VALUE,
+    );
+  } catch {
+    return {
+      state: emptyState,
+      recoveredFromCorruption: false,
+      notice: {
+        kind: 'storage-warning',
+        message:
+          'Existing Learning Hub questions were cleared, but browser storage could not record the cleanup. New questions may be cleared again on the next load.',
+      },
+    };
+  }
+
+  return {
+    state: emptyState,
+    recoveredFromCorruption: false,
+    notice: null,
+  };
+}
+
+/**
  * Loads the local Learning Hub state.
  *
- * - Missing storage key: initialize sample data once and persist it.
+ * - First load after this release: clear any pre-existing questions, answers,
+ *   votes, saved references, and old Learning Hub backups once. The cleanup
+ *   marker keeps questions created afterward intact across refreshes.
+ * - Missing storage key: return an empty state. No sample content is seeded.
  * - Valid storage key: return sanitized records without overwriting user data.
+ *   Previously auto-seeded fixture records are filtered out and cleaned from
+ *   storage while genuine user-created records are preserved.
  * - Partially invalid records: back up the original raw payload first, then
  *   persist the repaired state and report what changed.
- * - Top-level corruption: back up the raw payload, restore sample data, and
+ * - Top-level corruption: back up the raw payload, reset to empty data, and
  *   report recovery. If a backup cannot be saved, existing data is left
  *   untouched and an error is surfaced instead of overwriting it.
  */
@@ -506,6 +666,9 @@ export function loadStoredState(): LoadStoredStateResult {
   if (typeof window === 'undefined') {
     return { state: createInitialState(), recoveredFromCorruption: false, notice: null };
   }
+
+  const cleanupResult = runExistingQuestionsCleanup();
+  if (cleanupResult) return cleanupResult;
 
   let rawValue: string | null;
   try {
@@ -517,19 +680,7 @@ export function loadStoredState(): LoadStoredStateResult {
   }
 
   if (rawValue === null) {
-    const seedState = createInitialState();
-    const saveResult = saveStoredState(seedState);
-    if (!saveResult.ok) {
-      return {
-        state: seedState,
-        recoveredFromCorruption: false,
-        notice: {
-          kind: 'storage-warning',
-          message: `Sample questions are shown for this session, but browser storage could not be written (${saveResult.message}). Changes cannot be saved yet.`,
-        },
-      };
-    }
-    return { state: seedState, recoveredFromCorruption: false, notice: null };
+    return { state: createInitialState(), recoveredFromCorruption: false, notice: null };
   }
 
   let parsed: unknown;
@@ -548,11 +699,27 @@ export function loadStoredState(): LoadStoredStateResult {
     return repairPartiallyCorruptState(rawValue, sanitized);
   }
 
-  return {
+  const result: LoadStoredStateResult = {
     state: sanitized.state,
     recoveredFromCorruption: pendingStorageNotice?.kind === 'recovery',
     notice: pendingStorageNotice,
   };
+
+  if (sanitized.legacyFixturesRemoved) {
+    const existingNotice = pendingStorageNotice;
+    const saveResult = saveStoredState(sanitized.state);
+    if (existingNotice) {
+      pendingStorageNotice = existingNotice;
+    }
+    if (!saveResult.ok && !existingNotice) {
+      result.notice = {
+        kind: 'storage-warning',
+        message: `Previously seeded sample questions are hidden, but browser storage could not be updated (${saveResult.message}). Changes cannot be saved yet.`,
+      };
+    }
+  }
+
+  return result;
 }
 
 export function saveStoredState(state: StoredLearningHubState): StoreWriteResult {
@@ -565,8 +732,6 @@ export function saveStoredState(state: StoredLearningHubState): StoreWriteResult
 
   try {
     window.localStorage.setItem(LEARNING_HUB_STORAGE_KEY, JSON.stringify(state));
-    pendingStorageNotice = null;
-    return { ok: true };
   } catch {
     return {
       ok: false,
@@ -574,4 +739,18 @@ export function saveStoredState(state: StoredLearningHubState): StoreWriteResult
         'Could not save Learning Hub data to local storage. Check browser storage permissions or available space and try again.',
     };
   }
+
+  // Any state saved by this release is new data and must survive the one-time
+  // cleanup even if the browser had not loaded Learning Hub before this save.
+  try {
+    window.localStorage.setItem(
+      EXISTING_QUESTIONS_CLEANUP_KEY,
+      EXISTING_QUESTIONS_CLEANUP_VALUE,
+    );
+  } catch {
+    // Best effort: normal app flows already record the marker during load.
+  }
+
+  pendingStorageNotice = null;
+  return { ok: true };
 }

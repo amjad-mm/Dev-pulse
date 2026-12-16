@@ -1,13 +1,11 @@
-import {
-  getLearningHubActor,
-  resolveLearningHubProfile,
-} from '../config/demoIdentity';
 import { loadStoredState, saveStoredState } from '../data/localStorageStore';
 import { withLearningHubStorageLock } from '../data/storageLock';
 import type {
   CreateLearningAnswerInput,
   CreateLearningQuestionInput,
+  LearningActor,
   LearningAnswer,
+  LearningAuthor,
   LearningDifficulty,
   LearningHubMutationFailure,
   LearningHubMutationFailureCode,
@@ -99,6 +97,52 @@ function normalizeText(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
+function normalizeAvatarUrl(value: string | null | undefined): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function normalizeActor(
+  actor: LearningActor | null | undefined,
+): LearningActor | null {
+  if (!actor) return null;
+  const userId = normalizeText(actor.userId);
+  if (!userId) return null;
+  return {
+    userId,
+    displayName: normalizeText(actor.displayName) || 'User',
+    role: normalizeText(actor.role) || 'Member',
+    batch: normalizeText(actor.batch),
+    avatarUrl: normalizeAvatarUrl(actor.avatarUrl),
+  };
+}
+
+type ActorResolution =
+  | { ok: true; actor: LearningActor }
+  | { ok: false; failure: LearningHubMutationFailure };
+
+function resolveActor(
+  rawActor: LearningActor | null,
+  failureMessage: string,
+): ActorResolution {
+  const actor = normalizeActor(rawActor);
+  if (!actor) {
+    return {
+      ok: false,
+      failure: mutationFailure('unauthenticated', failureMessage),
+    };
+  }
+  return { ok: true, actor };
+}
+
+function snapshotAuthor(actor: LearningActor): LearningAuthor {
+  return {
+    displayName: actor.displayName,
+    role: actor.role,
+    batch: actor.batch,
+    avatarUrl: actor.avatarUrl,
+  };
+}
+
 function makeExcerpt(body: string): string {
   const text = normalizeText(body);
   if (text.length <= 140) return text;
@@ -136,28 +180,33 @@ function formatTimeAgo(isoTimestamp: string, nowMs: number): string {
   });
 }
 
-function getAuthorPresentation(authorId: string): {
+/**
+ * Author details come from the snapshot stored with each record at creation
+ * time. Records created before author snapshots existed use a neutral fallback
+ * instead of any demo identity.
+ */
+function getAuthorPresentation(author: LearningAuthor | undefined): {
   author: string;
   authorMeta: string;
   authorAvatar: string;
 } {
-  const profile = resolveLearningHubProfile(authorId);
-  const author = normalizeText(profile?.displayName) || 'Bridgeon Member';
-  const role = normalizeText(profile?.role) || 'Member';
-  const batch = normalizeText(profile?.batch);
+  const displayName = normalizeText(author?.displayName) || 'User';
+  const role = normalizeText(author?.role) || 'Member';
+  const batch = normalizeText(author?.batch);
   return {
-    author,
+    author: displayName,
     authorMeta: batch ? `${role} • ${batch}` : role,
-    authorAvatar: profile?.avatarUrl ?? '',
+    authorAvatar: normalizeAvatarUrl(author?.avatarUrl),
   };
 }
 
 function buildSnapshot(
   state: StoredLearningHubState,
   notice: LearningHubStorageNotice | null,
+  rawActor: LearningActor | null,
 ): LearningHubSnapshot {
-  const actor = getLearningHubActor();
-  const currentUserId = actor.userId;
+  const actor = normalizeActor(rawActor);
+  const currentUserId = actor?.userId ?? '';
   const nowMs = Date.now();
 
   const answersByQuestion = new Map<string, StoredLearningAnswer[]>();
@@ -197,7 +246,7 @@ function buildSnapshot(
       });
 
       const answers: LearningAnswer[] = questionAnswers.map((answer) => {
-        const presentation = getAuthorPresentation(answer.authorId);
+        const presentation = getAuthorPresentation(answer.author);
         return {
           id: answer.id,
           authorId: answer.authorId,
@@ -216,10 +265,12 @@ function buildSnapshot(
       const acceptedAnswerExists =
         question.acceptedAnswerId !== null &&
         questionAnswers.some((answer) => answer.id === question.acceptedAnswerId);
-      const presentation = getAuthorPresentation(question.authorId);
+      const presentation = getAuthorPresentation(question.author);
       const stack = question.techStack || null;
       const timeAgo = formatTimeAgo(question.createdAt, nowMs);
-      const upvotedByMe = voterIds.has(currentUserId);
+      const upvotedByMe = currentUserId
+        ? voterIds.has(currentUserId)
+        : false;
 
       let lastActivityMs = Date.parse(question.createdAt) || 0;
       for (const answer of questionAnswers) {
@@ -287,14 +338,24 @@ function persistState(
 
 export function createLocalLearningHubService(): LearningHubService {
   return {
-    async getSnapshot() {
+    async getSnapshot(rawActor: LearningActor | null) {
       return withLearningHubStorageLock(() => {
         const { state, notice } = loadStoredState();
-        return buildSnapshot(state, notice);
+        return buildSnapshot(state, notice, rawActor);
       });
     },
 
-    async createQuestion(input: CreateLearningQuestionInput) {
+    async createQuestion(
+      input: CreateLearningQuestionInput,
+      rawActor: LearningActor | null,
+    ) {
+      const resolvedActor = resolveActor(
+        rawActor,
+        'Sign in to post a question.',
+      );
+      if (!resolvedActor.ok) return resolvedActor.failure;
+      const { actor } = resolvedActor;
+
       const title = input.title.trim();
       const body = input.body.trim();
       const techStack = input.techStack.trim();
@@ -326,10 +387,10 @@ export function createLocalLearningHubService(): LearningHubService {
           if (!loaded.ok) return loaded.failure;
           const { state } = loaded;
 
-          const actor = getLearningHubActor();
           const question: StoredLearningQuestion = {
             id: generateLocalId('question'),
             authorId: actor.userId,
+            author: snapshotAuthor(actor),
             title,
             body,
             codeSnippet: input.codeSnippet?.trim() || null,
@@ -351,7 +412,73 @@ export function createLocalLearningHubService(): LearningHubService {
       );
     },
 
-    async createAnswer(input: CreateLearningAnswerInput) {
+    async deleteQuestion(
+      questionId: string,
+      rawActor: LearningActor | null,
+    ) {
+      const resolvedActor = resolveActor(
+        rawActor,
+        'Sign in to delete a question.',
+      );
+      if (!resolvedActor.ok) return resolvedActor.failure;
+      const { actor } = resolvedActor;
+
+      const id = questionId.trim();
+      if (!id) {
+        return mutationFailure(
+          'validation-failed',
+          'A question is required to delete it.',
+        );
+      }
+
+      return withLearningHubStorageLock<LearningHubMutationResult<{ id: string }>>(
+        () => {
+          const loaded = loadStateForMutation();
+          if (!loaded.ok) return loaded.failure;
+          const { state } = loaded;
+
+          const question = state.questions.find((entry) => entry.id === id);
+          if (!question) {
+            return mutationFailure(
+              'not-found',
+              'The selected question no longer exists.',
+            );
+          }
+
+          if (question.authorId !== actor.userId) {
+            return mutationFailure(
+              'permission-denied',
+              'You can only delete questions you created.',
+            );
+          }
+
+          const failure = persistState({
+            ...state,
+            questions: state.questions.filter((entry) => entry.id !== id),
+            answers: state.answers.filter((entry) => entry.questionId !== id),
+            votes: state.votes.filter((entry) => entry.questionId !== id),
+            savedQuestionIds: (state.savedQuestionIds ?? []).filter(
+              (savedId) => savedId !== id,
+            ),
+          });
+          if (failure) return failure;
+
+          return { ok: true, data: { id } };
+        },
+      );
+    },
+
+    async createAnswer(
+      input: CreateLearningAnswerInput,
+      rawActor: LearningActor | null,
+    ) {
+      const resolvedActor = resolveActor(
+        rawActor,
+        'Sign in to post an answer.',
+      );
+      if (!resolvedActor.ok) return resolvedActor.failure;
+      const { actor } = resolvedActor;
+
       const questionId = input.questionId.trim();
       const body = input.body.trim();
 
@@ -384,11 +511,11 @@ export function createLocalLearningHubService(): LearningHubService {
             );
           }
 
-          const actor = getLearningHubActor();
           const answer: StoredLearningAnswer = {
             id: generateLocalId('answer'),
             questionId,
             authorId: actor.userId,
+            author: snapshotAuthor(actor),
             body,
             codeSnippet: input.codeSnippet?.trim() || null,
             createdAt: new Date().toISOString(),
@@ -405,7 +532,17 @@ export function createLocalLearningHubService(): LearningHubService {
       );
     },
 
-    async toggleQuestionVote(questionId: string) {
+    async toggleQuestionVote(
+      questionId: string,
+      rawActor: LearningActor | null,
+    ) {
+      const resolvedActor = resolveActor(
+        rawActor,
+        'Sign in to vote on a question.',
+      );
+      if (!resolvedActor.ok) return resolvedActor.failure;
+      const { actor } = resolvedActor;
+
       const id = questionId.trim();
       if (!id) {
         return mutationFailure(
@@ -431,7 +568,6 @@ export function createLocalLearningHubService(): LearningHubService {
           );
         }
 
-        const actor = getLearningHubActor();
         const hasExistingVote = state.votes.some(
           (vote) => vote.questionId === id && vote.userId === actor.userId,
         );
@@ -457,7 +593,16 @@ export function createLocalLearningHubService(): LearningHubService {
       });
     },
 
-    async toggleQuestionSaved(questionId: string) {
+    async toggleQuestionSaved(
+      questionId: string,
+      rawActor: LearningActor | null,
+    ) {
+      const resolvedActor = resolveActor(
+        rawActor,
+        'Sign in to save questions.',
+      );
+      if (!resolvedActor.ok) return resolvedActor.failure;
+
       const id = questionId.trim();
       if (!id) {
         return mutationFailure(
@@ -496,7 +641,17 @@ export function createLocalLearningHubService(): LearningHubService {
       });
     },
 
-    async setAnswerAccepted(input: SetLearningAnswerAcceptedInput) {
+    async setAnswerAccepted(
+      input: SetLearningAnswerAcceptedInput,
+      rawActor: LearningActor | null,
+    ) {
+      const resolvedActor = resolveActor(
+        rawActor,
+        'Sign in to update answer acceptance.',
+      );
+      if (!resolvedActor.ok) return resolvedActor.failure;
+      const { actor } = resolvedActor;
+
       const questionId = input.questionId.trim();
       const answerId = input.answerId.trim();
 
@@ -538,7 +693,6 @@ export function createLocalLearningHubService(): LearningHubService {
           );
         }
 
-        const actor = getLearningHubActor();
         if (question.authorId !== actor.userId) {
           return mutationFailure(
             'permission-denied',

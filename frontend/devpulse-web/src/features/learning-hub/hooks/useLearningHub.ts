@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { getLearningHubActor } from '../config/demoIdentity';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@/features/auth';
 import { LEARNING_HUB_STORAGE_KEY } from '../data/localStorageStore';
 import { learningHubService } from '../services';
 import type {
   CreateLearningAnswerInput,
   CreateLearningQuestionInput,
+  LearningActor,
   LearningHubMutationFailure,
   LearningHubMutationResult,
   LearningHubSnapshot,
@@ -12,6 +13,7 @@ import type {
   LearningQuestion,
   SetLearningAnswerAcceptedInput,
 } from '../types';
+import { buildLearningActor } from '../utils/actor';
 
 export interface UseLearningHubResult {
   questions: LearningQuestion[];
@@ -23,6 +25,9 @@ export interface UseLearningHubResult {
   refetch: () => void;
   createQuestion: (
     input: CreateLearningQuestionInput,
+  ) => Promise<LearningHubMutationResult<{ id: string }>>;
+  deleteQuestion: (
+    questionId: string,
   ) => Promise<LearningHubMutationResult<{ id: string }>>;
   submitAnswer: (
     input: CreateLearningAnswerInput,
@@ -43,7 +48,7 @@ type RefreshOutcome = { ok: true } | { ok: false; error: string };
 function createEmptySnapshot(): LearningHubSnapshot {
   return {
     questions: [],
-    currentUserId: getLearningHubActor().userId,
+    currentUserId: '',
     notice: null,
     savedQuestionIds: [],
   };
@@ -74,6 +79,14 @@ function toUnexpectedFailure(
 }
 
 export function useLearningHub(): UseLearningHubResult {
+  const { user, profile } = useAuth();
+  const actor = useMemo(
+    () => buildLearningActor(user, profile),
+    [user, profile],
+  );
+  const actorRef = useRef<LearningActor | null>(actor);
+  actorRef.current = actor;
+
   const [snapshot, setSnapshot] = useState<LearningHubSnapshot>(
     createEmptySnapshot,
   );
@@ -94,7 +107,9 @@ export function useLearningHub(): UseLearningHubResult {
     const run = async (): Promise<RefreshOutcome> => {
       const requestId = ++requestSequenceRef.current;
       try {
-        const nextSnapshot = await learningHubService.getSnapshot();
+        const nextSnapshot = await learningHubService.getSnapshot(
+          actorRef.current,
+        );
         if (requestId !== requestSequenceRef.current) {
           return {
             ok: false,
@@ -150,11 +165,16 @@ export function useLearningHub(): UseLearningHubResult {
 
   useEffect(() => {
     isMountedRef.current = true;
-    void refreshWithLoading();
     return () => {
       isMountedRef.current = false;
     };
-  }, [refreshWithLoading]);
+  }, []);
+
+  const currentUserId = actor?.userId ?? null;
+
+  useEffect(() => {
+    void refreshWithLoading();
+  }, [currentUserId, refreshWithLoading]);
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
@@ -200,7 +220,10 @@ export function useLearningHub(): UseLearningHubResult {
     async (input: CreateLearningQuestionInput) => {
       let result: LearningHubMutationResult<{ id: string }>;
       try {
-        result = await learningHubService.createQuestion(input);
+        result = await learningHubService.createQuestion(
+          input,
+          actorRef.current,
+        );
       } catch (err: unknown) {
         return toUnexpectedFailure(err, 'Question could not be posted');
       }
@@ -213,11 +236,34 @@ export function useLearningHub(): UseLearningHubResult {
     [refreshAfterMutation],
   );
 
+  const deleteQuestion = useCallback(
+    async (questionId: string) => {
+      let result: LearningHubMutationResult<{ id: string }>;
+      try {
+        result = await learningHubService.deleteQuestion(
+          questionId,
+          actorRef.current,
+        );
+      } catch (err: unknown) {
+        return toUnexpectedFailure(err, 'Question could not be deleted');
+      }
+      if (!result.ok) return result;
+
+      const refreshFailure = await refreshAfterMutation('Question was deleted');
+      if (refreshFailure) return refreshFailure;
+      return result;
+    },
+    [refreshAfterMutation],
+  );
+
   const submitAnswer = useCallback(
     async (input: CreateLearningAnswerInput) => {
       let result: LearningHubMutationResult<{ id: string }>;
       try {
-        result = await learningHubService.createAnswer(input);
+        result = await learningHubService.createAnswer(
+          input,
+          actorRef.current,
+        );
       } catch (err: unknown) {
         return toUnexpectedFailure(err, 'Answer could not be posted');
       }
@@ -234,7 +280,10 @@ export function useLearningHub(): UseLearningHubResult {
     async (questionId: string) => {
       let result: LearningHubMutationResult<{ upvoted: boolean }>;
       try {
-        result = await learningHubService.toggleQuestionVote(questionId);
+        result = await learningHubService.toggleQuestionVote(
+          questionId,
+          actorRef.current,
+        );
       } catch (err: unknown) {
         return toUnexpectedFailure(err, 'Vote could not be updated');
       }
@@ -251,7 +300,10 @@ export function useLearningHub(): UseLearningHubResult {
     async (questionId: string) => {
       let result: LearningHubMutationResult<{ saved: boolean }>;
       try {
-        result = await learningHubService.toggleQuestionSaved(questionId);
+        result = await learningHubService.toggleQuestionSaved(
+          questionId,
+          actorRef.current,
+        );
       } catch (err: unknown) {
         return toUnexpectedFailure(err, 'Saved questions could not be updated');
       }
@@ -270,7 +322,10 @@ export function useLearningHub(): UseLearningHubResult {
     async (input: SetLearningAnswerAcceptedInput) => {
       let result: LearningHubMutationResult<{ accepted: boolean }>;
       try {
-        result = await learningHubService.setAnswerAccepted(input);
+        result = await learningHubService.setAnswerAccepted(
+          input,
+          actorRef.current,
+        );
       } catch (err: unknown) {
         return toUnexpectedFailure(
           err,
@@ -297,6 +352,7 @@ export function useLearningHub(): UseLearningHubResult {
     error,
     refetch,
     createQuestion,
+    deleteQuestion,
     submitAnswer,
     toggleQuestionVote,
     toggleQuestionSaved,

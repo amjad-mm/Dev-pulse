@@ -9,8 +9,8 @@ import {
   Link2,
   MessageSquare,
   MinusCircle,
+  Trash2,
 } from 'lucide-react';
-import { SmartImage } from '@/shared/components/SmartImage';
 import type {
   LearningHubMutationResult,
   LearningQuestion,
@@ -25,6 +25,7 @@ import {
   FOCUS_RING_WORKSPACE,
 } from '../utils/focus';
 import { AnswerForm } from './AnswerForm';
+import { AuthorAvatar } from './AuthorAvatar';
 import { CodeBlock } from './CodeBlock';
 import { ProseText } from './ProseText';
 
@@ -42,6 +43,7 @@ interface QuestionDetailProps {
   onCopyLink: () => void;
   onToggleVote: (questionId: string) => void;
   onToggleSave: (questionId: string) => void;
+  onDelete: (question: LearningQuestion, trigger?: HTMLElement | null) => void;
   onAcceptAnswer: (
     questionId: string,
     answerId: string,
@@ -66,10 +68,12 @@ export function QuestionDetail({
   onCopyLink,
   onToggleVote,
   onToggleSave,
+  onDelete,
   onAcceptAnswer,
   onSubmitAnswer,
 }: QuestionDetailProps) {
-  const isQuestionAuthor = question.authorId === currentUserId;
+  const isQuestionAuthor =
+    Boolean(currentUserId) && question.authorId === currentUserId;
   const hasAnswers = question.answers.length > 0;
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -162,6 +166,18 @@ export function QuestionDetail({
             )}
             {copyLabel}
           </button>
+
+          {isQuestionAuthor && (
+            <button
+              type="button"
+              onClick={(event) => onDelete(question, event.currentTarget)}
+              aria-label={`Delete question: ${question.title}`}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e6e7f1] bg-white px-3.5 text-[12.5px] font-medium text-[#b42318] transition-colors hover:border-[#fecdca] hover:bg-[#fef3f2] ${FOCUS_RING_WORKSPACE}`}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Delete
+            </button>
+          )}
         </div>
       </div>
 
@@ -201,10 +217,10 @@ export function QuestionDetail({
 
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#eeeff6] pb-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <SmartImage
-              src={question.authorAvatar}
-              alt=""
-              className="h-8 w-8 shrink-0 rounded-full border border-[#e6e7f1] object-cover"
+            <AuthorAvatar
+              name={question.author}
+              avatarUrl={question.authorAvatar}
+              size="md"
             />
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-semibold text-[#18191d]">
@@ -347,10 +363,10 @@ export function QuestionDetail({
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <SmartImage
-                        src={answer.authorAvatar}
-                        alt=""
-                        className="h-8 w-8 shrink-0 rounded-full border border-[#e6e7f1] object-cover"
+                      <AuthorAvatar
+                        name={answer.author}
+                        avatarUrl={answer.authorAvatar}
+                        size="md"
                       />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">

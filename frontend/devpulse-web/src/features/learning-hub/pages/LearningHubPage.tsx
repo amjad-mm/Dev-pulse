@@ -10,6 +10,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { AskQuestionModal } from '../components/AskQuestionModal';
+import { DeleteQuestionDialog } from '../components/DeleteQuestionDialog';
 import {
   DiscoveryToolbar,
   type ActiveFilterToken,
@@ -39,6 +40,7 @@ import type {
   CreateLearningQuestionInput,
   LearningDifficulty,
   LearningHubMutationResult,
+  LearningQuestion,
   LearningTopic,
 } from '../types';
 import { copyTextToClipboard } from '../utils/clipboard';
@@ -71,6 +73,7 @@ export const LearningHubView = () => {
     error,
     refetch,
     createQuestion,
+    deleteQuestion,
     submitAnswer,
     toggleQuestionVote,
     toggleQuestionSaved,
@@ -92,6 +95,10 @@ export const LearningHubView = () => {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [activeTab, setActiveTab] = useState<DiscoveryTab>('all');
   const [askModalOpen, setAskModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<LearningQuestion | null>(
+    null,
+  );
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Per-item pending mutation state
   const [votingIds, setVotingIds] = useState<Set<string>>(() => new Set());
@@ -99,9 +106,14 @@ export const LearningHubView = () => {
   const [acceptingIds, setAcceptingIds] = useState<Set<string>>(
     () => new Set(),
   );
+  const [deletingIds, setDeletingIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const votingRef = useRef<Set<string>>(new Set());
   const savingRef = useRef<Set<string>>(new Set());
   const acceptingRef = useRef<Set<string>>(new Set());
+  const deletingRef = useRef<Set<string>>(new Set());
+  const deleteReturnFocusRef = useRef<HTMLElement | null>(null);
 
   // Feedback state
   const [liveMessage, setLiveMessage] = useState('');
@@ -351,6 +363,70 @@ export const LearningHubView = () => {
   const openAskModal = useCallback(() => setAskModalOpen(true), []);
   const closeAskModal = useCallback(() => setAskModalOpen(false), []);
 
+  const requestDeleteQuestion = useCallback(
+    (question: LearningQuestion, trigger?: HTMLElement | null) => {
+      if (deletingRef.current.size > 0) return;
+      deleteReturnFocusRef.current = trigger ?? null;
+      setDeleteError(null);
+      setDeleteTarget(question);
+    },
+    [],
+  );
+
+  const cancelDeleteQuestion = useCallback(() => {
+    if (deletingRef.current.size > 0) return;
+    setDeleteError(null);
+    setDeleteTarget(null);
+  }, []);
+
+  const confirmDeleteQuestion = useCallback(async () => {
+    const target = deleteTarget;
+    if (!target || deletingRef.current.has(target.id)) return;
+    deletingRef.current.add(target.id);
+    setDeleteError(null);
+    setDeletingIds((prev) => {
+      const next = new Set(prev);
+      next.add(target.id);
+      return next;
+    });
+
+    try {
+      const result = await deleteQuestion(target.id);
+      if (result.ok) {
+        announce('Question deleted.');
+        setDeleteError(null);
+        setDeleteTarget(null);
+        if (selectedQuestionId === target.id) {
+          closeQuestion();
+        }
+      } else {
+        setDeleteError(result.message);
+        announce(result.message);
+      }
+    } catch (err: unknown) {
+      const message = getUnexpectedMessage(
+        err,
+        'Question could not be deleted. Please try again.',
+      );
+      setDeleteError(message);
+      announce(message);
+    } finally {
+      deletingRef.current.delete(target.id);
+      setDeletingIds((prev) => {
+        if (!prev.has(target.id)) return prev;
+        const next = new Set(prev);
+        next.delete(target.id);
+        return next;
+      });
+    }
+  }, [
+    announce,
+    closeQuestion,
+    deleteQuestion,
+    deleteTarget,
+    selectedQuestionId,
+  ]);
+
   const handleToggleVote = useCallback(
     async (questionId: string) => {
       if (votingRef.current.has(questionId)) return;
@@ -594,6 +670,7 @@ export const LearningHubView = () => {
           onCopyLink={() => {
             void handleCopyLink(selectedQuestion.id);
           }}
+          onDelete={requestDeleteQuestion}
           onToggleVote={(questionId) => {
             void handleToggleVote(questionId);
           }}
@@ -695,6 +772,7 @@ export const LearningHubView = () => {
                         <QuestionRow
                           key={question.id}
                           question={question}
+                          currentUserId={currentUserId}
                           saved={savedIds.has(question.id)}
                           votePending={votingIds.has(question.id)}
                           savePending={savingIds.has(question.id)}
@@ -704,6 +782,7 @@ export const LearningHubView = () => {
                           onToggleSave={(questionId) => {
                             void handleToggleSave(questionId);
                           }}
+                          onDelete={requestDeleteQuestion}
                         />
                       ))}
                     </div>
@@ -751,6 +830,17 @@ export const LearningHubView = () => {
         <AskQuestionModal
           onClose={closeAskModal}
           onPublish={handlePublishQuestion}
+        />
+      )}
+      {deleteTarget && (
+        <DeleteQuestionDialog
+          error={deleteError}
+          pending={deletingIds.has(deleteTarget.id)}
+          returnFocusTo={deleteReturnFocusRef.current}
+          onCancel={cancelDeleteQuestion}
+          onConfirm={() => {
+            void confirmDeleteQuestion();
+          }}
         />
       )}
     </div>
