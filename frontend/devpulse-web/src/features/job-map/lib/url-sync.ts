@@ -126,7 +126,7 @@ export function serializeFiltersToQuery(
   if (filters.experienceLevel) {
     params.set("exp", filters.experienceLevel);
   }
-  if (filters.workMode) {
+  if (filters.workMode && filters.workMode !== (defaults.workMode ?? null)) {
     params.set("mode", filters.workMode);
   }
   if (filters.recommendedOnly) {

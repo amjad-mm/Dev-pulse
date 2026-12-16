@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import {
   loadUserSettingsAndProfile,
   normalizeSettings,
@@ -51,6 +52,12 @@ const SETTINGS_SAVE_DEBOUNCE_MS = 550;
 const SAVED_PILL_MS = 2200;
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
+  const {
+    user,
+    loading: authLoading,
+    refreshProfile,
+  } = useAuth();
+  const authUserId = user?.id ?? null;
   const [settings, setSettings] = useState<DevPulseSettings>(() =>
     readStoredSettings(),
   );
@@ -60,6 +67,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [profileBaseline, setProfileBaseline] = useState(() =>
     JSON.stringify(DEFAULT_USER_PROFILE_FORM),
   );
+  const [profileOwnerId, setProfileOwnerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
 
@@ -73,6 +81,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const saveTimerRef = useRef<number | null>(null);
   const statusTimerRef = useRef<number | null>(null);
   const saveSeqRef = useRef(0);
+  const loadSeqRef = useRef(0);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -116,10 +125,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   );
 
   const load = useCallback(async () => {
+    const requestSeq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const loaded = await loadUserSettingsAndProfile();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || requestSeq !== loadSeqRef.current) return;
       setSettings(loaded.settings);
       settingsRef.current = loaded.settings;
       setProfileForm(loaded.profile);
@@ -130,13 +140,30 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     } catch {
       // Defaults remain usable if storage/cloud reads fail.
     } finally {
-      if (mountedRef.current) setLoading(false);
+      if (mountedRef.current && requestSeq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    if (authLoading) return;
+    // Reset user-scoped form state before loading so a previous account can
+    // never flash while the live Supabase profile request is in flight.
+    setProfileOwnerId(authUserId);
+    const baseline = { ...DEFAULT_USER_PROFILE_FORM };
+    profileFormRef.current = baseline;
+    setProfileForm(baseline);
+    const serialized = JSON.stringify(baseline);
+    profileBaselineRef.current = serialized;
+    setProfileBaseline(serialized);
     void load();
-  }, [load]);
+  }, [authLoading, authUserId, load]);
+
+  // Hide a previous account's form values during the render before the auth
+  // change effect resets them.
+  const visibleProfileForm =
+    profileOwnerId === authUserId ? profileForm : DEFAULT_USER_PROFILE_FORM;
 
   const updateSettings = useCallback(
     (recipe: (prev: DevPulseSettings) => DevPulseSettings) => {
@@ -177,6 +204,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       const serialized = JSON.stringify(next);
       profileBaselineRef.current = serialized;
       setProfileBaseline(serialized);
+      if (result.synced) {
+        void refreshProfile();
+      }
       return { ok: true, error: result.error };
     } catch (err) {
       return {
@@ -185,7 +215,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
           err instanceof Error ? err.message : 'Unable to save your profile.',
       };
     }
-  }, []);
+  }, [refreshProfile]);
 
   const syncProfileSkills = useCallback(async (skills: string[]) => {
     const next = { ...profileFormRef.current, skills };
@@ -202,10 +232,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
     try {
       await saveUserProfileSkills(skills);
+      void refreshProfile();
     } catch {
       // The skill pills stay usable locally even if the cloud mirror fails.
     }
-  }, []);
+  }, [refreshProfile]);
 
   const resetAllSettings = useCallback(async () => {
     const defaults = normalizeSettings(DEFAULT_DEVPULSE_SETTINGS);
@@ -219,8 +250,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   const profileDirty = useMemo(
-    () => JSON.stringify(profileForm) !== profileBaseline,
-    [profileForm, profileBaseline],
+    () =>
+      profileOwnerId === authUserId &&
+      JSON.stringify(profileForm) !== profileBaseline,
+    [profileOwnerId, authUserId, profileForm, profileBaseline],
   );
 
   // Apply appearance preferences to the document root so every feature — and
@@ -251,7 +284,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SettingsContextValue>(
     () => ({
       settings,
-      profileForm,
+      profileForm: visibleProfileForm,
       loading,
       saveStatus,
       profileDirty,
@@ -265,7 +298,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }),
     [
       settings,
-      profileForm,
+      visibleProfileForm,
       loading,
       saveStatus,
       profileDirty,

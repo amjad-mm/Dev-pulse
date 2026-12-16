@@ -36,10 +36,14 @@ export function requireSupabaseClient(): SupabaseClient {
 }
 
 /**
- * The shared client is configured with `detectSessionInUrl: false` to avoid
- * interfering with hash-based routing. Complete OAuth / email-confirmation
- * callbacks manually, supporting both PKCE (`?code=`) and implicit redirects
- * (`#access_token=&refresh_token=`) so every Supabase flow works.
+ * Completes an OAuth / email-confirmation callback manually, supporting both
+ * PKCE (`?code=`) and implicit (`#access_token=&refresh_token=`) redirects.
+ *
+ * The shared client runs with `detectSessionInUrl: true`, so the PKCE code is
+ * normally exchanged during client initialization. This helper waits for that
+ * initialization (via `getSession`), falls back to an explicit
+ * `exchangeCodeForSession` if no session exists yet, and handles hash sessions
+ * directly with `setSession`.
  */
 export async function completeOAuthCallback(
   client: SupabaseClient,
@@ -59,16 +63,22 @@ export async function completeOAuthCallback(
   const accessToken = hashParams.get('access_token');
   const refreshToken = hashParams.get('refresh_token');
 
-  if (!code && !queryError && !accessToken && !hashError) return false;
+  if (!code && !queryError && !accessToken && !hashError) {
+    const { data } = await client.auth.getSession();
+    return Boolean(data.session);
+  }
 
   // Clean the auth payload out of the address bar before processing.
   url.searchParams.delete('code');
   url.searchParams.delete('state');
   url.searchParams.delete('error');
   url.searchParams.delete('error_description');
+  url.searchParams.delete('error_code');
+  url.searchParams.delete('flow_id');
   const hasAuthHash =
     Boolean(accessToken) ||
     Boolean(hashError) ||
+    hashParams.has('error_code') ||
     hashParams.has('token_type') ||
     hashParams.has('type') ||
     hashParams.has('expires_in');
@@ -80,20 +90,27 @@ export async function completeOAuthCallback(
     throw new Error('We could not complete sign-in. Please try again.');
   }
 
-  if (code) {
-    const { error } = await client.auth.exchangeCodeForSession(code);
-    if (error) {
-      throw new Error('We could not complete sign-in. Please try again.');
-    }
-    return true;
-  }
-
   if (accessToken && refreshToken) {
     const { error } = await client.auth.setSession({
       access_token: accessToken,
       refresh_token: refreshToken,
     });
     if (error) {
+      throw new Error('We could not complete sign-in. Please try again.');
+    }
+    return true;
+  }
+
+  const { data, error } = await client.auth.getSession();
+  if (error) {
+    throw new Error('We could not complete sign-in. Please try again.');
+  }
+  if (data.session) return true;
+
+  if (code) {
+    const { data: exchanged, error: exchangeError } =
+      await client.auth.exchangeCodeForSession(code);
+    if (exchangeError || !exchanged.session) {
       throw new Error('We could not complete sign-in. Please try again.');
     }
     return true;

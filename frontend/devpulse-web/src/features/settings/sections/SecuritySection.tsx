@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   BadgeCheck,
-  KeyRound,
+  ChevronDown,
+  Loader2,
   LogOut,
   Mail,
   Monitor,
@@ -9,27 +10,23 @@ import {
   ShieldAlert,
   Trash2,
   UserX,
-  X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { cn } from '@/utils/cn';
 import { useUserSettings } from '../context/SettingsContext';
-import {
-  clearTrackedApplicationsEverywhere,
-  submitAccountDeletionRequest,
-} from '../lib/settings-service';
+import { clearTrackedApplicationsEverywhere } from '../lib/settings-service';
 import { ConfirmActionModal } from '../components/ConfirmActionModal';
-import {
-  SettingsCard,
-  SettingsSectionHeading,
-} from '../components/SettingsPrimitives';
+import { DeleteAccountOtpModal } from '../components/DeleteAccountOtpModal';
+import { SettingsSectionHeading } from '../components/SettingsPrimitives';
 
-type DangerAction = 'clear' | 'reset' | 'delete';
+type DangerAction = 'clear' | 'reset';
+type PasswordMode = 'current' | 'otp';
 
 interface SessionSummary {
-  source: 'cloud' | 'local' | 'guest';
+  source: 'cloud' | 'guest';
   device: string;
   expiresAt: string | null;
 }
@@ -74,18 +71,65 @@ const DANGER_COPY: Record<
   reset: {
     title: 'Reset all settings?',
     description:
-      'Every Setting — career, arena, appearance, notifications, and privacy — returns to its default. Your profile and resume are kept.',
+      'Every setting — career, arena, appearance, notifications, and privacy — returns to its default. Your profile and resume are kept.',
     word: 'RESET',
     label: 'Reset Settings',
   },
-  delete: {
-    title: 'Request account deletion?',
-    description:
-      'A deletion request is logged for the admin team, then you are signed out everywhere. This cannot be undone once processed.',
-    word: 'DELETE',
-    label: 'Request Deletion',
-  },
 };
+
+function DisclosureRow({
+  id,
+  title,
+  summary,
+  open,
+  onToggle,
+  children,
+}: {
+  id: string;
+  title: string;
+  summary: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-border bg-light-surface-subtle/60">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={`security-panel-${id}`}
+        className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors hover:bg-light-surface-subtle"
+      >
+        <span className="min-w-0">
+          <span className="block text-[13px] font-semibold text-primary-text">
+            {title}
+          </span>
+          <span className="mt-0.5 block truncate text-[11px] text-secondary-text">
+            {summary}
+          </span>
+        </span>
+        <ChevronDown
+          className={cn(
+            'h-4 w-4 shrink-0 text-secondary-text transition-transform duration-300',
+            open && 'rotate-180',
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      <div
+        id={`security-panel-${id}`}
+        data-open={open}
+        className="accordion-panel"
+        role="region"
+      >
+        <div>
+          <div className="px-3.5 pb-3.5">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function SecuritySection() {
   const navigate = useNavigate();
@@ -95,28 +139,34 @@ export function SecuritySection() {
 
   const [cloudEmail, setCloudEmail] = useState('');
   const [verified, setVerified] = useState(false);
-  const [session, setSession] = useState<SessionSummary>({
-    source: 'local',
+  const [session, setSession] = useState<SessionSummary>(() => ({
+    source: user ? 'cloud' : 'guest',
     device: describeDevice(),
     expiresAt: null,
-  });
+  }));
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [sessionOpen, setSessionOpen] = useState(false);
+  const [mode, setMode] = useState<PasswordMode>('current');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [savingPassword, setSavingPassword] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
   const [dangerAction, setDangerAction] = useState<DangerAction | null>(null);
   const [actionPending, setActionPending] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const changePasswordButtonRef = useRef<HTMLButtonElement>(null);
   const passwordWasOpenRef = useRef(false);
 
-  // Focus the new-password field on open and restore focus to the trigger on close.
   useEffect(() => {
     if (passwordOpen) {
       passwordWasOpenRef.current = true;
-      const handle = window.setTimeout(() => passwordInputRef.current?.focus(), 30);
+      const handle = window.setTimeout(() => passwordInputRef.current?.focus(), 60);
       return () => window.clearTimeout(handle);
     }
     if (passwordWasOpenRef.current) {
@@ -126,16 +176,6 @@ export function SecuritySection() {
     return undefined;
   }, [passwordOpen]);
 
-  // Escape dismisses the Change Password dialog unless a save is in flight.
-  useEffect(() => {
-    if (!passwordOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !savingPassword) setPasswordOpen(false);
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [passwordOpen, savingPassword]);
-
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -143,7 +183,7 @@ export function SecuritySection() {
       if (!client) {
         if (active) {
           setSession({
-            source: user ? 'local' : 'guest',
+            source: user ? 'cloud' : 'guest',
             device: describeDevice(),
             expiresAt: null,
           });
@@ -160,7 +200,7 @@ export function SecuritySection() {
         setCloudEmail(supabaseUser?.email ?? '');
         setVerified(Boolean(supabaseUser?.email_confirmed_at || supabaseUser?.confirmed_at));
         setSession({
-          source: supabaseUser ? 'cloud' : user ? 'local' : 'guest',
+          source: supabaseUser ? 'cloud' : 'guest',
           device: describeDevice(),
           expiresAt: sessionData.session?.expires_at
             ? new Date(sessionData.session.expires_at * 1000).toISOString()
@@ -169,7 +209,7 @@ export function SecuritySection() {
       } catch {
         if (active) {
           setSession({
-            source: user ? 'local' : 'guest',
+            source: user ? 'cloud' : 'guest',
             device: describeDevice(),
             expiresAt: null,
           });
@@ -184,17 +224,26 @@ export function SecuritySection() {
   const email = cloudEmail || profile?.email || user?.email || '';
   const isGuest = !user && !cloudEmail;
 
+  const resetPasswordForm = () => {
+    setPassword('');
+    setConfirmPassword('');
+    setCurrentPassword('');
+    setOtpCode('');
+    setOtpSent(false);
+    setPasswordError(null);
+  };
+
   const handleSendReset = async () => {
     if (!email || sendingReset) return;
     const client = getSupabaseClient();
     if (!client) {
-      pushToast('Cloud auth is not configured — reset email unavailable');
+      pushToast('Password reset is unavailable right now. Please try again later.');
       return;
     }
     setSendingReset(true);
     try {
       const { error } = await client.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/login`,
+        redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) throw error;
       pushToast(`Reset link sent to ${email}`);
@@ -206,6 +255,37 @@ export function SecuritySection() {
       );
     } finally {
       setSendingReset(false);
+    }
+  };
+
+  const handleSendOtp = async () => {
+    if (!email || sendingOtp) return;
+    const client = getSupabaseClient();
+    if (!client) {
+      setPasswordError(
+        'Email verification is unavailable right now. Please try again later.',
+      );
+      return;
+    }
+    setSendingOtp(true);
+    setPasswordError(null);
+    try {
+      const { error } = await client.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: false },
+      });
+      if (error) throw error;
+      setOtpSent(true);
+      setOtpCode('');
+      pushToast(`6-digit code sent to ${email}`);
+    } catch (err) {
+      setPasswordError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not send the verification code',
+      );
+    } finally {
+      setSendingOtp(false);
     }
   };
 
@@ -222,18 +302,49 @@ export function SecuritySection() {
     const client = getSupabaseClient();
     if (!client) {
       setPasswordError(
-        'Password changes need a Supabase cloud session. This workspace is currently on local sign-in.',
+        'Password changes need an active cloud session. Sign in again and try again.',
       );
       return;
     }
     setSavingPassword(true);
     try {
+      if (mode === 'current') {
+        if (!currentPassword) {
+          setPasswordError('Enter your current password first.');
+          return;
+        }
+        const { error: verifyError } = await client.auth.signInWithPassword({
+          email,
+          password: currentPassword,
+        });
+        if (verifyError) {
+          setPasswordError('That current password is not correct.');
+          return;
+        }
+      } else {
+        if (!otpSent) {
+          setPasswordError('Send the 6-digit code first.');
+          return;
+        }
+        if (otpCode.replace(/\D/g, '').length !== 6) {
+          setPasswordError('Enter all 6 digits from the email.');
+          return;
+        }
+        const { error: otpError } = await client.auth.verifyOtp({
+          email,
+          token: otpCode.replace(/\D/g, ''),
+          type: 'email',
+        });
+        if (otpError) {
+          setPasswordError('That code could not be verified. Request a new one.');
+          return;
+        }
+      }
       const { error } = await client.auth.updateUser({ password });
       if (error) throw error;
       pushToast('Password updated');
       setPasswordOpen(false);
-      setPassword('');
-      setConfirmPassword('');
+      resetPasswordForm();
     } catch (err) {
       setPasswordError(
         err instanceof Error && err.message
@@ -247,11 +358,7 @@ export function SecuritySection() {
 
   const handleSignOut = async (scope: 'local' | 'global') => {
     try {
-      const client = getSupabaseClient();
-      if (client) {
-        await client.auth.signOut({ scope });
-      }
-      await signOut();
+      await signOut(scope);
       pushToast(scope === 'global' ? 'Signed out on all devices' : 'Signed out');
       navigate('/login', { replace: true });
     } catch {
@@ -276,18 +383,9 @@ export function SecuritySection() {
             ? 'Tracked applications cleared'
             : result.error ?? 'Cleared on this device — cloud clear failed',
         );
-      } else if (dangerAction === 'reset') {
+      } else {
         await resetAllSettings();
         pushToast('All settings restored to defaults');
-      } else {
-        await submitAccountDeletionRequest('Requested via Settings → Security');
-        const client = getSupabaseClient();
-        if (client) {
-          await client.auth.signOut({ scope: 'global' });
-        }
-        await signOut();
-        pushToast('Deletion request submitted — you are signed out');
-        navigate('/login', { replace: true });
       }
       setDangerAction(null);
     } catch (err) {
@@ -301,17 +399,24 @@ export function SecuritySection() {
     }
   };
 
+  const passwordSummary =
+    mode === 'otp'
+      ? 'Verify with a 6-digit email code'
+      : 'Confirm with your current password';
+
   return (
-    <div id="settings-security" className="space-y-4">
+    <div className="space-y-4">
       <SettingsSectionHeading
         title="Security"
         description="Password, active sessions, and the irreversible actions."
       />
 
-      <SettingsCard title="Account">
+      <section className="bento-card">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[13px] font-medium text-secondary-text">Email</p>
+            <p className="text-[13px] font-medium text-secondary-text">
+              Signed in as
+            </p>
             <p className="truncate text-sm font-semibold text-primary-text">
               {email || 'Not signed in'}
             </p>
@@ -328,95 +433,247 @@ export function SecuritySection() {
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-surface px-2.5 py-1 text-[11px] font-semibold text-warning-text">
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-              Local sign-in
+              Email not verified
             </span>
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            ref={changePasswordButtonRef}
-            type="button"
-            onClick={() => {
-              setPasswordError(null);
-              setPassword('');
-              setConfirmPassword('');
-              setPasswordOpen(true);
+        <div className="mt-3 space-y-2">
+          <DisclosureRow
+            id="password"
+            title="Change password"
+            summary={passwordSummary}
+            open={passwordOpen}
+            onToggle={() => {
+              if (!passwordOpen) resetPasswordForm();
+              setPasswordOpen((prev) => !prev);
             }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90"
           >
-            <KeyRound className="h-4 w-4" aria-hidden="true" />
-            Change Password
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSendReset()}
-            disabled={!email || sendingReset}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-light-surface px-4 text-sm font-medium text-primary-text transition-colors hover:bg-light-surface-subtle disabled:opacity-50"
-          >
-            <Mail className="h-4 w-4" aria-hidden="true" />
-            {sendingReset ? 'Sending…' : 'Send Reset Email'}
-          </button>
-        </div>
-      </SettingsCard>
+            <div className="rounded-xl border border-border bg-light-surface px-3.5 py-3">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'current', label: 'Current password' },
+                    { id: 'otp', label: 'Email code' },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => {
+                      setMode(option.id);
+                      setPasswordError(null);
+                    }}
+                    aria-pressed={mode === option.id}
+                    className={cn(
+                      'rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors',
+                      mode === option.id
+                        ? 'border-accent-border bg-accent text-accent-contrast'
+                        : 'border-border bg-light-surface-subtle text-secondary-text hover:text-primary-text',
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
 
-      <SettingsCard title="Active session">
-        <div className="flex items-start gap-3 rounded-xl border border-border bg-light-surface-subtle px-3.5 py-3">
-          <Monitor className="mt-0.5 h-4 w-4 shrink-0 text-secondary-text" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-primary-text">
-              {session.device} · Active now
-            </p>
-            <p className="mt-0.5 text-xs text-secondary-text">
-              {session.source === 'cloud'
-                ? 'Supabase cloud session'
-                : session.source === 'local'
-                  ? 'Local DevPulse session on this browser'
-                  : 'No active session'}
-              {session.expiresAt
-                ? ` · token refreshes ${new Date(session.expiresAt).toLocaleString()}`
-                : ''}
-            </p>
-          </div>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void handleSignOut('local')}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-light-surface px-4 text-sm font-medium text-primary-text transition-colors hover:bg-light-surface-subtle"
+              <div className="mt-3 space-y-2.5">
+                {mode === 'current' ? (
+                  <div>
+                    <label
+                      htmlFor="settings-current-password"
+                      className="mb-1 block text-xs font-medium text-secondary-text"
+                    >
+                      Current password
+                    </label>
+                    <input
+                      id="settings-current-password"
+                      name="currentPassword"
+                      type="password"
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(event) => setCurrentPassword(event.target.value)}
+                      className="h-9 w-full rounded-xl border border-border bg-light-surface px-3 text-sm text-primary-text outline-none transition-colors focus:border-accent-border"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label
+                      htmlFor="settings-otp-code"
+                      className="mb-1 block text-xs font-medium text-secondary-text"
+                    >
+                      6-digit email code
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        ref={passwordInputRef}
+                        id="settings-otp-code"
+                        name="emailOtp"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        value={otpCode}
+                        onChange={(event) =>
+                          setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))
+                        }
+                        className="h-9 w-32 rounded-xl border border-border bg-light-surface px-3 text-center text-sm font-semibold tracking-[0.3em] tabular-nums text-primary-text outline-none transition-colors focus:border-accent-border"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleSendOtp()}
+                        disabled={sendingOtp || !email}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3 text-xs font-semibold text-primary-text transition-colors hover:bg-light-surface-subtle disabled:opacity-50"
+                      >
+                        {sendingOtp ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {otpSent ? 'Resend code' : 'Send code'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="settings-new-password"
+                      className="mb-1 block text-xs font-medium text-secondary-text"
+                    >
+                      New password
+                    </label>
+                    <input
+                      ref={mode === 'current' ? passwordInputRef : undefined}
+                      id="settings-new-password"
+                      name="newPassword"
+                      type="password"
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      className="h-9 w-full rounded-xl border border-border bg-light-surface px-3 text-sm text-primary-text outline-none transition-colors focus:border-accent-border"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="settings-confirm-password"
+                      className="mb-1 block text-xs font-medium text-secondary-text"
+                    >
+                      Confirm password
+                    </label>
+                    <input
+                      id="settings-confirm-password"
+                      name="confirmPassword"
+                      type="password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      className="h-9 w-full rounded-xl border border-border bg-light-surface px-3 text-sm text-primary-text outline-none transition-colors focus:border-accent-border"
+                    />
+                  </div>
+                </div>
+
+                {passwordError && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-danger-border bg-danger-surface px-3 py-2 text-xs leading-relaxed text-danger-text"
+                  >
+                    {passwordError}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleChangePassword()}
+                    disabled={savingPassword}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
+                  >
+                    {savingPassword && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    )}
+                    {savingPassword ? 'Updating…' : 'Update password'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSendReset()}
+                    disabled={!email || sendingReset}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-secondary-text transition-colors hover:bg-light-surface-subtle hover:text-primary-text disabled:opacity-50"
+                  >
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    {sendingReset ? 'Sending…' : 'Email a reset link instead'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </DisclosureRow>
+
+          <DisclosureRow
+            id="session"
+            title="Active session"
+            summary={`${session.device} · ${
+              session.source === 'cloud' ? 'Cloud session' : 'No active session'
+            }`}
+            open={sessionOpen}
+            onToggle={() => setSessionOpen((prev) => !prev)}
           >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            Sign Out
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSignOut('global')}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-light-surface px-4 text-sm font-medium text-primary-text transition-colors hover:bg-light-surface-subtle"
-          >
-            <UserX className="h-4 w-4" aria-hidden="true" />
-            Sign Out All Devices
-          </button>
+            <div className="rounded-xl border border-border bg-light-surface px-3.5 py-3">
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-primary-text">
+                <Monitor className="h-4 w-4 text-secondary-text" aria-hidden="true" />
+                {session.device} · Active now
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-secondary-text">
+                {session.source === 'cloud'
+                  ? 'Cloud session with automatic token refresh.'
+                  : 'No active session.'}
+                {session.expiresAt
+                  ? ` Token refreshes ${new Date(session.expiresAt).toLocaleString()}.`
+                  : ''}
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut('local')}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3 text-xs font-medium text-primary-text transition-colors hover:bg-light-surface-subtle"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  Sign out
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut('global')}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3 text-xs font-medium text-primary-text transition-colors hover:bg-light-surface-subtle"
+                >
+                  <UserX className="h-3.5 w-3.5" aria-hidden="true" />
+                  Sign out all devices
+                </button>
+              </div>
+            </div>
+          </DisclosureRow>
         </div>
-      </SettingsCard>
+      </section>
 
       <section
         aria-labelledby="settings-danger-title"
-        className="rounded-2xl border border-danger-border bg-light-surface p-5"
+        className="bento-card border-danger-border"
       >
-        <div className="mb-1 flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-danger-strong" aria-hidden="true" />
           <h3 id="settings-danger-title" className="text-[15px] font-semibold text-danger-strong">
-            Danger Zone
+            Danger zone
           </h3>
         </div>
-        <p className="text-sm text-secondary-text">
-          These actions need a typed confirmation. Read each one before continuing.
+        <p className="mt-0.5 text-sm text-secondary-text">
+          Irreversible actions. Each one asks for confirmation before anything
+          changes.
         </p>
 
-        <div className="mt-3 divide-y divide-danger-border">
+        <div className="mt-3 divide-y divide-danger-border/60">
           <div className="flex flex-wrap items-center justify-between gap-2.5 py-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-primary-text">Clear Tracked Applications</p>
+              <p className="text-sm font-medium text-primary-text">
+                Clear tracked applications
+              </p>
               <p className="mt-0.5 text-xs text-secondary-text">
                 Removes every application stage you have tracked.
               </p>
@@ -424,7 +681,7 @@ export function SecuritySection() {
             <button
               type="button"
               onClick={() => setDangerAction('clear')}
-              className="inline-flex h-8 max-sm:min-h-10 items-center gap-1.5 rounded-full border border-danger-border bg-danger-surface px-3 text-xs font-semibold text-danger-text transition-colors hover:border-danger-text"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-danger-border bg-danger-surface px-3 text-xs font-semibold text-danger-text transition-colors hover:border-danger-text max-sm:min-h-10"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               Clear
@@ -433,7 +690,9 @@ export function SecuritySection() {
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 py-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-primary-text">Reset All Settings</p>
+              <p className="text-sm font-medium text-primary-text">
+                Reset all settings
+              </p>
               <p className="mt-0.5 text-xs text-secondary-text">
                 Restores every preference to its default value.
               </p>
@@ -441,7 +700,7 @@ export function SecuritySection() {
             <button
               type="button"
               onClick={() => setDangerAction('reset')}
-              className="inline-flex h-8 max-sm:min-h-10 items-center gap-1.5 rounded-full border border-danger-border bg-danger-surface px-3 text-xs font-semibold text-danger-text transition-colors hover:border-danger-text"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-danger-border bg-danger-surface px-3 text-xs font-semibold text-danger-text transition-colors hover:border-danger-text max-sm:min-h-10"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Reset
@@ -450,115 +709,22 @@ export function SecuritySection() {
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 py-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-primary-text">Delete Account</p>
+              <p className="text-sm font-medium text-primary-text">Delete account</p>
               <p className="mt-0.5 text-xs text-secondary-text">
-                Logs a deletion request for the admin team and signs you out.
+                Two-step email verification, then a permanent deletion request.
               </p>
             </div>
             <button
               type="button"
-              onClick={() => setDangerAction('delete')}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-red-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-red-700"
+              onClick={() => setDeleteOpen(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-danger-strong px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90 max-sm:min-h-10"
             >
               <UserX className="h-3.5 w-3.5" aria-hidden="true" />
-              Delete Account
+              Delete account
             </button>
           </div>
         </div>
       </section>
-
-      {passwordOpen && (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="change-password-title"
-          onClick={() => {
-            if (!savingPassword) setPasswordOpen(false);
-          }}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl border border-border bg-light-surface p-5 text-primary-text shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 id="change-password-title" className="text-base font-semibold text-primary-text">
-                  Change Password
-                </h2>
-                <p className="mt-0.5 text-xs text-secondary-text">
-                  Use at least 8 characters. You stay signed in.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPasswordOpen(false)}
-                disabled={savingPassword}
-                aria-label="Close change password"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-secondary-text hover:bg-workspace hover:text-primary-text disabled:opacity-50"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              <div>
-                <label htmlFor="settings-new-password" className="mb-1 block text-xs font-medium text-secondary-text">
-                  New password
-                </label>
-                <input
-                  ref={passwordInputRef}
-                  id="settings-new-password"
-                  name="newPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className="h-10 w-full rounded-xl border border-border bg-workspace px-3.5 text-sm text-primary-text outline-none focus:border-accent-border focus:bg-light-surface"
-                />
-              </div>
-              <div>
-                <label htmlFor="settings-confirm-password" className="mb-1 block text-xs font-medium text-secondary-text">
-                  Confirm password
-                </label>
-                <input
-                  id="settings-confirm-password"
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  className="h-10 w-full rounded-xl border border-border bg-workspace px-3.5 text-sm text-primary-text outline-none focus:border-accent-border focus:bg-light-surface"
-                />
-              </div>
-              {passwordError && (
-                <p role="alert" className="rounded-lg border border-danger-border bg-danger-surface px-3 py-2 text-xs text-danger-text">
-                  {passwordError}
-                </p>
-              )}
-            </div>
-
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setPasswordOpen(false)}
-                disabled={savingPassword}
-                className="inline-flex h-9 items-center rounded-full border border-border bg-light-surface px-4 text-sm font-medium text-primary-text hover:bg-workspace disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleChangePassword()}
-                disabled={savingPassword}
-                className="inline-flex h-9 items-center rounded-full bg-accent px-4 text-sm font-semibold text-accent-contrast hover:opacity-90 disabled:opacity-50"
-              >
-                {savingPassword ? 'Updating…' : 'Update Password'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <ConfirmActionModal
         open={dangerAction !== null}
@@ -569,6 +735,12 @@ export function SecuritySection() {
         pending={actionPending}
         onConfirm={() => void handleDangerConfirm()}
         onClose={closeDanger}
+      />
+
+      <DeleteAccountOtpModal
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        email={email}
       />
     </div>
   );

@@ -4,7 +4,6 @@ import { useUserSettings } from '../context/SettingsContext';
 import type { DensityPreference, MapRenderMode, ThemePreference } from '../types';
 import {
   SegmentedControl,
-  SettingsCard,
   SettingsSectionHeading,
   SettingsToggle,
 } from '../components/SettingsPrimitives';
@@ -112,10 +111,7 @@ function ThemePreview({ theme }: { theme: ThemePreference }) {
           )}
         />
         <span
-          className={cn(
-            'h-1 w-8 rounded-full',
-            dark ? 'bg-white/20' : 'bg-slate-200',
-          )}
+          className={cn('h-1 w-8 rounded-full', dark ? 'bg-white/20' : 'bg-slate-200')}
         />
         <span
           className={cn(
@@ -133,17 +129,22 @@ export function AppearanceSection() {
   const appearance = settings.appearance;
 
   return (
-    <div id="settings-appearance" className="space-y-4">
+    <div className="space-y-4">
       <SettingsSectionHeading
         title="Appearance"
         description="Theme, map renderer, and motion preferences apply instantly across the app."
       />
 
-      <SettingsCard title="Theme" description="Pick the workspace look that suits your eyes.">
+      <section className="bento-card">
+        <h3 className="text-[15px] font-semibold text-primary-text">Theme</h3>
+        <p className="mt-0.5 text-sm text-secondary-text">
+          Pick the workspace look that suits your eyes.
+        </p>
+
         <div
           role="radiogroup"
           aria-label="Theme"
-          className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+          className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3"
         >
           {THEME_OPTIONS.map((option) => {
             const active = appearance.theme === option.value;
@@ -161,7 +162,7 @@ export function AppearanceSection() {
                   }))
                 }
                 className={cn(
-                  'rounded-xl border p-2.5 text-left transition-colors',
+                  'rounded-xl border p-2.5 text-left transition-all duration-200 active:scale-[0.99]',
                   active
                     ? 'border-accent-border bg-accent-soft ring-1 ring-accent-border'
                     : 'border-border bg-light-surface hover:bg-light-surface-subtle',
@@ -186,109 +187,124 @@ export function AppearanceSection() {
             );
           })}
         </div>
-      </SettingsCard>
+      </section>
 
-      <SettingsCard
-        title="Map rendering"
-        description="Lite Mode draws the India & Kerala map as 2D SVG and never mounts WebGL."
-      >
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {MAP_MODE_OPTIONS.map((option) => {
-            const active = appearance.mapRenderMode === option.value;
-            const Icon = option.icon;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() =>
-                  updateSettings((prev) => ({
-                    ...prev,
-                    appearance: {
-                      ...prev.appearance,
-                      mapRenderMode: option.value,
-                    },
-                  }))
-                }
-                className={cn(
-                  'flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors',
-                  active
-                    ? 'border-accent-border bg-accent-soft ring-1 ring-accent-border'
-                    : 'border-border bg-light-surface hover:bg-light-surface-subtle',
-                )}
-              >
-                <span
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="bento-card">
+          <h3 className="text-[15px] font-semibold text-primary-text">
+            Map rendering
+          </h3>
+          <p className="mt-0.5 text-sm text-secondary-text">
+            Lite Mode draws the India and Kerala map as 2D SVG and never mounts WebGL.
+          </p>
+
+          <div className="mt-3 grid grid-cols-1 gap-2.5">
+            {MAP_MODE_OPTIONS.map((option) => {
+              const active = appearance.mapRenderMode === option.value;
+              const Icon = option.icon;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    updateSettings((prev) => ({
+                      ...prev,
+                      appearance: {
+                        ...prev.appearance,
+                        mapRenderMode: option.value,
+                      },
+                    }))
+                  }
                   className={cn(
-                    'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+                    'flex items-start gap-3 rounded-xl border p-3 text-left transition-colors active:scale-[0.99]',
                     active
-                      ? 'bg-accent text-accent-contrast'
-                      : 'bg-light-surface-subtle text-secondary-text',
+                      ? 'border-accent-border bg-accent-soft ring-1 ring-accent-border'
+                      : 'border-border bg-light-surface hover:bg-light-surface-subtle',
                   )}
                 >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[13px] font-semibold text-primary-text">
-                    {option.title}
+                  <span
+                    className={cn(
+                      'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+                      active
+                        ? 'bg-accent text-accent-contrast'
+                        : 'bg-light-surface-subtle text-secondary-text',
+                    )}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <span className="mt-0.5 block text-xs leading-relaxed text-secondary-text">
-                    {option.description}
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-semibold text-primary-text">
+                      {option.title}
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-secondary-text">
+                      {option.description}
+                    </span>
                   </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </SettingsCard>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
-      <SettingsCard title="Effects & motion">
-        <div className="divide-y divide-border">
-          <SettingsToggle
-            id="settings-cursor-glow"
-            checked={appearance.cursorGlow}
-            label="Cursor glow"
-            description="Cursor-following halos on AI buttons and inputs."
-            onChange={(checked) =>
-              updateSettings((prev) => ({
-                ...prev,
-                appearance: { ...prev.appearance, cursorGlow: checked },
-              }))
-            }
-          />
-          <SettingsToggle
-            id="settings-reduce-motion"
-            checked={appearance.reduceMotion}
-            label="Reduce motion"
-            description="Stops pulsing map beacons and trims animations app-wide."
-            onChange={(checked) =>
-              updateSettings((prev) => ({
-                ...prev,
-                appearance: { ...prev.appearance, reduceMotion: checked },
-              }))
-            }
-          />
-          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div>
-              <p className="text-sm font-medium text-primary-text">Interface density</p>
-              <p className="mt-0.5 text-xs text-secondary-text">
-                Compact tightens padding and row spacing.
-              </p>
-            </div>
-            <SegmentedControl
-              ariaLabel="Interface density"
-              size="sm"
-              options={DENSITY_OPTIONS}
-              value={appearance.density}
-              onChange={(value) =>
+        <section className="bento-card">
+          <h3 className="text-[15px] font-semibold text-primary-text">
+            Effects &amp; motion
+          </h3>
+          <p className="mt-0.5 text-sm text-secondary-text">
+            Fine-tune animation and spacing across your workspace.
+          </p>
+
+          <div className="mt-1 divide-y divide-border">
+            <SettingsToggle
+              id="settings-cursor-glow"
+              checked={appearance.cursorGlow}
+              label="Cursor glow"
+              description="Cursor-following halos on AI buttons and inputs."
+              onChange={(checked) =>
                 updateSettings((prev) => ({
                   ...prev,
-                  appearance: { ...prev.appearance, density: value },
+                  appearance: { ...prev.appearance, cursorGlow: checked },
                 }))
               }
             />
+            <SettingsToggle
+              id="settings-reduce-motion"
+              checked={appearance.reduceMotion}
+              label="Reduce motion"
+              description="Stops pulsing map beacons and trims animations app-wide."
+              onChange={(checked) =>
+                updateSettings((prev) => ({
+                  ...prev,
+                  appearance: { ...prev.appearance, reduceMotion: checked },
+                }))
+              }
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div>
+                <p className="text-sm font-medium text-primary-text">
+                  Interface density
+                </p>
+                <p className="mt-0.5 text-xs text-secondary-text">
+                  Compact tightens padding and row spacing.
+                </p>
+              </div>
+              <SegmentedControl
+                ariaLabel="Interface density"
+                size="sm"
+                options={DENSITY_OPTIONS}
+                value={appearance.density}
+                onChange={(value) =>
+                  updateSettings((prev) => ({
+                    ...prev,
+                    appearance: { ...prev.appearance, density: value },
+                  }))
+                }
+              />
+            </div>
           </div>
-        </div>
-      </SettingsCard>
+        </section>
+      </div>
     </div>
   );
 }

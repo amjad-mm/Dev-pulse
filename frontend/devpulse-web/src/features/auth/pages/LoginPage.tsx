@@ -1,11 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
+import {
+  getSupabaseClient,
+  hasSupabaseEnv,
+} from '@/shared/lib/supabase';
 import {
   AuthNotice,
   OAuthButtons,
   PasswordInput,
 } from '../components/AuthControls';
+import { OtpInput } from '../components/OtpInput';
 import { useAuth } from '../context/AuthContext';
 import { friendlyAuthError } from '../lib/auth-errors';
 
@@ -13,16 +18,53 @@ interface RedirectState {
   from?: { pathname?: string };
 }
 
+type LoginMode = 'password' | 'otp';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const OTP_LENGTH = 6;
+const RESEND_SECONDS = 60;
+
+function isRateLimitError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as {
+    status?: number;
+    code?: string;
+    message?: string;
+  };
+  return (
+    candidate.status === 429 ||
+    /rate.?limit/i.test(candidate.code ?? '') ||
+    /rate.?limit|too many|429|security purposes/i.test(
+      candidate.message ?? '',
+    )
+  );
+}
+
 export function LoginPage() {
   useDocumentTitle('Sign In');
-  const { user, loading, signIn, callbackError, clearCallbackError } = useAuth();
+  const {
+    user,
+    loading,
+    callbackError,
+    clearCallbackError,
+  } = useAuth();
+  const navigate = useNavigate();
   const location = useLocation();
-  const configured = true;
+  const configured = hasSupabaseEnv();
 
+  const [mode, setMode] = useState<LoginMode>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSentTo, setOtpSentTo] = useState<string | null>(null);
+  const [otpNotice, setOtpNotice] = useState<string | null>(null);
+  const [otpResetKey, setOtpResetKey] = useState(0);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const normalizedEmail = email.trim().toLowerCase();
 
   useEffect(() => {
     if (callbackError) {
@@ -31,53 +73,160 @@ export function LoginPage() {
     }
   }, [callbackError, clearCallbackError]);
 
+  // Changing the email invalidates any code requested for the previous inbox.
+  useEffect(() => {
+    setOtpSentTo(null);
+    setOtpNotice(null);
+    setOtpCode('');
+    setResendIn(0);
+    setOtpResetKey((key) => key + 1);
+  }, [normalizedEmail]);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const handle = window.setInterval(() => {
+      setResendIn((value) => (value <= 1 ? 0 : value - 1));
+    }, 1000);
+    return () => window.clearInterval(handle);
+  }, [resendIn]);
+
   if (!loading && user) {
     const from = (location.state as RedirectState | null)?.from?.pathname;
-    const target = from && from !== '/login' && from !== '/signup' ? from : '/dashboard';
+    const target =
+      from && from !== '/login' && from !== '/signup' ? from : '/dashboard';
     return <Navigate to={target} replace />;
   }
+
+  const resolveRedirectTarget = (): string => {
+    const from = (location.state as RedirectState | null)?.from?.pathname;
+    return from && from !== '/login' && from !== '/signup'
+      ? from
+      : '/dashboard';
+  };
+
+  const handleSendOtp = async () => {
+    if (sendingOtp || resendIn > 0) return;
+    setError(null);
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(cleanEmail)) {
+      setError('Enter a valid email address first.');
+      return;
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      setError('Authentication is not configured yet. Please try again later.');
+      return;
+    }
+
+    setSendingOtp(true);
+    try {
+      const { error: sendError } = await client.auth.signInWithOtp({
+        email: cleanEmail,
+        options: { shouldCreateUser: false },
+      });
+      if (sendError) {
+        setError(
+          isRateLimitError(sendError)
+            ? 'Please wait 60 seconds before requesting another code.'
+            : friendlyAuthError(sendError),
+        );
+        return;
+      }
+      setOtpSentTo(cleanEmail);
+      setOtpCode('');
+      setOtpResetKey((key) => key + 1);
+      setResendIn(RESEND_SECONDS);
+      setOtpNotice(
+        `6-digit code sent to ${cleanEmail}. Check your inbox or spam folder.`,
+      );
+    } catch (sendError) {
+      setError(
+        isRateLimitError(sendError)
+          ? 'Please wait 60 seconds before requesting another code.'
+          : friendlyAuthError(sendError),
+      );
+    } finally {
+      setSendingOtp(false);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting) return;
     setError(null);
 
-    const cleanEmail = email.trim();
-    if (!cleanEmail) {
-      setError('Enter your email address to continue.');
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(cleanEmail)) {
+      setError('Enter a valid email address to continue.');
       return;
     }
-    if (!password) {
-      setError('Enter your password to continue.');
+
+    const client = getSupabaseClient();
+    if (!client) {
+      setError('Authentication is not configured yet. Please try again later.');
+      return;
+    }
+
+    if (mode === 'password') {
+      if (!password) {
+        setError('Enter your password to continue.');
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        const { error: signInError } = await client.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (signInError) {
+          setError(friendlyAuthError(signInError));
+          return;
+        }
+        navigate(resolveRedirectTarget(), { replace: true });
+      } catch (signInError) {
+        setError(friendlyAuthError(signInError));
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (otpSentTo !== cleanEmail) {
+      setError('Send a 6-digit verification code to your email first.');
+      return;
+    }
+    if (otpCode.length !== OTP_LENGTH) {
+      setError('Enter the 6-digit verification code sent to your email.');
       return;
     }
 
     setSubmitting(true);
     try {
-      await signIn(cleanEmail, password);
-    } catch (submitError) {
-      setError(friendlyAuthError(submitError));
+      const { error: verifyError } = await client.auth.verifyOtp({
+        email: cleanEmail,
+        token: otpCode,
+        type: 'email',
+      });
+      if (verifyError) {
+        setError(friendlyAuthError(verifyError));
+        return;
+      }
+      navigate(resolveRedirectTarget(), { replace: true });
+    } catch (verifyError) {
+      setError(friendlyAuthError(verifyError));
     } finally {
       setSubmitting(false);
     }
   };
 
+  const codeSent = otpSentTo === normalizedEmail;
+
   return (
     <section className="rounded-3xl border border-border bg-light-surface p-6 shadow-xl shadow-slate-900/5 sm:p-8">
-      <div className="mb-6">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-lavender px-3 py-1 font-label-sm text-on-lavender">
-          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-            waving_hand
-          </span>
-          Welcome back
-        </span>
-        <h1 className="mt-3 font-headline-lg text-primary-text">
-          Sign in to DevPulse
-        </h1>
-        <p className="mt-1.5 font-body-sm text-secondary-text">
-          Continue your streak, projects, and community conversations.
-        </p>
-      </div>
+      <h1 className="mb-6 font-headline-lg text-primary-text">Sign in</h1>
 
       {!configured && (
         <div className="mb-4">
@@ -89,12 +238,45 @@ export function LoginPage() {
 
       <OAuthButtons disabled={submitting || !configured} onError={setError} />
 
-      <div className="my-5 flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" />
-        <span className="font-label-sm uppercase tracking-[0.12em] text-secondary-text">
-          or continue with email
-        </span>
-        <span className="h-px flex-1 bg-border" />
+      <div className="my-5 h-px bg-border" />
+
+      <div
+        className="mb-4 flex gap-1.5 rounded-full border border-border bg-light-surface-subtle p-1"
+        role="tablist"
+        aria-label="Sign-in method"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'password'}
+          onClick={() => {
+            setMode('password');
+            setError(null);
+          }}
+          className={`flex-1 rounded-full px-3 py-1.5 font-label-sm font-semibold transition-colors ${
+            mode === 'password'
+              ? 'bg-dark-card text-white'
+              : 'text-secondary-text hover:text-primary-text'
+          }`}
+        >
+          Password
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'otp'}
+          onClick={() => {
+            setMode('otp');
+            setError(null);
+          }}
+          className={`flex-1 rounded-full px-3 py-1.5 font-label-sm font-semibold transition-colors ${
+            mode === 'otp'
+              ? 'bg-dark-card text-white'
+              : 'text-secondary-text hover:text-primary-text'
+          }`}
+        >
+          Email code
+        </button>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
@@ -114,20 +296,78 @@ export function LoginPage() {
           />
         </label>
 
-        <label className="flex flex-col gap-1.5" htmlFor="login-password">
-          <span className="flex items-center justify-between gap-2">
-            <span className="font-label-sm text-secondary-text">Password</span>
-          </span>
-          <PasswordInput
-            id="login-password"
-            name="password"
-            value={password}
-            onChange={setPassword}
-            placeholder="Enter your password"
-            autoComplete="current-password"
-            disabled={submitting}
-          />
-        </label>
+        {mode === 'password' ? (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                className="font-label-sm text-secondary-text"
+                htmlFor="login-password"
+              >
+                Password
+              </label>
+              <Link
+                to="/reset-password"
+                className="font-label-sm font-semibold text-primary-text underline underline-offset-2 hover:text-on-lavender"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <PasswordInput
+              id="login-password"
+              name="password"
+              value={password}
+              onChange={setPassword}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              disabled={submitting}
+            />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                className="font-label-sm text-secondary-text"
+                htmlFor="login-otp-code"
+              >
+                One-time password (OTP)
+              </label>
+              <button
+                type="button"
+                onClick={() => void handleSendOtp()}
+                disabled={submitting || sendingOtp || resendIn > 0}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3 font-label-sm font-semibold text-primary-text transition-colors hover:bg-light-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {sendingOtp && (
+                  <span
+                    className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-text/25 border-t-primary-text"
+                    aria-hidden="true"
+                  />
+                )}
+                {resendIn > 0
+                  ? `Resend in ${resendIn}s`
+                  : codeSent
+                    ? 'Resend code'
+                    : 'Send code'}
+              </button>
+            </div>
+            {codeSent && (
+              <>
+                <OtpInput
+                  value={otpCode}
+                  onChange={setOtpCode}
+                  disabled={submitting}
+                  idPrefix="login-otp"
+                  resetKey={otpResetKey}
+                />
+                {otpNotice && (
+                  <p className="font-label-sm text-secondary-text" role="status">
+                    {otpNotice}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
         {error && <AuthNotice tone="error">{error}</AuthNotice>}
 
@@ -139,21 +379,23 @@ export function LoginPage() {
           {submitting ? (
             <>
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
-              Signing in…
+              {mode === 'password' ? 'Signing in…' : 'Verifying…'}
             </>
-          ) : (
+          ) : mode === 'password' ? (
             'Sign in'
+          ) : (
+            'Verify code & sign in'
           )}
         </button>
       </form>
 
       <p className="mt-6 text-center font-body-sm text-secondary-text">
-        New to DevPulse?{' '}
+        New here?{' '}
         <Link
           to="/signup"
           className="font-semibold text-primary-text underline underline-offset-2 hover:text-on-lavender"
         >
-          Create an account
+          Create account
         </Link>
       </p>
     </section>

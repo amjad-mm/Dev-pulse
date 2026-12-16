@@ -7,10 +7,13 @@ import {
   type DevPulseSettings,
   type UserProfileForm,
 } from '../types';
+import {
+  buildPresetAvatar,
+  parsePresetAvatar,
+} from './avatar-presets';
 
 export const SETTINGS_STORAGE_KEY = 'devpulse_user_settings_v1';
 export const PROFILE_STORAGE_KEY = 'devpulse_user_profile_v1';
-export const LOCAL_AUTH_SESSION_KEY = 'devpulse_local_auth_session_v1';
 export const SAVED_RESUME_STORAGE_KEY = 'devpulse_saved_resume_v1';
 export const APPLICATIONS_STORAGE_KEY = 'devpulse_applications_v1';
 export const SAVED_MAP_JOBS_STORAGE_KEY = 'devpulse_saved_map_jobs_v1';
@@ -243,24 +246,6 @@ export function normalizeSettings(raw: unknown): DevPulseSettings {
   };
 }
 
-interface LocalAuthProfileRow {
-  email?: unknown;
-  full_name?: unknown;
-  avatar_url?: unknown;
-  bio?: unknown;
-  city?: unknown;
-  github_url?: unknown;
-  linkedin_url?: unknown;
-  skills?: unknown;
-  role?: unknown;
-}
-
-function readLocalAuthProfileRow(): LocalAuthProfileRow | null {
-  const raw = readJson(LOCAL_AUTH_SESSION_KEY);
-  if (!isPlainObject(raw)) return null;
-  return raw as LocalAuthProfileRow;
-}
-
 function usernameFromEmail(email: string): string {
   const local = email.split('@')[0] ?? '';
   return local.replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase();
@@ -285,23 +270,6 @@ export function readStoredProfileForm(): UserProfileForm | null {
     linkedinUrl: toFormString(raw.linkedinUrl),
     portfolioUrl: toFormString(raw.portfolioUrl),
     skills: normalizeSkills(raw.skills),
-  };
-}
-
-function profileFromAuthRow(row: LocalAuthProfileRow | null): UserProfileForm {
-  if (!row) return { ...DEFAULT_USER_PROFILE_FORM };
-  const email = toFormString(row.email);
-  return {
-    ...DEFAULT_USER_PROFILE_FORM,
-    fullName: toFormString(row.full_name),
-    username: usernameFromEmail(email),
-    role: toFormString(row.role) || DEFAULT_USER_PROFILE_FORM.role,
-    city: toFormString(row.city),
-    bio: toFormString(row.bio).slice(0, 160),
-    avatarUrl: toFormString(row.avatar_url),
-    githubUrl: toFormString(row.github_url),
-    linkedinUrl: toFormString(row.linkedin_url),
-    skills: normalizeSkills(row.skills),
   };
 }
 
@@ -340,48 +308,78 @@ function profileFromSupabaseRow(
 async function getSignedInClient(): Promise<{
   client: SupabaseClient;
   userId: string;
+  email: string;
+  fullName: string;
 } | null> {
   const client = getSupabaseBrowserClient();
   if (!client) return null;
   try {
     const { data, error } = await client.auth.getUser();
     if (error || !data.user) return null;
-    return { client, userId: data.user.id };
+    const user = data.user;
+    const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
+    const rawName =
+      typeof metadata.full_name === 'string'
+        ? metadata.full_name
+        : typeof metadata.name === 'string'
+          ? metadata.name
+          : '';
+    return {
+      client,
+      userId: user.id,
+      email: typeof user.email === 'string' ? user.email.trim() : '',
+      fullName: rawName.replace(/\s+/g, ' ').trim(),
+    };
   } catch {
     return null;
   }
 }
 
+function profileFromAuthUser(
+  email: string,
+  fullName: string,
+): UserProfileForm {
+  const name = fullName || (email ? email.split('@')[0] : '');
+  return {
+    ...DEFAULT_USER_PROFILE_FORM,
+    fullName: name,
+    username: usernameFromEmail(email),
+  };
+}
+
 /**
- * Loads settings and profile from Supabase when a cloud session exists,
- * overlaying local device values so a signed-in user always sees their latest
- * saved preferences.
+ * Loads settings and profile from Supabase when a signed-in cloud session
+ * exists. Signed-in identity always comes from the live Supabase session and
+ * the user's `public.profiles` row (falling back to auth metadata only when
+ * the profile read fails), never from a device-local placeholder.
  */
 export async function loadUserSettingsAndProfile(): Promise<{
   settings: DevPulseSettings;
   profile: UserProfileForm;
 }> {
   const localSettings = normalizeSettings(readJson(SETTINGS_STORAGE_KEY));
-  const storedProfile = readStoredProfileForm();
-  const authProfile = profileFromAuthRow(readLocalAuthProfileRow());
-  let profile: UserProfileForm = storedProfile ?? authProfile;
-  if (!profile.username && profile.fullName) {
-    profile = {
-      ...profile,
-      username: profile.fullName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '')
-        .slice(0, 24),
-    };
-  }
+  const storedProfile = readStoredProfileForm() ?? {
+    ...DEFAULT_USER_PROFILE_FORM,
+  };
+  let profile: UserProfileForm = storedProfile;
 
   const signedIn = await getSignedInClient();
   if (!signedIn) {
+    if (!profile.username && profile.fullName) {
+      profile = {
+        ...profile,
+        username: profile.fullName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '')
+          .slice(0, 24),
+      };
+    }
     return { settings: localSettings, profile };
   }
 
+  const { client, userId, email, fullName } = signedIn;
   let settings = localSettings;
-  const { client, userId } = signedIn;
+  profile = profileFromAuthUser(email, fullName);
 
   try {
     const { data, error } = await client
@@ -390,12 +388,7 @@ export async function loadUserSettingsAndProfile(): Promise<{
       .eq('user_id', userId)
       .maybeSingle();
     if (!error && data && isPlainObject(data.preferences)) {
-      const deviceSettings = readJson(SETTINGS_STORAGE_KEY);
-      settings = normalizeSettings(
-        isPlainObject(deviceSettings)
-          ? { ...data.preferences, ...deviceSettings }
-          : data.preferences,
-      );
+      settings = normalizeSettings(data.preferences);
     }
   } catch {
     // Keep local settings when the cloud read fails.
@@ -410,17 +403,19 @@ export async function loadUserSettingsAndProfile(): Promise<{
       .eq('id', userId)
       .maybeSingle();
     if (!error && data) {
-      profile = profileFromSupabaseRow(data as SupabaseProfileRow, profile);
-      if (!profile.username) {
-        const email = readLocalAuthProfileRow()?.email;
+      profile = profileFromSupabaseRow(
+        data as SupabaseProfileRow,
+        profile,
+      );
+      if (!profile.username && email) {
         profile = {
           ...profile,
-          username: typeof email === 'string' ? usernameFromEmail(email) : '',
+          username: usernameFromEmail(email),
         };
       }
     }
   } catch {
-    // Keep the local profile when the cloud read fails.
+    // Keep the live auth-metadata fallback when the cloud read fails.
   }
 
   return { settings, profile };
@@ -500,19 +495,19 @@ function normalizeHttpUrl(
   return parsed.toString();
 }
 
-function patchLocalAuthProfile(profile: UserProfileForm): void {
-  const raw = readJson(LOCAL_AUTH_SESSION_KEY);
-  if (!isPlainObject(raw)) return;
-  writeJson(LOCAL_AUTH_SESSION_KEY, {
-    ...raw,
-    full_name: profile.fullName,
-    avatar_url: profile.avatarUrl || null,
-    bio: profile.bio,
-    city: profile.city || null,
-    skills: profile.skills,
-    github_url: profile.githubUrl,
-    linkedin_url: profile.linkedinUrl,
-  });
+/**
+ * Avatars accept three shapes: a hand-crafted preset (`preset:<id>:<backdrop>`),
+ * an uploaded image data URL, or a normal http(s) image link. Presets are
+ * normalised so a typo can never store an unresolvable illustration id.
+ */
+function normalizeAvatarUrl(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  const preset = parsePresetAvatar(trimmed);
+  if (preset) {
+    return buildPresetAvatar(preset.presetId, preset.backdropId);
+  }
+  return normalizeHttpUrl(trimmed, 'Avatar URL', 'avatarUrl', true);
 }
 
 export interface SaveProfileResult {
@@ -535,7 +530,7 @@ export async function saveUserProfile(
     role: form.role.trim() || 'student',
     city: form.city.trim(),
     bio: form.bio.trim().slice(0, 160),
-    avatarUrl: normalizeHttpUrl(form.avatarUrl, 'Avatar URL', 'avatarUrl', true),
+    avatarUrl: normalizeAvatarUrl(form.avatarUrl),
     githubUrl: normalizeHttpUrl(form.githubUrl, 'GitHub link', 'githubUrl'),
     linkedinUrl: normalizeHttpUrl(form.linkedinUrl, 'LinkedIn link', 'linkedinUrl'),
     portfolioUrl: normalizeHttpUrl(form.portfolioUrl, 'Portfolio link', 'portfolioUrl'),
@@ -543,7 +538,6 @@ export async function saveUserProfile(
   };
 
   writeJson(PROFILE_STORAGE_KEY, profile);
-  patchLocalAuthProfile(profile);
 
   const signedIn = await getSignedInClient();
   if (!signedIn) return { synced: false, profile };
@@ -584,13 +578,13 @@ export async function saveUserProfileSkills(
   skills: string[],
 ): Promise<SaveSettingsResult> {
   const normalized = normalizeSkills(skills);
-  const stored = readStoredProfileForm();
-  const authProfile = profileFromAuthRow(readLocalAuthProfileRow());
+  const stored = readStoredProfileForm() ?? {
+    ...DEFAULT_USER_PROFILE_FORM,
+  };
   writeJson(PROFILE_STORAGE_KEY, {
-    ...(stored ?? authProfile),
+    ...stored,
     skills: normalized,
   });
-  patchLocalAuthProfile({ ...(stored ?? authProfile), skills: normalized });
 
   const signedIn = await getSignedInClient();
   if (!signedIn) return { synced: false };

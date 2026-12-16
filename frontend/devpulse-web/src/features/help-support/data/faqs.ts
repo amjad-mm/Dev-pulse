@@ -213,7 +213,7 @@ export const FAQS: readonly FaqItem[] = [
     question:
       'How do I clear local DevPulse data on a shared college or lab computer?',
     answer:
-      'First sign out from the sidebar or header so the saved session is removed. To remove everything cached by DevPulse on that browser, open the browser’s site data settings (or DevTools → Application → Local Storage) and clear storage for the DevPulse site — local keys are prefixed with devpulse_ and include the local session, local resume fallback, bookmarks/applications caches and guest support tickets.\n\nClearing browser data does not delete your cloud account, private Supabase resume or signed-in tickets, but guest-mode tickets stored only on that device will be removed. Avoid saving a resume to your profile on a shared computer, or clear storage when you finish.',
+      'First sign out from the sidebar or header so the saved session is removed. To remove everything cached by DevPulse on that browser, open the browser’s site data settings (or DevTools → Application → Local Storage) and clear storage for the DevPulse site — local keys are prefixed with devpulse_ and include the saved device session, local resume fallback, bookmarks/applications caches and guest support tickets.\n\nClearing browser data does not delete your cloud account, private Supabase resume or signed-in tickets, but guest-mode tickets stored only on that device will be removed. Avoid saving a resume to your profile on a shared computer, or clear storage when you finish.',
     keywords: [
       'cache',
       'clear',
