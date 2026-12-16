@@ -3,7 +3,10 @@ import { cn } from '@/utils/cn';
 import { useUserSettings } from '../context/SettingsContext';
 import type { DensityPreference, MapRenderMode, ThemePreference } from '../types';
 import {
-  SegmentedControl,
+  GlidingSegmentedControl,
+  InteractiveBentoCard,
+} from '../components/InteractivePrimitives';
+import {
   SettingsSectionHeading,
   SettingsToggle,
 } from '../components/SettingsPrimitives';
@@ -62,6 +65,7 @@ const DENSITY_OPTIONS: ReadonlyArray<{
   { value: 'compact', label: 'Compact' },
 ];
 
+/** Static swatch preview — intentionally fixed neutral tones, never themed. */
 function ThemePreview({ theme }: { theme: ThemePreference }) {
   if (theme === 'system') {
     return (
@@ -70,20 +74,20 @@ function ThemePreview({ theme }: { theme: ThemePreference }) {
         data-theme-preview="true"
         className="flex h-16 w-full overflow-hidden rounded-lg border border-border"
       >
-        <div className="flex w-1/3 flex-col gap-1 bg-[#090A0D] p-1.5">
-          <span className="h-1 w-6 rounded-full bg-white/70" />
-          <span className="h-1 w-5 rounded-full bg-white/25" />
-          <span className="h-1 w-6 rounded-full bg-white/25" />
+        <div className="flex w-1/3 flex-col gap-1 bg-[#18191E] p-1.5">
+          <span className="h-1 w-6 rounded-full bg-[#C9CCD3]/80" />
+          <span className="h-1 w-5 rounded-full bg-[#C9CCD3]/35" />
+          <span className="h-1 w-6 rounded-full bg-[#C9CCD3]/35" />
         </div>
-        <div className="flex w-1/3 flex-col gap-1 bg-[#f8fafc] p-1.5">
-          <span className="h-1 w-6 rounded-full bg-slate-300" />
-          <span className="h-1 w-5 rounded-full bg-slate-200" />
-          <span className="h-1 w-6 rounded-full bg-slate-200" />
+        <div className="flex w-1/3 flex-col gap-1 bg-[#F1F2F5] p-1.5">
+          <span className="h-1 w-6 rounded-full bg-[#9DA2AD]" />
+          <span className="h-1 w-5 rounded-full bg-[#C9CCD3]" />
+          <span className="h-1 w-6 rounded-full bg-[#C9CCD3]" />
         </div>
-        <div className="flex w-1/3 flex-col gap-1 bg-[#14151a] p-1.5">
-          <span className="h-1 w-6 rounded-full bg-white/50" />
-          <span className="h-1 w-5 rounded-full bg-white/20" />
-          <span className="h-1 w-6 rounded-full bg-white/20" />
+        <div className="flex w-1/3 flex-col gap-1 bg-[#25272F] p-1.5">
+          <span className="h-1 w-6 rounded-full bg-[#D7D9DF]/70" />
+          <span className="h-1 w-5 rounded-full bg-[#D7D9DF]/30" />
+          <span className="h-1 w-6 rounded-full bg-[#D7D9DF]/30" />
         </div>
       </div>
     );
@@ -94,29 +98,32 @@ function ThemePreview({ theme }: { theme: ThemePreference }) {
       aria-hidden="true"
       data-theme-preview="true"
       className={cn(
-        'flex h-16 w-full overflow-hidden rounded-lg border',
-        dark ? 'border-border bg-[#14151a]' : 'border-border bg-[#f8fafc]',
+        'flex h-16 w-full overflow-hidden rounded-lg border border-border',
+        dark ? 'bg-[#18191E]' : 'bg-[#F1F2F5]',
       )}
     >
-      <div className="flex w-1/3 flex-col gap-1 bg-[#090A0D] p-1.5">
-        <span className="h-1 w-6 rounded-full bg-white/70" />
-        <span className="h-1 w-5 rounded-full bg-white/25" />
-        <span className="h-1 w-6 rounded-full bg-white/25" />
+      <div className="flex w-1/3 flex-col gap-1 bg-[#0F1014] p-1.5">
+        <span className="h-1 w-6 rounded-full bg-[#C9CCD3]/75" />
+        <span className="h-1 w-5 rounded-full bg-[#C9CCD3]/30" />
+        <span className="h-1 w-6 rounded-full bg-[#C9CCD3]/30" />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-1.5">
         <span
           className={cn(
             'h-1.5 w-10 rounded-full',
-            dark ? 'bg-white/60' : 'bg-slate-800/70',
+            dark ? 'bg-[#D7D9DF]/70' : 'bg-[#3A3D45]/75',
           )}
         />
         <span
-          className={cn('h-1 w-8 rounded-full', dark ? 'bg-white/20' : 'bg-slate-200')}
+          className={cn(
+            'h-1 w-8 rounded-full',
+            dark ? 'bg-[#D7D9DF]/25' : 'bg-[#9DA2AD]/60',
+          )}
         />
         <span
           className={cn(
             'mt-auto h-5 w-full rounded',
-            dark ? 'bg-white/10' : 'bg-slate-100',
+            dark ? 'bg-[#D7D9DF]/10' : 'bg-[#D9DCE2]',
           )}
         />
       </div>
@@ -135,16 +142,16 @@ export function AppearanceSection() {
         description="Theme, map renderer, and motion preferences apply instantly across the app."
       />
 
-      <section className="bento-card">
+      <InteractiveBentoCard index={0} className="p-5">
         <h3 className="text-[15px] font-semibold text-primary-text">Theme</h3>
-        <p className="mt-0.5 text-sm text-secondary-text">
+        <p className="mt-0.5 text-[12.5px] leading-relaxed text-secondary-text">
           Pick the workspace look that suits your eyes.
         </p>
 
         <div
           role="radiogroup"
           aria-label="Theme"
-          className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+          className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3"
         >
           {THEME_OPTIONS.map((option) => {
             const active = appearance.theme === option.value;
@@ -155,6 +162,7 @@ export function AppearanceSection() {
                 type="button"
                 role="radio"
                 aria-checked={active}
+                data-theme-option={option.value}
                 onClick={() =>
                   updateSettings((prev) => ({
                     ...prev,
@@ -162,16 +170,19 @@ export function AppearanceSection() {
                   }))
                 }
                 className={cn(
-                  'rounded-xl border p-2.5 text-left transition-all duration-200 active:scale-[0.99]',
+                  'rounded-xl border p-2.5 text-left transition-colors duration-150 active:scale-[0.985]',
                   active
-                    ? 'border-accent-border bg-accent-soft ring-1 ring-accent-border'
-                    : 'border-border bg-light-surface hover:bg-light-surface-subtle',
+                    ? 'border-primary-text bg-light-surface-subtle'
+                    : 'border-border bg-light-surface hover:border-primary-text/25',
                 )}
               >
                 <ThemePreview theme={option.value} />
                 <div className="mt-2 flex items-center gap-1.5">
-                  <Icon className="h-3.5 w-3.5 text-secondary-text" aria-hidden="true" />
-                  <span className="text-[13px] font-semibold text-primary-text">
+                  <Icon
+                    className="h-3.5 w-3.5 text-secondary-text"
+                    aria-hidden="true"
+                  />
+                  <span className="text-[13.5px] font-semibold text-primary-text">
                     {option.title}
                   </span>
                   {active && (
@@ -180,25 +191,26 @@ export function AppearanceSection() {
                     </span>
                   )}
                 </div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-secondary-text">
+                <p className="mt-0.5 text-[11.5px] leading-relaxed text-secondary-text">
                   {option.description}
                 </p>
               </button>
             );
           })}
         </div>
-      </section>
+      </InteractiveBentoCard>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="bento-card">
+        <InteractiveBentoCard index={1} className="p-5">
           <h3 className="text-[15px] font-semibold text-primary-text">
             Map rendering
           </h3>
-          <p className="mt-0.5 text-sm text-secondary-text">
-            Lite Mode draws the India and Kerala map as 2D SVG and never mounts WebGL.
+          <p className="mt-0.5 text-[12.5px] leading-relaxed text-secondary-text">
+            Lite Mode draws the India and Kerala map as 2D SVG and never mounts
+            WebGL.
           </p>
 
-          <div className="mt-3 grid grid-cols-1 gap-2.5">
+          <div className="mt-3.5 grid grid-cols-1 gap-2.5">
             {MAP_MODE_OPTIONS.map((option) => {
               const active = appearance.mapRenderMode === option.value;
               const Icon = option.icon;
@@ -217,10 +229,10 @@ export function AppearanceSection() {
                     }))
                   }
                   className={cn(
-                    'flex items-start gap-3 rounded-xl border p-3 text-left transition-colors active:scale-[0.99]',
+                    'flex items-start gap-3 rounded-xl border p-3 text-left transition-colors duration-150 active:scale-[0.985]',
                     active
-                      ? 'border-accent-border bg-accent-soft ring-1 ring-accent-border'
-                      : 'border-border bg-light-surface hover:bg-light-surface-subtle',
+                      ? 'border-primary-text bg-light-surface-subtle'
+                      : 'border-border bg-light-surface hover:border-primary-text/25',
                   )}
                 >
                   <span
@@ -234,10 +246,10 @@ export function AppearanceSection() {
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[13px] font-semibold text-primary-text">
+                    <span className="block text-[13.5px] font-semibold text-primary-text">
                       {option.title}
                     </span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-secondary-text">
+                    <span className="mt-0.5 block text-[12.5px] leading-relaxed text-secondary-text">
                       {option.description}
                     </span>
                   </span>
@@ -245,13 +257,13 @@ export function AppearanceSection() {
               );
             })}
           </div>
-        </section>
+        </InteractiveBentoCard>
 
-        <section className="bento-card">
+        <InteractiveBentoCard index={2} className="p-5">
           <h3 className="text-[15px] font-semibold text-primary-text">
             Effects &amp; motion
           </h3>
-          <p className="mt-0.5 text-sm text-secondary-text">
+          <p className="mt-0.5 text-[12.5px] leading-relaxed text-secondary-text">
             Fine-tune animation and spacing across your workspace.
           </p>
 
@@ -259,7 +271,7 @@ export function AppearanceSection() {
             <SettingsToggle
               id="settings-cursor-glow"
               checked={appearance.cursorGlow}
-              label="Cursor glow"
+              label="Cursor Glow"
               description="Cursor-following halos on AI buttons and inputs."
               onChange={(checked) =>
                 updateSettings((prev) => ({
@@ -271,7 +283,7 @@ export function AppearanceSection() {
             <SettingsToggle
               id="settings-reduce-motion"
               checked={appearance.reduceMotion}
-              label="Reduce motion"
+              label="Reduce Motion"
               description="Stops pulsing map beacons and trims animations app-wide."
               onChange={(checked) =>
                 updateSettings((prev) => ({
@@ -281,16 +293,16 @@ export function AppearanceSection() {
               }
             />
             <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div>
-                <p className="text-sm font-medium text-primary-text">
-                  Interface density
+              <div className="min-w-0">
+                <p className="text-[13.5px] font-semibold leading-snug text-primary-text">
+                  Layout Density
                 </p>
-                <p className="mt-0.5 text-xs text-secondary-text">
+                <p className="mt-0.5 text-[12.5px] leading-relaxed text-secondary-text">
                   Compact tightens padding and row spacing.
                 </p>
               </div>
-              <SegmentedControl
-                ariaLabel="Interface density"
+              <GlidingSegmentedControl
+                ariaLabel="Layout density"
                 size="sm"
                 options={DENSITY_OPTIONS}
                 value={appearance.density}
@@ -303,7 +315,7 @@ export function AppearanceSection() {
               />
             </div>
           </div>
-        </section>
+        </InteractiveBentoCard>
       </div>
     </div>
   );

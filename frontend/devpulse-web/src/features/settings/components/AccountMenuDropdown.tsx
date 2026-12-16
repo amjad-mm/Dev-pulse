@@ -1,52 +1,49 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   Bookmark,
   FileText,
-  Moon,
+  LayoutDashboard,
   Settings as SettingsIcon,
   ShieldCheck,
-  Sun,
   User,
   type LucideIcon,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useUserSettings } from '../context/SettingsContext';
+import { getRankTitleForXp } from '../lib/voxel-avatars';
 import { UserAvatar } from './UserAvatar';
 
 interface AccountMenuDropdownProps {
   onClose: () => void;
 }
 
-interface QuickLink {
+interface MenuLink {
   label: string;
   to: string;
   icon: LucideIcon;
 }
 
-/**
- * Mirrors the sidebar utilities exactly once: profile, settings, saved jobs,
- * prep kit. Signing out lives behind Settings → Security so it can never be
- * triggered by a stray click.
- */
-const QUICK_LINKS: QuickLink[] = [
+const PRIMARY_LINKS: MenuLink[] = [
   { label: 'My Profile', to: '/profile', icon: User },
-  { label: 'Settings', to: '/settings/profile', icon: SettingsIcon },
+  { label: 'Career & Resume', to: '/profile?tab=career', icon: FileText },
   { label: 'Saved Jobs', to: '/career-hub?tab=saved', icon: Bookmark },
-  { label: 'Prep Kit', to: '/career-hub?tab=prep', icon: FileText },
+  { label: 'Prep Kit', to: '/career-hub?tab=prep', icon: LayoutDashboard },
 ];
 
-function roleLabel(role: string | undefined): string {
-  if (!role) return 'Developer';
-  if (role === 'super_admin') return 'Super Admin';
-  if (role === 'mentor') return 'Mentor';
-  return 'Student';
-}
+const SYSTEM_LINKS: MenuLink[] = [
+  { label: 'Settings', to: '/settings/appearance', icon: SettingsIcon },
+  { label: 'Security', to: '/settings/security', icon: ShieldCheck },
+];
 
+/**
+ * Minimal account menu. Appearance lives only in Settings → Appearance and
+ * signing out lives only in Settings → Security.
+ */
 export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
   const navigate = useNavigate();
   const { profile, user } = useAuth();
-  const { settings, profileForm, updateSettings } = useUserSettings();
+  const { profileForm } = useUserSettings();
   const cardRef = useRef<HTMLDivElement>(null);
 
   const displayName =
@@ -56,16 +53,12 @@ export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
     profileForm.username ||
     (email ? email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '') : '') ||
     'devpulse';
-  const role = roleLabel(profileForm.role || profile?.role);
+  const roleSource = profileForm.role || profile?.role || '';
+  const roleLabel = roleSource === 'mentor' ? 'Mentor' : 'Student';
   const avatarUrl = profileForm.avatarUrl || profile?.avatar_url || undefined;
-
-  const isDark = useMemo(() => {
-    if (settings.appearance.theme !== 'system') {
-      return settings.appearance.theme === 'dark';
-    }
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
-  }, [settings.appearance.theme]);
+  const rank = getRankTitleForXp(
+    Number.isFinite(profile?.total_xp) ? (profile?.total_xp ?? 0) : 0,
+  );
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
@@ -98,101 +91,70 @@ export function AccountMenuDropdown({ onClose }: AccountMenuDropdownProps) {
     navigate(to);
   };
 
-  const toggleAppearance = () => {
-    const nextTheme = isDark ? 'light' : 'dark';
-    updateSettings((prev) => ({
-      ...prev,
-      appearance: { ...prev.appearance, theme: nextTheme },
-    }));
-  };
-
   return (
     <div
       ref={cardRef}
       tabIndex={-1}
       role="menu"
       aria-label="Account menu"
-      className="settings-glass w-72 overflow-hidden rounded-2xl border border-border text-primary-text shadow-2xl outline-none"
+      className="w-56 overflow-hidden rounded-xl border border-border bg-light-surface text-primary-text shadow-xl outline-none"
     >
-      <div className="flex items-center gap-3 border-b border-border/70 px-4 py-3.5">
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => goTo('/profile')}
+        className="flex w-full items-center gap-2.5 border-b border-border px-3 py-3 text-left transition-colors hover:bg-light-surface-subtle"
+      >
         <UserAvatar
           avatarUrl={avatarUrl}
           name={displayName}
-          size="lg"
-          className="!h-10 !w-10 !text-xs"
+          size="md"
+          className="!h-9 !w-9 shrink-0"
           alt={`${displayName} avatar`}
         />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-primary-text">
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-semibold text-primary-text">
             {displayName}
-          </p>
-          <p className="truncate text-xs text-secondary-text">
-            @{username} &middot; {role}
-          </p>
-        </div>
-      </div>
+          </span>
+          <span className="mt-0.5 block truncate text-[11.5px] text-secondary-text">
+            @{username} &middot; {rank}
+          </span>
+          <span className="mt-0.5 block truncate text-[11px] text-secondary-text">
+            {roleLabel}
+          </span>
+        </span>
+      </button>
 
       <div className="py-1.5">
-        {QUICK_LINKS.map(({ label, to, icon: Icon }) => (
+        {PRIMARY_LINKS.map(({ label, to, icon: Icon }) => (
           <button
             key={label}
             type="button"
             role="menuitem"
             onClick={() => goTo(to)}
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-primary-text transition-colors hover:bg-light-surface-subtle"
+            className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[12.5px] font-medium text-primary-text transition-colors hover:bg-light-surface-subtle active:scale-[0.985]"
           >
-            <Icon className="h-4 w-4 text-secondary-text" aria-hidden="true" />
+            <Icon className="h-3.5 w-3.5 text-secondary-text" aria-hidden="true" />
             <span>{label}</span>
           </button>
         ))}
       </div>
 
-      <div className="mx-3 h-px bg-border/70" />
-
-      <div className="flex items-center justify-between px-4 py-2.5">
-        <span className="text-[13px] font-medium text-primary-text">
-          Dark appearance
-        </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={isDark}
-          aria-label="Dark appearance"
-          onClick={toggleAppearance}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 ${
-            isDark
-              ? 'border-accent bg-accent'
-              : 'border-border bg-light-surface-subtle'
-          }`}
-        >
-          <span
-            className={`settings-switch-thumb inline-flex h-5 w-5 items-center justify-center rounded-full shadow-sm ${
-              isDark
-                ? 'translate-x-5 bg-accent-contrast'
-                : 'translate-x-0.5 bg-white'
-            }`}
-          >
-            {isDark ? (
-              <Moon className="h-3 w-3 text-accent" aria-hidden="true" />
-            ) : (
-              <Sun className="h-3 w-3 text-warning-text" aria-hidden="true" />
-            )}
-          </span>
-        </button>
-      </div>
-
-      <div className="mx-3 h-px bg-border/70" />
+      <div className="mx-3 h-px bg-border" />
 
       <div className="py-1.5">
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => goTo('/settings/security')}
-          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-primary-text transition-colors hover:bg-danger-surface/70"
-        >
-          <ShieldCheck className="h-4 w-4 text-danger-text" aria-hidden="true" />
-          <span>Security &amp; Sign Out</span>
-        </button>
+        {SYSTEM_LINKS.map(({ label, to, icon: Icon }) => (
+          <button
+            key={label}
+            type="button"
+            role="menuitem"
+            onClick={() => goTo(to)}
+            className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[12.5px] font-medium text-primary-text transition-colors hover:bg-light-surface-subtle active:scale-[0.985]"
+          >
+            <Icon className="h-3.5 w-3.5 text-secondary-text" aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
     </div>
   );

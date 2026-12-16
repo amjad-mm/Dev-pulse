@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { cn } from '@/utils/cn';
 import { parsePresetAvatar } from '../lib/avatar-presets';
+import { getDefaultVoxelAvatar, parseVoxelAvatar } from '../lib/voxel-avatars';
 import { AvatarIllustration } from './AvatarIllustration';
+import { VoxelAvatar } from './VoxelAvatar';
 
 export type UserAvatarSize = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -42,9 +44,13 @@ function initialsFromName(name: string | null | undefined): string {
 
 /**
  * Renders, in order of preference:
- *   1. a hand-crafted preset illustration (`preset:<id>:<backdrop>`),
- *   2. an uploaded photo (`data:image/*`) or hosted `https://` image,
- *   3. a clean initials monogram.
+ *   1. a voxel pixel avatar (`voxel:<id>`, legacy ids/paths, or the default),
+ *   2. a hand-crafted preset illustration (`preset:<id>:<backdrop>`),
+ *   3. an uploaded photo (`data:image/*`) or hosted `https://` image,
+ *   4. a clean initials monogram.
+ *
+ * Empty or unrecognised values resolve to the default Dev Rookie voxel so
+ * every surface — profile, navbar, sidebar — always shows the chosen avatar.
  */
 export function UserAvatar({
   avatarUrl,
@@ -53,10 +59,17 @@ export function UserAvatar({
   className,
   alt,
 }: UserAvatarProps) {
-  const preset = useMemo(() => parsePresetAvatar(avatarUrl), [avatarUrl]);
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const source = avatarUrl?.trim() ?? '';
-  const showImage = !preset && source.length > 0 && failedSrc !== source;
+  const preset = useMemo(() => parsePresetAvatar(source || null), [source]);
+  const voxel = useMemo(() => {
+    if (preset) return null;
+    if (source.startsWith('data:image/')) return null;
+    if (/^https?:\/\//i.test(source)) return null;
+    return parseVoxelAvatar(source) ?? getDefaultVoxelAvatar();
+  }, [preset, source]);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage =
+    !preset && !voxel && source.length > 0 && failedSrc !== source;
   const initials = useMemo(() => initialsFromName(name), [name]);
   const gradient = useMemo(() => {
     let hash = 0;
@@ -69,11 +82,32 @@ export function UserAvatar({
 
   const label = alt ?? (name ? `${name} avatar` : 'User avatar');
 
+  if (voxel) {
+    return (
+      <span
+        className={cn(
+          'inline-flex shrink-0 overflow-hidden rounded-full border border-border bg-light-surface-subtle',
+          SIZE_CLASSES[size],
+          className,
+        )}
+        aria-label={label}
+        role="img"
+      >
+        <VoxelAvatar
+          source={voxel}
+          label={label}
+          className="h-full w-full rounded-full"
+          animate={false}
+        />
+      </span>
+    );
+  }
+
   if (preset) {
     return (
       <span
         className={cn(
-          'inline-flex shrink-0 overflow-hidden rounded-full ring-1 ring-black/5',
+          'inline-flex shrink-0 overflow-hidden rounded-full ring-1 ring-border',
           SIZE_CLASSES[size],
           className,
         )}
@@ -96,7 +130,7 @@ export function UserAvatar({
         alt={label}
         onError={() => setFailedSrc(source)}
         className={cn(
-          'shrink-0 rounded-full object-cover ring-1 ring-black/5',
+          'shrink-0 rounded-full object-cover ring-1 ring-border',
           SIZE_CLASSES[size],
           className,
         )}
@@ -107,7 +141,7 @@ export function UserAvatar({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full font-bold tracking-tight text-[#1f2937] ring-1 ring-black/5',
+        'inline-flex shrink-0 items-center justify-center rounded-full font-bold tracking-tight text-[#1f2937] ring-1 ring-border',
         SIZE_CLASSES[size],
         className,
       )}

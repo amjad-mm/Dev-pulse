@@ -1,0 +1,182 @@
+[
+  {
+    "id": "voxel-rookie-m",
+    "name": "Dev Rookie (M)",
+    "rankTitle": "Starter Coder",
+    "tier": "starter",
+    "requiredXp": 0,
+    "src": "/avatars/voxel-01-rookie-m.png",
+    "filename": "voxel-01-rookie-m.png"
+  },
+  {
+    "id": "voxel-rookie-f",
+    "name": "Dev Rookie (F)",
+    "rankTitle": "Starter Coder",
+    "tier": "starter",
+    "requiredXp": 0,
+    "src": "/avatars/voxel-02-rookie-f.png",
+    "filename": "voxel-02-rookie-f.png"
+  },
+  {
+    "id": "voxel-scout",
+    "name": "Syntax Scout",
+    "rankTitle": "Explorer I",
+    "tier": "explorer",
+    "requiredXp": 100,
+    "src": "/avatars/voxel-03-scout.png",
+    "filename": "voxel-03-scout.png"
+  },
+  {
+    "id": "voxel-debugger",
+    "name": "Bug Tracker",
+    "rankTitle": "Explorer II",
+    "tier": "explorer",
+    "requiredXp": 250,
+    "src": "/avatars/voxel-04-debugger.png",
+    "filename": "voxel-04-debugger.png"
+  },
+  {
+    "id": "voxel-crafter",
+    "name": "Script Crafter",
+    "rankTitle": "Explorer III",
+    "tier": "explorer",
+    "requiredXp": 500,
+    "src": "/avatars/voxel-05-crafter.png",
+    "filename": "voxel-05-crafter.png"
+  },
+  {
+    "id": "voxel-apprentice",
+    "name": "Logic Apprentice",
+    "rankTitle": "Explorer IV",
+    "tier": "explorer",
+    "requiredXp": 750,
+    "src": "/avatars/voxel-06-apprentice.png",
+    "filename": "voxel-06-apprentice.png"
+  },
+  {
+    "id": "voxel-artisan",
+    "name": "UI Artisan",
+    "rankTitle": "Builder I",
+    "tier": "builder",
+    "requiredXp": 1000,
+    "src": "/avatars/voxel-07-artisan.png",
+    "filename": "voxel-07-artisan.png"
+  },
+  {
+    "id": "voxel-api-architect",
+    "name": "API Architect",
+    "rankTitle": "Builder II",
+    "tier": "builder",
+    "requiredXp": 1400,
+    "src": "/avatars/voxel-08-api-architect.png",
+    "filename": "voxel-08-api-architect.png"
+  },
+  {
+    "id": "voxel-knight",
+    "name": "Full-Stack Knight",
+    "rankTitle": "Builder III",
+    "tier": "builder",
+    "requiredXp": 1800,
+    "src": "/avatars/voxel-09-knight.png",
+    "filename": "voxel-09-knight.png"
+  },
+  {
+    "id": "voxel-circuit",
+    "name": "Circuit Engineer",
+    "rankTitle": "Builder IV",
+    "tier": "builder",
+    "requiredXp": 2200,
+    "src": "/avatars/voxel-10-circuit.png",
+    "filename": "voxel-10-circuit.png"
+  },
+  {
+    "id": "voxel-reviewer",
+    "name": "Code Reviewer",
+    "rankTitle": "Builder V",
+    "tier": "builder",
+    "requiredXp": 2500,
+    "src": "/avatars/voxel-11-reviewer.png",
+    "filename": "voxel-11-reviewer.png"
+  },
+  {
+    "id": "voxel-mentor",
+    "name": "Cohort Mentor",
+    "rankTitle": "Elite I",
+    "tier": "elite",
+    "requiredXp": 3000,
+    "src": "/avatars/voxel-12-mentor.png",
+    "filename": "voxel-12-mentor.png"
+  },
+  {
+    "id": "voxel-algo",
+    "name": "Algo Specialist",
+    "rankTitle": "Elite II",
+    "tier": "elite",
+    "requiredXp": 3600,
+    "src": "/avatars/voxel-13-algo.png",
+    "filename": "voxel-13-algo.png"
+  },
+  {
+    "id": "voxel-alchemist",
+    "name": "AI Alchemist",
+    "rankTitle": "Elite III",
+    "tier": "elite",
+    "requiredXp": 4200,
+    "src": "/avatars/voxel-14-alchemist.png",
+    "filename": "voxel-14-alchemist.png"
+  },
+  {
+    "id": "voxel-warden",
+    "name": "Cloud Warden",
+    "rankTitle": "Elite IV",
+    "tier": "elite",
+    "requiredXp": 4800,
+    "src": "/avatars/voxel-15-warden.png",
+    "filename": "voxel-15-warden.png"
+  },
+  {
+    "id": "voxel-systems",
+    "name": "Systems Master",
+    "rankTitle": "Elite V",
+    "tier": "elite",
+    "requiredXp": 5500,
+    "src": "/avatars/voxel-16-systems.png",
+    "filename": "voxel-16-systems.png"
+  },
+  {
+    "id": "voxel-diamond",
+    "name": "Diamond Striker",
+    "rankTitle": "Mythic I",
+    "tier": "mythic",
+    "requiredXp": 6500,
+    "src": "/avatars/voxel-17-diamond.png",
+    "filename": "voxel-17-diamond.png"
+  },
+  {
+    "id": "voxel-netherite",
+    "name": "Netherite Veteran",
+    "rankTitle": "Mythic II",
+    "tier": "mythic",
+    "requiredXp": 7800,
+    "src": "/avatars/voxel-18-netherite.png",
+    "filename": "voxel-18-netherite.png"
+  },
+  {
+    "id": "voxel-obsidian-crown",
+    "name": "Obsidian Sovereign",
+    "rankTitle": "Mythic III",
+    "tier": "mythic",
+    "requiredXp": 9000,
+    "src": "/avatars/voxel-19-obsidian-crown.png",
+    "filename": "voxel-19-obsidian-crown.png"
+  },
+  {
+    "id": "voxel-legend",
+    "name": "DevPulse Legend",
+    "rankTitle": "Mythic IV",
+    "tier": "mythic",
+    "requiredXp": 10000,
+    "src": "/avatars/voxel-20-legend.png",
+    "filename": "voxel-20-legend.png"
+  }
+]

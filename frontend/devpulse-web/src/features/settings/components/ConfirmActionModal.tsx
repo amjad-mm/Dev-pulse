@@ -120,7 +120,7 @@ export function ConfirmActionModal({
             type="button"
             onClick={onConfirm}
             disabled={!matches || pending}
-            className="inline-flex h-9 items-center rounded-full bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-9 items-center rounded-full bg-danger-strong px-4 text-[13px] font-semibold text-workspace transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {pending ? 'Working…' : confirmLabel}
           </button>
