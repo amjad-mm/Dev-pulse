@@ -92,10 +92,8 @@ export interface UserProfileForm {
 }
 
 export type SettingsSectionId =
-  | 'profile'
-  | 'career'
-  | 'arena'
   | 'appearance'
+  | 'arena'
   | 'notifications'
   | 'privacy'
   | 'security';
