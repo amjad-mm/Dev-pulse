@@ -11,6 +11,10 @@ import {
   buildPresetAvatar,
   parsePresetAvatar,
 } from './avatar-presets';
+import {
+  buildVoxelAvatar,
+  parseVoxelAvatar,
+} from './voxel-avatars';
 
 export const SETTINGS_STORAGE_KEY = 'devpulse_user_settings_v1';
 export const PROFILE_STORAGE_KEY = 'devpulse_user_profile_v1';
@@ -496,13 +500,18 @@ function normalizeHttpUrl(
 }
 
 /**
- * Avatars accept three shapes: a hand-crafted preset (`preset:<id>:<backdrop>`),
- * an uploaded image data URL, or a normal http(s) image link. Presets are
- * normalised so a typo can never store an unresolvable illustration id.
+ * Avatars accept four shapes: a canonical voxel avatar (`voxel:<id>`), a legacy
+ * preset (`preset:<id>:<backdrop>`), an uploaded image data URL, or a normal
+ * http(s) image link. Every shape is normalised so a typo can never store an
+ * unresolvable avatar id.
  */
 function normalizeAvatarUrl(value: string): string {
   const trimmed = value.trim();
   if (!trimmed) return '';
+  const voxel = parseVoxelAvatar(trimmed);
+  if (voxel) {
+    return buildVoxelAvatar(voxel.id);
+  }
   const preset = parsePresetAvatar(trimmed);
   if (preset) {
     return buildPresetAvatar(preset.presetId, preset.backdropId);

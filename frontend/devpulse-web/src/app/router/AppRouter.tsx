@@ -45,7 +45,15 @@ export function AppRouter() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route
             path="/settings"
-            element={<Navigate to="/settings/profile" replace />}
+            element={<Navigate to="/settings/appearance" replace />}
+          />
+          <Route
+            path="/settings/profile"
+            element={<Navigate to="/profile" replace />}
+          />
+          <Route
+            path="/settings/career"
+            element={<Navigate to="/profile?tab=career" replace />}
           />
           <Route path="/settings/:section" element={<SettingsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
