@@ -19,7 +19,6 @@ import {
   FIELD_BASE,
   fieldBorderClass,
   SECONDARY_BUTTON,
-  SELECT_FIELD_BASE,
   TEXTAREA_BASE,
 } from '../utils/styles';
 
@@ -296,7 +295,7 @@ export function AskQuestionModal({
                     setStack(event.target.value);
                     if (formError) setFormError(null);
                   }}
-                  className={`${SELECT_FIELD_BASE} border-border`}
+                  className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                 >
                   {STACK_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -304,10 +303,16 @@ export function AskQuestionModal({
                     </option>
                   ))}
                 </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary-text"
+                <div
                   aria-hidden="true"
-                />
+                  className={`${FIELD_BASE} flex h-10 items-center justify-between gap-2 border-border peer-hover:border-[#d5d8e3] peer-focus:border-primary-text peer-focus:bg-light-surface peer-focus:ring-2 peer-focus:ring-lavender/70`}
+                >
+                  <span className="min-w-0 truncate">
+                    {STACK_OPTIONS.find((option) => option.value === stack)
+                      ?.label ?? stack}
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-secondary-text" />
+                </div>
               </div>
             </div>
 
@@ -327,7 +332,7 @@ export function AskQuestionModal({
                     setTopic(event.target.value as LearningTopic);
                     if (formError) setFormError(null);
                   }}
-                  className={`${SELECT_FIELD_BASE} border-border`}
+                  className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                 >
                   {TOPIC_FILTER_OPTIONS.filter(
                     (option) => option.value !== 'all',
@@ -337,10 +342,17 @@ export function AskQuestionModal({
                     </option>
                   ))}
                 </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary-text"
+                <div
                   aria-hidden="true"
-                />
+                  className={`${FIELD_BASE} flex h-10 items-center justify-between gap-2 border-border peer-hover:border-[#d5d8e3] peer-focus:border-primary-text peer-focus:bg-light-surface peer-focus:ring-2 peer-focus:ring-lavender/70`}
+                >
+                  <span className="min-w-0 truncate">
+                    {TOPIC_FILTER_OPTIONS.find(
+                      (option) => option.value === topic,
+                    )?.label ?? topic}
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-secondary-text" />
+                </div>
               </div>
             </div>
 
@@ -360,7 +372,7 @@ export function AskQuestionModal({
                     setDifficulty(event.target.value as LearningDifficulty);
                     if (formError) setFormError(null);
                   }}
-                  className={`${SELECT_FIELD_BASE} border-border`}
+                  className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                 >
                   {DIFFICULTY_FILTER_OPTIONS.filter(
                     (option) => option.value !== 'all',
@@ -370,10 +382,17 @@ export function AskQuestionModal({
                     </option>
                   ))}
                 </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary-text"
+                <div
                   aria-hidden="true"
-                />
+                  className={`${FIELD_BASE} flex h-10 items-center justify-between gap-2 border-border peer-hover:border-[#d5d8e3] peer-focus:border-primary-text peer-focus:bg-light-surface peer-focus:ring-2 peer-focus:ring-lavender/70`}
+                >
+                  <span className="min-w-0 truncate">
+                    {DIFFICULTY_FILTER_OPTIONS.find(
+                      (option) => option.value === difficulty,
+                    )?.label ?? difficulty}
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-secondary-text" />
+                </div>
               </div>
             </div>
           </div>
