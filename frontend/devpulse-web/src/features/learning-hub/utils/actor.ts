@@ -57,5 +57,6 @@ export function buildLearningActor(
     role: formatRole(rawRole),
     batch: normalizeText(matchedProfile?.batch_code),
     avatarUrl: normalizeText(matchedProfile?.avatar_url),
+    isSuperAdmin: rawRole.toLowerCase() === 'super_admin',
   };
 }

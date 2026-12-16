@@ -2,32 +2,56 @@ import type {
   CreateLearningAnswerInput,
   CreateLearningQuestionInput,
   LearningActor,
+  LearningDifficulty,
   LearningHubMutationResult,
   LearningHubSnapshot,
+  LearningStatusFilter,
+  LearningTab,
+  LearningTopic,
   SetLearningAnswerAcceptedInput,
 } from '../types';
 
 /**
+ * Query passed from the Learning Hub hook to the service. All supported
+ * discovery filters are applied on the server so pagination and counts stay
+ * accurate for the whole dataset.
+ */
+export interface LearningHubSnapshotQuery {
+  search?: string;
+  stacks?: string[];
+  topic?: 'all' | LearningTopic;
+  difficulty?: 'all' | LearningDifficulty;
+  status?: LearningStatusFilter;
+  category?: string;
+  tab?: LearningTab;
+  /** Maximum number of feed rows to load from the start (pagination limit). */
+  limit?: number;
+  /** Question opened in the detail view, which may sit outside the page. */
+  focusQuestionId?: string | null;
+}
+
+
+/**
  * Operations the Learning Hub UI depends on.
  *
- * A future Supabase repository can implement this same interface with live
- * queries/RPCs, while the current local implementation reads and writes
- * browser localStorage. Methods are async on purpose so the UI does not need
- * to change when the data source becomes remote.
- *
- * Every operation receives the authenticated actor resolved by the hook from
- * the existing auth context. The service never falls back to a demo identity
- * and rejects mutations that do not have an authenticated actor.
+ * The Supabase implementation implements this interface with live queries,
+ * triggers, votes, saved rows, and RPCs. Every operation receives the
+ * authenticated actor resolved by the hook from the existing auth context.
+ * The service never falls back to a demo identity and rejects mutations that
+ * do not have an authenticated actor.
  */
 export interface LearningHubService {
-  /** Loads all questions with derived counts, solved state, and author data. */
-  getSnapshot(actor: LearningActor | null): Promise<LearningHubSnapshot>;
+  /** Loads a filtered page of questions with real counts, author data, and stats. */
+  getSnapshot(
+    actor: LearningActor | null,
+    query?: LearningHubSnapshotQuery,
+  ): Promise<LearningHubSnapshot>;
   /** Inserts a question with the current actor as author and a generated ID. */
   createQuestion(
     input: CreateLearningQuestionInput,
     actor: LearningActor | null,
   ): Promise<LearningHubMutationResult<{ id: string }>>;
-  /** Deletes a question and its answers/votes when the actor is its author. */
+  /** Deletes a question when the actor is its author (or a super admin via RLS). */
   deleteQuestion(
     questionId: string,
     actor: LearningActor | null,
@@ -42,12 +66,17 @@ export interface LearningHubService {
     questionId: string,
     actor: LearningActor | null,
   ): Promise<LearningHubMutationResult<{ upvoted: boolean }>>;
-  /** Saves or unsaves a question in the current actor's local saved list. */
+  /** Adds or removes the current actor's vote for an answer. */
+  toggleAnswerVote(
+    answerId: string,
+    actor: LearningActor | null,
+  ): Promise<LearningHubMutationResult<{ upvoted: boolean }>>;
+  /** Saves or unsaves a question for the current actor. */
   toggleQuestionSaved(
     questionId: string,
     actor: LearningActor | null,
   ): Promise<LearningHubMutationResult<{ saved: boolean }>>;
-  /** Accepts/unmarks an answer; only the question author may do this. */
+  /** Accepts/unmarks an answer; server-side RPC enforces the question author. */
   setAnswerAccepted(
     input: SetLearningAnswerAcceptedInput,
     actor: LearningActor | null,

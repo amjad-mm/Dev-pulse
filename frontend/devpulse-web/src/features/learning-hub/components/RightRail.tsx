@@ -13,12 +13,11 @@ import {
   Server,
 } from 'lucide-react';
 import { QUESTION_CATEGORIES } from '../config/learningHubTaxonomy';
-import type { LearningQuestion } from '../types';
-import {
-  getCategoryCounts,
-  getLearningHubStats,
-  getPopularThisWeek,
-} from '../utils/discovery';
+import type {
+  LearningHubCategoryCount,
+  LearningHubStats,
+  LearningQuestion,
+} from '../types';
 import { formatAnswerCount, getVoteActionLabel } from '../utils/format';
 import { FOCUS_RING } from '../utils/focus';
 import { getQuestionLocation } from '../utils/links';
@@ -26,7 +25,9 @@ import { RailSkeleton } from './Skeletons';
 
 interface RightRailProps {
   loading: boolean;
-  questions: LearningQuestion[];
+  stats: LearningHubStats;
+  categoryCounts: LearningHubCategoryCount[];
+  popularQuestions: LearningQuestion[];
   activeCategory: string;
   onToggleCategory: (categoryId: string) => void;
   onResetCategory: () => void;
@@ -49,24 +50,21 @@ function getCategoryIcon(categoryId: string) {
 
 export function RightRail({
   loading,
-  questions,
+  stats,
+  categoryCounts,
+  popularQuestions,
   activeCategory,
   onToggleCategory,
   onResetCategory,
   onViewPopular,
 }: RightRailProps) {
-  const stats = useMemo(() => getLearningHubStats(questions), [questions]);
-  const popularQuestions = useMemo(
-    () => getPopularThisWeek(questions),
-    [questions],
-  );
   const countById = useMemo(() => {
     const map = new Map<string, number>();
-    for (const entry of getCategoryCounts(questions)) {
+    for (const entry of categoryCounts) {
       map.set(entry.id, entry.count);
     }
     return map;
-  }, [questions]);
+  }, [categoryCounts]);
 
   if (loading) {
     return (
@@ -276,7 +274,7 @@ export function RightRail({
                       question.upvotes,
                       question.upvotedByMe,
                       question.title,
-                    )}; ${formatAnswerCount(question.answers.length)}. Open question`}
+                    )}; ${formatAnswerCount(question.answersCount)}. Open question`}
                     className={`group flex items-start gap-2.5 rounded-xl px-1.5 py-2 transition-colors hover:bg-[#f7f6fd] ${FOCUS_RING}`}
                   >
                     {/* Compact vote column matching screenshot */}
@@ -304,7 +302,7 @@ export function RightRail({
                         {question.title}
                       </span>
                       <span className="mt-1 block text-[11.5px] tabular-nums text-[#6e717d]">
-                        {formatAnswerCount(question.answers.length)}
+                        {formatAnswerCount(question.answersCount)}
                       </span>
                     </span>
                   </Link>
