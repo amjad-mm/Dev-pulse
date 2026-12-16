@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useUserSettings } from '@/features/settings/context/SettingsContext';
+import { usePlatformControls } from '@/features/super-admin/lib/platform-controls-public';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import { cn } from '@/utils/cn';
 import {
@@ -312,6 +313,8 @@ export function HelpSupportPage() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const { profileForm } = useUserSettings();
+  const platformControls = usePlatformControls();
+  const supportSubmissionsPaused = !platformControls.enable_support_submissions;
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseTab(searchParams.get('tab'));
 
@@ -619,6 +622,12 @@ export function HelpSupportPage() {
     if (submitting) return;
 
     setSubmitError(null);
+    if (supportSubmissionsPaused) {
+      setSubmitError(
+        'New support submissions are temporarily paused by a Super Admin. Please try again shortly.',
+      );
+      return;
+    }
     const errors = validateReportForm(subject, description);
     setFieldErrors(errors);
     if (errors.subject || errors.description) return;
@@ -966,6 +975,23 @@ export function HelpSupportPage() {
                   Tell us what happened and track our reply under My Tickets.
                 </p>
               </div>
+
+              {supportSubmissionsPaused && (
+                <div
+                  role="status"
+                  className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[13px] leading-relaxed text-amber-800"
+                >
+                  <Info
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    New support submissions are temporarily paused by a Super
+                    Admin. Your existing tickets are still available under My
+                    Tickets.
+                  </span>
+                </div>
+              )}
 
               {(entityLabel || entityId) && (
                 <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/80 px-3.5 py-3">
@@ -1317,7 +1343,7 @@ export function HelpSupportPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || supportSubmissionsPaused}
                   className="hs-primary inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 >
                   {submitting ? (
@@ -1327,6 +1353,11 @@ export function HelpSupportPage() {
                         aria-hidden="true"
                       />
                       <span>Submitting...</span>
+                    </>
+                  ) : supportSubmissionsPaused ? (
+                    <>
+                      <Clock className="h-4 w-4" aria-hidden="true" />
+                      <span>Submissions Paused</span>
                     </>
                   ) : (
                     <>

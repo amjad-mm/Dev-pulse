@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   FileText,
+  Info,
   Mail,
   Upload,
   X,
@@ -12,6 +13,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { CompanyLogo } from '@/components/ui/CompanyLogo';
 import { HoverNeonAIButton } from '@/components/ui/HoverNeonAIButton';
+import { usePlatformControls } from '@/features/super-admin/lib/platform-controls-public';
 import {
   type HrEmailOutput,
   resetCareerAiSession,
@@ -134,6 +136,10 @@ export function ResumeAnalyzerView({
   initialTone = 'direct',
 }: ResumeAnalyzerViewProps) {
   const navigate = useNavigate();
+  const platformControls = usePlatformControls();
+  const careerHubPaused = !platformControls.enable_career_hub;
+  const prepKitAiPaused = !platformControls.enable_prep_kit_ai;
+  const aiPaused = careerHubPaused || prepKitAiPaused;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const inputShellRef = useRef<HTMLDivElement | null>(null);
@@ -347,6 +353,10 @@ export function ResumeAnalyzerView({
   };
 
   const handleRunAnalysis = async () => {
+    if (aiPaused) {
+      onToast('Prep Kit AI is paused by a Super Admin');
+      return;
+    }
     if (!resumeText.trim() || !targetContext || analyzing) return;
     resetCareerAiSession();
     setAnalyzing(true);
@@ -365,6 +375,10 @@ export function ResumeAnalyzerView({
   };
 
   const handleRegenerateBullets = async () => {
+    if (aiPaused) {
+      onToast('Prep Kit AI is paused by a Super Admin');
+      return;
+    }
     if (tailoring || !targetContext || !resumeText.trim()) return;
     resetCareerAiSession();
     const nextNonce = tailorNonce + 1;
@@ -385,6 +399,10 @@ export function ResumeAnalyzerView({
   };
 
   const draftHrEmail = async (tone: 'direct' | 'concise' | 'warm') => {
+    if (aiPaused) {
+      onToast('Prep Kit AI is paused by a Super Admin');
+      return;
+    }
     if (!targetContext || !resumeText.trim() || draftingEmail) return;
     resetCareerAiSession();
     setDraftingEmail(true);
@@ -404,6 +422,10 @@ export function ResumeAnalyzerView({
 
   const handleWriteHrEmail = async () => {
     setMode('email');
+    if (aiPaused) {
+      onToast('Prep Kit AI is paused by a Super Admin');
+      return;
+    }
     if (resumeText.trim().length < MIN_RESUME_CHARS_FOR_EMAIL) {
       onToast(
         `Paste at least ${MIN_RESUME_CHARS_FOR_EMAIL} characters of resume text to draft a mail`,
@@ -448,11 +470,12 @@ export function ResumeAnalyzerView({
     }
   };
 
-  const canRunAi = Boolean(targetContext && resumeText.trim());
-  const canWriteEmail = Boolean(
-    targetContext &&
-      resumeText.trim().length >= MIN_RESUME_CHARS_FOR_EMAIL,
-  );
+  const canRunAi = Boolean(targetContext && resumeText.trim()) && !aiPaused;
+  const canWriteEmail =
+    Boolean(
+      targetContext &&
+        resumeText.trim().length >= MIN_RESUME_CHARS_FOR_EMAIL,
+    ) && !aiPaused;
   const atsScore = analysisResult?.atsScore ?? 0;
   const resumeWordCount = resumeText.trim()
     ? resumeText.trim().split(/\s+/).length
@@ -562,6 +585,19 @@ export function ResumeAnalyzerView({
 
   return (
     <div className="space-y-5">
+      {aiPaused && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-200/70 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            {careerHubPaused
+              ? 'Career Hub is temporarily paused by a Super Admin. You can read existing results, but new AI actions are disabled.'
+              : 'Prep Kit AI is temporarily paused by a Super Admin. You can read existing results, but new fit checks, resume points, and mail drafts are disabled until it is switched back on.'}
+          </span>
+        </div>
+      )}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* LEFT COLUMN: target role + resume input, always beside the output */}
         <section className="xl:col-span-6 overflow-hidden rounded-2xl border border-sky-200/70 bg-light-surface">
