@@ -3,11 +3,10 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { ArenaSnowfall } from '@/features/arena/components/ArenaSnowfall';
 import { useAuth } from '@/features/auth/context/AuthContext';
-import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
 import { AccountMenuDropdown } from '@/features/settings/components/AccountMenuDropdown';
+import { UserAvatar } from '@/features/settings/components/UserAvatar';
 import { useUserSettings } from '@/features/settings/context/SettingsContext';
 import { GlobalPlatformBanner } from '@/features/super-admin/components/GlobalPlatformBanner';
-import { SmartImage } from '@/shared/components/SmartImage';
 import { cn } from '@/utils/cn';
 import { env } from '@/utils/env';
 
@@ -24,10 +23,9 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { pushToast } = useDevPulse();
-  const { user, profile, signOut } = useAuth();
+  const { user, profile } = useAuth();
   const { profileForm } = useUserSettings();
   const [searchQuery, setSearchQuery] = useState('');
-  const [signingOut, setSigningOut] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   const settingsActive = location.pathname.startsWith('/settings');
@@ -51,22 +49,9 @@ export function AppLayout() {
   const displayAvatar = profileForm.avatarUrl || profile?.avatar_url || undefined;
   const displayEmail = profile?.email || user?.email || '';
 
-  const handleSignOut = async () => {
-    if (signingOut) return;
-    setSigningOut(true);
-    try {
-      await signOut();
-      navigate('/login', { replace: true });
-    } catch (error) {
-      pushToast(friendlyAuthError(error));
-    } finally {
-      setSigningOut(false);
-    }
-  };
-
   return (
     <div className="flex h-screen overflow-hidden bg-workspace text-primary-text">
-      {/* Left Black Sidebar */}
+      {/* Fixed full-height sidebar — the page itself never scrolls. */}
       <aside className="hidden h-screen w-[228px] shrink-0 flex-col justify-between overflow-hidden bg-[#090A0D] px-3.5 py-3 text-white md:flex">
         <div>
           {/* Brand */}
@@ -144,6 +129,7 @@ export function AppLayout() {
             </button>
           </div>
 
+          {/* Single source of truth for utility links: one Help, one Settings. */}
           <div className="space-y-0.5">
             <NavLink
               to="/help-support"
@@ -173,17 +159,17 @@ export function AppLayout() {
             </NavLink>
           </div>
 
-          <div className="flex items-center gap-1.5 border-t border-white/10 pt-2.5">
+          <div className="border-t border-white/10 pt-2.5">
             <button
               type="button"
               onClick={() => navigate('/profile')}
-              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-opacity hover:opacity-90"
+              className="flex w-full min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-opacity hover:opacity-90"
             >
-              <SmartImage
-                src={displayAvatar}
-                alt={displayName}
-                className="h-8 w-8 shrink-0 rounded-full object-cover"
-                fallbackIcon="person"
+              <UserAvatar
+                avatarUrl={displayAvatar}
+                name={displayName}
+                size="sm"
+                alt={`${displayName} avatar`}
               />
               <div className="min-w-0">
                 <p className="truncate text-[12.5px] font-semibold text-white">
@@ -192,23 +178,11 @@ export function AppLayout() {
                 <p className="truncate text-[11px] text-[#8E93A2]">{displayRole}</p>
               </div>
             </button>
-            <button
-              type="button"
-              onClick={() => void handleSignOut()}
-              disabled={signingOut}
-              aria-label="Sign out"
-              title="Sign out"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#A1A5B2] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                logout
-              </span>
-            </button>
           </div>
         </div>
       </aside>
 
-      {/* Main Column */}
+      {/* Main Column — only <main> scrolls. */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top White Header */}
         <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-light-surface px-4 sm:px-5">
@@ -255,11 +229,11 @@ export function AppLayout() {
                 title={displayEmail || displayName}
                 className="flex items-center gap-1 rounded-full p-0.5 transition-colors hover:bg-light-surface-subtle"
               >
-                <SmartImage
-                  src={displayAvatar}
-                  alt={displayName}
-                  className="h-8 w-8 rounded-full object-cover"
-                  fallbackIcon="person"
+                <UserAvatar
+                  avatarUrl={displayAvatar}
+                  name={displayName}
+                  size="md"
+                  alt={`${displayName} avatar`}
                 />
                 <span className="material-symbols-outlined text-[16px] text-secondary-text">
                   keyboard_arrow_down
@@ -272,21 +246,10 @@ export function AppLayout() {
                 </div>
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={() => void handleSignOut()}
-              disabled={signingOut}
-              aria-label="Sign out"
-              title="Sign out"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-primary-text transition-colors hover:bg-light-surface-subtle disabled:opacity-50 md:hidden"
-            >
-              <span className="material-symbols-outlined text-[19px]">logout</span>
-            </button>
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-5 md:p-6">
+        <main className="flex-1 min-h-0 overflow-y-auto scroll-smooth p-5 md:p-6">
           <GlobalPlatformBanner />
           <Outlet />
         </main>

@@ -7,6 +7,10 @@ import {
   type DevPulseSettings,
   type UserProfileForm,
 } from '../types';
+import {
+  buildPresetAvatar,
+  parsePresetAvatar,
+} from './avatar-presets';
 
 export const SETTINGS_STORAGE_KEY = 'devpulse_user_settings_v1';
 export const PROFILE_STORAGE_KEY = 'devpulse_user_profile_v1';
@@ -500,6 +504,21 @@ function normalizeHttpUrl(
   return parsed.toString();
 }
 
+/**
+ * Avatars accept three shapes: a hand-crafted preset (`preset:<id>:<backdrop>`),
+ * an uploaded image data URL, or a normal http(s) image link. Presets are
+ * normalised so a typo can never store an unresolvable illustration id.
+ */
+function normalizeAvatarUrl(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  const preset = parsePresetAvatar(trimmed);
+  if (preset) {
+    return buildPresetAvatar(preset.presetId, preset.backdropId);
+  }
+  return normalizeHttpUrl(trimmed, 'Avatar URL', 'avatarUrl', true);
+}
+
 function patchLocalAuthProfile(profile: UserProfileForm): void {
   const raw = readJson(LOCAL_AUTH_SESSION_KEY);
   if (!isPlainObject(raw)) return;
@@ -535,7 +554,7 @@ export async function saveUserProfile(
     role: form.role.trim() || 'student',
     city: form.city.trim(),
     bio: form.bio.trim().slice(0, 160),
-    avatarUrl: normalizeHttpUrl(form.avatarUrl, 'Avatar URL', 'avatarUrl', true),
+    avatarUrl: normalizeAvatarUrl(form.avatarUrl),
     githubUrl: normalizeHttpUrl(form.githubUrl, 'GitHub link', 'githubUrl'),
     linkedinUrl: normalizeHttpUrl(form.linkedinUrl, 'LinkedIn link', 'linkedinUrl'),
     portfolioUrl: normalizeHttpUrl(form.portfolioUrl, 'Portfolio link', 'portfolioUrl'),

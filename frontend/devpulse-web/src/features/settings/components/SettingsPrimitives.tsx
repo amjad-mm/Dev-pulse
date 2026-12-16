@@ -131,7 +131,7 @@ export function SettingsToggle({
       >
         <span
           className={cn(
-            'inline-block h-[18px] w-[18px] rounded-full shadow-sm transition-transform',
+            'settings-switch-thumb inline-block h-[18px] w-[18px] rounded-full shadow-sm transition-transform',
             checked ? 'translate-x-[22px] bg-accent-contrast' : 'translate-x-[3px] bg-white',
           )}
         />
