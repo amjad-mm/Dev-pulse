@@ -486,7 +486,7 @@ export function SupportTicketsTab({
                       </div>
                     </div>
 
-                    <div className="w-full sm:w-auto">
+                    <div className="w-full">
                       <label
                         htmlFor="ticket-status-select"
                         className="sa-label sm:sr-only"
@@ -500,7 +500,7 @@ export function SupportTicketsTab({
                           setDraftStatus(event.target.value as TicketStatus)
                         }
                         disabled={savingAction !== null}
-                        className="sa-input !py-2 sm:!w-40"
+                        className="sa-input !py-2 w-full"
                       >
                         <option value="open">Open</option>
                         <option value="in_review">In Review</option>
@@ -693,9 +693,9 @@ export function SupportTicketsTab({
                     value={draftReply}
                     onChange={(event) => setDraftReply(event.target.value)}
                     disabled={savingAction !== null}
-                    rows={6}
+                    rows={3}
                     placeholder="Write a clear, helpful reply for the reporter…"
-                    className="sa-input sa-textarea mt-2.5"
+                    className="sa-input sa-textarea mt-2.5 min-h-[84px] w-full resize-y"
                   />
 
                   {formError ? (

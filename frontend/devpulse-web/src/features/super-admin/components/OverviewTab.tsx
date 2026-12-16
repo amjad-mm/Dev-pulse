@@ -2,20 +2,26 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   Activity,
   ArrowRight,
+  Ban,
   Briefcase,
   Clock,
   Database,
   History,
   Inbox,
+  ShieldCheck,
   SlidersHorizontal,
   Ticket,
   Users,
   type LucideIcon,
 } from 'lucide-react';
 import {
+  fetchAccessLogs,
+  fetchIpLocks,
   fetchOverviewStats,
+  fetchPlatformControls,
   fetchRecentAuditLogs,
   fetchSupportTickets,
+  fetchWhitelistedEmails,
 } from '../lib/super-admin-service';
 import {
   formatActionLabel,
@@ -38,7 +44,15 @@ interface OverviewTabProps {
   onOpenTicket: (ticketId: string) => void;
   onOpenTicketQueue: () => void;
   onOpenControls: () => void;
+  onOpenSecurity: () => void;
   onStatsLoaded?: (stats: OverviewStats) => void;
+}
+
+interface SecurityPulse {
+  blockedIps: number;
+  failedAttempts24h: number;
+  whitelistedAdmins: number;
+  maintenanceMode: boolean;
 }
 
 function readRecordString(
@@ -145,30 +159,41 @@ export function OverviewTab({
   onOpenTicket,
   onOpenTicketQueue,
   onOpenControls,
+  onOpenSecurity,
   onStatsLoaded,
 }: OverviewTabProps) {
   const [stats, setStats] = useState<OverviewStats | null>(null);
   const [openTickets, setOpenTickets] = useState<SupportTicketRow[]>([]);
   const [openTicketTotal, setOpenTicketTotal] = useState(0);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogRow[]>([]);
+  const [securityPulse, setSecurityPulse] = useState<SecurityPulse | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [statsError, setStatsError] = useState<string | null>(null);
   const [ticketsError, setTicketsError] = useState<string | null>(null);
   const [auditError, setAuditError] = useState<string | null>(null);
+  const [securityError, setSecurityError] = useState<string | null>(null);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
     setStatsError(null);
     setTicketsError(null);
     setAuditError(null);
+    setSecurityError(null);
 
-    const [statsResult, ticketsResult, auditResult] = await Promise.allSettled([
-      fetchOverviewStats(),
-      fetchSupportTickets({ status: 'open', limit: 5 }),
-      fetchRecentAuditLogs(8),
-    ]);
+    const [statsResult, ticketsResult, auditResult, securityResult] =
+      await Promise.allSettled([
+        fetchOverviewStats(),
+        fetchSupportTickets({ status: 'open', limit: 5 }),
+        fetchRecentAuditLogs(8),
+        Promise.all([
+          fetchIpLocks(),
+          fetchAccessLogs(50),
+          fetchWhitelistedEmails(),
+          fetchPlatformControls(),
+        ]),
+      ]);
 
     if (statsResult.status === 'fulfilled') {
       setStats(statsResult.value);
@@ -201,6 +226,29 @@ export function OverviewTab({
         getErrorMessage(
           auditResult.reason,
           'Unable to load recent admin activity.',
+        ),
+      );
+    }
+
+    if (securityResult.status === 'fulfilled') {
+      const [locks, accessLogs, whitelist, controls] = securityResult.value;
+      const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+      setSecurityPulse({
+        blockedIps: locks.filter((lock) => lock.status === 'blocked').length,
+        failedAttempts24h: accessLogs.filter(
+          (log) =>
+            log.outcome !== 'success' &&
+            Date.parse(log.created_at) >= dayAgo,
+        ).length,
+        whitelistedAdmins: whitelist.length,
+        maintenanceMode: controls.maintenance_mode,
+      });
+    } else {
+      setSecurityPulse(null);
+      setSecurityError(
+        getErrorMessage(
+          securityResult.reason,
+          'Unable to load the security pulse.',
         ),
       );
     }
@@ -302,9 +350,11 @@ export function OverviewTab({
           </KpiCard>
         </section>
 
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {/* Recent Open Tickets */}
-          <div className="sa-card flex min-h-[360px] flex-col overflow-hidden">
+        <section className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          {/* Left column: tickets + security pulse */}
+          <div className="flex min-w-0 flex-col gap-4">
+            {/* Recent Open Tickets */}
+            <div className="sa-card flex min-h-[360px] flex-col overflow-hidden">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--sa-border)] px-4 py-3.5 sm:px-5">
               <div className="flex items-start gap-2.5">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--sa-border)] bg-[var(--sa-surface-2)] text-[var(--sa-text-secondary)]">
@@ -401,6 +451,109 @@ export function OverviewTab({
                   ))}
                 </ul>
               )}
+            </div>
+          </div>
+
+            {/* Quick Security Pulse */}
+            <div className="sa-card overflow-hidden">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--sa-border)] px-4 py-3.5 sm:px-5">
+                <div className="flex items-start gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--sa-border)] bg-[var(--sa-surface-2)] text-[var(--sa-text-secondary)]">
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-semibold text-[var(--sa-text)]">
+                      Quick Security Pulse
+                    </h2>
+                    <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
+                      Live gate health from IP locks, access logs, and the
+                      whitelist.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenSecurity}
+                  className="sa-btn sa-btn-secondary !px-3 !py-1.5 !text-xs"
+                >
+                  Open Security
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="p-4 sm:p-5">
+                {securityError ? (
+                  <ErrorBanner
+                    message={securityError}
+                    onRetry={() => setReloadKey((key) => key + 1)}
+                  />
+                ) : loading && !securityPulse ? (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {[0, 1, 2, 3].map((item) => (
+                      <div
+                        key={item}
+                        className="h-16 animate-pulse rounded-xl bg-[var(--sa-surface-2)]"
+                      />
+                    ))}
+                  </div>
+                ) : securityPulse ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="sa-card-subtle px-3 py-2.5">
+                        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--sa-text-muted)]">
+                          <Ban className="h-3 w-3" aria-hidden="true" />
+                          Blocked IPs
+                        </p>
+                        <p className="mt-1 text-lg font-bold text-[var(--sa-text)]">
+                          {securityPulse.blockedIps.toLocaleString('en-IN')}
+                        </p>
+                      </div>
+                      <div className="sa-card-subtle px-3 py-2.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--sa-text-muted)]">
+                          Failed attempts · 24h
+                        </p>
+                        <p className="mt-1 text-lg font-bold text-[var(--sa-text)]">
+                          {securityPulse.failedAttempts24h.toLocaleString(
+                            'en-IN',
+                          )}
+                        </p>
+                      </div>
+                      <div className="sa-card-subtle px-3 py-2.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--sa-text-muted)]">
+                          Whitelisted admins
+                        </p>
+                        <p className="mt-1 text-lg font-bold text-[var(--sa-text)]">
+                          {securityPulse.whitelistedAdmins.toLocaleString(
+                            'en-IN',
+                          )}
+                        </p>
+                      </div>
+                      <div className="sa-card-subtle px-3 py-2.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--sa-text-muted)]">
+                          Maintenance
+                        </p>
+                        <p
+                          className={`mt-1 text-lg font-bold ${
+                            securityPulse.maintenanceMode
+                              ? 'text-[var(--sa-warning-text)]'
+                              : 'text-[var(--sa-success-text)]'
+                          }`}
+                        >
+                          {securityPulse.maintenanceMode ? 'On' : 'Off'}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[var(--sa-text-muted)]">
+                      <ShieldCheck
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--sa-success-text)]"
+                        aria-hidden="true"
+                      />
+                      Admin gate is recording access attempts and enforcing
+                      the 3-strike lockout.
+                    </p>
+                  </>
+                ) : null}
+              </div>
             </div>
           </div>
 

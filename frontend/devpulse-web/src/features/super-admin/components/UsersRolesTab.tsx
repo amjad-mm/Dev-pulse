@@ -23,6 +23,7 @@ import {
 import {
   fetchAdminUsers,
   fetchPendingDeletionRequests,
+  fetchWhitelistedEmails,
   resolveDeletionRequest,
   setUserRole,
 } from '../lib/super-admin-service';
@@ -124,6 +125,10 @@ export function UsersRolesTab({
   const [inspectUser, setInspectUser] = useState<AdminUserRow | null>(null);
   const [roleBusyId, setRoleBusyId] = useState<string | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
+  const [whitelistSet, setWhitelistSet] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [whitelistError, setWhitelistError] = useState<string | null>(null);
 
   const { toast, showToast, dismissToast } = useToast();
 
@@ -202,9 +207,31 @@ export function UsersRolesTab({
     }
   }, [activeFilter, debouncedSearch, page, reloadKey]);
 
+  const loadWhitelist = useCallback(async () => {
+    setWhitelistError(null);
+    try {
+      const rows = await fetchWhitelistedEmails();
+      setWhitelistSet(
+        new Set(
+          rows
+            .map((row) => row.email.trim().toLowerCase())
+            .filter(Boolean),
+        ),
+      );
+    } catch (error) {
+      setWhitelistError(
+        getErrorMessage(
+          error,
+          'Unable to load the Super Admin whitelist for role labels.',
+        ),
+      );
+    }
+  }, []);
+
   useEffect(() => {
     void loadUsers();
-  }, [loadUsers, refreshToken]);
+    void loadWhitelist();
+  }, [loadUsers, loadWhitelist, refreshToken]);
 
   useEffect(() => {
     setPage(0);
@@ -269,14 +296,24 @@ export function UsersRolesTab({
     }
   };
 
+  const isSuperAdminUser = (user: AdminUserRow): boolean => {
+    const isWhitelisted = user.email
+      ? whitelistSet.has(user.email.toLowerCase())
+      : false;
+    return isWhitelisted || user.role === 'super_admin';
+  };
+
   const handleRoleChange = async (user: AdminUserRow) => {
     if (user.id === currentAdminId) {
-      showToast('You cannot change your own role.', 'error');
+      showToast(
+        'You cannot demote your own active Super Admin account.',
+        'error',
+      );
       return;
     }
     if (roleBusyId) return;
 
-    const nextRole = user.role === 'super_admin' ? 'student' : 'super_admin';
+    const nextRole = isSuperAdminUser(user) ? 'student' : 'super_admin';
     setRoleBusyId(user.id);
     setRoleError(null);
     try {
@@ -286,10 +323,12 @@ export function UsersRolesTab({
           item.id === user.id ? { ...item, role: result.role } : item,
         ),
       );
+      await loadWhitelist();
+      setReloadKey((key) => key + 1);
       showToast(
-        `${displayName(user)} is now ${
-          result.role === 'super_admin' ? 'a Super Admin' : 'a Student'
-        }.`,
+        result.role === 'super_admin'
+          ? `${displayName(user)} is now a Super Admin and was added to the whitelist.`
+          : `${displayName(user)} is now a Student and was removed from the whitelist.`,
       );
       onOverviewChanged?.();
     } catch (error) {
@@ -408,6 +447,13 @@ export function UsersRolesTab({
             message={roleError}
             onRetry={() => setRoleError(null)}
             retryLabel="Dismiss"
+          />
+        ) : null}
+
+        {whitelistError ? (
+          <ErrorBanner
+            message={whitelistError}
+            onRetry={() => void loadWhitelist()}
           />
         ) : null}
 
@@ -716,8 +762,13 @@ export function UsersRolesTab({
                   <tbody>
                     {users.map((user) => {
                       const isSelf = user.id === currentAdminId;
-                      const nextRole =
-                        user.role === 'super_admin' ? 'student' : 'super_admin';
+                      const isSuperAdmin = isSuperAdminUser(user);
+                      const effectiveRole = isSuperAdmin
+                        ? 'super_admin'
+                        : user.role;
+                      const nextRole = isSuperAdmin
+                        ? 'student'
+                        : 'super_admin';
                       const busy = roleBusyId === user.id;
                       return (
                         <tr
@@ -748,8 +799,17 @@ export function UsersRolesTab({
                             </div>
                           </td>
                           <td className="px-3 py-3">
-                            <span className={rolePillClass(user.role)}>
-                              {roleLabel(user.role)}
+                            <span
+                              className={rolePillClass(effectiveRole)}
+                              title={
+                                whitelistSet.has(
+                                  (user.email ?? '').toLowerCase(),
+                                )
+                                  ? 'Whitelisted in private.admin_emails'
+                                  : undefined
+                              }
+                            >
+                              {roleLabel(effectiveRole)}
                             </span>
                           </td>
                           <td className="px-3 py-3">
@@ -811,14 +871,19 @@ export function UsersRolesTab({
                                 type="button"
                                 onClick={() => void handleRoleChange(user)}
                                 disabled={isSelf || busy || roleBusyId !== null}
+                                aria-disabled={isSelf}
                                 title={
                                   isSelf
-                                    ? 'You cannot change your own role.'
+                                    ? 'You cannot demote your own active Super Admin account'
                                     : nextRole === 'student'
                                       ? 'Demote to Student'
                                       : 'Promote to Super Admin'
                                 }
-                                className="sa-btn sa-btn-secondary !px-2.5 !py-1.5 !text-[11px]"
+                                className={`sa-btn sa-btn-secondary !px-2.5 !py-1.5 !text-[11px] ${
+                                  isSelf
+                                    ? 'cursor-not-allowed opacity-45 !opacity-45'
+                                    : ''
+                                }`}
                               >
                                 {busy ? (
                                   <Spinner className="h-3.5 w-3.5" />
@@ -985,7 +1050,7 @@ export function UsersRolesTab({
               {[
                 ['User ID', inspectUser.id],
                 ['Username', inspectUser.username || '—'],
-                ['Role', roleLabel(inspectUser.role)],
+                ['Role', isSuperAdminUser(inspectUser) ? 'Super Admin' : roleLabel(inspectUser.role)],
                 ['Home city', inspectUser.city || '—'],
                 ['Total XP', inspectUser.total_xp.toLocaleString('en-IN')],
                 [

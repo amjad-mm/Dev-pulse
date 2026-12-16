@@ -11,7 +11,9 @@
   --sa-text: #0f172a;
   --sa-text-secondary: #475569;
   --sa-text-muted: #64748b;
-  --sa-input-bg: #ffffff;
+  --sa-input-bg: #f8fafc;
+  --sa-input-bg-focus: #ffffff;
+  --sa-input-border: #cbd5e1;
   --sa-overlay-backdrop: rgba(15, 23, 42, 0.48);
   --sa-shadow: 0 22px 55px -24px rgba(15, 23, 42, 0.22);
   --sa-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
@@ -63,7 +65,9 @@
   --sa-text: #f1f5f9;
   --sa-text-secondary: #cbd5e1;
   --sa-text-muted: #94a3b8;
-  --sa-input-bg: #0b1017;
+  --sa-input-bg: #0f172a;
+  --sa-input-bg-focus: #0f172a;
+  --sa-input-border: #334155;
   --sa-overlay-backdrop: rgba(0, 0, 0, 0.68);
   --sa-shadow: 0 26px 65px -28px rgba(0, 0, 0, 0.85);
   --sa-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -126,7 +130,41 @@
   border-radius: 0.875rem;
 }
 
-/* Inputs */
+/* Inputs — the base rule below catches any control that forgot .sa-input. */
+.super-admin-root
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+        [type="color"]
+      ):not([type="file"]),
+    textarea,
+    select
+  ) {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid var(--sa-input-border);
+  background: var(--sa-input-bg);
+  color: var(--sa-text);
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  outline: none;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+.super-admin-root :where(input, textarea, select)::placeholder {
+  color: var(--sa-text-muted);
+  opacity: 0.78;
+}
+
+.super-admin-root :where(input, textarea, select):focus {
+  border-color: var(--sa-focus);
+  background: var(--sa-input-bg-focus);
+  box-shadow: 0 0 0 3px var(--sa-focus-ring);
+}
+
 .sa-label {
   display: block;
   margin-bottom: 0.375rem;
@@ -138,13 +176,13 @@
 
 .sa-input {
   width: 100%;
-  border-radius: 0.625rem;
-  border: 1px solid var(--sa-border);
+  border-radius: 0.75rem;
+  border: 1px solid var(--sa-input-border);
   background: var(--sa-input-bg);
   color: var(--sa-text);
-  padding: 0.55rem 0.75rem;
-  font-size: 0.8125rem;
-  line-height: 1.4;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
   outline: none;
   transition:
     border-color 150ms ease,
@@ -158,11 +196,12 @@
 }
 
 .sa-input:hover:not(:disabled) {
-  border-color: var(--sa-border-strong);
+  border-color: var(--sa-focus);
 }
 
 .sa-input:focus {
   border-color: var(--sa-focus);
+  background: var(--sa-input-bg-focus);
   box-shadow: 0 0 0 3px var(--sa-focus-ring);
 }
 
@@ -182,7 +221,7 @@
 
 .sa-textarea {
   resize: vertical;
-  min-height: 7.5rem;
+  min-height: 5.25rem;
 }
 
 /* Buttons */

@@ -35,6 +35,7 @@ import {
 } from '../lib/super-admin-service';
 import { getErrorMessage } from '../lib/format';
 import type {
+  AdminControlsSubTab,
   AdminGateResult,
   AdminIdentity,
   AdminTab,
@@ -380,6 +381,8 @@ export default function SuperAdminOverlay({
 
   // Navigation + shared live counts.
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [controlsSubTab, setControlsSubTab] =
+    useState<AdminControlsSubTab>('platform');
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [overviewStats, setOverviewStats] = useState<OverviewStats | null>(null);
@@ -432,6 +435,7 @@ export default function SuperAdminOverlay({
   }, [mobileNavOpen, onClose]);
 
   const handleSelectTab = useCallback((tab: AdminTab) => {
+    if (tab === 'controls') setControlsSubTab('platform');
     setActiveTab(tab);
     setMobileNavOpen(false);
   }, []);
@@ -449,6 +453,13 @@ export default function SuperAdminOverlay({
   }, []);
 
   const handleOpenControls = useCallback(() => {
+    setControlsSubTab('platform');
+    setActiveTab('controls');
+    setMobileNavOpen(false);
+  }, []);
+
+  const handleOpenSecurity = useCallback(() => {
+    setControlsSubTab('access');
     setActiveTab('controls');
     setMobileNavOpen(false);
   }, []);
@@ -774,6 +785,7 @@ export default function SuperAdminOverlay({
                   onOpenTicket={handleOpenTicket}
                   onOpenTicketQueue={handleOpenTicketQueue}
                   onOpenControls={handleOpenControls}
+                  onOpenSecurity={handleOpenSecurity}
                   onStatsLoaded={handleStatsLoaded}
                 />
               ) : activeTab === 'tickets' ? (
@@ -805,7 +817,9 @@ export default function SuperAdminOverlay({
               ) : (
                 <AuditControlsTab
                   refreshToken={refreshToken}
+                  initialSubTab={controlsSubTab}
                   onOverviewChanged={handleOverviewChanged}
+                  onModalOpenChange={handleChildModalOpenChange}
                 />
               )}
             </main>
