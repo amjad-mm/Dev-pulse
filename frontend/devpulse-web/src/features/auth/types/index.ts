@@ -1,5 +1,3 @@
-import type { UserRole } from '@/shared/types/common';
-
 export interface LoginCredentials {
   email: string;
   password: string;
@@ -16,14 +14,14 @@ export interface AuthTokens {
   tokenType: 'bearer';
 }
 
+export type ProfileRole = 'student' | 'mentor' | 'super_admin';
+
 export interface AuthUser {
   id: string;
   email: string;
   fullName: string;
-  role: UserRole;
+  role: ProfileRole;
 }
-
-export type ProfileRole = 'student' | 'mentor' | 'super_admin';
 
 export interface UserProfile {
   id: string;

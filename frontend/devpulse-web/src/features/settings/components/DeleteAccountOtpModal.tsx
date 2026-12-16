@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Loader2, Mail, ShieldCheck, X } from 'lucide-react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import {
   clearDeviceLocalCache,
@@ -92,9 +93,7 @@ export function DeleteAccountOtpModal({
     }
     const client = getSupabaseClient();
     if (!client) {
-      setError(
-        'Email OTP verification needs a signed-in cloud workspace. This browser is running a local-only session, so nothing was changed and your account stays safe.',
-      );
+      setError('Email verification is unavailable right now. Please try again later.');
       return;
     }
     setSending(true);
@@ -108,14 +107,7 @@ export function DeleteAccountOtpModal({
       setResendIn(RESEND_SECONDS);
       setNotice(`We sent a 6-digit code to ${maskEmail(email)}.`);
     } catch (err) {
-      setError(
-        'Email OTP verification needs a signed-in cloud workspace. This browser is running a local-only session, so nothing was changed and your account stays safe.',
-      );
-      if (err instanceof Error && err.message) {
-        // Keep the actionable local-session guidance first; append the
-        // provider detail only when it adds context.
-        setNotice(`Provider detail: ${err.message}`);
-      }
+      setError(friendlyAuthError(err));
     } finally {
       setSending(false);
     }
@@ -130,7 +122,7 @@ export function DeleteAccountOtpModal({
     const client = getSupabaseClient();
     if (!client) {
       setError(
-        'Email OTP verification needs a signed-in cloud workspace. Nothing was changed and your account stays safe.',
+        'Email verification needs an active session. Sign in again and try again.',
       );
       return;
     }
@@ -154,7 +146,7 @@ export function DeleteAccountOtpModal({
     } catch (err) {
       setError(
         err instanceof Error && err.message
-          ? err.message
+          ? friendlyAuthError(err)
           : 'That code could not be verified. Request a new code and try again.',
       );
     } finally {

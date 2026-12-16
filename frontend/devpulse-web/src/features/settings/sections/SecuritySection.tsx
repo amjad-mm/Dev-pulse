@@ -26,7 +26,7 @@ type DangerAction = 'clear' | 'reset';
 type PasswordMode = 'current' | 'otp';
 
 interface SessionSummary {
-  source: 'cloud' | 'local' | 'guest';
+  source: 'cloud' | 'guest';
   device: string;
   expiresAt: string | null;
 }
@@ -139,11 +139,11 @@ export function SecuritySection() {
 
   const [cloudEmail, setCloudEmail] = useState('');
   const [verified, setVerified] = useState(false);
-  const [session, setSession] = useState<SessionSummary>({
-    source: 'local',
+  const [session, setSession] = useState<SessionSummary>(() => ({
+    source: user ? 'cloud' : 'guest',
     device: describeDevice(),
     expiresAt: null,
-  });
+  }));
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [sessionOpen, setSessionOpen] = useState(false);
   const [mode, setMode] = useState<PasswordMode>('current');
@@ -183,7 +183,7 @@ export function SecuritySection() {
       if (!client) {
         if (active) {
           setSession({
-            source: user ? 'local' : 'guest',
+            source: user ? 'cloud' : 'guest',
             device: describeDevice(),
             expiresAt: null,
           });
@@ -200,7 +200,7 @@ export function SecuritySection() {
         setCloudEmail(supabaseUser?.email ?? '');
         setVerified(Boolean(supabaseUser?.email_confirmed_at || supabaseUser?.confirmed_at));
         setSession({
-          source: supabaseUser ? 'cloud' : user ? 'local' : 'guest',
+          source: supabaseUser ? 'cloud' : 'guest',
           device: describeDevice(),
           expiresAt: sessionData.session?.expires_at
             ? new Date(sessionData.session.expires_at * 1000).toISOString()
@@ -209,7 +209,7 @@ export function SecuritySection() {
       } catch {
         if (active) {
           setSession({
-            source: user ? 'local' : 'guest',
+            source: user ? 'cloud' : 'guest',
             device: describeDevice(),
             expiresAt: null,
           });
@@ -237,13 +237,13 @@ export function SecuritySection() {
     if (!email || sendingReset) return;
     const client = getSupabaseClient();
     if (!client) {
-      pushToast('Password reset needs a cloud workspace — this browser is local-only');
+      pushToast('Password reset is unavailable right now. Please try again later.');
       return;
     }
     setSendingReset(true);
     try {
       const { error } = await client.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/login`,
+        redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) throw error;
       pushToast(`Reset link sent to ${email}`);
@@ -263,7 +263,7 @@ export function SecuritySection() {
     const client = getSupabaseClient();
     if (!client) {
       setPasswordError(
-        'Email codes need a cloud workspace. This browser is running a local-only session.',
+        'Email verification is unavailable right now. Please try again later.',
       );
       return;
     }
@@ -302,7 +302,7 @@ export function SecuritySection() {
     const client = getSupabaseClient();
     if (!client) {
       setPasswordError(
-        'Password changes need a cloud workspace. This browser is running a local-only session, so nothing was changed.',
+        'Password changes need an active cloud session. Sign in again and try again.',
       );
       return;
     }
@@ -358,11 +358,7 @@ export function SecuritySection() {
 
   const handleSignOut = async (scope: 'local' | 'global') => {
     try {
-      const client = getSupabaseClient();
-      if (client) {
-        await client.auth.signOut({ scope });
-      }
-      await signOut();
+      await signOut(scope);
       pushToast(scope === 'global' ? 'Signed out on all devices' : 'Signed out');
       navigate('/login', { replace: true });
     } catch {
@@ -437,7 +433,7 @@ export function SecuritySection() {
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-surface px-2.5 py-1 text-[11px] font-semibold text-warning-text">
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-              Local sign-in
+              Email not verified
             </span>
           )}
         </div>
@@ -616,11 +612,7 @@ export function SecuritySection() {
             id="session"
             title="Active session"
             summary={`${session.device} · ${
-              session.source === 'cloud'
-                ? 'Cloud session'
-                : session.source === 'local'
-                  ? 'Local session'
-                  : 'No active session'
+              session.source === 'cloud' ? 'Cloud session' : 'No active session'
             }`}
             open={sessionOpen}
             onToggle={() => setSessionOpen((prev) => !prev)}
@@ -633,9 +625,7 @@ export function SecuritySection() {
               <p className="mt-1 text-xs leading-relaxed text-secondary-text">
                 {session.source === 'cloud'
                   ? 'Cloud session with automatic token refresh.'
-                  : session.source === 'local'
-                    ? 'Local DevPulse session on this browser.'
-                    : 'No active session.'}
+                  : 'No active session.'}
                 {session.expiresAt
                   ? ` Token refreshes ${new Date(session.expiresAt).toLocaleString()}.`
                   : ''}

@@ -334,13 +334,39 @@ async function getSupabaseAuthIdentity(
         : typeof metadata.name === 'string'
           ? metadata.name
           : '';
+    let email =
+      typeof user.email === 'string' && user.email.trim()
+        ? user.email.trim()
+        : null;
+    let fullName = cleanLimited(rawName, 120) || null;
+
+    // Prefer the user's live profile row when available; fall back to auth
+    // metadata and email if the read fails.
+    try {
+      const { data: profileRow, error: profileError } = await client
+        .from('profiles')
+        .select('full_name, email')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (!profileError && profileRow) {
+        const row = profileRow as { full_name?: unknown; email?: unknown };
+        const rowName =
+          typeof row.full_name === 'string'
+            ? cleanLimited(row.full_name, 120)
+            : '';
+        if (rowName) fullName = rowName;
+        if (typeof row.email === 'string' && row.email.trim()) {
+          email = row.email.trim();
+        }
+      }
+    } catch {
+      // Keep metadata/email fallback if the profiles read fails.
+    }
+
     return {
       id: user.id,
-      email:
-        typeof user.email === 'string' && user.email.trim()
-          ? user.email.trim()
-          : null,
-      fullName: cleanLimited(rawName, 120) || null,
+      email,
+      fullName,
     };
   } catch {
     return null;

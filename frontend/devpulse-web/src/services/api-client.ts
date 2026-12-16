@@ -1,5 +1,5 @@
+import { getSupabaseClient } from '@/shared/lib/supabase';
 import { env } from '@/utils/env';
-import { tokenStorage } from '@/services/auth/token-storage';
 import type { ApiErrorPayload } from '@/shared/types/common';
 
 export class ApiClientError extends Error {
@@ -20,9 +20,21 @@ interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
 }
 
+async function getSessionAccessToken(): Promise<string | null> {
+  try {
+    const client = getSupabaseClient();
+    if (!client) return null;
+    const { data, error } = await client.auth.getSession();
+    if (error) return null;
+    return data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, headers, ...rest } = options;
-  const token = tokenStorage.getAccessToken();
+  const token = await getSessionAccessToken();
 
   const requestHeaders = new Headers(headers);
   if (body !== undefined && !(body instanceof FormData)) {
@@ -31,8 +43,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (token) {
     requestHeaders.set('Authorization', `Bearer ${token}`);
   } else if (import.meta.env.DEV) {
-    // Development-only bridge while authentication is deferred to a later
-    // stage. The backend ignores this unless DEV_AUTH_BYPASS is enabled.
+    // Development-only bridge for endpoints that accept an explicit dev flag.
     requestHeaders.set('X-Dev-Auth', '1');
   }
 
