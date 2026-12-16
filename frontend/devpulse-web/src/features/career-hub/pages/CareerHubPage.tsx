@@ -4,10 +4,14 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useDevPulse } from "@/app/providers/DevPulseContext";
+import { useUserSettings } from "@/features/settings/context/SettingsContext";
 import { INITIAL_DEVPULSE_STATE } from "@/shared/data/seedData";
+import type { CareerTab, JobListing } from "@/shared/types/devpulse";
 import type { EnrichedJob, UserProfilePreference } from "@/features/job-map";
 import type { ITDomainId } from "@/features/job-map/constants/it-domains";
 import { filterAndRankJobs } from "@/features/job-map/lib/filter-engine";
@@ -21,7 +25,28 @@ import { useLiveBoardJobs } from "../hooks/useLiveBoardJobs";
 import { usePriorityLocation } from "../hooks/usePriorityLocation";
 import { filterRealApplications } from "../lib/application-records";
 import { mapEnrichedJobToListing } from "../lib/map-job-adapter";
-import type { JobListing } from "../types";
+
+const CAREER_TAB_TO_PARAM: Partial<Record<CareerTab, string>> = {
+  jobs: "jobs",
+  "job-map": "map",
+  saved: "saved",
+  "resume-analyzer": "prep",
+  applications: "applications",
+};
+
+const PARAM_TO_CAREER_TAB: Record<string, CareerTab> = {
+  jobs: "jobs",
+  map: "job-map",
+  saved: "saved",
+  prep: "resume-analyzer",
+  "resume-analyzer": "resume-analyzer",
+  applications: "applications",
+};
+
+function careerTabFromSearch(search: string): CareerTab | null {
+  const tab = new URLSearchParams(search).get("tab");
+  return tab ? PARAM_TO_CAREER_TAB[tab] ?? null : null;
+}
 
 const LazyJobMapPortal = React.lazy(() =>
   import("@/features/job-map").then((mod) => ({ default: mod.JobMapPortal })),
@@ -43,18 +68,18 @@ class MapTabErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex h-full w-full items-center justify-center bg-white p-6 text-center">
-          <div className="max-w-sm rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 className="font-headline-md text-slate-900">
+        <div className="flex h-full w-full items-center justify-center bg-light-surface p-6 text-center">
+          <div className="max-w-sm rounded-2xl border border-border bg-light-surface p-6">
+            <h2 className="font-headline-md text-primary-text">
               Could not initialize India Map
             </h2>
-            <p className="mt-2 font-body-sm text-slate-600">
+            <p className="mt-2 font-body-sm text-secondary-text">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => this.setState({ hasError: false, message: "" })}
-              className="mt-4 h-9 rounded-full bg-[#111827] px-4 font-body-sm text-white hover:opacity-90 cursor-pointer"
+              className="mt-4 h-9 rounded-full bg-accent px-4 font-body-sm text-accent-contrast hover:opacity-90 cursor-pointer"
             >
               Retry Map
             </button>
@@ -80,6 +105,39 @@ export const CareerHubView: React.FC = () => {
     clearApplications,
     pushToast,
   } = useDevPulse();
+  const { settings } = useUserSettings();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const lastTabSearchRef = useRef<string | null>(null);
+
+  // Account-menu links such as /career-hub?tab=saved or /career-hub?tab=prep
+  // select the right sub-tab even while the page is already mounted.
+  useEffect(() => {
+    if (location.search === lastTabSearchRef.current) return;
+    lastTabSearchRef.current = location.search;
+    const tab = careerTabFromSearch(location.search);
+    if (tab) setCareerTab(tab);
+  }, [location.search, setCareerTab]);
+
+  const handleSelectCareerTab = useCallback(
+    (tab: CareerTab) => {
+      setCareerTab(tab);
+      const params = new URLSearchParams(window.location.search);
+      const param = CAREER_TAB_TO_PARAM[tab];
+      if (param) params.set("tab", param);
+      else params.delete("tab");
+      const query = params.toString();
+      const nextSearch = query ? `?${query}` : "";
+      if (nextSearch !== window.location.search) {
+        lastTabSearchRef.current = nextSearch;
+        navigate(
+          { pathname: window.location.pathname, search: nextSearch },
+          { replace: true },
+        );
+      }
+    },
+    [navigate, setCareerTab],
+  );
 
   const [jobSource, setJobSource] = useState<"all" | "bridgeon">("all");
   const [selectedDomain, setSelectedDomain] = useState<ITDomainId>(() => {
@@ -117,9 +175,19 @@ export const CareerHubView: React.FC = () => {
     );
   }, [state.profile.skills]);
 
+  const settingsSkills = useMemo(
+    () => settings.career.skills.map((s) => s.trim()).filter(Boolean),
+    [settings.career.skills],
+  );
+
   const matchProfileSkills = useMemo(
-    () => (hasRealProfileSkills ? state.profile.skills : []),
-    [hasRealProfileSkills, state.profile.skills],
+    () =>
+      settingsSkills.length > 0
+        ? settingsSkills
+        : hasRealProfileSkills
+          ? state.profile.skills
+          : [],
+    [settingsSkills, hasRealProfileSkills, state.profile.skills],
   );
 
   useEffect(() => {
@@ -284,8 +352,8 @@ export const CareerHubView: React.FC = () => {
     <div className="flex flex-col gap-5 overflow-x-clip">
       {/* Page Header */}
       <div>
-        <h1 className="font-headline-lg text-slate-900">Career Hub</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="font-headline-lg text-primary-text">Career Hub</h1>
+        <p className="text-sm text-secondary-text">
           Bridgeon partner roles, live India &amp; Kerala jobs, and resume tools.
         </p>
       </div>
@@ -293,7 +361,7 @@ export const CareerHubView: React.FC = () => {
       {/* Sub-Tabs */}
       <nav
         aria-label="Career Hub sections"
-        className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3.5"
+        className="flex flex-wrap items-center gap-2 border-b border-border pb-3.5"
       >
         {(
           [
@@ -314,11 +382,11 @@ export const CareerHubView: React.FC = () => {
               key={tab.id}
               type="button"
               aria-current={active ? "page" : undefined}
-              onClick={() => setCareerTab(tab.id)}
+              onClick={() => handleSelectCareerTab(tab.id)}
               className={`rounded-full px-4 py-2 text-sm font-medium transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
                 active
-                  ? "bg-[#111827] text-white"
-                  : "bg-white text-slate-600 border border-slate-200 hover:text-slate-900"
+                  ? "bg-accent text-accent-contrast"
+                  : "bg-light-surface text-secondary-text border border-border hover:text-primary-text"
               }`}
             >
               <span>{tab.label}</span>
@@ -326,8 +394,8 @@ export const CareerHubView: React.FC = () => {
                 <span
                   className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${
                     active
-                      ? "bg-white/20 text-white"
-                      : "bg-slate-100 text-slate-600"
+                      ? "bg-accent-contrast/20 text-accent-contrast"
+                      : "bg-light-surface-subtle text-secondary-text"
                   }`}
                 >
                   {tab.count}
@@ -370,6 +438,11 @@ export const CareerHubView: React.FC = () => {
           onToast={pushToast}
           onOpenPrepKit={() => setCareerTab("resume-analyzer")}
           onlySaved={careerTab === "saved"}
+          defaultWorkMode={
+            settings.career.defaultWorkMode === "any"
+              ? null
+              : settings.career.defaultWorkMode
+          }
         />
       )}
 
@@ -379,21 +452,21 @@ export const CareerHubView: React.FC = () => {
           aria-label="Interactive 2.5D India and Kerala Job Map"
           className={
             isMapFullscreen
-              ? "fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-white"
-              : "relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs"
+              ? "fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-light-surface"
+              : "relative w-full overflow-hidden rounded-2xl border border-border bg-light-surface shadow-2xs"
           }
         >
           <MapTabErrorBoundary>
             <Suspense
               fallback={
                 <div
-                  className="flex h-full min-h-[420px] w-full items-center justify-center bg-[#F1F5F9] text-slate-600"
+                  className="flex h-full min-h-[420px] w-full items-center justify-center jm-map-viewport text-secondary-text"
                   role="status"
                   aria-live="polite"
                 >
                   <div className="flex flex-col items-center gap-3">
-                    <div className="h-9 w-9 rounded-full border-2 border-slate-300 border-t-[#111827] animate-spin" />
-                    <p className="text-xs font-medium text-slate-800">
+                    <div className="h-9 w-9 rounded-full border-2 border-border border-t-accent animate-spin" />
+                    <p className="text-xs font-medium text-primary-text">
                       Loading 3D All-India &amp; Kerala Job Map…
                     </p>
                   </div>
@@ -434,6 +507,7 @@ export const CareerHubView: React.FC = () => {
           onChangeTargetRoleId={setTargetRoleId}
           onToast={pushToast}
           onResumeTextChange={setActiveResumeText}
+          initialTone={settings.career.quickMailTone}
         />
       )}
 

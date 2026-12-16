@@ -14,7 +14,6 @@ interface DesktopJobDrawerProps {
   onToggleBookmark: (job: EnrichedJob) => void;
   onAnalyzeResume?: (job: EnrichedJob) => void;
   onTrackApplication?: (job: EnrichedJob) => void;
-  onSilentReportToast: (message: string) => void;
   onApplyClick?: (job: EnrichedJob) => void;
   onClose: () => void;
 }
@@ -31,7 +30,6 @@ export function DesktopJobDrawer({
   onToggleBookmark,
   onAnalyzeResume,
   onTrackApplication,
-  onSilentReportToast,
   onApplyClick,
   onClose,
 }: DesktopJobDrawerProps) {
@@ -40,21 +38,21 @@ export function DesktopJobDrawer({
   return (
     <aside
       aria-label="Job details"
-      className="absolute top-3 right-3 bottom-3 z-30 hidden w-[390px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl lg:flex"
+      className="absolute top-3 right-3 bottom-3 z-30 hidden w-[390px] flex-col overflow-hidden rounded-2xl border border-border bg-light-surface shadow-2xl lg:flex"
     >
-      <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+      <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
         <div className="flex items-center gap-2 min-w-0">
           {hubCluster && (
             <button
               type="button"
               onClick={onBackToHub}
               aria-label={`Back to ${hubCluster.label} hub directory`}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border text-secondary-text hover:bg-workspace hover:text-primary-text cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
             </button>
           )}
-          <h2 className="truncate text-sm font-semibold text-slate-900">
+          <h2 className="truncate text-sm font-semibold text-primary-text">
             Job Details
           </h2>
         </div>
@@ -62,7 +60,7 @@ export function DesktopJobDrawer({
           type="button"
           onClick={onClose}
           aria-label="Close drawer"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-secondary-text hover:bg-light-surface-subtle cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
@@ -79,7 +77,6 @@ export function DesktopJobDrawer({
           onToggleBookmark={onToggleBookmark}
           onAnalyzeResume={onAnalyzeResume}
           onTrackApplication={onTrackApplication}
-          onSilentReportToast={onSilentReportToast}
           onApplyClick={onApplyClick}
         />
       </div>

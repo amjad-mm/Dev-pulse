@@ -15,6 +15,23 @@
   --jm-shadow-float: 0 10px 30px -8px rgba(17, 24, 39, 0.12), 0 2px 8px -2px rgba(17, 24, 39, 0.06);
 }
 
+[data-theme="dark"] {
+  --jm-bg-canvas: #0f1117;
+  --jm-surface: #14151a;
+  --jm-surface-muted: #1b1d24;
+  --jm-surface-hover: #1b1d24;
+  --jm-border: #272a35;
+  --jm-border-strong: #3a3f4e;
+  --jm-text-primary: #f4f5f8;
+  --jm-text-secondary: #c2c6d2;
+  --jm-text-muted: #a2a6b4;
+  --jm-accent: #5b55e6;
+  --jm-accent-hover: #4f46e5;
+  --jm-mint-bg: rgba(16, 185, 129, 0.14);
+  --jm-mint-text: #a7f3d0;
+  --jm-shadow-float: 0 10px 30px -8px rgba(0, 0, 0, 0.55), 0 2px 8px -2px rgba(0, 0, 0, 0.4);
+}
+
 .jm-scroll-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--jm-border-strong) transparent;

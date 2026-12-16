@@ -23,6 +23,7 @@ import {
   MAP_SVG_ZOOM_STEP,
   wheelZoomScale,
 } from '../../lib/map-zoom';
+import { useIsDarkTheme } from '../../hooks/use-is-dark-theme';
 import type { HubCluster, MapLod, RegionId } from '../../types/job';
 
 interface KeralaSvgFallbackMapProps {
@@ -37,6 +38,8 @@ interface KeralaSvgFallbackMapProps {
   onZoomChange: (zoom: number) => void;
   onSelectCluster?: (cluster: HubCluster) => void;
   lod?: MapLod;
+  /** Suppresses SMIL halo pulsing when the user asked for reduced motion. */
+  reduceMotion?: boolean;
 }
 
 interface BreakdownChipLayout {
@@ -133,7 +136,9 @@ export function KeralaSvgFallbackMap({
   onZoomChange,
   onSelectCluster,
   lod = 'detail',
+  reduceMotion = false,
 }: KeralaSvgFallbackMapProps) {
+  const isDark = useIsDarkTheme();
   const [geoData, setGeoData] = useState<GeoFeatureCollection | null>(null);
   const [hoveredHubId, setHoveredHubId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -232,7 +237,7 @@ export function KeralaSvgFallbackMap({
   return (
     <div
       ref={containerRef}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#F1F5F9]"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden jm-map-viewport"
       style={{ overscrollBehavior: 'contain', touchAction: 'none' }}
     >
       <svg
@@ -249,8 +254,8 @@ export function KeralaSvgFallbackMap({
             x2="0"
             y2="1"
           >
-            <stop offset="0%" stopColor="#F8FAFC" />
-            <stop offset="100%" stopColor="#DBEAFE" />
+            <stop offset="0%" stopColor={isDark ? '#1e2433' : '#F8FAFC'} />
+            <stop offset="100%" stopColor={isDark ? '#171d2b' : '#DBEAFE'} />
           </linearGradient>
 
           <filter id="slab-shadow" x="-15%" y="-15%" width="130%" height="130%">
@@ -281,7 +286,7 @@ export function KeralaSvgFallbackMap({
               <path
                 key={`base-${idx}`}
                 d={pathGenerator(feat as GeoJSON.Feature) ?? ''}
-                fill="#CBD5E1"
+                fill={isDark ? '#111827' : '#CBD5E1'}
               />
             ))}
           </g>
@@ -295,8 +300,8 @@ export function KeralaSvgFallbackMap({
                 key={`dist-${idx}`}
                 d={pathGenerator(feat as GeoJSON.Feature) ?? ''}
                 fill="url(#india-alabaster-ice)"
-                stroke="#94A3B8"
-                strokeOpacity={0.5}
+                stroke={isDark ? '#334155' : '#94A3B8'}
+                strokeOpacity={isDark ? 0.9 : 0.5}
                 strokeWidth={1.15}
               />
             ))}
@@ -318,7 +323,7 @@ export function KeralaSvgFallbackMap({
               cx={radiusCircle.cx}
               cy={radiusCircle.cy}
               r={4.5}
-              fill="#166534"
+              fill={isDark ? '#34d399' : '#166534'}
             />
           </g>
         )}
@@ -339,7 +344,8 @@ export function KeralaSvgFallbackMap({
           const hasClosingSoon = breakdown.some(
             (item) => item.key === 'closing_soon',
           );
-          const shouldPulse = isSel || isHov || hasClosingSoon;
+          const shouldPulse =
+            !reduceMotion && (isSel || isHov || hasClosingSoon);
           const showLabel = lod === 'detail' || isHigh || isSel || isHov;
           const discR = isSel ? 13 : isHigh ? 11.5 : 9;
 
@@ -459,8 +465,8 @@ export function KeralaSvgFallbackMap({
                     width={card.width}
                     height={card.height}
                     rx={10}
-                    fill="#ffffff"
-                    stroke="#CBD5E1"
+                    fill={isDark ? '#14151a' : '#ffffff'}
+                    stroke={isDark ? '#272a35' : '#CBD5E1'}
                     strokeWidth={1}
                   />
                   <text
@@ -468,7 +474,7 @@ export function KeralaSvgFallbackMap({
                     y={CARD_PADDING + 9}
                     fontSize={10.5}
                     fontWeight={700}
-                    fill="#0f172a"
+                    fill={isDark ? '#f4f5f8' : '#0f172a'}
                   >
                     {cluster.label} · {roleLabel}
                   </text>
@@ -487,7 +493,7 @@ export function KeralaSvgFallbackMap({
                             y={0}
                             fontSize={9.5}
                             fontWeight={600}
-                            fill="#475569"
+                            fill={isDark ? '#c2c6d2' : '#475569'}
                           >
                             {chip.label}
                           </text>
@@ -503,15 +509,31 @@ export function KeralaSvgFallbackMap({
                       width={pillW}
                       height={24}
                       rx={12}
-                      fill={isSel ? '#10b981' : '#ffffff'}
-                      stroke={isSel ? '#10b981' : '#CBD5E1'}
+                      fill={
+                        isSel
+                          ? '#047857'
+                          : isDark
+                            ? '#14151a'
+                            : '#ffffff'
+                      }
+                      stroke={
+                        isSel
+                          ? '#047857'
+                          : isDark
+                            ? '#272a35'
+                            : '#CBD5E1'
+                      }
                       strokeWidth={1}
                     />
                     <circle
                       cx={10}
                       cy={12}
                       r={3}
-                      fill={isSel ? '#ffffff' : activeSignalColor ?? '#334155'}
+                      fill={
+                        isSel
+                          ? '#ffffff'
+                          : activeSignalColor ?? (isDark ? '#94a3b8' : '#334155')
+                      }
                     />
                     <text
                       x={pillW / 2 + 5}
@@ -519,7 +541,7 @@ export function KeralaSvgFallbackMap({
                       textAnchor="middle"
                       fontSize={11}
                       fontWeight={600}
-                      fill={isSel ? '#ffffff' : '#0f172a'}
+                      fill={isSel ? '#ffffff' : isDark ? '#f4f5f8' : '#0f172a'}
                     >
                       {pillLabel}
                     </text>
@@ -532,12 +554,12 @@ export function KeralaSvgFallbackMap({
       </svg>
 
       {/* Lightweight fallback zoom controls */}
-      <div className="absolute bottom-3 right-3 z-20 flex gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm lg:hidden">
+      <div className="absolute bottom-3 right-3 z-20 flex gap-1 rounded-full border border-border bg-light-surface p-1 shadow-sm lg:hidden">
         <button
           type="button"
           onClick={() => onZoomChange(clampMapZoom(zoom + MAP_SVG_ZOOM_STEP))}
           aria-label="Zoom in"
-          className="h-7 w-7 rounded-full text-xs font-semibold hover:bg-slate-100 cursor-pointer"
+          className="h-7 w-7 rounded-full text-xs font-semibold hover:bg-light-surface-subtle cursor-pointer"
         >
           +
         </button>
@@ -545,7 +567,7 @@ export function KeralaSvgFallbackMap({
           type="button"
           onClick={() => onZoomChange(clampMapZoom(zoom - MAP_SVG_ZOOM_STEP))}
           aria-label="Zoom out"
-          className="h-7 w-7 rounded-full text-xs font-semibold hover:bg-slate-100 cursor-pointer"
+          className="h-7 w-7 rounded-full text-xs font-semibold hover:bg-light-surface-subtle cursor-pointer"
         >
           -
         </button>

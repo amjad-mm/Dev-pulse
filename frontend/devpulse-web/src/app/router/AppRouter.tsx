@@ -1,15 +1,16 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/app/layouts/AppLayout';
 import { AuthLayout } from '@/app/layouts/AuthLayout';
-import { AdminPage } from '@/features/admin';
 import { ArenaPage } from '@/features/arena';
 import { LoginPage, RequireAuth, SignupPage } from '@/features/auth';
 import { CareerHubPage } from '@/features/career-hub';
 import { CommunityPage } from '@/features/community';
 import { DashboardPage } from '@/features/dashboard';
+import { HelpSupportPage } from '@/features/help-support';
 import { LearningHubPage } from '@/features/learning-hub';
 import { NotificationsPage } from '@/features/notifications';
 import { ProfilePage } from '@/features/profile';
+import { SettingsPage } from '@/features/settings';
 import { ProjectWorkspacePage } from '@/features/workspace';
 
 export function AppRouter() {
@@ -32,9 +33,14 @@ export function AppRouter() {
             element={<ProjectWorkspacePage />}
           />
           <Route path="/career-hub" element={<CareerHubPage />} />
+          <Route path="/help-support" element={<HelpSupportPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route
+            path="/settings"
+            element={<Navigate to="/settings/profile" replace />}
+          />
+          <Route path="/settings/:section" element={<SettingsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/admin" element={<AdminPage />} />
         </Route>
       </Route>
 

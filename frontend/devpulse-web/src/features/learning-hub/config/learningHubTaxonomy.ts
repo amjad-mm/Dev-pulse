@@ -76,6 +76,45 @@ export const STACK_OPTIONS = TECH_STACKS.filter(
   (stack) => stack.value !== 'all',
 );
 
+export interface TechStackCategoryGroup {
+  id: string;
+  label: string;
+  stacks: string[];
+}
+
+export const TECH_STACK_GROUPS: TechStackCategoryGroup[] = [
+  {
+    id: 'frontend',
+    label: 'Frontend',
+    stacks: ['React', 'Angular', 'JavaScript', 'Flutter'],
+  },
+  {
+    id: 'backend',
+    label: 'Backend',
+    stacks: ['Python', '.NET'],
+  },
+  {
+    id: 'database',
+    label: 'Database',
+    stacks: ['SQL'],
+  },
+  {
+    id: 'ai-ml',
+    label: 'AI / ML',
+    stacks: ['AI/ML'],
+  },
+  {
+    id: 'data-science',
+    label: 'Data Science',
+    stacks: ['Data Science'],
+  },
+  {
+    id: 'others',
+    label: 'Others',
+    stacks: [],
+  },
+];
+
 export const TOPIC_FILTER_OPTIONS: Array<{
   value: 'all' | LearningTopic;
   label: string;
@@ -91,7 +130,7 @@ export const DIFFICULTY_FILTER_OPTIONS: Array<{
   value: 'all' | LearningDifficulty;
   label: string;
 }> = [
-  { value: 'all', label: 'All levels' },
+  { value: 'all', label: 'All Levels' },
   { value: 'Beginner', label: 'Beginner' },
   { value: 'Intermediate', label: 'Intermediate' },
   { value: 'Advanced', label: 'Advanced' },

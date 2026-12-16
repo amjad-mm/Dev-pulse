@@ -12,7 +12,7 @@ export type DiscoveryTab =
   | 'popular'
   | 'saved';
 
-export type QuestionStatusFilter = 'all' | 'solved' | 'unanswered';
+export type QuestionStatusFilter = 'all' | 'open' | 'solved';
 
 export interface DiscoveryFilters {
   search: string;
@@ -20,7 +20,7 @@ export interface DiscoveryFilters {
   difficulty: 'all' | LearningDifficulty;
   status: QuestionStatusFilter;
   category: string;
-  stack: string;
+  stacks: string[];
   tab: DiscoveryTab;
   savedIds: ReadonlySet<string>;
 }
@@ -37,9 +37,9 @@ export const STATUS_FILTER_OPTIONS: Array<{
   value: QuestionStatusFilter;
   label: string;
 }> = [
-  { value: 'all', label: 'Any status' },
-  { value: 'solved', label: 'Solved only' },
-  { value: 'unanswered', label: 'Unanswered only' },
+  { value: 'all', label: 'Any Status' },
+  { value: 'open', label: 'Open' },
+  { value: 'solved', label: 'Solved' },
 ];
 
 function parseTimestamp(value: string): number {
@@ -85,7 +85,10 @@ export function filterAndSortQuestions(
     ) {
       return false;
     }
-    if (filters.stack !== 'all' && question.stack !== filters.stack) {
+    if (
+      filters.stacks.length > 0 &&
+      (!question.stack || !filters.stacks.includes(question.stack))
+    ) {
       return false;
     }
     if (filters.topic !== 'all' && question.topic !== filters.topic) {
@@ -98,7 +101,7 @@ export function filterAndSortQuestions(
       return false;
     }
     if (filters.status === 'solved' && !question.solved) return false;
-    if (filters.status === 'unanswered' && question.answers.length > 0) {
+    if (filters.status === 'open' && question.solved) {
       return false;
     }
     if (filters.tab === 'saved' && !filters.savedIds.has(question.id)) {

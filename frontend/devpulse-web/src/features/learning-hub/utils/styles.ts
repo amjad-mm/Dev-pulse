@@ -9,7 +9,7 @@ export const FIELD_BASE =
 
 export const TEXTAREA_BASE = `${FIELD_BASE} resize-y py-2.5 leading-relaxed`;
 
-export const SELECT_FIELD_BASE = `${FIELD_BASE} h-10 appearance-none truncate pl-3 pr-8`;
+export const SELECT_FIELD_BASE = `${FIELD_BASE} lh-select h-10 appearance-none truncate pl-3 pr-9`;
 
 export const CODE_TEXTAREA_BASE = `${FIELD_BASE} resize-y py-2.5 font-code text-[12px] leading-[1.65]`;
 

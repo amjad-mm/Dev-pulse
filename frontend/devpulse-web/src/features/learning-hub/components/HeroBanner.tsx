@@ -87,7 +87,7 @@ export function HeroBanner() {
         {/* Right developer-learning illustration */}
         <div
           aria-hidden="true"
-          className="hidden shrink-0 items-center justify-center md:flex"
+          className="hidden shrink-0 items-center justify-center lg:flex"
         >
           <svg
             viewBox="0 0 280 170"

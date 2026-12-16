@@ -82,7 +82,7 @@ export const LearningHubView = () => {
 
   // Discovery state
   const [search, setSearch] = useState('');
-  const [stackFilter, setStackFilter] = useState('all');
+  const [selectedStacks, setSelectedStacks] = useState<string[]>([]);
   const [topicFilter, setTopicFilter] = useState<'all' | LearningTopic>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<
     'all' | LearningDifficulty
@@ -221,7 +221,7 @@ export const LearningHubView = () => {
         difficulty: difficultyFilter,
         status: statusFilter,
         category: categoryFilter,
-        stack: stackFilter,
+        stacks: selectedStacks,
         tab: activeTab,
         savedIds,
       }),
@@ -232,7 +232,7 @@ export const LearningHubView = () => {
       difficultyFilter,
       statusFilter,
       categoryFilter,
-      stackFilter,
+      selectedStacks,
       activeTab,
       savedIds,
     ],
@@ -247,6 +247,14 @@ export const LearningHubView = () => {
     [questions, selectedQuestionId],
   );
 
+  const toggleStackSelection = useCallback((stackValue: string) => {
+    setSelectedStacks((prev) =>
+      prev.includes(stackValue)
+        ? prev.filter((item) => item !== stackValue)
+        : [...prev, stackValue],
+    );
+  }, []);
+
   const activeFilters = useMemo<ActiveFilterToken[]>(() => {
     const filters: ActiveFilterToken[] = [];
     const trimmedSearch = search.trim();
@@ -256,14 +264,6 @@ export const LearningHubView = () => {
         label: `Search: "${trimmedSearch}"`,
         removeLabel: 'Clear search filter',
         onRemove: () => setSearch(''),
-      });
-    }
-    if (stackFilter !== 'all') {
-      filters.push({
-        key: 'stack',
-        label: `Stack: ${stackFilter}`,
-        removeLabel: `Clear ${stackFilter} stack filter`,
-        onRemove: () => setStackFilter('all'),
       });
     }
     if (topicFilter !== 'all') {
@@ -316,7 +316,6 @@ export const LearningHubView = () => {
     return filters;
   }, [
     search,
-    stackFilter,
     topicFilter,
     difficultyFilter,
     statusFilter,
@@ -325,7 +324,7 @@ export const LearningHubView = () => {
 
   const clearAllFilters = useCallback(() => {
     setSearch('');
-    setStackFilter('all');
+    setSelectedStacks([]);
     setTopicFilter('all');
     setDifficultyFilter('all');
     setStatusFilter('all');
@@ -654,8 +653,9 @@ export const LearningHubView = () => {
               onDifficultyChange={setDifficultyFilter}
               status={statusFilter}
               onStatusChange={setStatusFilter}
-              stack={stackFilter}
-              onStackChange={setStackFilter}
+              selectedStacks={selectedStacks}
+              onToggleStack={toggleStackSelection}
+              onClearStacks={() => setSelectedStacks([])}
               tab={activeTab}
               onTabChange={setActiveTab}
               activeFilters={activeFilters}

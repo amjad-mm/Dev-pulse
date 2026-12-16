@@ -195,7 +195,6 @@ export function QuestionRow({
                   src={question.authorAvatar}
                   alt=""
                   className="h-6 w-6 shrink-0 rounded-full border border-[#e6e7f1] object-cover"
-                  fallbackText={question.author.slice(0, 2)}
                 />
                 <span className="truncate font-semibold text-[#18191d]">
                   {question.author}

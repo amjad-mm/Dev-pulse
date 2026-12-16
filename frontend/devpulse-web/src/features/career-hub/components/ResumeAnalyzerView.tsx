@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   FileText,
+  Info,
   Mail,
   Upload,
   X,
@@ -12,6 +13,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { CompanyLogo } from '@/components/ui/CompanyLogo';
 import { HoverNeonAIButton } from '@/components/ui/HoverNeonAIButton';
+import { usePlatformControls } from '@/features/super-admin/lib/platform-controls-public';
 import {
   type HrEmailOutput,
   resetCareerAiSession,
@@ -26,6 +28,7 @@ import {
   fetchSavedProfileResume,
   saveProfileResume,
 } from '@/features/job-map/lib/supabase-client';
+import type { QuickMailTone } from '@/features/settings/types';
 import type { JobListing } from '@/shared/types/devpulse';
 import { extractTextFromResumeFile } from '../lib/pdf-resume-parser';
 import {
@@ -42,6 +45,8 @@ interface ResumeAnalyzerViewProps {
   onChangeTargetRoleId: (id: string) => void;
   onToast: (message: string) => void;
   onResumeTextChange?: (text: string) => void;
+  /** Career settings default for the first Quick Mail draft. */
+  initialTone?: QuickMailTone;
 }
 
 type StudioMode = 'match' | 'email';
@@ -70,6 +75,13 @@ const TONE_CYCLE: ReadonlyArray<'direct' | 'concise' | 'warm'> = [
   'concise',
   'warm',
 ];
+
+/** Settings uses "formal"; the mail API calls the same voice "concise". */
+const TONE_INDEX_BY_SETTING: Record<QuickMailTone, number> = {
+  direct: 0,
+  formal: 1,
+  warm: 2,
+};
 
 /** Collapses whitespace; the shared API client already strips provider names. */
 function toCleanErrorMessage(err: unknown, fallback: string): string {
@@ -121,8 +133,13 @@ export function ResumeAnalyzerView({
   onChangeTargetRoleId,
   onToast,
   onResumeTextChange,
+  initialTone = 'direct',
 }: ResumeAnalyzerViewProps) {
   const navigate = useNavigate();
+  const platformControls = usePlatformControls();
+  const careerHubPaused = !platformControls.enable_career_hub;
+  const prepKitAiPaused = !platformControls.enable_prep_kit_ai;
+  const aiPaused = careerHubPaused || prepKitAiPaused;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const inputShellRef = useRef<HTMLDivElement | null>(null);
@@ -152,7 +169,9 @@ export function ResumeAnalyzerView({
 
   const [draftingEmail, setDraftingEmail] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
-  const [toneIndex, setToneIndex] = useState(0);
+  const [toneIndex, setToneIndex] = useState(
+    () => TONE_INDEX_BY_SETTING[initialTone],
+  );
   const [hrEmailDraft, setHrEmailDraft] = useState<HrEmailOutput | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [toEmail, setToEmail] = useState('');
@@ -169,6 +188,10 @@ export function ResumeAnalyzerView({
     () => normalizeHrEmail(targetJob?.hrEmail),
     [targetJob?.hrEmail],
   );
+
+  useEffect(() => {
+    setToneIndex(TONE_INDEX_BY_SETTING[initialTone]);
+  }, [initialTone]);
 
   // Auto-grow the textarea within the CSS min/max height bounds.
   useEffect(() => {
@@ -330,6 +353,10 @@ export function ResumeAnalyzerView({
   };
 
   const handleRunAnalysis = async () => {
+    if (aiPaused) {
+      onToast('Prep Kit AI is paused by a Super Admin');
+      return;
+    }
     if (!resumeText.trim() || !targetContext || analyzing) return;
     resetCareerAiSession();
     setAnalyzing(true);
@@ -348,6 +375,10 @@ export function ResumeAnalyzerView({
   };
 
   const handleRegenerateBullets = async () => {
+    if (aiPaused) {
+      onToast('Prep Kit AI is paused by a Super Admin');
+      return;
+    }
     if (tailoring || !targetContext || !resumeText.trim()) return;
     resetCareerAiSession();
     const nextNonce = tailorNonce + 1;
@@ -368,6 +399,10 @@ export function ResumeAnalyzerView({
   };
 
   const draftHrEmail = async (tone: 'direct' | 'concise' | 'warm') => {
+    if (aiPaused) {
+      onToast('Prep Kit AI is paused by a Super Admin');
+      return;
+    }
     if (!targetContext || !resumeText.trim() || draftingEmail) return;
     resetCareerAiSession();
     setDraftingEmail(true);
@@ -387,6 +422,10 @@ export function ResumeAnalyzerView({
 
   const handleWriteHrEmail = async () => {
     setMode('email');
+    if (aiPaused) {
+      onToast('Prep Kit AI is paused by a Super Admin');
+      return;
+    }
     if (resumeText.trim().length < MIN_RESUME_CHARS_FOR_EMAIL) {
       onToast(
         `Paste at least ${MIN_RESUME_CHARS_FOR_EMAIL} characters of resume text to draft a mail`,
@@ -431,11 +470,12 @@ export function ResumeAnalyzerView({
     }
   };
 
-  const canRunAi = Boolean(targetContext && resumeText.trim());
-  const canWriteEmail = Boolean(
-    targetContext &&
-      resumeText.trim().length >= MIN_RESUME_CHARS_FOR_EMAIL,
-  );
+  const canRunAi = Boolean(targetContext && resumeText.trim()) && !aiPaused;
+  const canWriteEmail =
+    Boolean(
+      targetContext &&
+        resumeText.trim().length >= MIN_RESUME_CHARS_FOR_EMAIL,
+    ) && !aiPaused;
   const atsScore = analysisResult?.atsScore ?? 0;
   const resumeWordCount = resumeText.trim()
     ? resumeText.trim().split(/\s+/).length
@@ -463,7 +503,7 @@ export function ResumeAnalyzerView({
     <div>
       <label
         htmlFor="target-job-select"
-        className="block text-sm font-semibold text-slate-800 mb-2"
+        className="block text-sm font-semibold text-primary-text mb-2"
       >
         Target Job
       </label>
@@ -477,7 +517,7 @@ export function ResumeAnalyzerView({
             <button
               type="button"
               onClick={onRetryJobs}
-              className="shrink-0 rounded-full bg-[#111827] px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
+              className="shrink-0 rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-accent-contrast cursor-pointer"
             >
               Retry
             </button>
@@ -500,7 +540,7 @@ export function ResumeAnalyzerView({
             value={targetJob?.id ?? targetRoleId}
             disabled={jobsLoading && jobs.length === 0}
             onChange={(e) => onChangeTargetRoleId(e.target.value)}
-            className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none disabled:opacity-60"
+            className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-light-surface px-3.5 text-sm font-medium text-primary-text focus:border-accent-border focus:outline-none disabled:opacity-60"
           >
             {jobs.length === 0 ? (
               <option value="">
@@ -529,7 +569,7 @@ export function ResumeAnalyzerView({
             </span>
           ))}
           {targetContext.skills.length > 4 && (
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 tabular-nums">
+            <span className="rounded-full border border-border bg-workspace px-2.5 py-1 text-xs font-medium text-secondary-text tabular-nums">
               +{targetContext.skills.length - 4}
             </span>
           )}
@@ -540,14 +580,27 @@ export function ResumeAnalyzerView({
 
   const modeTabClass = (active: boolean) =>
     `rounded-full px-4 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
-      active ? 'bg-[#111827] text-white' : 'text-slate-600 hover:text-slate-900'
+      active ? 'bg-accent text-accent-contrast' : 'text-secondary-text hover:text-primary-text'
     }`;
 
   return (
     <div className="space-y-5">
+      {aiPaused && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-200/70 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            {careerHubPaused
+              ? 'Career Hub is temporarily paused by a Super Admin. You can read existing results, but new AI actions are disabled.'
+              : 'Prep Kit AI is temporarily paused by a Super Admin. You can read existing results, but new fit checks, resume points, and mail drafts are disabled until it is switched back on.'}
+          </span>
+        </div>
+      )}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* LEFT COLUMN: target role + resume input, always beside the output */}
-        <section className="xl:col-span-6 overflow-hidden rounded-2xl border border-sky-200/70 bg-white">
+        <section className="xl:col-span-6 overflow-hidden rounded-2xl border border-sky-200/70 bg-light-surface">
           <div className="flex items-start gap-3 border-b border-sky-100/80 bg-sky-50/60 px-6 py-4">
             <FileText
               className="mt-1 h-4 w-4 text-sky-700 shrink-0"
@@ -565,7 +618,7 @@ export function ResumeAnalyzerView({
                   </span>
                 )}
               </div>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-secondary-text">
                 Paste or upload your resume once — then use it for both the
                 fit check and the quick mail.
               </p>
@@ -577,10 +630,10 @@ export function ResumeAnalyzerView({
 
             <div>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-slate-800">
+                <span className="text-sm font-semibold text-primary-text">
                   Resume
                 </span>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-secondary-text">
                   {readingFile
                     ? 'Reading PDF...'
                     : attachedFile
@@ -618,7 +671,7 @@ export function ResumeAnalyzerView({
                 <span aria-hidden="true" className="ai-glow-border" />
                 <div className="ai-input-surface">
                   {readingFile ? (
-                    <div className="flex min-h-[148px] flex-1 items-center justify-center gap-2.5 px-4 py-6 text-sm font-medium text-slate-600">
+                    <div className="flex min-h-[148px] flex-1 items-center justify-center gap-2.5 px-4 py-6 text-sm font-medium text-secondary-text">
                       <span
                         aria-hidden="true"
                         className="h-4 w-4 rounded-full border-2 border-sky-200 border-t-sky-600 animate-spin"
@@ -631,23 +684,23 @@ export function ResumeAnalyzerView({
                         <FileText className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-slate-900">
+                        <p className="truncate text-sm font-semibold text-primary-text">
                           {attachedFile.name}
                           {attachedFile.sizeBytes !== null && (
                             <>
                               {' '}
-                              <span className="font-normal text-slate-400">
+                              <span className="font-normal text-secondary-text">
                                 ·
                               </span>{' '}
                               {formatFileSize(attachedFile.sizeBytes)}
                             </>
                           )}{' '}
-                          <span className="font-normal text-slate-400">·</span>{' '}
-                          <span className="font-medium text-emerald-600">
+                          <span className="font-normal text-secondary-text">·</span>{' '}
+                          <span className="font-medium text-emerald-700">
                             Ready
                           </span>
                         </p>
-                        <p className="mt-0.5 truncate text-xs text-slate-500">
+                        <p className="mt-0.5 truncate text-xs text-secondary-text">
                           {attachedFile.pageCount !== null &&
                           attachedFile.pageCount > 0
                             ? `${attachedFile.pageCount} page${
@@ -662,7 +715,7 @@ export function ResumeAnalyzerView({
                       <button
                         type="button"
                         onClick={handleEditText}
-                        className="inline-flex h-8 shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                        className="inline-flex h-8 shrink-0 items-center rounded-full border border-border bg-light-surface px-3 text-xs font-medium text-secondary-text transition-colors hover:bg-workspace hover:text-primary-text cursor-pointer"
                       >
                         Edit text
                       </button>
@@ -671,7 +724,7 @@ export function ResumeAnalyzerView({
                         onClick={handleRemoveResume}
                         aria-label="Remove resume"
                         title="Remove resume"
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-light-surface-subtle hover:text-primary-text cursor-pointer"
                       >
                         <X className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -690,13 +743,13 @@ export function ResumeAnalyzerView({
                     />
                   )}
 
-                  <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-white px-3.5 py-2.5">
+                  <div className="flex items-center justify-between gap-2 border-t border-border bg-light-surface px-3.5 py-2.5">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={readingFile}
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3 text-xs font-medium text-secondary-text shadow-sm transition-colors hover:bg-workspace hover:text-primary-text disabled:opacity-50 cursor-pointer"
                       >
                         <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Upload .pdf / .txt</span>
@@ -706,7 +759,7 @@ export function ResumeAnalyzerView({
                         <button
                           type="button"
                           onClick={() => setShowTextEditor(false)}
-                          className="inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                          className="inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-xs font-medium text-secondary-text transition-colors hover:bg-workspace hover:text-primary-text cursor-pointer"
                         >
                           View summary
                         </button>
@@ -717,7 +770,7 @@ export function ResumeAnalyzerView({
                           type="button"
                           onClick={handleSaveToProfile}
                           disabled={savingToProfile}
-                          className="inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
+                          className="inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-xs font-medium text-secondary-text transition-colors hover:bg-workspace hover:text-primary-text disabled:opacity-50 cursor-pointer"
                         >
                           {savingToProfile ? 'Saving...' : 'Save to Profile'}
                         </button>
@@ -760,7 +813,7 @@ export function ResumeAnalyzerView({
                 </p>
               )}
 
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-secondary-text">
                 Upload a PDF resume or type your skills — your choice. Save once
                 to reuse across roles.
               </p>
@@ -769,13 +822,13 @@ export function ResumeAnalyzerView({
         </section>
 
         {/* RIGHT COLUMN: tabbed output panel (moves, never dead-ends) */}
-        <aside className="xl:col-span-6 overflow-hidden rounded-2xl border border-violet-200/70 bg-white flex flex-col justify-between">
+        <aside className="xl:col-span-6 overflow-hidden rounded-2xl border border-violet-200/70 bg-light-surface flex flex-col justify-between">
           <div>
             <div className="border-b border-violet-100/80 bg-violet-50/60 px-6 py-4">
               <div
                 role="tablist"
                 aria-label="Prep Kit output"
-                className="inline-flex rounded-full border border-slate-200 bg-white p-1"
+                className="inline-flex rounded-full border border-border bg-light-surface p-1"
               >
                 <button
                   type="button"
@@ -800,7 +853,7 @@ export function ResumeAnalyzerView({
                   Quick Mail
                 </button>
               </div>
-              <p className="mt-2.5 min-w-0 truncate text-xs font-medium text-slate-500">
+              <p className="mt-2.5 min-w-0 truncate text-xs font-medium text-secondary-text">
                 {targetContext
                   ? `Target: ${targetContext.company} · ${targetContext.title}`
                   : 'Select a target role to begin.'}
@@ -825,27 +878,27 @@ export function ResumeAnalyzerView({
                     role="alert"
                     className="rounded-xl border border-rose-200 bg-rose-50/60 px-6 py-10 text-center flex flex-col items-center gap-3"
                   >
-                    <p className="text-base font-semibold text-slate-900">
+                    <p className="text-base font-semibold text-primary-text">
                       Fit check failed
                     </p>
-                    <p className="max-w-sm text-sm text-slate-600 leading-relaxed">
+                    <p className="max-w-sm text-sm text-secondary-text leading-relaxed">
                       {analysisError}
                     </p>
                     <button
                       type="button"
                       onClick={handleRunAnalysis}
                       disabled={!canRunAi}
-                      className="mt-1 inline-flex h-10 items-center rounded-full bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1F2937] disabled:opacity-50 cursor-pointer"
+                      className="mt-1 inline-flex h-10 items-center rounded-full bg-accent px-5 text-sm font-semibold text-accent-contrast hover:opacity-90 disabled:opacity-50 cursor-pointer"
                     >
                       Retry
                     </button>
                   </div>
                 ) : !analysisResult ? (
                   <div className="rounded-xl border border-dashed border-violet-200/80 bg-violet-50/40 px-6 py-12 text-center flex flex-col items-center gap-2">
-                    <p className="text-base font-semibold text-slate-900">
+                    <p className="text-base font-semibold text-primary-text">
                       Ready to check your resume
                     </p>
-                    <p className="max-w-sm text-sm text-slate-600 leading-relaxed">
+                    <p className="max-w-sm text-sm text-secondary-text leading-relaxed">
                       Paste or upload your resume on the left, then hit the blue
                       Check Fit arrow to score ATS fit and spot skill gaps.
                     </p>
@@ -882,10 +935,10 @@ export function ResumeAnalyzerView({
                           />
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                          <span className="text-2xl font-bold text-slate-900 tabular-nums">
+                          <span className="text-2xl font-bold text-primary-text tabular-nums">
                             {analysisResult.atsScore}%
                           </span>
-                          <span className="text-xs font-medium text-slate-500">
+                          <span className="text-xs font-medium text-secondary-text">
                             ATS Match
                           </span>
                         </div>
@@ -918,7 +971,7 @@ export function ResumeAnalyzerView({
 
                     {/* Matched Skills */}
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-900 mb-2">
+                      <h3 className="text-sm font-semibold text-primary-text mb-2">
                         Matched Skills ({analysisResult.matchedSkills.length})
                       </h3>
                       <div className="flex flex-wrap gap-1.5">
@@ -936,7 +989,7 @@ export function ResumeAnalyzerView({
 
                     {/* Clickable Skill Gaps -> Arena / Learning Hub */}
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-900 mb-2">
+                      <h3 className="text-sm font-semibold text-primary-text mb-2">
                         Skill Gaps
                       </h3>
                       <div className="flex flex-wrap gap-1.5">
@@ -961,10 +1014,10 @@ export function ResumeAnalyzerView({
 
                     {/* Key Recommendations */}
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-900 mb-2">
+                      <h3 className="text-sm font-semibold text-primary-text mb-2">
                         Recommendations
                       </h3>
-                      <ul className="space-y-1.5 list-disc pl-5 text-sm text-slate-600 leading-relaxed">
+                      <ul className="space-y-1.5 list-disc pl-5 text-sm text-secondary-text leading-relaxed">
                         {analysisResult.recommendations.map((rec, i) => (
                           <li key={i}>{rec}</li>
                         ))}
@@ -973,13 +1026,13 @@ export function ResumeAnalyzerView({
 
                     {/* Resume Points — only after a successful check */}
                     {resumeText.trim().length > 0 && (
-                      <div className="border-t border-slate-100 pt-5">
+                      <div className="border-t border-border pt-5">
                       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <h3 className="text-sm font-semibold text-slate-900">
+                          <h3 className="text-sm font-semibold text-primary-text">
                             Resume Points
                           </h3>
-                          <p className="mt-0.5 text-xs text-slate-500">
+                          <p className="mt-0.5 text-xs text-secondary-text">
                             {targetContext
                               ? `Ready-to-copy impact points aligned to ${targetContext.title}.`
                               : 'Select a target role to draft impact points.'}
@@ -1022,7 +1075,7 @@ export function ResumeAnalyzerView({
                             {tailoredCV.bullets.map((item, idx) => (
                               <li
                                 key={idx}
-                                className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 text-sm font-medium text-slate-900 leading-relaxed flex items-start gap-3"
+                                className="rounded-xl border border-border bg-light-surface-subtle p-4 text-sm font-medium text-primary-text leading-relaxed flex items-start gap-3"
                               >
                                 <span
                                   className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-violet-500"
@@ -1037,7 +1090,7 @@ export function ResumeAnalyzerView({
                               type="button"
                               onClick={handleCopyBullets}
                               disabled={!tailoredCV}
-                              className="inline-flex h-9 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                              className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-light-surface px-4 text-xs font-medium text-primary-text hover:bg-workspace disabled:opacity-50 cursor-pointer"
                             >
                               {copiedBullets ? (
                                 <>
@@ -1051,7 +1104,7 @@ export function ResumeAnalyzerView({
                                 </>
                               )}
                             </button>
-                            <span className="text-xs text-slate-500">
+                            <span className="text-xs text-secondary-text">
                               {tailoredCV.bullets.length} points ready
                             </span>
                           </div>
@@ -1061,21 +1114,21 @@ export function ResumeAnalyzerView({
                           role="alert"
                           className="rounded-xl border border-rose-200 bg-rose-50/60 p-5 text-center space-y-2"
                         >
-                          <p className="text-sm font-semibold text-slate-900">
+                          <p className="text-sm font-semibold text-primary-text">
                             Could not generate resume bullets
                           </p>
-                          <p className="text-sm text-slate-600">{tailorError}</p>
+                          <p className="text-sm text-secondary-text">{tailorError}</p>
                           <button
                             type="button"
                             onClick={handleRegenerateBullets}
-                            className="mt-1 inline-flex h-9 items-center rounded-full bg-[#111827] px-4 text-xs font-semibold text-white hover:bg-[#1F2937] cursor-pointer"
+                            className="mt-1 inline-flex h-9 items-center rounded-full bg-accent px-4 text-xs font-semibold text-accent-contrast hover:opacity-90 cursor-pointer"
                           >
                             Retry
                           </button>
                         </div>
                       ) : (
                         <div className="rounded-xl border border-dashed border-violet-200/80 bg-violet-50/40 px-6 py-6 text-center">
-                          <p className="text-xs text-slate-600">
+                          <p className="text-xs text-secondary-text">
                             Draft points to rewrite your strongest work for this
                             role.
                           </p>
@@ -1094,10 +1147,10 @@ export function ResumeAnalyzerView({
                 className="p-6 space-y-4 transition-opacity duration-200"
               >
                 {/* Recipient — auto-filled from the selected Target Job's HR email */}
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-sky-50/30 px-4 py-2.5 text-sm text-slate-700">
+                <div className="flex items-center gap-2 rounded-xl border border-border bg-sky-50/30 px-4 py-2.5 text-sm text-primary-text">
                   <label
                     htmlFor="hr-email-to"
-                    className="font-semibold text-slate-900 shrink-0"
+                    className="font-semibold text-primary-text shrink-0"
                   >
                     To:
                   </label>
@@ -1108,7 +1161,7 @@ export function ResumeAnalyzerView({
                     value={toEmail}
                     onChange={(e) => setToEmail(e.target.value)}
                     placeholder="Enter email address"
-                    className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                    className="min-w-0 flex-1 bg-transparent text-sm text-primary-text placeholder:text-secondary-text focus:outline-none"
                   />
                 </div>
 
@@ -1119,14 +1172,14 @@ export function ResumeAnalyzerView({
                     role="alert"
                     className="rounded-xl border border-rose-200 bg-rose-50/60 p-6 text-center space-y-3"
                   >
-                    <p className="text-base font-semibold text-slate-900">
+                    <p className="text-base font-semibold text-primary-text">
                       Could not draft the mail
                     </p>
-                    <p className="text-sm text-slate-600">{emailError}</p>
+                    <p className="text-sm text-secondary-text">{emailError}</p>
                     <button
                       type="button"
                       onClick={handleWriteHrEmail}
-                      className="inline-flex h-10 items-center rounded-full bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1F2937] cursor-pointer"
+                      className="inline-flex h-10 items-center rounded-full bg-accent px-5 text-sm font-semibold text-accent-contrast hover:opacity-90 cursor-pointer"
                     >
                       Retry
                     </button>
@@ -1141,9 +1194,9 @@ export function ResumeAnalyzerView({
                         {emailError}
                       </p>
                     )}
-                    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                      <div className="border-b border-slate-100 bg-sky-50/20 px-4 py-3 text-sm text-slate-700">
-                        <span className="font-semibold text-slate-900">
+                    <div className="rounded-xl border border-border bg-light-surface overflow-hidden">
+                      <div className="border-b border-border bg-sky-50/20 px-4 py-3 text-sm text-primary-text">
+                        <span className="font-semibold text-primary-text">
                           Subject:
                         </span>{' '}
                         <span>{hrEmailDraft.subject}</span>
@@ -1157,16 +1210,16 @@ export function ResumeAnalyzerView({
                           )
                         }
                         aria-label="Mail body"
-                        className="w-full resize-y bg-white p-4 text-sm text-slate-800 leading-relaxed focus:outline-none"
+                        className="w-full resize-y bg-light-surface p-4 text-sm text-primary-text leading-relaxed focus:outline-none"
                       />
                     </div>
                   </div>
                 ) : (
                   <div className="rounded-xl border border-dashed border-sky-200/80 bg-sky-50/40 px-6 py-10 text-center">
-                    <p className="text-base font-semibold text-slate-900">
+                    <p className="text-base font-semibold text-primary-text">
                       No draft yet
                     </p>
-                    <p className="mt-1 text-sm text-slate-600 leading-relaxed">
+                    <p className="mt-1 text-sm text-secondary-text leading-relaxed">
                       {canWriteEmail
                         ? 'Draft Mail turns your resume and this role into a short, ready-to-send outreach draft.'
                         : `Paste at least ${MIN_RESUME_CHARS_FOR_EMAIL} characters of resume text on the left to enable quick mail drafting.`}
@@ -1178,12 +1231,12 @@ export function ResumeAnalyzerView({
           </div>
 
           {mode === 'email' && (
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 px-6 pt-4 pb-6">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border px-6 pt-4 pb-6">
               <div className="flex flex-wrap items-center gap-2">
                 {mailtoHref ? (
                   <a
                     href={mailtoHref}
-                    className="inline-flex h-10 items-center gap-2 rounded-full bg-[#111827] px-5 text-sm font-semibold text-white hover:bg-[#1F2937] transition-colors"
+                    className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-accent-contrast hover:opacity-90 transition-colors"
                   >
                     <Mail className="h-4 w-4" aria-hidden="true" />
                     <span>Open Mail App</span>
@@ -1192,7 +1245,7 @@ export function ResumeAnalyzerView({
                   <button
                     type="button"
                     disabled
-                    className="inline-flex h-10 items-center gap-2 rounded-full bg-[#111827] px-5 text-sm font-semibold text-white opacity-50"
+                    className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-accent-contrast opacity-50"
                   >
                     <Mail className="h-4 w-4" aria-hidden="true" />
                     <span>Open Mail App</span>
@@ -1202,7 +1255,7 @@ export function ResumeAnalyzerView({
                   type="button"
                   onClick={handleCopyEmail}
                   disabled={!hrEmailDraft}
-                  className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-light-surface px-5 text-sm font-medium text-primary-text hover:bg-workspace disabled:opacity-50 cursor-pointer"
                 >
                   {copiedEmail ? (
                     <>

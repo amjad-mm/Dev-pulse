@@ -21,8 +21,16 @@ const VALID_DOMAINS = new Set<ITDomainId>(
   IT_DOMAIN_OPTIONS.map((opt) => opt.id)
 );
 
+export interface FilterDefaults {
+  region?: RegionId;
+  radiusEnabled?: boolean;
+  radiusKm?: number;
+  workMode?: WorkMode | null;
+}
+
 export function parseFiltersFromSearchParams(
-  search: string
+  search: string,
+  defaults: FilterDefaults = {}
 ): MapFilterState {
   const params = new URLSearchParams(search);
   const city = params.get("city") ?? "";
@@ -34,9 +42,12 @@ export function parseFiltersFromSearchParams(
     Number.isFinite(radiusParam) &&
     radiusParam >= 5 &&
     radiusParam <= 100;
-  const radiusKm = hasValidRadiusParam
-    ? radiusParam
-    : DEFAULT_FILTER_STATE.radiusKm;
+  const defaultRadiusKm =
+    typeof defaults.radiusKm === "number" &&
+    Number.isFinite(defaults.radiusKm)
+      ? Math.min(100, Math.max(5, Math.round(defaults.radiusKm)))
+      : DEFAULT_FILTER_STATE.radiusKm;
+  const radiusKm = hasValidRadiusParam ? radiusParam : defaultRadiusKm;
 
   const stackRaw = params.get("stack") ?? "";
   const techStacks = stackRaw
@@ -51,13 +62,16 @@ export function parseFiltersFromSearchParams(
     expParam && VALID_EXPERIENCE.has(expParam) ? expParam : null;
 
   const modeParam = params.get("mode") as WorkMode | null;
-  const workMode = modeParam && VALID_MODES.has(modeParam) ? modeParam : null;
+  const workMode =
+    modeParam && VALID_MODES.has(modeParam)
+      ? modeParam
+      : defaults.workMode ?? null;
 
   const regionParam = params.get("region") as RegionId | null;
   const region =
     regionParam && VALID_REGIONS.has(regionParam)
       ? regionParam
-      : DEFAULT_FILTER_STATE.region;
+      : defaults.region ?? DEFAULT_FILTER_STATE.region;
 
   const domainParam = params.get("domain") as ITDomainId | null;
   const itDomain =
@@ -74,8 +88,9 @@ export function parseFiltersFromSearchParams(
     centerLat: matchedPlace ? matchedPlace.lat : null,
     centerLng: matchedPlace ? matchedPlace.lng : null,
     radiusKm,
-    // Radius filtering stays OFF unless `?radius=` is explicitly present and valid.
-    radiusEnabled: hasValidRadiusParam,
+    // Radius filtering stays OFF unless `?radius=` is explicitly present and
+    // valid, or the user opted into radius search by default in Settings.
+    radiusEnabled: hasValidRadiusParam || defaults.radiusEnabled === true,
     itDomain,
     techStacks,
     experienceLevel,
@@ -85,9 +100,12 @@ export function parseFiltersFromSearchParams(
   };
 }
 
-export function serializeFiltersToQuery(filters: MapFilterState): string {
+export function serializeFiltersToQuery(
+  filters: MapFilterState,
+  defaults: FilterDefaults = {}
+): string {
   const params = new URLSearchParams();
-  if (filters.region !== DEFAULT_FILTER_STATE.region) {
+  if (filters.region !== (defaults.region ?? DEFAULT_FILTER_STATE.region)) {
     params.set("region", filters.region);
   }
   if (filters.cityQuery.trim()) {
