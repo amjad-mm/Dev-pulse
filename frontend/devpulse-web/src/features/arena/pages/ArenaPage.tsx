@@ -9,12 +9,15 @@ import { LeaderboardArena } from '../components/LeaderboardArena';
 import { LiveBattleArena } from '../components/LiveBattleArena';
 import { ARENA_WINTER_ENABLED } from '../components/ArenaSnowfall';
 import {
+  ArenaAtmosphereSwitcher,
+  ArenaHeaderAtmosphereParticles,
+  useArenaAtmosphere,
+} from '../components/ArenaHeaderAtmosphere';
+import {
   Banner,
-  ConfirmDialog,
   FOCUS_RING,
   Panel,
   Pill,
-  PrimaryButton,
   SecondaryButton,
 } from '../components/ui';
 import { viewerRank } from '../store/arena-selectors';
@@ -27,17 +30,6 @@ const NAV_ITEMS: Array<{ mode: ArenaMode; label: string; icon: string }> = [
   { mode: 'live', label: 'Live Battle', icon: 'compare_arrows' },
 ];
 
-const POST_DEMO_BACKLOG = [
-  'Supabase-backed ArenaRepository adapter + real auth.',
-  'Server-authoritative XP through activity_logs uniqueness, not local receipts.',
-  'verify_reasoning_answer RPC instead of local answer keys.',
-  'Live Battle matchmaking, realtime scoring, and forfeit rules.',
-  'Per-user rate limits and anti-abuse checks for submissions.',
-  'Replace demo fixtures with real cohort content and review copy.',
-];
-
-type ConfirmAction = 'reset' | 'new-session';
-
 // Fill the application viewport below the 56px top header and the shell's
 // main padding (20px on mobile, 24px from md up). `relative` keeps absolutely
 // positioned descendants (e.g. sr-only labels) inside the Arena scroll
@@ -46,25 +38,10 @@ const ARENA_SHELL_CLASS =
   'relative mx-auto flex min-h-[calc(100dvh_-_6rem)] w-full min-w-0 max-w-[1536px] flex-col md:min-h-[calc(100dvh_-_6.5rem)]';
 
 const ArenaScreen: React.FC = () => {
-  const {
-    snapshot,
-    loading,
-    loadError,
-    saveError,
-    reload,
-    resetProgress,
-    startNewDemoSession,
-    exportState,
-    importState,
-    clearSaveError,
-  } = useArena();
+  const { snapshot, loading, loadError, saveError, reload, clearSaveError } = useArena();
   const { mode, activeChallengeId, go, openChallenge, closeChallenge } = useArenaNavigation();
-  const [status, setStatus] = useState<string | null>(null);
-  const [statusIsError, setStatusIsError] = useState(false);
-  const [working, setWorking] = useState(false);
-  const [pendingConfirm, setPendingConfirm] = useState<ConfirmAction | null>(null);
+  const [arenaAtmosphere, setArenaAtmosphere] = useArenaAtmosphere();
   const [navEdges, setNavEdges] = useState({ left: false, right: false });
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const modeNavRef = useRef<HTMLElement>(null);
 
   const rank = viewerRank(snapshot);
@@ -131,93 +108,6 @@ const ArenaScreen: React.FC = () => {
   useEffect(() => {
     centerActiveMode('smooth', true);
   }, [centerActiveMode, mode]);
-
-  const executeReset = useCallback(async () => {
-    setWorking(true);
-    setStatus(null);
-    setStatusIsError(false);
-    try {
-      await resetProgress();
-      setStatus('Local progress reset. Earned receipts and typing evidence were preserved.');
-    } catch {
-      setStatusIsError(true);
-      setStatus('Reset failed. No local data was changed.');
-    } finally {
-      setWorking(false);
-    }
-  }, [resetProgress]);
-
-  const executeNewSession = useCallback(async () => {
-    setWorking(true);
-    setStatus(null);
-    setStatusIsError(false);
-    try {
-      await startNewDemoSession();
-      go('dashboard');
-      setStatus('New demo session started. All local Arena data was cleared.');
-    } catch {
-      setStatusIsError(true);
-      setStatus('Could not start a new demo session.');
-    } finally {
-      setWorking(false);
-    }
-  }, [go, startNewDemoSession]);
-
-  const confirmPendingAction = useCallback(() => {
-    const action = pendingConfirm;
-    setPendingConfirm(null);
-    if (action === 'reset') void executeReset();
-    if (action === 'new-session') void executeNewSession();
-  }, [executeNewSession, executeReset, pendingConfirm]);
-
-  const handleExport = useCallback(async () => {
-    setWorking(true);
-    setStatus(null);
-    setStatusIsError(false);
-    try {
-      const bundle = await exportState();
-      const blob = new Blob([JSON.stringify(bundle, null, 2)], {
-        type: 'application/json',
-      });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `devpulse-arena-${bundle.exportedAt.slice(0, 10)}.json`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      setStatus('Arena data exported as JSON.');
-    } catch {
-      setStatusIsError(true);
-      setStatus('Export failed. No local data was changed.');
-    } finally {
-      setWorking(false);
-    }
-  }, [exportState]);
-
-  const handleImportFile = useCallback(
-    async (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      event.target.value = '';
-      if (!file) return;
-
-      setWorking(true);
-      setStatus(null);
-      setStatusIsError(false);
-      try {
-        const text = await file.text();
-        await importState(text);
-        setStatus('Arena data imported from JSON.');
-      } catch {
-        setStatusIsError(true);
-        setStatus('Import failed. The existing local data was not changed.');
-      } finally {
-        setWorking(false);
-      }
-    },
-    [importState],
-  );
 
   if (loading && !snapshot) {
     return (
@@ -300,8 +190,9 @@ const ArenaScreen: React.FC = () => {
 
   return (
     <div className={`${ARENA_SHELL_CLASS} gap-4 sm:gap-5`}>
-      <div className="arena-winter-hero flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-light-surface p-3 shadow-xs sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="arena-winter-hero relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-border bg-light-surface p-3 shadow-xs sm:p-4">
+        <ArenaHeaderAtmosphereParticles mode={arenaAtmosphere} />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-dark-card text-white shadow-sm"
@@ -341,6 +232,10 @@ const ArenaScreen: React.FC = () => {
               </span>
               IST {snapshot.todayIstDate}
             </span>
+            <ArenaAtmosphereSwitcher
+              mode={arenaAtmosphere}
+              onChange={setArenaAtmosphere}
+            />
             {mode === 'dashboard' && (
               <SecondaryButton
                 onClick={() => go('leaderboard')}
@@ -355,7 +250,7 @@ const ArenaScreen: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex min-w-0 items-center gap-2 border-t border-border/70 pt-2.5">
+        <div className="relative z-10 flex min-w-0 items-center gap-2 border-t border-border/70 pt-2.5">
           <span className="hidden shrink-0 font-label-sm uppercase tracking-[0.14em] text-secondary-text lg:inline">
             Modes
           </span>
@@ -420,23 +315,8 @@ const ArenaScreen: React.FC = () => {
         </Banner>
       )}
 
-      {status && (
-        <Banner
-          tone={statusIsError ? 'error' : 'success'}
-          role={statusIsError ? 'alert' : 'status'}
-          ariaLive={statusIsError ? 'assertive' : 'polite'}
-          onDismiss={() => setStatus(null)}
-        >
-          {status}
-        </Banner>
-      )}
-
       {mode === 'dashboard' && (
-        <DashboardMode
-          snapshot={snapshot}
-          onOpenMode={go}
-          onOpenChallenge={openChallenge}
-        />
+        <DashboardMode snapshot={snapshot} onOpenMode={go} />
       )}
       {mode === 'typing' && <TypingArena onBack={() => go('dashboard')} />}
       {mode === 'coding' && (
@@ -457,141 +337,6 @@ const ArenaScreen: React.FC = () => {
         <LeaderboardArena snapshot={snapshot} onBack={() => go('dashboard')} />
       )}
       {mode === 'live' && <LiveBattleArena onBack={() => go('dashboard')} />}
-
-      {mode === 'dashboard' && (
-        <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
-          <Panel className="flex min-w-0 flex-col gap-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="font-headline-md text-primary-text">Local demo controls</h2>
-                <p className="mt-1 max-w-2xl font-body-sm text-secondary-text">
-                  Reset keeps earned receipts and typing evidence. A new demo session clears both.
-                </p>
-              </div>
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/json,.json"
-                  className="hidden"
-                  aria-label="Import Arena JSON file"
-                  onChange={(event) => void handleImportFile(event)}
-                />
-                <SecondaryButton
-                  onClick={() => void handleExport()}
-                  disabled={working}
-                  aria-busy={working}
-                  className="w-full sm:w-auto"
-                >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    download
-                  </span>
-                  Export JSON
-                </SecondaryButton>
-                <SecondaryButton
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={working}
-                  aria-busy={working}
-                  className="w-full sm:w-auto"
-                >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    upload
-                  </span>
-                  Import JSON
-                </SecondaryButton>
-                <SecondaryButton
-                  onClick={() => setPendingConfirm('reset')}
-                  disabled={working}
-                  aria-busy={working}
-                  className="w-full sm:w-auto"
-                >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    restart_alt
-                  </span>
-                  Reset local progress
-                </SecondaryButton>
-                {import.meta.env.DEV && (
-                  <PrimaryButton
-                    tone="pink"
-                    onClick={() => setPendingConfirm('new-session')}
-                    disabled={working}
-                    aria-busy={working}
-                    className="w-full sm:w-auto"
-                  >
-                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                      warning
-                    </span>
-                    Start new demo session
-                  </PrimaryButton>
-                )}
-              </div>
-            </div>
-            {!import.meta.env.DEV && (
-              <p className="flex items-start gap-2 font-label-sm text-secondary-text">
-                <span className="material-symbols-outlined mt-0.5 shrink-0 text-[14px]" aria-hidden="true">
-                  info
-                </span>
-                <span>
-                  “Start new demo session” is hidden outside development builds.
-                </span>
-              </p>
-            )}
-            <p className="flex items-start gap-2 rounded-xl bg-light-surface-subtle p-3 font-label-sm text-secondary-text">
-              <span className="material-symbols-outlined mt-0.5 shrink-0 text-[15px]" aria-hidden="true">
-                info
-              </span>
-              <span className="min-w-0 break-words">
-                Reset preserves {snapshot.rewardReceipts.length} reward receipt
-                {snapshot.rewardReceipts.length === 1 ? '' : 's'} and{' '}
-                {snapshot.typingEvidence.length} typing evidence record
-                {snapshot.typingEvidence.length === 1 ? '' : 's'}. Derived XP cannot be
-                re-awarded by refreshing or repeating a completed challenge.
-              </span>
-            </p>
-          </Panel>
-
-          <Panel className="flex min-w-0 flex-col gap-3 bg-dark-card text-white">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-headline-md text-white">
-                Post-demo backlog ({POST_DEMO_BACKLOG.length} items)
-              </h2>
-              <Pill tone="yellow">Tracked, not in scope</Pill>
-            </div>
-            <ol className="grid grid-cols-1 gap-2 md:grid-cols-2">
-              {POST_DEMO_BACKLOG.map((item, index) => (
-                <li
-                  key={item}
-                  className="flex min-w-0 items-start gap-2.5 rounded-xl bg-white/5 p-2.5 font-body-sm text-white/85"
-                >
-                  <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-white/10 font-label-sm text-white/70 tabular-nums">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <span className="min-w-0 break-words">{item}</span>
-                </li>
-              ))}
-            </ol>
-          </Panel>
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={pendingConfirm !== null}
-        title={
-          pendingConfirm === 'new-session'
-            ? 'Developer only: start a new demo session?'
-            : 'Reset local progress?'
-        }
-        description={
-          pendingConfirm === 'new-session'
-            ? 'This clears ALL local Arena data, including XP receipts and typing reward evidence. It cannot be undone.'
-            : 'Earned XP receipts and typing reward evidence are preserved. Failed attempts and typing history are cleared.'
-        }
-        confirmLabel={pendingConfirm === 'new-session' ? 'Start new session' : 'Reset progress'}
-        tone="danger"
-        busy={working}
-        onConfirm={confirmPendingAction}
-        onCancel={() => setPendingConfirm(null)}
-      />
     </div>
   );
 };
