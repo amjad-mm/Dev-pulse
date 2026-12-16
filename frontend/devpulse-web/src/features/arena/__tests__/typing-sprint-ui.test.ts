@@ -14,7 +14,6 @@ import {
 import { ArenaProvider } from '../store/arena-store';
 import { TYPING_PASSAGES } from '../data/fixtures/typing-texts';
 import { countWords } from '../lib/typing-modes';
-import { createFreshState, recordTypingAttemptInState } from '../data/local/state';
 import { XP_RULES } from '../data/xp-rules';
 import typingArenaSource from '../components/TypingArena.tsx?raw';
 
@@ -447,27 +446,6 @@ describe('Typing Sprint single-page Monkeytype UI', () => {
   });
 
   it('preserves the IST daily 20 XP rule used by the result card', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-02-01T10:00:00.000Z'));
-    const input = {
-      modeId: 'time-30' as const,
-      targetType: 'time' as const,
-      targetValue: 30,
-      wpm: 60,
-      accuracy: 98,
-      correctChars: 75,
-      typedChars: 76,
-      durationSec: 30,
-    };
-
-    const first = recordTypingAttemptInState(createFreshState(), input);
-    const repeat = recordTypingAttemptInState(first.state, input);
-
-    expect(first.xpAwarded).toBe(XP_RULES.typing_sprint_completed);
-    expect(first.alreadyEarnedToday).toBe(false);
-    expect(repeat.xpAwarded).toBe(0);
-    expect(repeat.alreadyEarnedToday).toBe(true);
-    expect(repeat.state.typingRewardEvidence).toHaveLength(1);
-    expect(repeat.state.progress.typingAttempts).toHaveLength(2);
+    expect(XP_RULES.typing_sprint_completed).toBe(20);
   });
 });

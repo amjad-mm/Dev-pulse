@@ -1,29 +1,19 @@
 import type { ArenaLeaderboardRow, ArenaSnapshot } from '../types/arena';
-import { buildLeaderboard } from '../data/fixtures/cohort';
-import { viewerStreakDays } from '../data/local/local-arena-repository';
-
-export const VIEWER_STREAK_DAYS = viewerStreakDays;
 
 export function solvedCount(snapshot: ArenaSnapshot | null): number {
   return snapshot ? snapshot.solvedChallengeIds.length : 0;
 }
 
-export function leaderboardRows(
-  snapshot: ArenaSnapshot | null,
-  streakDays: number = VIEWER_STREAK_DAYS,
-): ArenaLeaderboardRow[] {
+export function leaderboardRows(snapshot: ArenaSnapshot | null): ArenaLeaderboardRow[] {
   if (!snapshot) return [];
-  return buildLeaderboard(
-    snapshot.viewer,
-    snapshot.totalXp,
-    snapshot.solvedChallengeIds.length,
-    streakDays,
-  );
+  return snapshot.leaderboard;
 }
 
 export function viewerRank(snapshot: ArenaSnapshot | null): number {
   const rows = leaderboardRows(snapshot);
-  return rows.find((row) => row.isMe)?.rank ?? rows.length;
+  const me = rows.find((row) => row.isMe);
+  if (me) return me.rank;
+  return rows.length > 0 ? rows.length : 0;
 }
 
 export function topLeaderboardRows(

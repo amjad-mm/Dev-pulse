@@ -1,5 +1,4 @@
 import type { ArenaCategory } from '../types/arena';
-import { CHALLENGE_CATALOG } from '../data/fixtures/challenges';
 
 export interface CategoryProgress {
   category: ArenaCategory;
@@ -27,7 +26,7 @@ function emptyCategoryCounts(): Record<ArenaCategory, number> {
 
 /** Counts catalog entries per category. */
 export function catalogCounts(
-  catalog: ReadonlyArray<CatalogEntry> = CHALLENGE_CATALOG,
+  catalog: ReadonlyArray<CatalogEntry>,
 ): Record<ArenaCategory, number> {
   const counts = emptyCategoryCounts();
   for (const entry of catalog) {
@@ -39,7 +38,7 @@ export function catalogCounts(
 /** Counts solved catalog entries per category, ignoring unknown/stale IDs. */
 export function solvedCounts(
   solvedIds: ReadonlyArray<string>,
-  catalog: ReadonlyArray<CatalogEntry> = CHALLENGE_CATALOG,
+  catalog: ReadonlyArray<CatalogEntry>,
 ): Record<ArenaCategory, number> {
   const solvedSet = new Set(solvedIds);
   const counts = emptyCategoryCounts();
@@ -52,7 +51,7 @@ export function solvedCounts(
 export function categoryProgress(
   category: ArenaCategory,
   solvedIds: ReadonlyArray<string>,
-  catalog: ReadonlyArray<CatalogEntry> = CHALLENGE_CATALOG,
+  catalog: ReadonlyArray<CatalogEntry>,
 ): CategoryProgress {
   const total = catalog.filter((entry) => entry.category === category).length;
   const solvedSet = new Set(solvedIds);
@@ -69,7 +68,7 @@ export function categoryProgress(
 
 export function allCategoryProgress(
   solvedIds: ReadonlyArray<string>,
-  catalog: ReadonlyArray<CatalogEntry> = CHALLENGE_CATALOG,
+  catalog: ReadonlyArray<CatalogEntry>,
 ): Record<ArenaCategory, CategoryProgress> {
   const progress = {} as Record<ArenaCategory, CategoryProgress>;
   for (const category of CATALOG_CATEGORIES) {

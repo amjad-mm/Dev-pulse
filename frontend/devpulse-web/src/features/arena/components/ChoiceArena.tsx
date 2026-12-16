@@ -3,13 +3,11 @@ import type { ArenaChallengeDefinition } from '../types/arena';
 import { useArena } from '../store/arena-store';
 import { useSubmissionGuard } from '../hooks/useSubmissionGuard';
 import { useAnswerEditorProtection } from '../hooks/useAnswerEditorProtection';
-import { challengesByCategory } from '../data/fixtures/challenges';
 import {
   ChallengeCatalogCard,
   CheckList,
   DifficultyBadge,
   FOCUS_RING,
-  LocalPreviewNotice,
   Panel,
   Pill,
   PrimaryButton,
@@ -32,8 +30,12 @@ export const ChoiceArena: React.FC<{
 }> = ({ activeChallengeId, onOpenChallenge, onCloseChallenge }) => {
   const { snapshot } = useArena();
   const challenges = useMemo(
-    () => challengesByCategory('logic') as ArenaChallengeDefinition[],
-    [],
+    () =>
+      (snapshot?.catalog ?? []).filter(
+        (challenge): challenge is ArenaChallengeDefinition =>
+          challenge.category === 'logic',
+      ),
+    [snapshot],
   );
 
   const active = useMemo(
@@ -65,28 +67,41 @@ export const ChoiceArena: React.FC<{
         <p className="mt-1 max-w-2xl font-body-sm text-secondary-text">{copy.intro}</p>
       </div>
 
-      <LocalPreviewNotice />
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {challenges.map((challenge) => {
-          const solved = solvedIds.includes(challenge.id);
-          return (
-            <ChallengeCatalogCard
-              key={challenge.id}
-              badgeLabel="Reasoning"
-              badgeTone="soft-blue"
-              solved={solved}
-              xp={challenge.xp}
-              title={challenge.title}
-              description={challenge.description}
-              difficulty={challenge.difficulty}
-              duration={challenge.duration}
-              actionLabel={solved ? 'Review puzzle' : 'Open puzzle'}
-              onOpen={() => onOpenChallenge(challenge.id)}
-            />
-          );
-        })}
-      </div>
+      {challenges.length === 0 ? (
+        <Panel className="flex flex-col items-center gap-2 py-10 text-center">
+          <span
+            className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-light-surface-subtle text-secondary-text"
+            aria-hidden="true"
+          >
+            <span className="material-symbols-outlined text-[24px]">psychology_alt</span>
+          </span>
+          <p className="font-title-md text-primary-text">No reasoning puzzles yet</p>
+          <p className="max-w-sm font-body-sm text-secondary-text">
+            Active logical reasoning challenges will appear here once they are published.
+          </p>
+        </Panel>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {challenges.map((challenge) => {
+            const solved = solvedIds.includes(challenge.id);
+            return (
+              <ChallengeCatalogCard
+                key={challenge.id}
+                badgeLabel="Reasoning"
+                badgeTone="soft-blue"
+                solved={solved}
+                xp={challenge.xp}
+                title={challenge.title}
+                description={challenge.description}
+                difficulty={challenge.difficulty}
+                duration={challenge.duration}
+                actionLabel={solved ? 'Review puzzle' : 'Open puzzle'}
+                onOpen={() => onOpenChallenge(challenge.id)}
+              />
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
@@ -163,11 +178,15 @@ const ChoiceWorkspace: React.FC<{
               }`
             : 'Submission recorded. Checks need attention.',
       );
-    } catch {
+    } catch (error) {
       guard.fail();
       setSaveFailed(true);
-      setError('The submission could not be saved on this device.');
-      setAnnouncement('The submission could not be saved. You can try again.');
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : 'The submission could not be saved. Please try again.';
+      setError(message);
+      setAnnouncement(`${message} You can try again.`);
     }
   };
 
@@ -235,6 +254,11 @@ const ChoiceWorkspace: React.FC<{
         <Panel className="flex min-w-0 flex-col gap-3 xl:col-span-7">
           <h2 className="font-title-md text-primary-text">Your answer</h2>
           <div className="flex flex-col gap-2" role="radiogroup" aria-label="Answer options">
+            {(challenge.options ?? []).length === 0 && (
+              <p className="rounded-xl border border-dashed border-border bg-light-surface-subtle p-3 font-body-sm text-secondary-text">
+                No answer options are configured for this puzzle yet.
+              </p>
+            )}
             {(challenge.options ?? []).map((option) => {
               const active = optionId === option.id;
               return (
@@ -338,7 +362,9 @@ const ChoiceWorkspace: React.FC<{
             </span>
             <PrimaryButton
               onClick={submit}
-              disabled={submitting || coolingDown}
+              disabled={
+                submitting || coolingDown || (challenge.options ?? []).length === 0
+              }
               aria-busy={submitting}
               className="w-full sm:w-auto"
             >

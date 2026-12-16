@@ -1,16 +1,15 @@
 import type { LiveBattleRepository } from '../types/live-battle';
-import { LocalLiveBattleRepository } from './local/live-battle-repository';
-
-let repository: LiveBattleRepository | null = null;
+import { SupabaseLiveBattleRepository } from './supabase-live-battle-repository';
 
 /**
- * Single local repository for the browser session. Keeping it outside React
- * lets an active room survive Arena mode switches. P9 can replace this factory
- * with a Supabase/HTTP-backed implementation of `LiveBattleRepository`.
+ * Live Battle state is persisted in `arena_battles` through the shared
+ * Supabase browser client.
  */
+let repository: LiveBattleRepository | null = null;
+
 export function getLiveBattleRepository(): LiveBattleRepository {
   if (!repository) {
-    repository = new LocalLiveBattleRepository();
+    repository = new SupabaseLiveBattleRepository();
   }
   return repository;
 }

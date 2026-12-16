@@ -2,8 +2,12 @@ import type { ArenaCategory, RewardActionType } from '../types/arena';
 
 export const XP_RULES: Record<RewardActionType, number> = {
   challenge_solved: 50,
+  sql_blitz_solved: 40,
+  debugging_solved: 50,
   reasoning_solved: 35,
   typing_sprint_completed: 20,
+  battle_completed: 25,
+  battle_won: 75,
 };
 
 export const CATEGORY_ACTION: Record<ArenaCategory, RewardActionType> = {
@@ -13,8 +17,19 @@ export const CATEGORY_ACTION: Record<ArenaCategory, RewardActionType> = {
 
 export const TYPING_REWARD_POINTS = XP_RULES.typing_sprint_completed;
 
-/** Fixed, trusted demo baseline. Never derived from persisted data. */
-export const TRUSTED_BASELINE_XP = 2480;
+export const ARENA_REWARD_ACTIONS: RewardActionType[] = [
+  'challenge_solved',
+  'sql_blitz_solved',
+  'debugging_solved',
+  'reasoning_solved',
+  'typing_sprint_completed',
+  'battle_completed',
+  'battle_won',
+];
+
+export function isRewardActionType(value: unknown): value is RewardActionType {
+  return typeof value === 'string' && (ARENA_REWARD_ACTIONS as string[]).includes(value);
+}
 
 export function categoryXpPoints(category: ArenaCategory): number {
   return XP_RULES[CATEGORY_ACTION[category]];
@@ -22,9 +37,9 @@ export function categoryXpPoints(category: ArenaCategory): number {
 
 export function challengeReceiptKey(
   challengeId: string,
-  category: ArenaCategory,
+  actionType: RewardActionType,
 ): string {
-  return `challenge:${challengeId}:${category}`;
+  return `challenge:${challengeId}:${actionType}`;
 }
 
 export function typingReceiptKey(istDate: string): string {

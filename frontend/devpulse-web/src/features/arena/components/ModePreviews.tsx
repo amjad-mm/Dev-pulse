@@ -301,7 +301,7 @@ export const LeaderboardPreview: React.FC<{
     <PreviewWindow
       title="cohort.rank"
       icon="leaderboard"
-      meta={<MetaChip tone="accent">Local preview</MetaChip>}
+      meta={<MetaChip tone="accent">Live</MetaChip>}
     >
       <div className="px-2.5 pb-2.5 pt-2">
         {rows.length === 0 ? (
@@ -362,18 +362,9 @@ const Duelist: React.FC<{
   initials: string;
   name: string;
   label: string;
-  mock?: boolean;
-}> = ({ initials, name, label, mock = false }) => (
+}> = ({ initials, name, label }) => (
   <div className="arena-duelist">
-    <span className={`arena-duelist__avatar ${mock ? 'arena-duelist__avatar--mock' : ''}`}>
-      {mock ? (
-        <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-          smart_toy
-        </span>
-      ) : (
-        initials
-      )}
-    </span>
+    <span className="arena-duelist__avatar">{initials}</span>
     <p className="w-full truncate text-[10px] font-semibold text-white" title={name}>
       {name}
     </p>
@@ -396,19 +387,19 @@ export const LiveBattlePreview: React.FC<{
           <span className="arena-live-dot" aria-hidden="true" />
           Live Battle
         </span>
-        <span className="arena-chip arena-chip--dark">Local room</span>
+        <span className="arena-chip arena-chip--dark">1v1</span>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-3">
         <Duelist initials={viewerInitials} name={viewerName} label="You" />
         <div className="arena-vs">VS</div>
-        <Duelist initials="AI" name="Mock opponent" label="Simulated" mock />
+        <Duelist initials="OP" name="Opponent" label="Challenger" />
       </div>
 
       <div className="border-t border-white/10 px-3 py-2">
         <div className="flex items-center justify-between gap-2 text-[8.5px] text-white/55">
           <span>Ready check</span>
-          <span className="font-code tabular-nums">3 questions · 90s</span>
+          <span className="font-code tabular-nums">1 challenge · 15 min</span>
         </div>
         <div className="mt-1.5 grid grid-cols-2 gap-2">
           <span className="arena-ready-row">
@@ -421,13 +412,13 @@ export const LiveBattlePreview: React.FC<{
             <span className="material-symbols-outlined text-[11px]" aria-hidden="true">
               check_circle
             </span>
-            Mock
+            Opponent
           </span>
         </div>
       </div>
 
       <div className="border-t border-white/10 px-3 py-2 text-[8.5px] leading-[1.4] text-white/50">
-        Local simulation only · no XP or leaderboard changes
+        Real 1v1 battles · XP awarded on completion
       </div>
     </div>
   </div>

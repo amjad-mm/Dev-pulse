@@ -770,7 +770,7 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       } catch {
         if (sprintIdRef.current !== sprintId) return;
         const message =
-          'The sprint finished, but the attempt could not be saved on this device. You can try again from a new sprint.';
+          'The sprint finished, but the attempt could not be saved. You can try again from a new sprint.';
         setNotice(message);
         setAnnouncement(message);
       } finally {

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ApiClientError } from '@/services/api-client';
 import {
   useCommunityComments,
   useCommunityPost,
@@ -9,7 +8,6 @@ import {
   useCreateComment,
   useDeleteComment,
   useDeletePost,
-  useToggleBookmark,
   useToggleLike,
 } from '../hooks/useCommunityMutations';
 import type { CommunityComment } from '../types';
@@ -28,8 +26,7 @@ interface PostDetailModalProps {
 }
 
 function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiClientError) return error.message;
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error && error.message) return error.message;
   return fallback;
 }
 
@@ -41,7 +38,6 @@ export function PostDetailModal({
   const postQuery = useCommunityPost(postId);
   const commentsQuery = useCommunityComments(postId);
   const likeMutation = useToggleLike();
-  const bookmarkMutation = useToggleBookmark();
   const deletePostMutation = useDeletePost();
   const createCommentMutation = useCreateComment();
   const deleteCommentMutation = useDeleteComment();
@@ -68,18 +64,6 @@ export function PostDetailModal({
       await likeMutation.mutateAsync({ postId, liked: post.likedByMe });
     } catch (error) {
       onToast(errorMessage(error, 'Unable to update like.'));
-    }
-  };
-
-  const handleBookmark = async () => {
-    if (!post) return;
-    try {
-      await bookmarkMutation.mutateAsync({
-        postId,
-        bookmarked: post.bookmarkedByMe,
-      });
-    } catch (error) {
-      onToast(errorMessage(error, 'Unable to update bookmark.'));
     }
   };
 
@@ -251,13 +235,6 @@ export function PostDetailModal({
             <p className="font-body-md text-primary-text whitespace-pre-wrap">
               {post.body}
             </p>
-            {post.codeSnippet && (
-              <div className="rounded-xl bg-dark-card text-white p-3.5 overflow-x-auto">
-                <pre className="font-code text-xs">
-                  <code>{post.codeSnippet}</code>
-                </pre>
-              </div>
-            )}
 
             <div className="flex items-center gap-4 border-y border-border py-2">
               <button
@@ -294,30 +271,6 @@ export function PostDetailModal({
                 {post.commentCount}{' '}
                 {post.commentCount === 1 ? 'comment' : 'comments'}
               </span>
-              <button
-                type="button"
-                onClick={handleBookmark}
-                disabled={bookmarkMutation.isPending}
-                aria-pressed={post.bookmarkedByMe}
-                className={`ml-auto inline-flex items-center gap-1.5 font-label-sm disabled:opacity-60 ${
-                  post.bookmarkedByMe
-                    ? 'text-primary-text font-semibold'
-                    : 'text-secondary-text hover:text-primary-text'
-                }`}
-              >
-                <span
-                  className="material-symbols-outlined text-[17px]"
-                  style={
-                    post.bookmarkedByMe
-                      ? { fontVariationSettings: "'FILL' 1" }
-                      : undefined
-                  }
-                  aria-hidden="true"
-                >
-                  bookmark
-                </span>
-                {post.bookmarkedByMe ? 'Saved' : 'Save'}
-              </button>
             </div>
 
             <div className="flex flex-col gap-2.5">

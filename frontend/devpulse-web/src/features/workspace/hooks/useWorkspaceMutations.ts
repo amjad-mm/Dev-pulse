@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { projectKeys } from '@/features/projects/queries/project.keys';
 import { workspaceApi } from '../api/workspace.api';
 import { workspaceKeys } from '../queries/workspace.keys';
 import type {
@@ -16,7 +15,13 @@ function useInvalidateWorkspace() {
       queryKey: workspaceKeys.project(projectId),
     });
     queryClient.invalidateQueries({
-      queryKey: projectKeys.detail(projectId),
+      queryKey: ['community', 'projects'],
+    });
+    queryClient.invalidateQueries({
+      queryKey: ['profile'],
+    });
+    queryClient.invalidateQueries({
+      queryKey: ['dashboard'],
     });
   };
 }
@@ -117,7 +122,6 @@ export function useDeleteMilestone() {
 }
 
 export function useRemoveMember() {
-  const queryClient = useQueryClient();
   const invalidate = useInvalidateWorkspace();
   return useMutation({
     mutationFn: ({
@@ -129,7 +133,6 @@ export function useRemoveMember() {
     }) => workspaceApi.removeMember(projectId, memberId),
     onSuccess: (_data, variables) => {
       invalidate(variables.projectId);
-      queryClient.invalidateQueries({ queryKey: projectKeys.all });
     },
   });
 }
@@ -142,13 +145,20 @@ export function useLeaveProject() {
       queryClient.removeQueries({
         queryKey: workspaceKeys.project(projectId),
       });
-      queryClient.invalidateQueries({ queryKey: projectKeys.all });
+      queryClient.invalidateQueries({
+        queryKey: ['community', 'projects'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['profile'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['dashboard'],
+      });
     },
   });
 }
 
 export function useTransferOwnership() {
-  const queryClient = useQueryClient();
   const invalidate = useInvalidateWorkspace();
   return useMutation({
     mutationFn: ({
@@ -160,7 +170,6 @@ export function useTransferOwnership() {
     }) => workspaceApi.transferOwnership(projectId, memberId),
     onSuccess: (_data, variables) => {
       invalidate(variables.projectId);
-      queryClient.invalidateQueries({ queryKey: projectKeys.all });
     },
   });
 }

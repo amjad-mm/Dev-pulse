@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import type { ArenaSubView } from '@/shared/types/devpulse';
-import type { ArenaCategory } from '../types/arena';
-import { findChallenge } from '../data/fixtures/challenges';
+import type { ArenaCategory, ArenaChallengeDefinition } from '../types/arena';
+import { useArena } from '../store/arena-store';
 
 export type ArenaMode =
   | 'dashboard'
@@ -59,18 +59,22 @@ export interface ArenaNavigation {
  */
 export function useArenaNavigation(): ArenaNavigation {
   const { arenaSubView, setArenaSubView, selectedChallengeId } = useDevPulse();
+  const { snapshot } = useArena();
+  const catalog = snapshot?.catalog ?? [];
+
+  const findInCatalog = useCallback(
+    (challengeId: string | null): ArenaChallengeDefinition | null => {
+      if (!challengeId) return null;
+      return catalog.find((challenge) => challenge.id === challengeId) ?? null;
+    },
+    [catalog],
+  );
 
   const [mode, setMode] = useState<ArenaMode>(() => subViewToMode(arenaSubView));
-  const [activeChallengeId, setActiveChallengeId] = useState<string | null>(() => {
-    const linked = selectedChallengeId ? findChallenge(selectedChallengeId) : undefined;
-    const fromSubView = subViewToMode(arenaSubView);
-    return linked && fromSubView !== 'dashboard' && modeForCategory(linked.category) === fromSubView
-      ? linked.id
-      : null;
-  });
+  const [activeChallengeId, setActiveChallengeId] = useState<string | null>(null);
 
   const lastSubView = useRef<ArenaSubView>(arenaSubView);
-  const lastLinkedId = useRef<string | null>(selectedChallengeId);
+  const lastLinkedId = useRef<string | null>(null);
 
   const syncSubView = useCallback(
     (next: ArenaMode) => {
@@ -87,21 +91,21 @@ export function useArenaNavigation(): ArenaNavigation {
     lastSubView.current = arenaSubView;
     const nextMode = subViewToMode(arenaSubView);
     setMode(nextMode);
-    const linked = selectedChallengeId ? findChallenge(selectedChallengeId) : undefined;
+    const linked = findInCatalog(selectedChallengeId);
     if (linked && modeForCategory(linked.category) === nextMode) {
       setActiveChallengeId(linked.id);
     }
-  }, [arenaSubView, selectedChallengeId]);
+  }, [arenaSubView, selectedChallengeId, findInCatalog]);
 
-  // React to a fresh challenge deep link.
+  // React to a fresh challenge deep link once the catalog is available.
   useEffect(() => {
     if (!selectedChallengeId || selectedChallengeId === lastLinkedId.current) return;
-    lastLinkedId.current = selectedChallengeId;
-    const challenge = findChallenge(selectedChallengeId);
+    const challenge = findInCatalog(selectedChallengeId);
     if (!challenge) return;
+    lastLinkedId.current = selectedChallengeId;
     setActiveChallengeId(challenge.id);
     setMode(modeForCategory(challenge.category));
-  }, [selectedChallengeId]);
+  }, [selectedChallengeId, findInCatalog]);
 
   const go = useCallback(
     (next: ArenaMode) => {
@@ -116,14 +120,15 @@ export function useArenaNavigation(): ArenaNavigation {
 
   const openChallenge = useCallback(
     (challengeId: string) => {
-      const challenge = findChallenge(challengeId);
+      const challenge = findInCatalog(challengeId);
       if (!challenge) return;
+      lastLinkedId.current = challengeId;
       setActiveChallengeId(challenge.id);
       const nextMode = modeForCategory(challenge.category);
       setMode(nextMode);
       syncSubView(nextMode);
     },
-    [syncSubView],
+    [findInCatalog, syncSubView],
   );
 
   const closeChallenge = useCallback(() => {

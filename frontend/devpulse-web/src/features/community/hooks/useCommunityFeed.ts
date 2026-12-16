@@ -17,7 +17,6 @@ async function fetchFeedPage(
     ...(tag ? { tag } : {}),
   };
   if (view === 'mine') return communityApi.getMyPosts(params);
-  if (view === 'bookmarks') return communityApi.getBookmarks(params);
   return communityApi.getPosts(params);
 }
 

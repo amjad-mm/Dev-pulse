@@ -2,8 +2,9 @@
  * Local, conservative free-text explanation validation.
  *
  * No AI services or exact-answer matching are used. The checks only verify that
- * the explanation is long enough, relevant to the scenario using broad concept
- * synonyms, and written with some sentence structure instead of a keyword list.
+ * the explanation is long enough, relevant to the scenario using concept terms
+ * derived from the challenge definition, and written with some sentence
+ * structure instead of a keyword list.
  */
 
 export const REASONING_MIN_WORDS = 8;
@@ -80,210 +81,59 @@ const STOPWORDS = new Set([
   'you',
 ]);
 
-/**
- * Broad concept terms per reasoning puzzle. These are intentionally short
- * stems/phrases, not answer wording: any legitimate explanation of the
- * mechanism should mention at least one of them.
- */
-const REASONING_CONTEXT_TERMS: Record<string, string[]> = {
-  'logic-scheduling': [
-    'order',
-    'chain',
-    'sequence',
-    'constraint',
-    'depend',
-    'before',
-    'after',
-    'ahead',
-    'precede',
-    'follow',
-    'ship',
-    'deploy',
-    'release',
-    'first',
-    'last',
-    'end',
-    'rule',
-    'satisf',
-    'respect',
-  ],
-  'logic-race-condition': [
-    'request',
-    'response',
-    'resolv',
-    'concurr',
-    'async',
-    'race',
-    'order',
-    'timing',
-    'late',
-    'earlier',
-    'older',
-    'newer',
-    'stale',
-    'outdated',
-    'overwrit',
-    'replac',
-    'finish',
-    'complet',
-    'return',
-    'arriv',
-    'longer',
-    'network',
-    'search',
-    'query',
-    'lookup',
-    'keystroke',
-    'cancel',
-    'out of order',
-    'faster',
-    'slower',
-  ],
-  'logic-complexity': [
-    'halv',
-    'half',
-    'log',
-    'logarithm',
-    'iterat',
-    'loop',
-    'step',
-    'complexity',
-    'divide',
-    'split',
-    'cut',
-    'reduc',
-    'repeat',
-    'input',
-    'o(log n)',
-    'shrinks',
-    'proportion',
-    'round',
-  ],
-  'logic-sql-null': [
-    'null',
-    'unknown',
-    'filter',
-    'compar',
-    'where',
-    'exclud',
-    'drop',
-    'omit',
-    'skip',
-    'ignore',
-    'empty',
-    'absent',
-    'missing',
-    'evaluat',
-    'false',
-    'disappear',
-    'three-valued',
-    'not true',
-    'not known',
-    'does not match',
-  ],
-  'logic-idempotency': [
-    'put',
-    'idempot',
-    'retry',
-    'retri',
-    'resend',
-    'twice',
-    'duplicate',
-    'replac',
-    'resource',
-    'same',
-    'unchanged',
-    'safe',
-    'harmless',
-    'repeat',
-    'overwrit',
-    'full',
-    'whole',
-    'entire',
-    'known url',
-    'represent',
-  ],
-  'logic-number-sequence': [
-    'difference',
-    'differ',
-    'gap',
-    'increase',
-    'increas',
-    'grow',
-    'step',
-    'pattern',
-    'sequence',
-    'term',
-    'next',
-    'add',
-    'plus',
-    'twelve',
-    '12',
-    'two',
-    'change',
-    'consecutive',
-    'progress',
-    'number',
-  ],
-  'logic-race-order': [
-    'rank',
-    'order',
-    'position',
-    'place',
-    'behind',
-    'ahead',
-    'last',
-    'fourth',
-    'third',
-    'second',
-    'first',
-    'priya',
-    'sam',
-    'maya',
-    'noah',
-    'eliminat',
-    'deduc',
-    'remaining',
-    'left',
-    'must',
-    'since',
-    'clue',
-    'exactly',
-    'constraint',
-  ],
-  'logic-survey-overlap': [
-    'union',
-    'inclusion',
-    'exclusion',
-    'overlap',
-    'both',
-    'either',
-    'neither',
-    'total',
-    'subtract',
-    'intersection',
-    'particip',
-    '33',
-    '10',
-    'set',
-    'count',
-    'sum',
-    'minus',
-    'formula',
-    'double',
-    'add',
-    '40',
-    '25',
-    '18',
-    '7',
-    'play',
-    'sport',
-    'student',
-  ],
-};
+export interface ReasoningContextSource {
+  title?: string;
+  promptDetails?: string;
+  expectedKeywords?: string[];
+  metadata?: Record<string, unknown>;
+}
 
-export function getReasoningContextTerms(challengeId: string): string[] {
-  return REASONING_CONTEXT_TERMS[challengeId] ?? [];
+function sanitizeTerms(raw: unknown[]): string[] {
+  const terms: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== 'string') continue;
+    const trimmed = entry.trim().toLowerCase();
+    if (trimmed.length < 2) continue;
+    if (!terms.includes(trimmed)) terms.push(trimmed);
+  }
+  return terms;
+}
+
+function tokensFromText(text: string): string[] {
+  const tokens = text.toLowerCase().match(/[a-z][a-z0-9-]{2,}/g) ?? [];
+  const unique: string[] = [];
+  for (const token of tokens) {
+    if (STOPWORDS.has(token)) continue;
+    if (token.length < 4) continue;
+    if (!unique.includes(token)) unique.push(token);
+    if (unique.length >= 24) break;
+  }
+  return unique;
+}
+
+/**
+ * Derives broad concept terms for a reasoning challenge from its stored
+ * metadata, expected keywords, title, and prompt. Any legitimate explanation
+ * of the scenario should mention at least one of these terms.
+ */
+export function getReasoningContextTerms(
+  challenge: ReasoningContextSource,
+): string[] {
+  const metadataTerms = challenge.metadata?.contextTerms;
+  const terms: string[] = [];
+
+  const push = (candidates: unknown[]) => {
+    for (const term of sanitizeTerms(candidates)) {
+      if (!terms.includes(term)) terms.push(term);
+    }
+  };
+
+  if (Array.isArray(metadataTerms)) push(metadataTerms);
+  if (Array.isArray(challenge.expectedKeywords)) push(challenge.expectedKeywords);
+  push(tokensFromText(challenge.title ?? ''));
+  push(tokensFromText(challenge.promptDetails ?? ''));
+
+  return terms;
 }
 
 export function countExplanationWords(explanation: string): number {

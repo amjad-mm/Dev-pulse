@@ -3,8 +3,7 @@ import type { ArenaRepository } from '../types/arena';
 /**
  * Repository contract for the Arena feature.
  *
- * The local-first demo resolves this through `createArenaRepository`. A future
- * Supabase-backed adapter will implement the same interface without changing
- * the UI layer.
+ * The UI resolves this through `createArenaRepository`, which returns the
+ * Supabase-backed adapter, so data access stays isolated from presentation.
  */
 export type ArenaRepositoryContract = ArenaRepository;

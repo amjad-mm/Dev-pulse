@@ -155,7 +155,7 @@ const ArenaScreen: React.FC = () => {
           >
             progress_activity
           </span>
-          Loading local Arena data…
+          Loading Arena data…
         </p>
       </div>
     );
@@ -174,7 +174,7 @@ const ArenaScreen: React.FC = () => {
           <div className="min-w-0">
             <h1 className="font-headline-lg text-primary-text">Arena could not load</h1>
             <p role="alert" className="mt-1 break-words font-body-sm text-secondary-text">
-              {loadError ?? 'The local Arena preview data is unavailable.'}
+              {loadError ?? 'Arena data is unavailable.'}
             </p>
           </div>
           <SecondaryButton onClick={() => void reload()}>
@@ -203,13 +203,9 @@ const ArenaScreen: React.FC = () => {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-headline-md text-primary-text">DevPulse Arena</p>
-                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-light-surface-subtle px-2 py-0.5 font-label-sm text-[#646873]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-green" aria-hidden="true" />
-                  Local-first
-                </span>
               </div>
               <p className="mt-0.5 break-words font-label-sm text-secondary-text">
-                Practice, compete, and track your progress · derived XP · server authority in production
+                Practice, compete, and track your progress · XP verified server-side
               </p>
             </div>
           </div>
@@ -278,11 +274,6 @@ const ArenaScreen: React.FC = () => {
                       {item.icon}
                     </span>
                     {item.label}
-                    {item.mode === 'live' && (
-                      <span className="rounded-full bg-mint px-1.5 py-0.5 text-[10px] text-on-mint">
-                        local
-                      </span>
-                    )}
                   </button>
                 );
               })}

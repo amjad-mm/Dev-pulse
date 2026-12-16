@@ -7,10 +7,8 @@ interface PostCardProps {
   post: CommunityPost;
   onOpen: (postId: string) => void;
   onLike: (post: CommunityPost) => void;
-  onBookmark: (post: CommunityPost) => void;
   onDelete: (post: CommunityPost) => void;
   likePending: boolean;
-  bookmarkPending: boolean;
   deletePending: boolean;
 }
 
@@ -18,10 +16,8 @@ export function PostCard({
   post,
   onOpen,
   onLike,
-  onBookmark,
   onDelete,
   likePending,
-  bookmarkPending,
   deletePending,
 }: PostCardProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -60,14 +56,6 @@ export function PostCard({
       <p className="font-body-md text-primary-text text-pretty whitespace-pre-wrap line-clamp-5">
         {post.body}
       </p>
-
-      {post.codeSnippet && (
-        <div className="rounded-xl bg-dark-card text-white p-3.5 overflow-x-auto">
-          <pre className="font-code text-xs">
-            <code>{post.codeSnippet}</code>
-          </pre>
-        </div>
-      )}
 
       <footer className="flex items-center justify-between gap-2 border-t border-border pt-2">
         <div className="flex items-center gap-4">
@@ -150,31 +138,6 @@ export function PostCard({
                 </span>
               </button>
             ))}
-
-          <button
-            type="button"
-            onClick={() => onBookmark(post)}
-            disabled={bookmarkPending}
-            aria-pressed={post.bookmarkedByMe}
-            aria-label={post.bookmarkedByMe ? 'Remove bookmark' : 'Bookmark post'}
-            className={`disabled:opacity-60 ${
-              post.bookmarkedByMe
-                ? 'text-primary-text'
-                : 'text-secondary-text hover:text-primary-text'
-            }`}
-          >
-            <span
-              className="material-symbols-outlined text-[18px]"
-              style={
-                post.bookmarkedByMe
-                  ? { fontVariationSettings: "'FILL' 1" }
-                  : undefined
-              }
-              aria-hidden="true"
-            >
-              bookmark
-            </span>
-          </button>
         </div>
       </footer>
     </article>

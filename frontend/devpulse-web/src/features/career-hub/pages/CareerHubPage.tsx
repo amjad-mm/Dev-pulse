@@ -10,7 +10,6 @@ import React, {
 import { useLocation, useNavigate } from "react-router-dom";
 import { useDevPulse } from "@/app/providers/DevPulseContext";
 import { useUserSettings } from "@/features/settings/context/SettingsContext";
-import { INITIAL_DEVPULSE_STATE } from "@/shared/data/seedData";
 import type { CareerTab, JobListing } from "@/shared/types/devpulse";
 import type { EnrichedJob, UserProfilePreference } from "@/features/job-map";
 import type { ITDomainId } from "@/features/job-map/constants/it-domains";
@@ -159,20 +158,11 @@ export const CareerHubView: React.FC = () => {
   const priorityLocation = usePriorityLocation();
   const { profileCity } = useProfileCity(careerTab === "job-map");
 
-  // The untouched seed profile ("Arjun Menon") is demo data, not real
-  // `profiles.skills` from Supabase. Until the user changes those skills or
-  // pastes a resume in Resume Studio, no % Match may be computed from them.
+  // Only real `profiles.skills` from Supabase may drive % Match; never seed
+  // or placeholder values.
   const hasRealProfileSkills = useMemo(() => {
     const skills = state.profile.skills.map((s) => s.trim()).filter(Boolean);
-    if (skills.length === 0) return false;
-    const seedSkills = INITIAL_DEVPULSE_STATE.profile.skills.map((s) =>
-      s.trim(),
-    );
-    if (skills.length !== seedSkills.length) return true;
-    return skills.some(
-      (skill, index) =>
-        skill.toLowerCase() !== seedSkills[index]?.toLowerCase(),
-    );
+    return skills.length > 0;
   }, [state.profile.skills]);
 
   const settingsSkills = useMemo(

@@ -1,6 +1,6 @@
 export type CommunityTag = 'Show & Tell' | 'React' | '.NET & SQL' | 'Career Tips';
 
-export type FeedView = 'all' | 'mine' | 'bookmarks';
+export type FeedView = 'all' | 'mine';
 
 export interface CommunityAuthor {
   id: string;
@@ -13,15 +13,12 @@ export interface CommunityPost {
   id: string;
   title: string;
   body: string;
-  codeSnippet: string | null;
   tag: CommunityTag;
   author: CommunityAuthor;
   createdAt: string;
-  updatedAt: string;
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
-  bookmarkedByMe: boolean;
   canDelete: boolean;
 }
 
@@ -61,8 +58,4 @@ export interface CreatePostInput {
 export interface LikeState {
   liked: boolean;
   likeCount: number;
-}
-
-export interface BookmarkState {
-  bookmarked: boolean;
 }

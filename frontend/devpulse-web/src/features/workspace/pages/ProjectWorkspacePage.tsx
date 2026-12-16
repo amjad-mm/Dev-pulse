@@ -7,7 +7,7 @@ import {
   roleLabel,
   statusClass,
 } from '@/features/projects/utils/format';
-import { ApiClientError } from '@/services/api-client';
+import { WorkspaceAccessError } from '../api/workspace.api';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { MilestoneFormModal } from '../components/MilestoneFormModal';
@@ -75,8 +75,7 @@ const inputClass =
   'h-9 rounded-full border border-border bg-light-surface px-3 font-label-sm text-primary-text focus:border-primary-text focus:outline-none';
 
 function describeError(error: unknown, fallback: string): string {
-  if (error instanceof ApiClientError) return error.message;
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error && error.message) return error.message;
   return fallback;
 }
 
@@ -151,21 +150,21 @@ export function ProjectWorkspacePage() {
   }
 
   if (workspaceQuery.isError) {
-    const status =
-      workspaceQuery.error instanceof ApiClientError
-        ? workspaceQuery.error.status
-        : undefined;
+    const accessCode =
+      workspaceQuery.error instanceof WorkspaceAccessError
+        ? workspaceQuery.error.code
+        : null;
     return (
       <WorkspaceError
         title={
-          status === 403
+          accessCode === 'forbidden'
             ? 'Workspace access required'
-            : status === 404
+            : accessCode === 'not_found'
               ? 'Project not found'
               : 'Unable to load this workspace'
         }
         message={
-          status === 403
+          accessCode === 'forbidden'
             ? 'Only the project owner and accepted team members can open this workspace. Ask the owner for an invitation.'
             : describeError(
                 workspaceQuery.error,
@@ -173,7 +172,7 @@ export function ProjectWorkspacePage() {
               )
         }
         onRetry={
-          status === 403 ? undefined : () => workspaceQuery.refetch()
+          accessCode === 'forbidden' ? undefined : () => workspaceQuery.refetch()
         }
         onBack={backToProjects}
       />

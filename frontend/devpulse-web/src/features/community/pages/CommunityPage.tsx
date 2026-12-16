@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useDevPulse } from "@/app/providers/DevPulseContext";
-import { ApiClientError } from '@/services/api-client';
 import { CommunitySidebar } from '../components/CommunitySidebar';
 import { FeedSkeleton } from '../components/FeedSkeleton';
 import { PostCard } from '../components/PostCard';
@@ -10,7 +9,6 @@ import { useCommunityFeed } from '../hooks/useCommunityFeed';
 import {
   useCreatePost,
   useDeletePost,
-  useToggleBookmark,
   useToggleLike,
 } from '../hooks/useCommunityMutations';
 import type { CommunityPost, CommunityTag, FeedView } from '../types';
@@ -20,7 +18,6 @@ import { ProjectOpportunitiesView } from '../components/ProjectOpportunitiesView
 const FEED_VIEWS: { id: FeedView; label: string }[] = [
   { id: 'all', label: 'All Posts' },
   { id: 'mine', label: 'My Posts' },
-  { id: 'bookmarks', label: 'Bookmarks' },
 ];
 
 const TAG_FILTERS: {
@@ -52,8 +49,7 @@ const TAG_FILTERS: {
 ];
 
 function describeError(error: unknown, fallback: string): string {
-  if (error instanceof ApiClientError) return error.message;
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error && error.message) return error.message;
   return fallback;
 }
 
@@ -69,7 +65,6 @@ export const CommunityView: React.FC = () => {
   const createPostMutation = useCreatePost();
   const deletePostMutation = useDeletePost();
   const likeMutation = useToggleLike();
-  const bookmarkMutation = useToggleBookmark();
 
   const posts = feedQuery.data?.pages.flatMap((page) => page.items) ?? [];
 
@@ -77,7 +72,6 @@ export const CommunityView: React.FC = () => {
     title: string;
     body: string;
     tag: CommunityTag;
-    codeSnippet?: string;
   }) => {
     try {
       await createPostMutation.mutateAsync(input);
@@ -100,18 +94,6 @@ export const CommunityView: React.FC = () => {
       });
     } catch (error) {
       pushToast(describeError(error, 'Unable to update like.'));
-    }
-  };
-
-  const handleBookmark = async (post: CommunityPost) => {
-    try {
-      await bookmarkMutation.mutateAsync({
-        postId: post.id,
-        bookmarked: post.bookmarkedByMe,
-      });
-      pushToast(post.bookmarkedByMe ? 'Bookmark removed.' : 'Post bookmarked.');
-    } catch (error) {
-      pushToast(describeError(error, 'Unable to update bookmark.'));
     }
   };
 
@@ -146,30 +128,6 @@ export const CommunityView: React.FC = () => {
             className="mt-3 rounded-full bg-dark-card px-4 py-1.5 font-body-sm text-white"
           >
             Create your first post
-          </button>
-        </div>
-      );
-    }
-
-    if (view === 'bookmarks') {
-      return (
-        <div className="rounded-2xl border border-dashed border-border bg-light-surface p-8 text-center">
-          <span
-            className="material-symbols-outlined text-[26px] text-secondary-text"
-            aria-hidden="true"
-          >
-            bookmark
-          </span>
-          <p className="mt-1 font-title-md text-primary-text">No bookmarks yet</p>
-          <p className="mt-1 font-body-sm text-secondary-text">
-            Save posts you want to revisit and they'll appear here.
-          </p>
-          <button
-            type="button"
-            onClick={() => setView('all')}
-            className="mt-3 rounded-full border border-border px-4 py-1.5 font-body-sm text-primary-text"
-          >
-            Browse all posts
           </button>
         </div>
       );
@@ -370,15 +328,10 @@ export const CommunityView: React.FC = () => {
                 post={post}
                 onOpen={setActivePostId}
                 onLike={handleLike}
-                onBookmark={handleBookmark}
                 onDelete={handleDeletePost}
                 likePending={
                   likeMutation.isPending &&
                   likeMutation.variables?.postId === post.id
-                }
-                bookmarkPending={
-                  bookmarkMutation.isPending &&
-                  bookmarkMutation.variables?.postId === post.id
                 }
                 deletePending={
                   deletePostMutation.isPending &&

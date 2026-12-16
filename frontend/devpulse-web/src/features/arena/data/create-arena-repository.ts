@@ -1,12 +1,13 @@
 import type { ArenaRepository } from '../types/arena';
-import { LocalArenaRepository } from './local/local-arena-repository';
+import { SupabaseArenaRepository } from './supabase-arena-repository';
 
 /**
- * The demo runs entirely on the local adapter. A future Supabase adapter will
- * implement the same interface and replace this factory implementation.
+ * Arena data is persisted to Supabase through the shared browser client.
+ * Mutations are serialized inside the repository so concurrent submissions
+ * cannot drop updates.
  */
 export function createArenaRepository(): ArenaRepository {
-  return new LocalArenaRepository();
+  return new SupabaseArenaRepository();
 }
 
 export const arenaRepository: ArenaRepository = createArenaRepository();
