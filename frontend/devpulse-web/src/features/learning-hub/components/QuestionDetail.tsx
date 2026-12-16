@@ -205,7 +205,6 @@ export function QuestionDetail({
               src={question.authorAvatar}
               alt=""
               className="h-8 w-8 shrink-0 rounded-full border border-[#e6e7f1] object-cover"
-              fallbackText={question.author.slice(0, 2)}
             />
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-semibold text-[#18191d]">
@@ -352,7 +351,6 @@ export function QuestionDetail({
                         src={answer.authorAvatar}
                         alt=""
                         className="h-8 w-8 shrink-0 rounded-full border border-[#e6e7f1] object-cover"
-                        fallbackText={answer.author.slice(0, 2)}
                       />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
