@@ -8,7 +8,6 @@ import type {
   ReasoningSubmissionInput,
   RewardActionType,
   RewardReceipt,
-  SqlAttemptInput,
   TypingAttempt,
   TypingAttemptInput,
   TypingRewardEvidence,
@@ -25,8 +24,7 @@ import { isValidIstDate, isValidIsoTimestamp, toIstDate } from '../../lib/date';
 import { findChallenge } from '../fixtures/challenges';
 import { ACHIEVEMENT_DEFINITIONS } from '../fixtures/achievements';
 import { TYPING_MODES } from '../../lib/typing-modes';
-import { evaluateCodingChallenge, evaluateDebuggingChallenge } from '../../lib/challenge-checks';
-import { compareSqlResult } from '../../lib/sql/result-compare';
+import { evaluateCodingChallenge } from '../../lib/challenge-checks';
 import { isReasoningAnswerCorrect } from '../fixtures/reasoning-key.local';
 import { addTypingEvidence, isValidTypingMode } from './typing-rewards';
 import { evaluateTypingTiming } from '../../lib/anti-abuse';
@@ -48,8 +46,6 @@ type QuarantineEntry = ArenaPersistedState['quarantine'][number];
 
 const VALID_ACTIONS: RewardActionType[] = [
   'challenge_solved',
-  'sql_blitz_solved',
-  'debugging_solved',
   'reasoning_solved',
   'typing_sprint_completed',
 ];
@@ -154,7 +150,7 @@ function parseSubmissions(
       category: challenge.category,
       passed,
       submittedAt,
-      mode: entry.mode === 'sql' || entry.mode === 'reasoning' ? entry.mode : 'static',
+      mode: entry.mode === 'reasoning' ? 'reasoning' : 'static',
       detail: str(entry.detail) ?? undefined,
     });
   }
@@ -388,7 +384,7 @@ export function reconcileState(raw: unknown): ReconcileResult {
       continue;
     }
 
-    const match = /^challenge:(.+):(coding|debugging|sql|logic)$/.exec(receipt.key);
+    const match = /^challenge:(.+):(coding|logic)$/.exec(receipt.key);
     if (!match) {
       quarantine(issues, 'receipt', 'Challenge receipt key has an invalid format.');
       repaired = true;
@@ -443,6 +439,8 @@ export function reconcileState(raw: unknown): ReconcileResult {
     ? (raw.quarantine as ArenaPersistedState['quarantine']).slice(-50)
     : [];
 
+  if (issues.length > 0) repaired = true;
+
   const state: ArenaPersistedState = {
     schemaVersion: ARENA_SCHEMA_VERSION,
     baselineXp,
@@ -484,7 +482,6 @@ export function achievementViews(
 ): AchievementView[] {
   const passed = state.progress.submissions.filter((submission) => submission.passed);
   const passedCategories = new Set(passed.map((submission) => submission.category));
-  const solvedSql = passed.some((submission) => submission.category === 'sql');
   const solvedLogic = passed.some((submission) => submission.category === 'logic');
   const hasTypingEvidence = state.typingRewardEvidence.length > 0;
   const unlockedMap = new Map(
@@ -497,12 +494,10 @@ export function achievementViews(
         return passed.length > 0;
       case 'typing-starter':
         return hasTypingEvidence || state.progress.typingAttempts.length > 0;
-      case 'sql-solver':
-        return solvedSql;
       case 'reasoning-thinker':
         return solvedLogic;
       case 'triple-threat':
-        return passedCategories.size >= 3;
+        return passedCategories.has('coding') && passedCategories.has('logic');
       case 'xp-hunter':
         return earnedXp(state) >= 300;
       default:
@@ -568,12 +563,15 @@ function claimReward(
     points: XP_RULES[actionType],
     awardedAt: at,
   };
-  const next: ArenaPersistedState = {
+  const rewarded: ArenaPersistedState = {
     ...state,
     rewardReceipts: [...state.rewardReceipts, receipt],
+  };
+  const next: ArenaPersistedState = {
+    ...rewarded,
     progress: {
-      ...state.progress,
-      achievements: syncAchievements(state, at),
+      ...rewarded.progress,
+      achievements: syncAchievements(rewarded, at),
     },
   };
   return { state: next, awarded: receipt.points, alreadyClaimed: false };
@@ -706,7 +704,6 @@ export interface ChallengeMutationResult {
   xpAwarded: number;
   alreadyClaimed: boolean;
   checks: Array<{ label: string; passed: boolean; detail?: string }>;
-  sandboxValid: boolean;
   warning?: string;
 }
 
@@ -719,7 +716,6 @@ function clockBlockedResult(
     passed: false,
     xpAwarded: 0,
     alreadyClaimed: false,
-    sandboxValid: false,
     checks: [
       {
         label: 'Device clock check',
@@ -741,27 +737,20 @@ export function submitChallengeInState(
   input: ChallengeSubmissionInput,
 ): ChallengeMutationResult {
   const challenge = findChallenge(input.challengeId);
-  if (
-    !challenge ||
-    (challenge.category !== 'coding' && challenge.category !== 'debugging')
-  ) {
+  if (!challenge || challenge.category !== 'coding') {
     return {
       state,
       passed: false,
       xpAwarded: 0,
       alreadyClaimed: false,
-      sandboxValid: false,
-      checks: [{ label: 'Unknown coding or debugging challenge', passed: false }],
+      checks: [{ label: 'Unknown coding challenge', passed: false }],
     };
   }
 
   const clockCheck = evaluateStateClock(state, Date.now());
   if (!clockCheck.ok) return clockBlockedResult(state, clockCheck.warning);
 
-  const evaluation =
-    challenge.category === 'coding'
-      ? evaluateCodingChallenge(challenge.id, input.code ?? '')
-      : evaluateDebuggingChallenge(challenge.id, input.optionId, input.explanation);
+  const evaluation = evaluateCodingChallenge(challenge.id, input.code ?? '');
 
   const at = new Date().toISOString();
   let next = appendSubmission(state, {
@@ -771,12 +760,6 @@ export function submitChallengeInState(
     passed: evaluation.passed,
     submittedAt: at,
     mode: 'static',
-    detail:
-      challenge.category === 'debugging'
-        ? input.optionId
-          ? `Selected ${input.optionId.toUpperCase()}`
-          : undefined
-        : undefined,
   });
 
   let xpAwarded = 0;
@@ -801,7 +784,6 @@ export function submitChallengeInState(
     xpAwarded,
     alreadyClaimed,
     checks: evaluation.checks,
-    sandboxValid: true,
   };
 }
 
@@ -816,7 +798,6 @@ export function submitReasoningInState(
       passed: false,
       xpAwarded: 0,
       alreadyClaimed: false,
-      sandboxValid: false,
       checks: [{ label: 'Unknown reasoning challenge', passed: false }],
     };
   }
@@ -824,12 +805,13 @@ export function submitReasoningInState(
   const clockCheck = evaluateStateClock(state, Date.now());
   if (!clockCheck.ok) return clockBlockedResult(state, clockCheck.warning);
 
-  const explanation = input.explanation ?? '';
+  const optionId = typeof input.optionId === 'string' ? input.optionId : '';
+  const explanation = typeof input.explanation === 'string' ? input.explanation : '';
   const validation = validateExplanation({
     explanation,
     contextTerms: getReasoningContextTerms(challenge.id),
   });
-  const correct = isReasoningAnswerCorrect(challenge.id, input.optionId);
+  const correct = isReasoningAnswerCorrect(challenge.id, optionId);
   const checks = [
     {
       label: 'Correct answer selected',
@@ -866,7 +848,7 @@ export function submitReasoningInState(
     passed,
     submittedAt: at,
     mode: 'reasoning',
-    detail: input.optionId ? `Selected ${input.optionId.toUpperCase()}` : undefined,
+    detail: optionId ? `Selected ${optionId.toUpperCase()}` : undefined,
   });
 
   let xpAwarded = 0;
@@ -879,76 +861,7 @@ export function submitReasoningInState(
     alreadyClaimed = claim.alreadyClaimed;
   }
 
-  return { state: next, passed, xpAwarded, alreadyClaimed, checks, sandboxValid: true };
-}
-
-export function submitSqlInState(
-  state: ArenaPersistedState,
-  input: SqlAttemptInput,
-): ChallengeMutationResult {
-  const challenge = findChallenge(input.challengeId);
-  if (!challenge || challenge.category !== 'sql') {
-    return {
-      state,
-      passed: false,
-      xpAwarded: 0,
-      alreadyClaimed: false,
-      sandboxValid: false,
-      checks: [{ label: 'Unknown SQL challenge', passed: false }],
-    };
-  }
-
-  const clockCheck = evaluateStateClock(state, Date.now());
-  if (!clockCheck.ok) return clockBlockedResult(state, clockCheck.warning);
-
-  const comparison =
-    input.valid && !input.error
-      ? compareSqlResult({ columns: input.columns, rows: input.rows }, challenge.expected)
-      : {
-          columnsMatch: false,
-          rowCountMatch: false,
-          rowsMatch: false,
-          passed: false,
-        };
-
-  const checks = input.valid
-    ? [
-        { label: 'Returned the expected columns', passed: comparison.columnsMatch },
-        { label: 'Returned the expected row count', passed: comparison.rowCountMatch },
-        { label: 'Returned the expected rows in order', passed: comparison.rowsMatch },
-      ]
-    : [{ label: 'Query passed sandbox validation', passed: false, detail: input.error }];
-
-  const passed = input.valid && !input.error && comparison.passed;
-  const at = new Date().toISOString();
-  let next = appendSubmission(state, {
-    id: submissionId('sub'),
-    challengeId: challenge.id,
-    category: 'sql',
-    passed,
-    submittedAt: at,
-    mode: 'sql',
-    detail: input.error,
-  });
-
-  let xpAwarded = 0;
-  let alreadyClaimed = false;
-  if (passed) {
-    const key = challengeReceiptKey(challenge.id, 'sql');
-    const claim = claimReward(next, CATEGORY_ACTION.sql, challenge.id, key, at);
-    next = claim.state;
-    xpAwarded = claim.awarded;
-    alreadyClaimed = claim.alreadyClaimed;
-  }
-
-  return {
-    state: next,
-    passed,
-    xpAwarded,
-    alreadyClaimed,
-    checks,
-    sandboxValid: input.valid && !input.error,
-  };
+  return { state: next, passed, xpAwarded, alreadyClaimed, checks };
 }
 
 /**

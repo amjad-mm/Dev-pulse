@@ -137,8 +137,6 @@ describe('reconcileState fresh and malformed snapshots', () => {
 describe('reconcileState challenge receipts', () => {
   it.each([
     ['coding', 'lru-cache', 'challenge_solved', XP_RULES.challenge_solved],
-    ['debugging', 'debug-stale-closure', 'debugging_solved', XP_RULES.debugging_solved],
-    ['sql', 'sql-top-earners', 'sql_blitz_solved', XP_RULES.sql_blitz_solved],
     ['logic', 'logic-scheduling', 'reasoning_solved', XP_RULES.reasoning_solved],
   ] as const)(
     'accepts a valid %s receipt',
@@ -153,7 +151,7 @@ describe('reconcileState challenge receipts', () => {
       const submission = passingSubmission({
         challengeId,
         category,
-        mode: category === 'sql' ? 'sql' : category === 'logic' ? 'reasoning' : 'static',
+        mode: category === 'logic' ? 'reasoning' : 'static',
       });
       const result = reconcileState(
         stateWith({
@@ -178,7 +176,7 @@ describe('reconcileState challenge receipts', () => {
   it('quarantines a receipt with the wrong action type and rebuilds the trusted reward', () => {
     const result = reconcileState(
       stateWith({
-        rewardReceipts: [challengeReceipt({ actionType: 'sql_blitz_solved' })],
+        rewardReceipts: [challengeReceipt({ actionType: 'reasoning_solved' })],
         progress: progressWith({ submissions: [passingSubmission()] }),
       }),
     );
@@ -214,6 +212,30 @@ describe('reconcileState challenge receipts', () => {
       challengeReceiptKey('lru-cache', 'coding'),
     );
     expect(result.state.quarantine.some((entry) => entry.kind === 'receipt')).toBe(true);
+  });
+
+  it('quarantines legacy SQL and debugging receipts without crashing', () => {
+    const legacy = [
+      {
+        key: 'challenge:sql-top-earners:sql',
+        actionType: 'sql_blitz_solved',
+        referenceId: 'sql-top-earners',
+        points: 40,
+        awardedAt: TS,
+      },
+      {
+        key: 'challenge:debug-stale-closure:debugging',
+        actionType: 'debugging_solved',
+        referenceId: 'debug-stale-closure',
+        points: 50,
+        awardedAt: TS,
+      },
+    ] as unknown as RewardReceipt[];
+    const result = reconcileState(stateWith({ rewardReceipts: legacy }));
+    expect(result.repaired).toBe(true);
+    expect(result.state.rewardReceipts).toEqual([]);
+    expect(result.state.quarantine.filter((entry) => entry.kind === 'receipt')).toHaveLength(2);
+    expect(totalXp(result.state)).toBe(TRUSTED_BASELINE_XP);
   });
 
   it('quarantines malformed receipt records', () => {
@@ -294,10 +316,47 @@ describe('reconcileState submissions', () => {
     expect(result.state.quarantine.some((entry) => entry.kind === 'submission')).toBe(true);
   });
 
+  it('quarantines legacy SQL and debugging submissions without losing retained progress', () => {
+    const legacy = [
+      passingSubmission({
+        id: 'sub-legacy-sql',
+        challengeId: 'sql-top-earners',
+        category: 'sql' as unknown as ArenaSubmission['category'],
+        mode: 'sql' as unknown as ArenaSubmission['mode'],
+      }),
+      passingSubmission({
+        id: 'sub-legacy-debug',
+        challengeId: 'debug-stale-closure',
+        category: 'debugging' as unknown as ArenaSubmission['category'],
+      }),
+    ];
+    const retained = passingSubmission({
+      id: 'sub-retained',
+      challengeId: 'logic-scheduling',
+      category: 'logic',
+      mode: 'reasoning',
+    });
+    const result = reconcileState(
+      stateWith({ progress: progressWith({ submissions: [retained, ...legacy] }) }),
+    );
+    expect(result.repaired).toBe(true);
+    expect(
+      result.state.progress.submissions.map((submission) => submission.challengeId),
+    ).toEqual(['logic-scheduling']);
+    expect(result.state.rewardReceipts).toHaveLength(1);
+    expect(result.state.rewardReceipts[0]).toMatchObject({
+      actionType: 'reasoning_solved',
+      referenceId: 'logic-scheduling',
+    });
+    expect(
+      result.state.quarantine.filter((entry) => entry.kind === 'submission'),
+    ).toHaveLength(2);
+  });
+
   it('quarantines submissions whose category does not match the challenge', () => {
     const result = reconcileState(
       stateWith({
-        progress: progressWith({ submissions: [passingSubmission({ category: 'sql' })] }),
+        progress: progressWith({ submissions: [passingSubmission({ category: 'logic' })] }),
       }),
     );
     expect(result.state.progress.submissions).toEqual([]);
@@ -436,6 +495,26 @@ describe('reconcileState achievements and quarantine', () => {
     ).toHaveLength(2);
   });
 
+  it('ignores a legacy SQL achievement unlock without crashing', () => {
+    const result = reconcileState(
+      stateWith({
+        progress: progressWith({
+          achievements: [
+            { id: 'sql-solver', unlockedAt: TS },
+            { id: 'first-blood', unlockedAt: TS },
+          ],
+        }),
+      }),
+    );
+    expect(result.repaired).toBe(true);
+    expect(result.state.progress.achievements).toEqual([
+      { id: 'first-blood', unlockedAt: TS },
+    ]);
+    expect(
+      result.state.quarantine.filter((entry) => entry.kind === 'snapshot'),
+    ).toHaveLength(1);
+  });
+
   it('preserves existing quarantine entries and caps the list at 50', () => {
     const invalidReceipts = Array.from({ length: 60 }, (_, index) => ({
       key: `bad-${index}`,
@@ -484,8 +563,9 @@ describe('derived values', () => {
           passingSubmission({ id: 'sub-3', challengeId: 'debounce-hook' }),
           passingSubmission({
             id: 'sub-4',
-            challengeId: 'sql-top-earners',
-            category: 'sql',
+            challengeId: 'logic-scheduling',
+            category: 'logic',
+            mode: 'reasoning',
             passed: false,
           }),
         ],

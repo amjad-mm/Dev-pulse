@@ -1,5 +1,4 @@
 import type { ArenaChallengeDefinition } from '../types/arena';
-import { countExplanationWords, validateExplanation } from './explanation-validation';
 
 export interface CheckLine {
   label: string;
@@ -127,105 +126,6 @@ function evaluateMergeIntervals(code: string): CheckLine[] {
   ];
 }
 
-const DEBUGGING_EXPECTATIONS: Record<
-  string,
-  { optionId: string; keywords: string[]; conceptTerms: string[]; minWords: number }
-> = {
-  'debug-stale-closure': {
-    optionId: 'b',
-    keywords: ['ref', 'closure', 'latest'],
-    conceptTerms: [
-      'depend',
-      'empty',
-      'array',
-      'effect',
-      'captur',
-      'stale',
-      'first',
-      'old',
-      'initial',
-      'prop',
-      'callback',
-      'interval',
-      'once',
-      're-run',
-      'rerun',
-      'fresh',
-      'recreat',
-    ],
-    minWords: 6,
-  },
-  'debug-effect-deps': {
-    optionId: 'b',
-    keywords: ['dependency', 'loop', 'state'],
-    conceptTerms: [
-      'effect',
-      'depend',
-      'rerun',
-      're-run',
-      'repeat',
-      'again',
-      'infinite',
-      'cycle',
-      'update',
-      'write',
-      'fetch',
-      'render',
-    ],
-    minWords: 6,
-  },
-  'debug-async-foreach': {
-    optionId: 'a',
-    keywords: ['promise', 'forEach', 'await'],
-    conceptTerms: [
-      'async',
-      'callback',
-      'ignore',
-      'not wait',
-      'continue',
-      'finish',
-      'map',
-      'promise.all',
-      'loop',
-      'sequence',
-      'complete',
-      'resolve',
-      'return',
-      'parallel',
-      'wait',
-      'early',
-      'save',
-    ],
-    minWords: 6,
-  },
-  'debug-state-mutation': {
-    optionId: 'c',
-    keywords: ['mutation', 'reference', 'render'],
-    conceptTerms: [
-      'mutat',
-      'push',
-      'same',
-      'copy',
-      'new array',
-      'spread',
-      'state',
-      'rerender',
-      're-render',
-      'object.is',
-      'compar',
-      'identical',
-      'update',
-      'immutable',
-      'detect',
-      'change',
-      'array',
-      'settasks',
-      'react',
-    ],
-    minWords: 6,
-  },
-};
-
 export function evaluateCodingChallenge(
   challengeId: string,
   code: string,
@@ -245,61 +145,12 @@ export function evaluateCodingChallenge(
   return { passed: checks.every((check) => check.passed), checks };
 }
 
-export function evaluateDebuggingChallenge(
-  challengeId: string,
-  optionId: string | undefined,
-  explanation: string | undefined,
-): Evaluation {
-  const expectation = DEBUGGING_EXPECTATIONS[challengeId];
-  if (!expectation) {
-    return {
-      passed: false,
-      checks: [{ label: 'Known debugging challenge', passed: false }],
-    };
-  }
-  const text = explanation ?? '';
-  const words = countExplanationWords(text);
-  const validation = validateExplanation({
-    explanation: text,
-    contextTerms: [...expectation.keywords, ...expectation.conceptTerms],
-  });
-  const keywordHit = validation.relevant;
-  const mechanismExplained = keywordHit && !validation.keywordOnly;
-
-  const checks: CheckLine[] = [
-    {
-      label: 'Root cause option is correct',
-      passed: optionId === expectation.optionId,
-      detail: optionId === expectation.optionId ? undefined : 'Re-read the scenario and rule out each option.',
-    },
-    {
-      label: `Explanation is at least ${expectation.minWords} words`,
-      passed: words >= expectation.minWords,
-      detail: `${words} word(s) provided.`,
-    },
-    {
-      label: 'Explanation names the underlying mechanism',
-      passed: mechanismExplained,
-      detail: mechanismExplained
-        ? undefined
-        : validation.keywordOnly && keywordHit
-          ? 'Write a short explanation in your own words instead of listing keywords.'
-          : `Mention one of: ${expectation.keywords.join(', ')}.`,
-    },
-  ];
-
-  return { passed: checks.every((check) => check.passed), checks };
-}
-
 export function evaluateChallenge(
   challenge: ArenaChallengeDefinition,
   input: { code?: string; optionId?: string; explanation?: string },
 ): Evaluation {
   if (challenge.category === 'coding') {
     return evaluateCodingChallenge(challenge.id, input.code ?? '');
-  }
-  if (challenge.category === 'debugging') {
-    return evaluateDebuggingChallenge(challenge.id, input.optionId, input.explanation);
   }
   return {
     passed: false,

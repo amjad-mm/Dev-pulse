@@ -1,13 +1,13 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArenaProvider, useArena } from '../store/arena-store';
 import { useArenaNavigation, type ArenaMode } from '../hooks/useArenaNavigation';
 import { DashboardMode } from '../components/DashboardMode';
 import { TypingArena } from '../components/TypingArena';
 import { CodingArena } from '../components/CodingArena';
 import { ChoiceArena } from '../components/ChoiceArena';
-import { SqlArena } from '../components/SqlArena';
 import { LeaderboardArena } from '../components/LeaderboardArena';
 import { LiveBattleArena } from '../components/LiveBattleArena';
+import { ARENA_WINTER_ENABLED } from '../components/ArenaSnowfall';
 import {
   Banner,
   ConfirmDialog,
@@ -23,11 +23,8 @@ const NAV_ITEMS: Array<{ mode: ArenaMode; label: string; icon: string }> = [
   { mode: 'dashboard', label: 'Dashboard', icon: 'space_dashboard' },
   { mode: 'typing', label: 'Typing Sprint', icon: 'keyboard' },
   { mode: 'coding', label: 'Coding', icon: 'code' },
-  { mode: 'debugging', label: 'Debugging', icon: 'bug_report' },
-  { mode: 'sql', label: 'SQL Blitz', icon: 'database' },
   { mode: 'logic', label: 'Reasoning', icon: 'psychology' },
-  { mode: 'leaderboard', label: 'Leaderboard', icon: 'leaderboard' },
-  { mode: 'live', label: 'Live Battle', icon: 'swords' },
+  { mode: 'live', label: 'Live Battle', icon: 'compare_arrows' },
 ];
 
 const POST_DEMO_BACKLOG = [
@@ -35,14 +32,18 @@ const POST_DEMO_BACKLOG = [
   'Server-authoritative XP through activity_logs uniqueness, not local receipts.',
   'verify_reasoning_answer RPC instead of local answer keys.',
   'Live Battle matchmaking, realtime scoring, and forfeit rules.',
-  'Executor memory hardening beyond cursor bounds; worker termination stays the hard boundary.',
-  'Optional extended-protocol maxRows fallback if cursor descriptors change.',
   'Per-user rate limits and anti-abuse checks for submissions.',
   'Replace demo fixtures with real cohort content and review copy.',
-  'Automated Vitest + SQL sandbox integration tests in CI.',
 ];
 
 type ConfirmAction = 'reset' | 'new-session';
+
+// Fill the application viewport below the 56px top header and the shell's
+// main padding (20px on mobile, 24px from md up). `relative` keeps absolutely
+// positioned descendants (e.g. sr-only labels) inside the Arena scroll
+// container so they cannot expand the document and scroll the app shell.
+const ARENA_SHELL_CLASS =
+  'relative mx-auto flex min-h-[calc(100dvh_-_6rem)] w-full min-w-0 max-w-[1536px] flex-col md:min-h-[calc(100dvh_-_6.5rem)]';
 
 const ArenaScreen: React.FC = () => {
   const {
@@ -62,9 +63,74 @@ const ArenaScreen: React.FC = () => {
   const [statusIsError, setStatusIsError] = useState(false);
   const [working, setWorking] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<ConfirmAction | null>(null);
+  const [navEdges, setNavEdges] = useState({ left: false, right: false });
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const modeNavRef = useRef<HTMLElement>(null);
 
   const rank = viewerRank(snapshot);
+
+  const updateNavEdges = useCallback(() => {
+    const nav = modeNavRef.current;
+    if (!nav) return;
+    const maxScroll = nav.scrollWidth - nav.clientWidth;
+    const next = {
+      left: maxScroll > 1 && nav.scrollLeft > 2,
+      right: maxScroll > 1 && nav.scrollLeft < maxScroll - 2,
+    };
+    setNavEdges((prev) =>
+      prev.left === next.left && prev.right === next.right ? prev : next,
+    );
+  }, []);
+
+  // Keep the active mode visible in the compact, horizontally scrollable nav
+  // used below the 900px breakpoint. This only scrolls the nav itself.
+  const centerActiveMode = useCallback(
+    (behavior: ScrollBehavior, force = false) => {
+      const nav = modeNavRef.current;
+      if (!nav) return;
+      const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!active) return;
+      const maxScroll = nav.scrollWidth - nav.clientWidth;
+      if (maxScroll <= 0) return;
+      const navRect = nav.getBoundingClientRect();
+      const activeRect = active.getBoundingClientRect();
+      const visible =
+        activeRect.left >= navRect.left - 1 && activeRect.right <= navRect.right + 1;
+      if (visible && !force) return;
+      const centered =
+        nav.scrollLeft +
+        (activeRect.left - navRect.left) -
+        (nav.clientWidth - activeRect.width) / 2;
+      const target = Math.max(0, Math.min(maxScroll, centered));
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      nav.scrollTo({ left: target, behavior: reduceMotion ? 'auto' : behavior });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const nav = modeNavRef.current;
+    if (!nav) return;
+    updateNavEdges();
+    nav.addEventListener('scroll', updateNavEdges, { passive: true });
+    const observer = new ResizeObserver(() => {
+      updateNavEdges();
+      // If the window crosses the rail breakpoint (or the sidebar moves), keep
+      // the selected mode in view without fighting ordinary nav scrolling.
+      centerActiveMode('auto');
+    });
+    observer.observe(nav);
+    window.addEventListener('resize', updateNavEdges);
+    return () => {
+      nav.removeEventListener('scroll', updateNavEdges);
+      observer.disconnect();
+      window.removeEventListener('resize', updateNavEdges);
+    };
+  }, [centerActiveMode, updateNavEdges]);
+
+  useEffect(() => {
+    centerActiveMode('smooth', true);
+  }, [centerActiveMode, mode]);
 
   const executeReset = useCallback(async () => {
     setWorking(true);
@@ -155,7 +221,7 @@ const ArenaScreen: React.FC = () => {
 
   if (loading && !snapshot) {
     return (
-      <main className="flex min-w-0 flex-1 flex-col gap-5" aria-busy="true">
+      <div className={`${ARENA_SHELL_CLASS} gap-4 sm:gap-5`} aria-busy="true">
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-light-surface p-4 shadow-xs sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -201,13 +267,13 @@ const ArenaScreen: React.FC = () => {
           </span>
           Loading local Arena data…
         </p>
-      </main>
+      </div>
     );
   }
 
   if (!snapshot) {
     return (
-      <main className="flex min-w-0 flex-1 flex-col gap-4">
+      <div className={`${ARENA_SHELL_CLASS} gap-4`}>
         <Panel className="flex flex-col items-start gap-3">
           <span
             className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-pink text-on-pink"
@@ -228,25 +294,31 @@ const ArenaScreen: React.FC = () => {
             Try again
           </SecondaryButton>
         </Panel>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-5">
-      <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-light-surface p-3 shadow-xs sm:p-4">
+    <div className={`${ARENA_SHELL_CLASS} gap-4 sm:gap-5`}>
+      <div className="arena-winter-hero flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-light-surface p-3 shadow-xs sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-3">
             <span
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-dark-card text-white"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-dark-card text-white shadow-sm"
               aria-hidden="true"
             >
-              <span className="material-symbols-outlined text-[20px]">swords</span>
+              <span className="material-symbols-outlined text-[21px]">terminal</span>
             </span>
             <div className="min-w-0">
-              <p className="font-title-md text-primary-text">DevPulse Arena</p>
-              <p className="break-words font-label-sm text-secondary-text">
-                Local-first demo • derived XP • server authority is production-only
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-headline-md text-primary-text">DevPulse Arena</p>
+                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-light-surface-subtle px-2 py-0.5 font-label-sm text-[#646873]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-green" aria-hidden="true" />
+                  Local-first
+                </span>
+              </div>
+              <p className="mt-0.5 break-words font-label-sm text-secondary-text">
+                Practice, compete, and track your progress · derived XP · server authority in production
               </p>
             </div>
           </div>
@@ -269,40 +341,71 @@ const ArenaScreen: React.FC = () => {
               </span>
               IST {snapshot.todayIstDate}
             </span>
+            {mode === 'dashboard' && (
+              <SecondaryButton
+                onClick={() => go('leaderboard')}
+                className="w-full sm:w-auto"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  leaderboard
+                </span>
+                View Leaderboard
+              </SecondaryButton>
+            )}
           </div>
         </div>
 
-        <nav
-          aria-label="Arena modes"
-          className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5"
-        >
-          {NAV_ITEMS.map((item) => {
-            const active = mode === item.mode;
-            return (
-              <button
-                key={item.mode}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => go(item.mode)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 font-label-sm transition-all duration-150 ${
-                  active
-                    ? 'bg-dark-card text-white shadow-sm'
-                    : 'border border-border bg-light-surface text-secondary-text hover:border-lavender/70 hover:bg-light-surface-subtle hover:text-primary-text'
-                } ${FOCUS_RING}`}
-              >
-                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                  {item.icon}
-                </span>
-                {item.label}
-                {item.mode === 'live' && (
-                  <span className="rounded-full bg-yellow px-1.5 py-0.5 text-[10px] text-on-yellow">
-                    roadmap
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
+        <div className="flex min-w-0 items-center gap-2 border-t border-border/70 pt-2.5">
+          <span className="hidden shrink-0 font-label-sm uppercase tracking-[0.14em] text-secondary-text lg:inline">
+            Modes
+          </span>
+          <div className="relative min-w-0 flex-1">
+            <nav
+              ref={modeNavRef}
+              aria-label="Arena modes"
+              className="no-scrollbar flex w-full min-w-0 items-center gap-1 overflow-x-auto py-1 pl-1 pr-7 min-[900px]:flex-wrap min-[900px]:overflow-visible min-[900px]:pr-1"
+            >
+              {NAV_ITEMS.map((item) => {
+                const active = mode === item.mode;
+                return (
+                  <button
+                    key={item.mode}
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => go(item.mode)}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 font-label-sm transition-all duration-150 ${
+                      active
+                        ? 'arena-winter-nav-active bg-dark-card text-white shadow-sm'
+                        : 'border border-border bg-light-surface text-secondary-text hover:border-lavender/70 hover:bg-light-surface-subtle hover:text-primary-text'
+                    } ${FOCUS_RING}`}
+                  >
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                    {item.label}
+                    {item.mode === 'live' && (
+                      <span className="rounded-full bg-mint px-1.5 py-0.5 text-[10px] text-on-mint">
+                        local
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+            {navEdges.left && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-light-surface via-light-surface/80 to-transparent min-[900px]:hidden"
+              />
+            )}
+            {navEdges.right && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-6 rounded-r-full bg-gradient-to-l from-light-surface via-light-surface/80 to-transparent min-[900px]:hidden"
+              />
+            )}
+          </div>
+        </div>
       </div>
 
       {saveError && (
@@ -343,24 +446,8 @@ const ArenaScreen: React.FC = () => {
           onCloseChallenge={closeChallenge}
         />
       )}
-      {mode === 'debugging' && (
-        <ChoiceArena
-          kind="debugging"
-          activeChallengeId={activeChallengeId}
-          onOpenChallenge={openChallenge}
-          onCloseChallenge={closeChallenge}
-        />
-      )}
-      {mode === 'sql' && (
-        <SqlArena
-          activeChallengeId={activeChallengeId}
-          onOpenChallenge={openChallenge}
-          onCloseChallenge={closeChallenge}
-        />
-      )}
       {mode === 'logic' && (
         <ChoiceArena
-          kind="logic"
           activeChallengeId={activeChallengeId}
           onOpenChallenge={openChallenge}
           onCloseChallenge={closeChallenge}
@@ -372,7 +459,7 @@ const ArenaScreen: React.FC = () => {
       {mode === 'live' && <LiveBattleArena onBack={() => go('dashboard')} />}
 
       {mode === 'dashboard' && (
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
           <Panel className="flex min-w-0 flex-col gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
@@ -505,12 +592,14 @@ const ArenaScreen: React.FC = () => {
         onConfirm={confirmPendingAction}
         onCancel={() => setPendingConfirm(null)}
       />
-    </main>
+    </div>
   );
 };
 
 export const ArenaView: React.FC = () => (
   <ArenaProvider>
-    <ArenaScreen />
+    <div className={`min-w-0${ARENA_WINTER_ENABLED ? ' arena-winter' : ''}`}>
+      <ArenaScreen />
+    </div>
   </ArenaProvider>
 );

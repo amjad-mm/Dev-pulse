@@ -24,7 +24,14 @@ import {
   getTypingMode,
   validateCustomSetup,
 } from '../lib/typing-modes';
-import { buildTypingText } from '../lib/typing';
+import {
+  buildTypingText,
+  computeSprintMetrics,
+  hasRecordableTypedText,
+  sanitizeTypingInput,
+  shouldCompletePassageSprint,
+} from '../lib/typing';
+import { TypingSprintClock } from '../lib/typing-session';
 import {
   BackButton,
   FOCUS_RING,
@@ -46,15 +53,6 @@ function formatClock(totalSeconds: number): string {
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
-function countCorrect(target: string, typed: string): number {
-  let correct = 0;
-  const limit = Math.min(target.length, typed.length);
-  for (let index = 0; index < limit; index += 1) {
-    if (target[index] === typed[index]) correct += 1;
-  }
-  return correct;
 }
 
 const PRESETS = TYPING_MODES.filter((mode) => mode.id !== 'custom');
@@ -94,8 +92,11 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [typed, setTyped] = useState('');
   const typedRef = useRef('');
   const [elapsedSec, setElapsedSec] = useState(0);
-  const startedAt = useRef<number | null>(null);
+  const clockRef = useRef<TypingSprintClock | null>(null);
+  if (!clockRef.current) clockRef.current = new TypingSprintClock();
+  const clock = clockRef.current;
   const finishLock = useRef(false);
+  const sprintIdRef = useRef(0);
   const interruptedRef = useRef(false);
   const interruptionNotifiedRef = useRef(false);
   const lastTickRef = useRef<{ wallMs: number; monotonicMs: number } | null>(null);
@@ -117,9 +118,10 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const editorProtection = useAnswerEditorProtection(handleBlockedInput, { typingSprint: true });
 
   const resetToSetup = useCallback(() => {
+    sprintIdRef.current += 1;
     phaseRef.current = 'setup';
     finishLock.current = false;
-    startedAt.current = null;
+    clock.reset();
     interruptedRef.current = false;
     interruptionNotifiedRef.current = false;
     lastTickRef.current = null;
@@ -158,35 +160,32 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const finishSprint = useCallback(
     async (natural: boolean, fixedDuration?: number) => {
       if (phaseRef.current !== 'running' || finishLock.current) return;
-      finishLock.current = true;
 
       const currentSetup = setupRef.current;
       const text = targetRef.current;
       const typedText = typedRef.current;
-      if (!currentSetup) return;
+      if (!currentSetup || !clock.started) return;
+      finishLock.current = true;
+      const sprintId = sprintIdRef.current;
 
-      const start = startedAt.current ?? Date.now();
-      const duration = fixedDuration ?? Math.max(1, Math.round((Date.now() - start) / 1000));
-      const correct = countCorrect(text, typedText);
+      const duration = fixedDuration ?? clock.durationSec(Date.now());
+      const metrics = computeSprintMetrics({
+        targetText: text,
+        typedText,
+        elapsedSec: duration,
+      });
 
       phaseRef.current = 'finished';
       setPhase('finished');
       setElapsedSec(duration);
 
-      if (!natural || typedText.trim().length < 10) {
+      if (!natural || !hasRecordableTypedText(typedText)) {
         const message =
           'Sprint ended without enough typed text to record. Nothing was awarded.';
         setNotice(message);
         setAnnouncement(message);
         return;
       }
-
-      const minutes = Math.max(duration, 1) / 60;
-      const wpm = Math.max(0, Math.round(correct / 5 / minutes));
-      const accuracy =
-        typedText.length === 0
-          ? 0
-          : Math.min(100, Math.max(0, Math.round((correct / typedText.length) * 100)));
 
       setNotice(null);
       setSubmitting(true);
@@ -195,13 +194,14 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           modeId: currentSetup.modeId,
           targetType: currentSetup.targetType,
           targetValue: currentSetup.targetValue,
-          wpm,
-          accuracy,
-          correctChars: correct,
-          typedChars: typedText.length,
+          wpm: metrics.wpm,
+          accuracy: metrics.accuracy,
+          correctChars: metrics.correctChars,
+          typedChars: metrics.typedChars,
           durationSec: duration,
           interrupted: interruptedRef.current,
         });
+        if (sprintIdRef.current !== sprintId) return;
         setOutcome(result);
         if (result.warning) setNotice(result.warning);
         setAnnouncement(
@@ -212,22 +212,29 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               : `Typing sprint saved. No XP added. ${result.attempt.wpm} WPM at ${result.attempt.accuracy}% accuracy.`,
         );
       } catch {
+        if (sprintIdRef.current !== sprintId) return;
         const message =
           'The sprint finished, but the attempt could not be saved on this device. You can try again from a new sprint.';
         setNotice(message);
         setAnnouncement(message);
       } finally {
-        setSubmitting(false);
+        if (sprintIdRef.current === sprintId) setSubmitting(false);
       }
     },
-    [finishTyping],
+    [clock, finishTyping],
   );
 
   useEffect(() => {
     if (phase !== 'running' || !setup) return;
     const timer = window.setInterval(() => {
+      if (phaseRef.current !== 'running') return;
       const nowWall = Date.now();
       const nowMono = monotonicNow();
+      // The countdown is dormant until the user types a valid character.
+      if (!clock.started) {
+        lastTickRef.current = { wallMs: nowWall, monotonicMs: nowMono };
+        return;
+      }
       const previous = lastTickRef.current;
       if (previous) {
         const clockCheck = checkClockTransition(previous, {
@@ -254,25 +261,33 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         }
       }
       lastTickRef.current = { wallMs: nowWall, monotonicMs: nowMono };
-      const start = startedAt.current ?? nowWall;
-      const seconds = Math.max(0, Math.floor((nowWall - start) / 1000));
-      setElapsedSec(seconds);
-      if (setup.targetType === 'time' && seconds >= setup.targetValue) {
+      const seconds = clock.elapsedSeconds(nowWall);
+      setElapsedSec((prev) => (prev === seconds ? prev : seconds));
+      if (
+        setup.targetType === 'time' &&
+        clock.isExpired(setup.targetValue, nowWall)
+      ) {
         void finishSprint(true, setup.targetValue);
       }
     }, 250);
     return () => window.clearInterval(timer);
-  }, [abortSprintForClock, finishSprint, markInterrupted, phase, setup]);
+  }, [abortSprintForClock, clock, finishSprint, markInterrupted, phase, setup]);
 
   useEffect(() => {
     if (phase !== 'running' || typeof document === 'undefined') return;
     const handleVisibility = () => {
+      if (phaseRef.current !== 'running') return;
       if (document.visibilityState === 'hidden') {
-        markInterrupted();
+        if (clock.started) markInterrupted();
         return;
       }
       const nowWall = Date.now();
       const nowMono = monotonicNow();
+      // Reading the passage or changing tabs before typing never counts.
+      if (!clock.started) {
+        lastTickRef.current = { wallMs: nowWall, monotonicMs: nowMono };
+        return;
+      }
       const previous = lastTickRef.current;
       if (previous) {
         const clockCheck = checkClockTransition(previous, {
@@ -289,7 +304,7 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [abortSprintForClock, markInterrupted, phase]);
+  }, [abortSprintForClock, clock, markInterrupted, phase]);
 
   const begin = useCallback(
     (nextSetup: TypingSetup) => {
@@ -300,10 +315,11 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       }
       const nowWall = Date.now();
       const nowMono = monotonicNow();
+      sprintIdRef.current += 1;
       setupRef.current = nextSetup;
       targetRef.current = text;
       typedRef.current = '';
-      startedAt.current = nowWall;
+      clock.reset();
       interruptedRef.current = false;
       interruptionNotifiedRef.current = false;
       lastTickRef.current = { wallMs: nowWall, monotonicMs: nowMono };
@@ -316,9 +332,10 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       setOutcome(null);
       setNotice(null);
       setAnnouncement('');
+      setSubmitting(false);
       setPhase('running');
     },
-    [],
+    [clock],
   );
 
   const startPreset = useCallback(
@@ -351,34 +368,35 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const handleChange = useCallback(
     (value: string) => {
       if (phaseRef.current !== 'running' || !setupRef.current) return;
+      const currentSetup = setupRef.current;
       const text = targetRef.current;
-      const next = value.slice(0, text.length);
+      const next = sanitizeTypingInput(value, text.length);
+      if (next === typedRef.current) return;
+      const nowWall = Date.now();
+      if (clock.maybeStart(typedRef.current, next, nowWall)) {
+        lastTickRef.current = { wallMs: nowWall, monotonicMs: monotonicNow() };
+        setElapsedSec(0);
+      }
       typedRef.current = next;
       setTyped(next);
-      if (next.length >= text.length) {
-        const start = startedAt.current ?? Date.now();
-        const seconds = Math.max(1, Math.round((Date.now() - start) / 1000));
+      if (
+        shouldCompletePassageSprint({
+          targetType: currentSetup.targetType,
+          typedLength: next.length,
+          targetLength: text.length,
+        })
+      ) {
+        const seconds = clock.durationSec(Date.now());
         void finishSprint(true, seconds);
       }
     },
-    [finishSprint],
+    [clock, finishSprint],
   );
 
-  const liveMetrics = useMemo(() => {
-    const correct = countCorrect(targetText, typed);
-    const minutes = Math.max(elapsedSec, 1) / 60;
-    return {
-      wpm: Math.max(0, Math.round(correct / 5 / minutes)),
-      accuracy:
-        typed.length === 0
-          ? 100
-          : Math.min(100, Math.max(0, Math.round((correct / typed.length) * 100))),
-      progress:
-        targetText.length === 0
-          ? 0
-          : Math.min(100, Math.round((typed.length / targetText.length) * 100)),
-    };
-  }, [elapsedSec, targetText, typed]);
+  const liveMetrics = useMemo(
+    () => computeSprintMetrics({ targetText, typedText: typed, elapsedSec }),
+    [elapsedSec, targetText, typed],
+  );
 
   const daysEarned = snapshot?.typingEvidence.length ?? 0;
   const rewardToday = snapshot?.typingRewardToday ?? false;
@@ -427,7 +445,7 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           <div>
             <h2 className="font-headline-md text-primary-text">Timed sprints</h2>
             <p className="mt-1 font-body-sm text-secondary-text">
-              The clock starts as soon as you open a timed sprint and stops at the target time.
+              The clock starts when you type your first character and stops at the target time.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -777,7 +795,7 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </span>
         </div>
 
-        <div className="max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-white/5 p-3.5 font-body-md leading-relaxed whitespace-pre-wrap select-none sm:p-4">
+        <div className="max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-white/5 p-3.5 font-body-md leading-relaxed whitespace-pre-wrap break-words select-none sm:p-4">
           {visible.split('').map((character, offset) => {
             const index = windowStart + offset;
             let className = 'text-white/40';

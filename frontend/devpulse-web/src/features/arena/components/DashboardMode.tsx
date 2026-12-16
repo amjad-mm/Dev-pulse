@@ -1,8 +1,12 @@
 import React from 'react';
 import type { ArenaMode } from '../hooks/useArenaNavigation';
-import type { ArenaCategory, ArenaSnapshot } from '../types/arena';
+import type {
+  ArenaCategory,
+  ArenaSnapshot,
+  CodingChallengeDefinition,
+} from '../types/arena';
 import { CHALLENGE_CATALOG } from '../data/fixtures/challenges';
-import { IMAGES } from '@/shared/data/seedData';
+import { TYPING_PASSAGES } from '../data/fixtures/typing-texts';
 import { SmartImage } from '@/shared/components/SmartImage';
 import {
   DifficultyBadge,
@@ -13,10 +17,19 @@ import {
   PrimaryButton,
   ProgressBar,
   SectionHeading,
-  SecondaryButton,
   type Tone,
 } from './ui';
+import { ArenaIntroBanner } from './ArenaIntroBanner';
+import { ArenaModeCard, type ArenaModeCardModel } from './ArenaModeCard';
 import {
+  CodingPreview,
+  LiveBattlePreview,
+  LogicPreview,
+  TypingPreview,
+} from './ModePreviews';
+import '../styles/arena-ui.css';
+import {
+  bestTypingAccuracy,
   bestTypingWpm,
   claimedTypingDays,
   solvedCount,
@@ -24,81 +37,80 @@ import {
   viewerRank,
 } from '../store/arena-selectors';
 import { allCategoryProgress } from '../lib/arena-progress';
+import { initialsForName } from '../lib/live-battle/simulation';
 
-const MODE_CARDS: Array<{
-  mode: ArenaMode;
-  title: string;
-  description: string;
-  icon: string;
-  tone: Tone;
-  meta: string;
-  category?: ArenaCategory;
-  image?: string;
-}> = [
+const DIFFICULTY_ORDER = ['Easy', 'Medium', 'Hard'] as const;
+
+function difficultyRangeFor(category: ArenaCategory): string {
+  const present = DIFFICULTY_ORDER.filter((difficulty) =>
+    CHALLENGE_CATALOG.some(
+      (challenge) => challenge.category === category && challenge.difficulty === difficulty,
+    ),
+  );
+  if (present.length === 0) return '';
+  if (present.length === 1) return present[0];
+  return `${present[0]}–${present[present.length - 1]}`;
+}
+
+const MODE_DIFFICULTY_RANGE: Partial<Record<ArenaCategory, string>> = {
+  coding: difficultyRangeFor('coding'),
+  logic: difficultyRangeFor('logic'),
+};
+
+type ModeMeta = Pick<
+  ArenaModeCardModel,
+  | 'mode'
+  | 'title'
+  | 'description'
+  | 'icon'
+  | 'ctaLabel'
+  | 'accent'
+  | 'eyebrow'
+  | 'category'
+  | 'metaLabel'
+>;
+
+const MODE_META: ModeMeta[] = [
   {
     mode: 'typing',
-    title: 'Normal English Typing Sprint',
+    title: 'Typing Sprint',
     description: 'Timed and word-count sprints with a 20 XP daily reward.',
     icon: 'keyboard',
-    tone: 'pink',
-    meta: '9 sprint formats',
-    image: IMAGES.cardTyping,
+    ctaLabel: 'Enter Arena',
+    accent: 'sky',
+    eyebrow: 'Speed & accuracy',
+    metaLabel: '9 sprint formats · Normal English',
   },
   {
     mode: 'coding',
     title: 'Coding Challenges',
     description: 'Work through guided coding prompts and static checks.',
     icon: 'code',
-    tone: 'lavender',
-    meta: 'Guided coding prompts',
+    ctaLabel: 'Enter Arena',
+    accent: 'violet',
+    eyebrow: 'Code challenges',
     category: 'coding',
-    image: IMAGES.cardCoding,
-  },
-  {
-    mode: 'debugging',
-    title: 'Debugging Arena',
-    description: 'Find root causes and explain the fix in your own words.',
-    icon: 'bug_report',
-    tone: 'yellow',
-    meta: 'Root-cause drills',
-    category: 'debugging',
-    image: IMAGES.cardReact,
-  },
-  {
-    mode: 'sql',
-    title: 'SQL Blitz',
-    description: 'Query a real in-browser Postgres sandbox, safely isolated.',
-    icon: 'database',
-    tone: 'mint',
-    meta: 'Worker sandbox',
-    category: 'sql',
-    image: IMAGES.cardSql,
   },
   {
     mode: 'logic',
     title: 'Logical Reasoning',
     description: 'Short reasoning puzzles with a written justification.',
     icon: 'psychology',
-    tone: 'soft-blue',
-    meta: 'Explain the why',
+    ctaLabel: 'Enter Arena',
+    accent: 'indigo',
+    eyebrow: 'Reasoning puzzles',
     category: 'logic',
-    image: IMAGES.cardSystem,
-  },
-  {
-    mode: 'leaderboard',
-    title: 'Leaderboard',
-    description: 'See where your derived XP sits in the local cohort preview.',
-    icon: 'leaderboard',
-    tone: 'mint',
-    meta: 'Local preview',
   },
   {
     mode: 'live',
     title: 'Live Battle',
-    description: 'Real-time head-to-head duels. On the roadmap, not playable yet.',
-    icon: 'swords',
-    tone: 'neutral',
-    meta: 'Roadmap',
+    description:
+      'Go head-to-head in a local 1v1 reasoning battle: answer trusted reasoning puzzles faster than your mock rival.',
+    icon: 'compare_arrows',
+    ctaLabel: 'Play Now',
+    accent: 'amber',
+    eyebrow: '1v1 competition',
+    metaLabel: 'Local simulation · no XP',
   },
 ];
 
@@ -111,33 +123,43 @@ const ICON_TONE_CLASS: Record<Tone, string> = {
   neutral: 'bg-light-surface-subtle text-secondary-text border border-border',
 };
 
-const HERO_TONE_CLASS: Record<Tone, string> = {
-  mint: 'bg-mint/50',
-  'soft-blue': 'bg-soft-blue/50',
-  pink: 'bg-pink/40',
-  yellow: 'bg-yellow/50',
-  lavender: 'bg-lavender/50',
-  neutral: 'bg-light-surface-subtle',
-};
-
-const ManageIcon: React.FC<{ icon: string; tone: Tone; size?: 'sm' | 'lg' }> = ({
-  icon,
-  tone,
-  size = 'sm',
-}) => (
+const ArenaIcon: React.FC<{ icon: string; tone: Tone }> = ({ icon, tone }) => (
   <span
-    className={`inline-flex shrink-0 items-center justify-center ${
-      size === 'lg' ? 'h-14 w-14 rounded-2xl' : 'h-8 w-8 rounded-full'
-    } ${ICON_TONE_CLASS[tone]}`}
+    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full ${ICON_TONE_CLASS[tone]}`}
     aria-hidden="true"
   >
-    <span
-      className={`material-symbols-outlined ${size === 'lg' ? 'text-[28px]' : 'text-[18px]'}`}
-    >
-      {icon}
-    </span>
+    <span className="material-symbols-outlined text-[18px]">{icon}</span>
   </span>
 );
+
+const ArenaStatCard: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  helper: React.ReactNode;
+  icon: string;
+  tone: Tone;
+  badge?: React.ReactNode;
+}> = ({ label, value, helper, icon, tone, badge }) => (
+  <Panel className="flex min-w-0 flex-col justify-between gap-2">
+    <div className="flex items-start justify-between gap-2">
+      <span className="font-label-sm uppercase tracking-[0.1em] text-secondary-text">{label}</span>
+      <ArenaIcon icon={icon} tone={tone} />
+    </div>
+    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+      <span className="font-stat-lg-mobile text-primary-text tabular-nums xl:font-stat-lg">
+        {value}
+      </span>
+      {badge}
+    </div>
+    <span className="font-label-sm text-secondary-text">{helper}</span>
+  </Panel>
+);
+
+const RANK_TONE = [
+  'bg-yellow text-on-yellow',
+  'bg-lavender text-on-lavender',
+  'bg-mint text-on-mint',
+];
 
 export const DashboardMode: React.FC<{
   snapshot: ArenaSnapshot;
@@ -148,313 +170,190 @@ export const DashboardMode: React.FC<{
   const solved = solvedCount(snapshot);
   const typingCount = claimedTypingDays(snapshot);
   const bestWpm = bestTypingWpm(snapshot);
+  const bestAccuracy = bestTypingAccuracy(snapshot);
   const topThree = topLeaderboardRows(snapshot, 3);
   const unlocked = snapshot.achievements.filter((achievement) => achievement.unlocked);
   const featured = CHALLENGE_CATALOG.find((challenge) => challenge.category === 'coding');
-  const sqlChallenge = CHALLENGE_CATALOG.find((challenge) => challenge.category === 'sql');
+  const logicChallenge = CHALLENGE_CATALOG.find(
+    (challenge): challenge is CodingChallengeDefinition => challenge.category === 'logic',
+  );
   const featuredSolved = featured
     ? snapshot.solvedChallengeIds.includes(featured.id)
     : false;
   const categoryProgress = allCategoryProgress(snapshot.solvedChallengeIds);
+  const viewerInitials = initialsForName(snapshot.viewer.name);
+
+  const renderPreview = (mode: ArenaMode): React.ReactNode => {
+    switch (mode) {
+      case 'typing':
+        return (
+          <TypingPreview
+            bestWpm={bestWpm}
+            bestAccuracy={bestAccuracy}
+            passage={TYPING_PASSAGES[0] ?? ''}
+          />
+        );
+      case 'coding':
+        return featured ? (
+          <CodingPreview
+            language={featured.language}
+            difficulty={featured.difficulty}
+            testCaseCount={featured.testCases.length}
+            code={featured.starterCode}
+          />
+        ) : null;
+      case 'logic':
+        return logicChallenge?.options ? (
+          <LogicPreview
+            difficulty={logicChallenge.difficulty}
+            prompt={logicChallenge.promptDetails}
+            options={logicChallenge.options}
+            totalPuzzles={categoryProgress.logic.total}
+          />
+        ) : null;
+      case 'live':
+        return (
+          <LiveBattlePreview
+            viewerName={snapshot.viewer.name}
+            viewerInitials={viewerInitials}
+          />
+        );
+      default:
+        return null;
+    }
+  };
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-headline-lg text-primary-text">Arena overview</h1>
-          <p className="mt-1 max-w-2xl font-body-sm text-secondary-text">
-            Eight modes: the Dashboard overview, six playable modes, and Live Battle as a
-            labelled roadmap card.
-          </p>
+    <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
+      <ArenaIntroBanner />
+
+      <section aria-labelledby="arena-snapshot-heading" className="flex min-w-0 flex-col gap-3">
+        <SectionHeading
+          id="arena-snapshot-heading"
+          title="Your arena snapshot"
+          description="A local-first view of your XP, rank, solved challenges, and typing practice."
+          action={<Pill tone="lavender">Local preview</Pill>}
+        />
+
+        <LocalPreviewNotice />
+
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <ArenaStatCard
+            label="Total XP"
+            value={snapshot.totalXp.toLocaleString()}
+            badge={
+              <Pill tone="mint" className="tabular-nums">
+                +{snapshot.earnedXp} earned
+              </Pill>
+            }
+            helper={`Baseline ${snapshot.baselineXp.toLocaleString()} + receipts`}
+            icon="bolt"
+            tone="lavender"
+          />
+          <ArenaStatCard
+            label="Cohort rank"
+            value={`#${rank}`}
+            helper="Local preview standing"
+            icon="military_tech"
+            tone="pink"
+          />
+          <ArenaStatCard
+            label="Challenges solved"
+            value={solved}
+            helper={`${CHALLENGE_CATALOG.length} in the local catalog`}
+            icon="task_alt"
+            tone="mint"
+          />
+          <ArenaStatCard
+            label="Typing reward today"
+            value={snapshot.typingRewardToday ? 'Claimed' : 'Available'}
+            helper={`${typingCount} IST day${typingCount === 1 ? '' : 's'} earned · best ${bestWpm} WPM`}
+            icon="local_fire_department"
+            tone="yellow"
+          />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Pill tone="lavender">Demo build</Pill>
-          <Pill tone="mint">Local-first</Pill>
-        </div>
-      </div>
+      </section>
 
-      <LocalPreviewNotice />
-
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Panel className="flex min-w-0 flex-col justify-between gap-2">
-          <div className="flex items-start justify-between gap-2">
-            <span className="font-body-sm text-secondary-text">Total XP</span>
-            <ManageIcon icon="bolt" tone="lavender" />
-          </div>
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="font-stat-lg-mobile text-primary-text tabular-nums xl:font-stat-lg">
-              {snapshot.totalXp.toLocaleString()}
-            </span>
-            <Pill tone="mint" className="tabular-nums">
-              +{snapshot.earnedXp} earned
-            </Pill>
-          </div>
-          <span className="font-label-sm text-secondary-text">
-            Baseline {snapshot.baselineXp.toLocaleString()} + receipts
-          </span>
-        </Panel>
-
-        <Panel className="flex min-w-0 flex-col justify-between gap-2">
-          <div className="flex items-start justify-between gap-2">
-            <span className="font-body-sm text-secondary-text">Cohort rank</span>
-            <ManageIcon icon="military_tech" tone="pink" />
-          </div>
-          <span className="font-stat-lg-mobile text-primary-text tabular-nums xl:font-stat-lg">
-            #{rank}
-          </span>
-          <span className="font-label-sm text-secondary-text">Local preview standing</span>
-        </Panel>
-
-        <Panel className="flex min-w-0 flex-col justify-between gap-2">
-          <div className="flex items-start justify-between gap-2">
-            <span className="font-body-sm text-secondary-text">Challenges solved</span>
-            <ManageIcon icon="task_alt" tone="mint" />
-          </div>
-          <span className="font-stat-lg-mobile text-primary-text tabular-nums xl:font-stat-lg">
-            {solved}
-          </span>
-          <span className="font-label-sm text-secondary-text">
-            {CHALLENGE_CATALOG.length} in the local catalog
-          </span>
-        </Panel>
-
-        <Panel className="flex min-w-0 flex-col justify-between gap-2 bg-yellow/70">
-          <div className="flex items-start justify-between gap-2">
-            <span className="font-body-sm text-on-yellow">Typing reward today</span>
-            <ManageIcon icon="local_fire_department" tone="yellow" />
-          </div>
-          <span className="font-stat-lg-mobile text-on-yellow xl:font-stat-lg">
-            {snapshot.typingRewardToday ? 'Claimed' : 'Available'}
-          </span>
-          <span className="font-label-sm text-on-yellow/80">
-            {typingCount} IST day{typingCount === 1 ? '' : 's'} earned • best {bestWpm} WPM
-          </span>
-        </Panel>
-      </div>
-
-      <section aria-labelledby="arena-modes-heading" className="flex flex-col gap-3">
+      <section
+        id="arena-modes"
+        aria-labelledby="arena-modes-heading"
+        className="flex scroll-mt-24 flex-col gap-3"
+      >
         <SectionHeading
           id="arena-modes-heading"
-          title="Arena modes"
-          description="Every mode stays visible. Dashboard is the overview; Live Battle is the only non-playable card."
-          action={<Pill tone="lavender">6 playable + 1 roadmap</Pill>}
+          title="Choose your arena"
+          description="Four focused ways to practice: Typing Sprint, Coding Challenges, Logical Reasoning, and Live Battle, which runs entirely in this browser with mock opponents."
+          action={<Pill tone="lavender">4 playable modes</Pill>}
         />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {MODE_CARDS.map((card) => {
-            const isRoadmap = card.mode === 'live';
+        <div className="arena-mode-grid">
+          {MODE_META.map((card) => {
             const progress = card.category ? categoryProgress[card.category] : null;
+            const detailLine =
+              card.mode === 'typing'
+                ? `${typingCount} IST day${typingCount === 1 ? '' : 's'} earned · best ${bestWpm} WPM`
+                : card.mode === 'live'
+                  ? 'Deterministic mock opponents · 3–5 questions · 60–180s'
+                  : null;
             return (
-              <article
+              <ArenaModeCard
                 key={card.mode}
-                className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border shadow-xs ${
-                  isRoadmap ? 'bg-light-surface-subtle' : 'bg-light-surface transition-shadow duration-200 hover:shadow-md'
-                }`}
-              >
-                {card.image ? (
-                  <SmartImage
-                    src={card.image}
-                    alt=""
-                    className="h-24 w-full object-cover"
-                    fallbackIcon={card.icon}
-                  />
-                ) : (
-                  <div
-                    className={`flex h-24 w-full items-center justify-center ${
-                      isRoadmap ? 'border-b border-dashed border-border' : ''
-                    } ${HERO_TONE_CLASS[card.tone]}`}
-                  >
-                    <ManageIcon icon={card.icon} tone={card.tone} size="lg" />
-                  </div>
-                )}
-                <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Pill tone={card.tone}>{card.meta}</Pill>
-                      {isRoadmap && <Pill tone="neutral">Not playable</Pill>}
-                    </div>
-                    <h3 className="break-words font-title-md text-primary-text">{card.title}</h3>
-                    <p className="break-words font-body-sm text-secondary-text">
-                      {card.description}
-                    </p>
-                    {progress && (
-                      <div className="mt-1 flex flex-col gap-1.5">
-                        <span className="font-label-sm text-secondary-text tabular-nums">
-                          {progress.solved} of {progress.total} solved
-                        </span>
-                        <ProgressBar
-                          value={progress.solved}
-                          max={progress.total}
-                          tone={card.tone === 'neutral' ? 'dark' : card.tone}
-                          label={`${card.title}: ${progress.solved} of ${progress.total} solved`}
-                        />
-                      </div>
-                    )}
-                    {card.mode === 'typing' && (
-                      <p className="mt-1 font-label-sm text-secondary-text">
-                        {typingCount} IST day{typingCount === 1 ? '' : 's'} earned • best{' '}
-                        {bestWpm} WPM
-                      </p>
-                    )}
-                    {card.mode === 'leaderboard' && (
-                      <p className="mt-1 font-label-sm text-secondary-text">
-                        You are ranked #{rank} in the local preview.
-                      </p>
-                    )}
-                    {card.mode === 'live' && (
-                      <p className="mt-1 font-label-sm text-secondary-text">
-                        Roadmap only — no matchmaking or XP in this demo.
-                      </p>
-                    )}
-                  </div>
-                  <PrimaryButton
-                    disabled={isRoadmap}
-                    onClick={() => onOpenMode(card.mode)}
-                    className="w-full"
-                  >
-                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                      {isRoadmap ? 'lock' : card.icon}
-                    </span>
-                    {isRoadmap ? 'Roadmap' : 'Open mode'}
-                  </PrimaryButton>
-                </div>
-              </article>
+                card={{
+                  ...card,
+                  preview: renderPreview(card.mode),
+                  progress,
+                  difficultyRange: card.category
+                    ? MODE_DIFFICULTY_RANGE[card.category] ?? null
+                    : null,
+                  detailLine,
+                }}
+                onOpenMode={onOpenMode}
+              />
             );
           })}
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <Panel className="flex min-w-0 flex-col gap-3 xl:col-span-1">
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-2">
+        <Panel className="flex min-w-0 flex-col gap-3">
           <SectionHeading
             title="Recommended challenge"
             description="A hand-picked coding warm-up. The same challenge is featured on every visit."
           />
-          {featured && (
-            <div className="flex min-w-0 flex-col gap-2.5 rounded-xl bg-dark-card p-4 text-white">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Pill tone={featuredSolved ? 'mint' : 'lavender'}>
-                  {featuredSolved ? 'Solved' : 'Recommended'}
-                </Pill>
-                <span className="font-label-sm text-white/80 tabular-nums">
-                  +{featured.xp} XP once
-                </span>
-              </div>
-              <h3 className="break-words font-title-md text-white">{featured.title}</h3>
-              <p className="break-words font-body-sm text-white/85">{featured.description}</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <DifficultyBadge difficulty={featured.difficulty} />
-                <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-label-sm text-white">
-                  {featured.duration}
-                </span>
-              </div>
-              <PrimaryButton
-                tone="mint"
-                className="mt-1 w-full"
-                onClick={() => onOpenChallenge(featured.id)}
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  {featuredSolved ? 'visibility' : 'play_arrow'}
-                </span>
-                {featuredSolved ? 'Review challenge' : 'Start challenge'}
-              </PrimaryButton>
-            </div>
-          )}
-          {sqlChallenge && (
-            <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-light-surface-subtle p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Pill tone="mint">SQL Blitz</Pill>
-                <span className="font-label-sm text-secondary-text tabular-nums">
-                  +{sqlChallenge.xp} XP once
-                </span>
-              </div>
-              <h3 className="break-words font-title-md text-primary-text">{sqlChallenge.title}</h3>
-              <p className="break-words font-body-sm text-secondary-text">
-                {sqlChallenge.description}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <DifficultyBadge difficulty={sqlChallenge.difficulty} />
-                <Pill tone="neutral">{sqlChallenge.duration}</Pill>
-              </div>
-              <SecondaryButton
-                className="mt-1 w-full"
-                onClick={() => onOpenChallenge(sqlChallenge.id)}
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  database
-                </span>
-                Open SQL challenge
-              </SecondaryButton>
-            </div>
-          )}
-        </Panel>
-
-        <Panel className="flex min-w-0 flex-col gap-3">
-          <SectionHeading
-            title="Top 3 leaderboard"
-            description="Local preview data, refreshed from your derived XP."
-            action={
-              <button
-                type="button"
-                onClick={() => onOpenMode('leaderboard')}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-body-sm text-primary-text transition-colors hover:bg-light-surface-subtle ${FOCUS_RING}`}
-              >
-                See all
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  arrow_forward
-                </span>
-              </button>
-            }
-          />
-          {topThree.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border bg-light-surface-subtle p-3 font-body-sm text-secondary-text">
-              No leaderboard entries yet. Solve a challenge to appear here.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-2">
-              {topThree.map((row, index) => (
-                <div
-                  key={row.name}
-                  className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border border-border/40 px-3 py-2.5 ${
-                    ['bg-yellow text-on-yellow', 'bg-pink text-on-pink', 'bg-mint text-on-mint'][
-                      index
-                    ]
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/80 text-[12px] tabular-nums">
-                      #{row.rank}
-                    </span>
-                    <SmartImage
-                      src={row.avatar}
-                      alt=""
-                      className="h-8 w-8 shrink-0 rounded-full border border-white object-cover"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <p className="truncate font-body-sm font-medium" title={row.name}>
-                          {row.name}
-                        </p>
-                        {row.isMe && (
-                          <span className="shrink-0 rounded-full bg-white/70 px-1.5 py-0.5 font-label-sm">
-                            You
-                          </span>
-                        )}
-                      </div>
-                      <p className="truncate font-label-sm opacity-80">{row.batch}</p>
-                    </div>
-                  </div>
-                  <span className="shrink-0 whitespace-nowrap font-label-sm tabular-nums">
-                    {row.xp.toLocaleString()} XP
+          <div className="grid flex-1 grid-cols-1 gap-3 lg:grid-cols-2">
+            {featured && (
+              <div className="flex min-w-0 flex-col gap-2.5 rounded-xl bg-dark-card p-4 text-white">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Pill tone={featuredSolved ? 'mint' : 'lavender'}>
+                    {featuredSolved ? 'Solved' : 'Recommended'}
+                  </Pill>
+                  <span className="font-label-sm text-white/70 tabular-nums">
+                    +{featured.xp} XP once
                   </span>
                 </div>
-              ))}
-            </div>
-          )}
-          {snapshot.typingEvidence.length > 0 && (
-            <p className="font-label-sm text-secondary-text">
-              Typing reward days are retained without a cap: one small record per earned IST date.
-            </p>
-          )}
+                <h3 className="break-words font-title-md text-white">{featured.title}</h3>
+                <p className="break-words font-body-sm text-white/75">{featured.description}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <DifficultyBadge difficulty={featured.difficulty} />
+                  <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-label-sm text-white">
+                    {featured.duration}
+                  </span>
+                  <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-code text-[10px] uppercase tracking-[0.08em] text-white/80">
+                    {featured.language}
+                  </span>
+                </div>
+                <PrimaryButton
+                  tone="mint"
+                  className="mt-auto w-full"
+                  onClick={() => onOpenChallenge(featured.id)}
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    {featuredSolved ? 'visibility' : 'play_arrow'}
+                  </span>
+                  {featuredSolved ? 'Review challenge' : 'Start challenge'}
+                </PrimaryButton>
+              </div>
+            )}
+          </div>
         </Panel>
 
         <Panel className="flex min-w-0 flex-col gap-3">
@@ -468,13 +367,13 @@ export const DashboardMode: React.FC<{
             label={`Achievements unlocked: ${unlocked.length} of ${snapshot.achievements.length}`}
             tone="mint"
           />
-          <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {snapshot.achievements.map((achievement) => (
               <div
                 key={achievement.id}
                 className={`flex min-w-0 items-center gap-3 rounded-xl p-3 ${
                   achievement.unlocked
-                    ? 'bg-mint text-on-mint'
+                    ? 'bg-mint/70 text-on-mint'
                     : 'border border-dashed border-border bg-light-surface-subtle text-secondary-text'
                 }`}
               >
@@ -502,6 +401,73 @@ export const DashboardMode: React.FC<{
               </div>
             ))}
           </div>
+        </Panel>
+
+        <Panel className="flex min-w-0 flex-col gap-3 xl:col-span-2">
+          <SectionHeading
+            title="Top 3 leaderboard"
+            description="Local preview data, refreshed from your derived XP."
+            action={
+              <button
+                type="button"
+                onClick={() => onOpenMode('leaderboard')}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-body-sm text-primary-text transition-colors hover:bg-light-surface-subtle ${FOCUS_RING}`}
+              >
+                See all
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  arrow_forward
+                </span>
+              </button>
+            }
+          />
+          {topThree.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border bg-light-surface-subtle p-3 font-body-sm text-secondary-text">
+              No leaderboard entries yet. Solve a challenge to appear here.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 xl:grid-cols-3">
+              {topThree.map((row, index) => (
+                <div
+                  key={row.name}
+                  className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-light-surface-subtle px-3 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${RANK_TONE[index]}`}
+                    >
+                      #{row.rank}
+                    </span>
+                    <SmartImage
+                      src={row.avatar}
+                      alt=""
+                      className="h-8 w-8 shrink-0 rounded-full border border-white object-cover"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <p className="truncate font-body-sm font-medium" title={row.name}>
+                          {row.name}
+                        </p>
+                        {row.isMe && (
+                          <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 font-label-sm text-secondary-text">
+                            You
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate font-label-sm text-secondary-text">{row.batch}</p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 whitespace-nowrap font-label-sm tabular-nums">
+                    {row.xp.toLocaleString()} XP
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          {snapshot.typingEvidence.length > 0 && (
+            <p className="font-label-sm text-secondary-text">
+              Typing reward days are retained without a cap: one small record per earned IST date.
+            </p>
+          )}
         </Panel>
       </div>
     </div>

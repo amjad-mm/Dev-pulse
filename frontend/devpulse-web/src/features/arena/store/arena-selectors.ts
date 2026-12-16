@@ -38,11 +38,17 @@ export function typingSprintsCompleted(snapshot: ArenaSnapshot | null): number {
 }
 
 export function bestTypingWpm(snapshot: ArenaSnapshot | null): number {
-  if (!snapshot || snapshot.typingAttempts.length === 0) return 0;
-  return snapshot.typingAttempts.reduce(
-    (best, attempt) => Math.max(best, attempt.wpm),
-    0,
-  );
+  if (!snapshot) return 0;
+  return snapshot.typingAttempts
+    .filter((attempt) => !attempt.flagged)
+    .reduce((best, attempt) => Math.max(best, attempt.wpm), 0);
+}
+
+export function bestTypingAccuracy(snapshot: ArenaSnapshot | null): number {
+  if (!snapshot) return 0;
+  return snapshot.typingAttempts
+    .filter((attempt) => !attempt.flagged)
+    .reduce((best, attempt) => Math.max(best, attempt.accuracy), 0);
 }
 
 export function claimedTypingDays(snapshot: ArenaSnapshot | null): number {

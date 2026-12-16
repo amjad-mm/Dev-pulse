@@ -1,0 +1,1223 @@
+/* DevPulse Arena dashboard visuals.
+ *
+ * A developer-platform design language for the Arena landing experience:
+ * graphite intro console, white mode cards on a light workspace, restrained
+ * mode accents, and compact interface previews built from real Arena data.
+ * Layout is owned by Tailwind utilities; this file supplies the visual system,
+ * preview chrome, hover/focus treatment, and reduced-motion fallbacks.
+ */
+
+/* ------------------------------------------------------------------------- */
+/* Accent system                                                              */
+/* ------------------------------------------------------------------------- */
+
+.arena-card {
+  --arena-accent: #0ea5e9;
+  --arena-accent-strong: #075985;
+  --arena-accent-soft: #e0f2fe;
+  --arena-accent-border: #bae6fd;
+  --arena-accent-tint: rgba(14, 165, 233, 0.1);
+  --arena-accent-ring: rgba(14, 165, 233, 0.28);
+}
+
+.arena-card[data-accent='sky'] {
+  --arena-accent: #0ea5e9;
+  --arena-accent-strong: #075985;
+  --arena-accent-soft: #e0f2fe;
+  --arena-accent-border: #bae6fd;
+  --arena-accent-tint: rgba(14, 165, 233, 0.1);
+  --arena-accent-ring: rgba(14, 165, 233, 0.28);
+}
+
+.arena-card[data-accent='violet'] {
+  --arena-accent: #8b5cf6;
+  --arena-accent-strong: #5b21b6;
+  --arena-accent-soft: #f1ebff;
+  --arena-accent-border: #ddd0ff;
+  --arena-accent-tint: rgba(139, 92, 246, 0.1);
+  --arena-accent-ring: rgba(139, 92, 246, 0.28);
+}
+
+.arena-card[data-accent='rose'] {
+  --arena-accent: #f43f5e;
+  --arena-accent-strong: #9f1239;
+  --arena-accent-soft: #ffe4e9;
+  --arena-accent-border: #fecdd3;
+  --arena-accent-tint: rgba(244, 63, 94, 0.09);
+  --arena-accent-ring: rgba(244, 63, 94, 0.26);
+}
+
+.arena-card[data-accent='emerald'] {
+  --arena-accent: #10b981;
+  --arena-accent-strong: #047857;
+  --arena-accent-soft: #d9f7ec;
+  --arena-accent-border: #a7f3d0;
+  --arena-accent-tint: rgba(16, 185, 129, 0.09);
+  --arena-accent-ring: rgba(16, 185, 129, 0.26);
+}
+
+.arena-card[data-accent='indigo'] {
+  --arena-accent: #6366f1;
+  --arena-accent-strong: #4338ca;
+  --arena-accent-soft: #e8e7ff;
+  --arena-accent-border: #c7d2fe;
+  --arena-accent-tint: rgba(99, 102, 241, 0.1);
+  --arena-accent-ring: rgba(99, 102, 241, 0.28);
+}
+
+.arena-card[data-accent='amber'] {
+  --arena-accent: #d97706;
+  --arena-accent-strong: #92400e;
+  --arena-accent-soft: #fdf0cf;
+  --arena-accent-border: #fde68a;
+  --arena-accent-tint: rgba(217, 119, 6, 0.1);
+  --arena-accent-ring: rgba(217, 119, 6, 0.26);
+}
+
+.arena-card[data-accent='live'] {
+  --arena-accent: #fb7185;
+  --arena-accent-strong: #fecdd3;
+  --arena-accent-soft: rgba(251, 113, 133, 0.14);
+  --arena-accent-border: rgba(251, 113, 133, 0.32);
+  --arena-accent-tint: rgba(251, 113, 133, 0.12);
+  --arena-accent-ring: rgba(251, 113, 133, 0.35);
+}
+
+/* Keep icon glyph boxes strictly 1em wide so the layout never widens while
+ * the external Material Symbols webfont is still loading. */
+.arena-intro .material-symbols-outlined,
+.arena-card .material-symbols-outlined {
+  width: 1em;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Intro console                                                             */
+/* ------------------------------------------------------------------------- */
+
+.arena-intro {
+  background:
+    radial-gradient(
+      900px 420px at 86% -12%,
+      rgba(56, 189, 248, 0.16) 0%,
+      rgba(56, 189, 248, 0) 62%
+    ),
+    radial-gradient(
+      760px 460px at 0% 112%,
+      rgba(124, 58, 237, 0.13) 0%,
+      rgba(124, 58, 237, 0) 64%
+    ),
+    linear-gradient(136deg, #0a0c11 0%, #10141c 54%, #0b1017 100%);
+  border: 1px solid #232a37;
+  box-shadow:
+    0 28px 60px -42px rgba(6, 10, 18, 0.85),
+    0 6px 20px -14px rgba(6, 10, 18, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.arena-intro__grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.042) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.042) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 90% at 28% 12%, #000 0%, transparent 76%);
+  mask-image: radial-gradient(ellipse 85% 90% at 28% 12%, #000 0%, transparent 76%);
+  opacity: 0.75;
+}
+
+.arena-intro__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(148, 178, 255, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 0.32rem 0.68rem;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: #a9b8cf;
+  white-space: nowrap;
+}
+
+.arena-intro__dot {
+  width: 0.25rem;
+  height: 0.25rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: #7dd3fc;
+  box-shadow: 0 0 0 3px rgba(125, 211, 252, 0.12);
+}
+
+.arena-intro__accent {
+  background: linear-gradient(96deg, #e8f0ff 0%, #a9c8ff 52%, #7fb5ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.arena-intro__highlight {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 0.3rem 0.6rem;
+  font-size: 0.71875rem;
+  line-height: 1.3;
+  font-weight: 500;
+  color: #c7d2de;
+}
+
+.arena-intro__highlight .material-symbols-outlined {
+  color: #8ab8ff;
+}
+
+.arena-intro__cta {
+  display: inline-flex;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  background: #ffffff;
+  padding: 0 1.15rem;
+  font-size: 0.8125rem;
+  line-height: 1;
+  font-weight: 600;
+  color: #111216;
+  transition:
+    background-color 180ms ease,
+    transform 150ms ease,
+    box-shadow 180ms ease;
+}
+
+.arena-intro__cta:hover {
+  background: #e8eefc;
+  box-shadow: 0 8px 22px -12px rgba(255, 255, 255, 0.45);
+}
+
+.arena-intro__cta:active {
+  transform: scale(0.98);
+}
+
+.arena-intro__cta:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px #0b0e14,
+    0 0 0 4px #8ab8ff;
+}
+
+.arena-intro__glow {
+  position: absolute;
+  inset: 4% -6% -10% 10%;
+  z-index: 0;
+  background: radial-gradient(closest-side, rgba(59, 130, 246, 0.32), transparent 74%);
+  filter: blur(38px);
+  pointer-events: none;
+}
+
+.arena-intro__note {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: fit-content;
+  max-width: 19rem;
+  margin: 0.65rem 0.5rem 0 auto;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.045);
+  padding: 0.55rem 0.7rem;
+  backdrop-filter: blur(6px);
+}
+
+.arena-intro__note-icon {
+  display: inline-flex;
+  width: 1.85rem;
+  height: 1.85rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(138, 184, 255, 0.24);
+  background: rgba(138, 184, 255, 0.1);
+  color: #a9c8ff;
+}
+
+/* Code window (intro) ------------------------------------------------------ */
+
+.arena-code-window {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #0b0e14;
+  box-shadow:
+    0 30px 60px -34px rgba(0, 0, 0, 0.92),
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.arena-code-window__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.025);
+  padding: 0.42rem 0.7rem;
+}
+
+.arena-code-window__dots {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.arena-code-window__dots span {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+}
+
+.arena-code-window__dots span:nth-child(1) {
+  background: #ff5f57;
+}
+
+.arena-code-window__dots span:nth-child(2) {
+  background: #febc2e;
+}
+
+.arena-code-window__dots span:nth-child(3) {
+  background: #28c840;
+}
+
+.arena-code-window__tab {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.3rem;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 0.16rem 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  line-height: 1.4;
+  color: #cbd5e1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arena-code-window__meta {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.5625rem;
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7d8aa0;
+}
+
+.arena-code-window__body {
+  overflow: hidden;
+  padding: 0.55rem 0;
+}
+
+.arena-code-window__status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 0.4rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.5625rem;
+  line-height: 1.3;
+  color: #7d8aa0;
+}
+
+.arena-code-window__status-dot {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 9999px;
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.12);
+}
+
+/* Shared code rendering ---------------------------------------------------- */
+
+.arena-code-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.06rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.65625rem;
+  line-height: 1.65;
+  white-space: pre;
+}
+
+.arena-code-line__number {
+  width: 1.15rem;
+  flex: 0 0 1.15rem;
+  text-align: right;
+  color: #3d4655;
+  user-select: none;
+}
+
+.arena-code-line__code {
+  min-width: 0;
+  overflow: hidden;
+  color: #c9d3e0;
+  text-overflow: ellipsis;
+}
+
+.arena-code-line--active {
+  background: linear-gradient(90deg, rgba(96, 165, 250, 0.12), rgba(96, 165, 250, 0));
+  box-shadow: inset 2px 0 0 #60a5fa;
+}
+
+.arena-code-line--active .arena-code-line__code {
+  color: #e2e8f0;
+}
+
+.arena-code-token--keyword {
+  color: #c4a7ff;
+}
+
+.arena-code-token--type {
+  color: #8ab4ff;
+}
+
+.arena-code-token--string {
+  color: #8ce99a;
+}
+
+.arena-code-token--constant {
+  color: #ffb86b;
+}
+
+.arena-code-token--number {
+  color: #ffb86b;
+}
+
+.arena-code-token--comment {
+  color: #667085;
+  font-style: italic;
+}
+
+.arena-code-caret {
+  display: inline-block;
+  width: 0.1rem;
+  height: 0.7rem;
+  margin-left: 0.12rem;
+  vertical-align: text-bottom;
+  background: #93c5fd;
+  animation: arena-caret-blink 1.1s steps(1, end) infinite;
+}
+
+@keyframes arena-caret-blink {
+  0%,
+  48% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Mode cards                                                                */
+/* ------------------------------------------------------------------------- */
+
+.arena-mode-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* Two columns only when the content area is wide enough, and stay there once
+   the sidebar appears; the Live Battle feature card always spans the row. */
+@media (min-width: 640px) and (max-width: 767px) {
+  .arena-mode-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .arena-mode-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .arena-mode-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.arena-mode-grid > .arena-card--live {
+  grid-column: 1 / -1;
+}
+
+.arena-card {
+  isolation: isolate;
+  transform: translateZ(0);
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.04),
+    0 10px 24px -22px rgba(16, 24, 40, 0.28);
+}
+
+.arena-card__preview {
+  background:
+    linear-gradient(180deg, var(--arena-accent-tint) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg, #fbfcff 0%, #f2f5fa 100%);
+}
+
+.arena-card__preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(24, 25, 29, 0.055) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 88%);
+  mask-image: linear-gradient(180deg, #000 0%, transparent 88%);
+  opacity: 0.55;
+}
+
+.arena-card__preview-inner {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  width: 100%;
+}
+
+.arena-card__icon {
+  border-color: var(--arena-accent-border);
+  background: var(--arena-accent-soft);
+  color: var(--arena-accent-strong);
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease;
+}
+
+.arena-card__eyebrow {
+  margin-bottom: 0.1rem;
+  font-size: 0.625rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--arena-accent-strong);
+}
+
+.arena-card__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid var(--arena-accent-border);
+  background: var(--arena-accent-soft);
+  padding: 0.16rem 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--arena-accent-strong);
+}
+
+.arena-card__progress-fill {
+  background: var(--arena-accent);
+}
+
+.arena-card__cta {
+  background: #16181d;
+  color: #ffffff;
+  transition:
+    background-color 200ms ease,
+    transform 150ms ease,
+    box-shadow 200ms ease;
+}
+
+.arena-card__cta:hover:not(:focus-visible) {
+  background: var(--arena-accent-strong);
+  box-shadow: 0 10px 20px -14px var(--arena-accent-ring);
+}
+
+/*
+ * Do not transform the CTA on :active. It owns a stretched ::after hit area
+ * covering the whole card; a transformed element becomes the containing block
+ * for that overlay, which shrinks the hit area mid-click and drops body/touch
+ * taps before mouseup/click resolves.
+ */
+
+.arena-card__cta-arrow {
+  transition: transform 200ms ease;
+}
+
+.arena-card__cta--inverse {
+  background: #ffffff;
+  color: #111216;
+}
+
+.arena-card__cta--inverse:hover:not(:focus-visible) {
+  background: #e8eefc;
+  box-shadow: 0 10px 24px -14px rgba(255, 255, 255, 0.4);
+}
+
+.arena-card--live {
+  border-color: #262c37;
+  background:
+    radial-gradient(
+      620px 320px at 88% 0%,
+      rgba(251, 113, 133, 0.13) 0%,
+      rgba(251, 113, 133, 0) 62%
+    ),
+    radial-gradient(
+      520px 300px at 0% 110%,
+      rgba(99, 102, 241, 0.12) 0%,
+      rgba(99, 102, 241, 0) 64%
+    ),
+    linear-gradient(135deg, #0e1117 0%, #141922 58%, #0f141c 100%);
+  box-shadow:
+    0 2px 4px rgba(8, 12, 20, 0.2),
+    0 22px 48px -34px rgba(8, 12, 20, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.arena-card--live::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 38px 38px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 100% at 82% 0%, #000, transparent 72%);
+  mask-image: radial-gradient(ellipse 80% 100% at 82% 0%, #000, transparent 72%);
+}
+
+.arena-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(251, 113, 133, 0.32);
+  background: rgba(251, 113, 133, 0.12);
+  padding: 0.24rem 0.6rem;
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: #fecdd3;
+  white-space: nowrap;
+}
+
+.arena-live-dot {
+  width: 0.35rem;
+  height: 0.35rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: #fb7185;
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.16);
+  animation: arena-live-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes arena-live-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(251, 113, 133, 0.05);
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Preview stage and window chrome                                           */
+/* ------------------------------------------------------------------------- */
+
+.arena-preview-stage {
+  position: relative;
+  display: flex;
+  height: 100%;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0.75rem 0.85rem;
+}
+
+.arena-preview-zoom {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  transform-origin: 50% 45%;
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.arena-window {
+  width: 100%;
+  max-width: 20.5rem;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid #e6e9f2;
+  background: #ffffff;
+  box-shadow:
+    0 14px 30px -20px rgba(15, 23, 42, 0.4),
+    0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.arena-window--dark {
+  border-color: #242b38;
+  background: #0d1117;
+  box-shadow:
+    0 18px 36px -22px rgba(4, 8, 16, 0.72),
+    0 1px 2px rgba(4, 8, 16, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.arena-window__bar {
+  display: flex;
+  min-height: 1.65rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid #eef0f6;
+  background: #fafbff;
+  padding: 0.28rem 0.6rem;
+}
+
+.arena-window__bar--dark {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+  background: #11161f;
+}
+
+.arena-window__file {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.3rem;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.59375rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: #475569;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arena-window__bar--dark .arena-window__file {
+  color: #cbd5e1;
+}
+
+.arena-window__footer {
+  display: flex;
+  min-height: 1.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1px solid #eef0f6;
+  background: #fafbff;
+  padding: 0.28rem 0.6rem;
+}
+
+.arena-window__footer--dark {
+  border-top-color: rgba(255, 255, 255, 0.07);
+  background: #11161f;
+}
+
+.arena-window__footnote {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.53125rem;
+  line-height: 1.4;
+  color: #64748b;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arena-window__footer--dark .arena-window__footnote {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* Chips ------------------------------------------------------------------- */
+
+.arena-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.22rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  padding: 0.13rem 0.4rem;
+  font-size: 0.53125rem;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arena-chip--soft {
+  border: 1px solid #e6e9f2;
+  background: #f1f4f9;
+  color: #475569;
+}
+
+.arena-chip--dark {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.arena-chip--accent {
+  border: 1px solid var(--arena-accent-border);
+  background: var(--arena-accent-soft);
+  color: var(--arena-accent-strong);
+}
+
+/* Editors ----------------------------------------------------------------- */
+
+.arena-editor {
+  overflow: hidden;
+  background: #0d1117;
+  padding: 0.42rem 0;
+}
+
+.arena-window .arena-code-line {
+  gap: 0.55rem;
+  padding: 0 0.6rem;
+  font-size: 0.59375rem;
+  line-height: 1.55;
+}
+
+.arena-window .arena-code-line__number {
+  width: 0.9rem;
+  flex-basis: 0.9rem;
+}
+
+.arena-window .arena-code-line__code {
+  color: #c8d2e0;
+}
+
+.arena-run {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 9999px;
+  background: var(--arena-accent);
+  padding: 0.13rem 0.42rem;
+  font-size: 0.53125rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* Reasoning --------------------------------------------------------------- */
+
+.arena-option {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.32rem;
+  border-radius: 0.45rem;
+  border: 1px solid #e8ecf4;
+  background: #ffffff;
+  padding: 0.24rem 0.36rem;
+  font-size: 0.5625rem;
+  line-height: 1.3;
+  font-weight: 500;
+  color: #334155;
+}
+
+.arena-option__key {
+  display: inline-flex;
+  width: 0.9rem;
+  height: 0.9rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25rem;
+  background: #f1f4f9;
+  font-family: var(--font-mono);
+  font-size: 0.46875rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+/* Leaderboard ------------------------------------------------------------- */
+
+.arena-rank-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.36rem;
+  border-radius: 0.45rem;
+  border: 1px solid transparent;
+  background: #f8f9fd;
+  padding: 0.2rem 0.32rem;
+}
+
+.arena-rank-row--me {
+  border-color: var(--arena-accent-border);
+  background: var(--arena-accent-soft);
+}
+
+.arena-rank-badge {
+  display: inline-flex;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: #eef1f7;
+  font-size: 0.46875rem;
+  line-height: 1;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.arena-rank-badge--1 {
+  background: #fef3b2;
+  color: #6c4a05;
+}
+
+.arena-rank-badge--2 {
+  background: #e5dfff;
+  color: #4b2697;
+}
+
+.arena-rank-badge--3 {
+  background: #c7f2d9;
+  color: #105231;
+}
+
+/* Typing ------------------------------------------------------------------ */
+
+.arena-typing-current {
+  border-radius: 0.15rem;
+  background: var(--arena-accent-soft);
+  box-shadow: inset 0 -2px 0 var(--arena-accent);
+  color: var(--arena-accent-strong);
+}
+
+.arena-metric {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem;
+  border-radius: 0.45rem;
+  border: 1px solid #edf0f6;
+  background: #f7f8fc;
+  padding: 0.22rem 0.45rem;
+}
+
+.arena-metric__label {
+  font-size: 0.46875rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.arena-metric__value {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #111827;
+}
+
+.arena-keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  margin-top: 0.4rem;
+}
+
+.arena-keyboard__row {
+  display: flex;
+  justify-content: center;
+  gap: 0.12rem;
+}
+
+.arena-key {
+  display: flex;
+  height: 0.68rem;
+  flex: 1;
+  max-width: 1.15rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.16rem;
+  border: 1px solid #e2e7f0;
+  background: #ffffff;
+  box-shadow: 0 1px 0 #e2e7f0;
+  font-family: var(--font-mono);
+  font-size: 0.375rem;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.arena-key--active {
+  border-color: var(--arena-accent-border);
+  background: var(--arena-accent-soft);
+  box-shadow: 0 1px 0 var(--arena-accent-border);
+  color: var(--arena-accent-strong);
+}
+
+.arena-key--space {
+  max-width: none;
+  flex: 0 0 58%;
+  height: 0.62rem;
+  font-size: 0.34375rem;
+  letter-spacing: 0.12em;
+}
+
+/* Live battle preview ----------------------------------------------------- */
+
+.arena-live-preview {
+  width: 100%;
+  max-width: 20.5rem;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(145deg, #151a23 0%, #0d1016 100%);
+  box-shadow:
+    0 20px 44px -24px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.arena-live-preview__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0.38rem 0.6rem;
+}
+
+.arena-duelist {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  text-align: center;
+}
+
+.arena-duelist__avatar {
+  display: flex;
+  width: 1.9rem;
+  height: 1.9rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(135deg, #38bdf8 0%, #6366f1 100%);
+  font-size: 0.625rem;
+  line-height: 1;
+  font-weight: 700;
+  color: #ffffff;
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.6);
+}
+
+.arena-duelist__avatar--mock {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.arena-duelist__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.46875rem;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.arena-duelist__status-dot {
+  width: 0.24rem;
+  height: 0.24rem;
+  border-radius: 9999px;
+  background: #34d399;
+}
+
+.arena-vs {
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 0.625rem;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.arena-ready-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  border-radius: 0.3rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  padding: 0.18rem 0.3rem;
+  font-size: 0.5rem;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.arena-ready-row .material-symbols-outlined {
+  color: #34d399;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Hover and focus motion                                                    */
+/* ------------------------------------------------------------------------- */
+
+@media (hover: hover) and (pointer: fine) {
+  .arena-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--arena-accent-border);
+    box-shadow:
+      0 2px 4px rgba(16, 24, 40, 0.04),
+      0 24px 44px -30px var(--arena-accent-ring),
+      0 12px 24px -22px rgba(16, 24, 40, 0.3);
+  }
+
+  .arena-card:hover .arena-preview-zoom {
+    transform: scale(1.035);
+  }
+
+  .arena-card:hover .arena-card__cta-arrow {
+    transform: translateX(2px);
+  }
+
+  .arena-card:not(.arena-card--live):hover .arena-card__cta {
+    background: var(--arena-accent-strong);
+  }
+
+  .arena-card--live:hover {
+    border-color: rgba(251, 113, 133, 0.32);
+    box-shadow:
+      0 2px 4px rgba(8, 12, 20, 0.2),
+      0 30px 56px -32px rgba(8, 12, 20, 0.75),
+      0 0 0 1px rgba(251, 113, 133, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .arena-card--live:hover .arena-card__cta--inverse {
+    background: #e8eefc;
+  }
+}
+
+.arena-card:has(.arena-card__cta:focus-visible) {
+  transform: translateY(-2px);
+  border-color: var(--arena-accent);
+  box-shadow:
+    0 0 0 3px var(--arena-accent-ring),
+    0 22px 40px -30px rgba(16, 24, 40, 0.32);
+}
+
+.arena-card:has(.arena-card__cta:focus-visible) .arena-preview-zoom {
+  transform: scale(1.02);
+}
+
+.arena-card:has(.arena-card__cta:focus-visible) .arena-card__cta-arrow {
+  transform: translateX(2px);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Reduced motion                                                            */
+/* ------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-card,
+  .arena-preview-zoom,
+  .arena-card__cta,
+  .arena-card__cta-arrow,
+  .arena-intro__cta,
+  .arena-live-dot,
+  .arena-code-caret {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .arena-card:hover,
+  .arena-card:has(.arena-card__cta:focus-visible) {
+    transform: none;
+  }
+
+  .arena-card:hover .arena-preview-zoom,
+  .arena-card:has(.arena-card__cta:focus-visible) .arena-preview-zoom {
+    transform: none;
+  }
+
+  .arena-card:hover .arena-card__cta-arrow,
+  .arena-card:has(.arena-card__cta:focus-visible) .arena-card__cta-arrow {
+    transform: none;
+  }
+
+  .arena-intro__cta:active {
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Small-screen tuning                                                       */
+/* ------------------------------------------------------------------------- */
+
+@media (max-width: 400px) {
+  .arena-preview-stage {
+    padding: 0.65rem 0.6rem;
+  }
+
+  .arena-intro__note {
+    max-width: none;
+    margin-right: 0;
+  }
+
+  .arena-code-line {
+    font-size: 0.625rem;
+  }
+
+  .arena-code-line__number {
+    width: 1rem;
+    flex-basis: 1rem;
+  }
+
+  .arena-window .arena-code-line {
+    font-size: 0.5625rem;
+  }
+}

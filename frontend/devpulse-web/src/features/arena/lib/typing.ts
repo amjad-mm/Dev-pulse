@@ -92,3 +92,147 @@ export function wpmFromChars(correctChars: number, elapsedSec: number): number {
   const minutes = Math.max(elapsedSec, 1) / 60;
   return Math.max(0, Math.round(correctChars / 5 / minutes));
 }
+
+/** Number of characters that match the target passage at the same index. */
+export function countAlignedCorrect(targetText: string, typedText: string): number {
+  let correct = 0;
+  const limit = Math.min(targetText.length, typedText.length);
+  for (let index = 0; index < limit; index += 1) {
+    if (targetText[index] === typedText[index]) correct += 1;
+  }
+  return correct;
+}
+
+/**
+ * Single source of truth for live and final Typing Sprint metrics.
+ * Mirrors the established rules: 5 characters = 1 word, a one-second floor
+ * for speed, aligned character matching, and 100% accuracy for no input.
+ */
+export function computeSprintMetrics(input: {
+  targetText: string;
+  typedText: string;
+  elapsedSec: number;
+}): TypingMetrics {
+  const targetText = input.targetText ?? '';
+  const typedText = input.typedText ?? '';
+  const correctChars = countAlignedCorrect(targetText, typedText);
+  const safeElapsed = Number.isFinite(input.elapsedSec)
+    ? Math.max(0, input.elapsedSec)
+    : 0;
+  const accuracy =
+    typedText.length === 0
+      ? 100
+      : Math.min(
+          100,
+          Math.max(0, Math.round((correctChars / typedText.length) * 100)),
+        );
+  const progress =
+    targetText.length === 0
+      ? 0
+      : Math.min(100, Math.max(0, Math.round((typedText.length / targetText.length) * 100)));
+
+  return {
+    correctChars,
+    typedChars: typedText.length,
+    accuracy,
+    wpm: wpmFromChars(correctChars, safeElapsed),
+    progress,
+  };
+}
+
+/**
+ * Sanitizes raw textarea input for a typing sprint.
+ *
+ * Passages are single-line plain prose, so line breaks from Enter are not
+ * valid typing characters. Newlines are ignored instead of inserted (which
+ * would both corrupt the typed text and could start the timer).
+ */
+export function sanitizeTypingInput(value: string, maxLength: number): string {
+  if (typeof value !== 'string') return '';
+  const safeMax = Number.isFinite(maxLength) ? Math.max(0, maxLength) : 0;
+  return value.replace(/[\r\n]+/g, '').slice(0, safeMax);
+}
+
+/**
+ * The countdown starts only on the first non-empty typed character.
+ * Focus, clicks, tab navigation, modifiers, Backspace/Delete, blocked
+ * paste/drop, and empty/ignored input all leave the value empty or unchanged.
+ */
+export function shouldStartTypingTimer(
+  previousTyped: string,
+  nextTyped: string,
+): boolean {
+  return previousTyped.length === 0 && nextTyped.length > 0;
+}
+
+/** Elapsed whole seconds for a sprint; stays at zero until the timer starts. */
+export function elapsedSecondsSince(
+  startedAtMs: number | null,
+  nowMs: number,
+): number {
+  if (
+    startedAtMs === null ||
+    !Number.isFinite(startedAtMs) ||
+    !Number.isFinite(nowMs)
+  ) {
+    return 0;
+  }
+  return Math.max(0, Math.floor((nowMs - startedAtMs) / 1000));
+}
+
+/** Rounded duration used when a word-count sprint is completed by typing. */
+export function completionDurationSec(
+  startedAtMs: number | null,
+  nowMs: number,
+): number {
+  if (
+    startedAtMs === null ||
+    !Number.isFinite(startedAtMs) ||
+    !Number.isFinite(nowMs)
+  ) {
+    return 1;
+  }
+  return Math.max(1, Math.round((nowMs - startedAtMs) / 1000));
+}
+
+/** True when a timed sprint has reached its target duration. */
+export function hasTimedSprintExpired(
+  targetTimeSec: number,
+  elapsedSec: number,
+): boolean {
+  return (
+    Number.isFinite(targetTimeSec) &&
+    targetTimeSec > 0 &&
+    Number.isFinite(elapsedSec) &&
+    elapsedSec >= targetTimeSec
+  );
+}
+
+/**
+ * Word-count sprints finish when the exact passage is typed. Timed sprints
+ * only finish when their countdown reaches zero, even if a fast typist (or
+ * automation) reaches the end of the generated passage early.
+ */
+export function shouldCompletePassageSprint(input: {
+  targetType: 'time' | 'words';
+  typedLength: number;
+  targetLength: number;
+}): boolean {
+  return (
+    input.targetType === 'words' &&
+    Number.isFinite(input.targetLength) &&
+    input.targetLength > 0 &&
+    Number.isFinite(input.typedLength) &&
+    input.typedLength >= input.targetLength
+  );
+}
+
+/**
+ * Existing anti-abuse rule: very short attempted sessions (under 10 trimmed
+ * typed characters) are not recorded and cannot earn the daily typing reward.
+ */
+export const MIN_RECORDED_TYPED_CHARS = 10;
+
+export function hasRecordableTypedText(typedText: string): boolean {
+  return typedText.trim().length >= MIN_RECORDED_TYPED_CHARS;
+}

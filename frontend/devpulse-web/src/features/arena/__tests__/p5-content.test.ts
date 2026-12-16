@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   CHALLENGE_CATALOG,
-  SQL_CHALLENGES,
   challengesByCategory,
   findChallenge,
-  isSqlChallenge,
   resolveChallengeId,
 } from '../data/fixtures/challenges';
 import {
@@ -23,22 +21,13 @@ import {
   createFreshState,
   submitChallengeInState,
   submitReasoningInState,
-  submitSqlInState,
   totalXp,
 } from '../data/local/state';
-import {
-  evaluateCodingChallenge,
-  evaluateDebuggingChallenge,
-} from '../lib/challenge-checks';
+import { evaluateCodingChallenge } from '../lib/challenge-checks';
 import {
   getReasoningContextTerms,
   validateExplanation,
 } from '../lib/explanation-validation';
-import { resolveSqlFixture } from '../lib/sql/fixtures';
-import { SQL_LIMITS, byteLength } from '../lib/sql/limits';
-import { compareSqlResult } from '../lib/sql/result-compare';
-import { runSqlSandbox } from '../lib/sql/sandbox-runner';
-import { validateSql } from '../lib/sql/sql-validate';
 import { buildTypingText, requiredWordCount } from '../lib/typing';
 import { TYPING_MODES, countWords } from '../lib/typing-modes';
 import type { TypingSetup } from '../types/arena';
@@ -65,52 +54,6 @@ const P5_CHALLENGES = [
     duration: '20 mins',
     language: 'javascript',
     description: 'Merge overlapping or touching intervals into one sorted list.',
-  },
-  {
-    id: 'debug-async-foreach',
-    title: 'Async Work Finishes Early',
-    category: 'debugging',
-    difficulty: 'Easy',
-    xp: 50,
-    actionType: 'debugging_solved',
-    duration: '8 mins',
-    language: 'javascript',
-    description: 'A batch helper logs completion before its async saves have finished.',
-  },
-  {
-    id: 'debug-state-mutation',
-    title: 'Checklist Will Not Refresh',
-    category: 'debugging',
-    difficulty: 'Medium',
-    xp: 50,
-    actionType: 'debugging_solved',
-    duration: '10 mins',
-    language: 'typescript',
-    description:
-      'Adding a task changes the array in memory but the screen never shows the new item.',
-  },
-  {
-    id: 'sql-missing-module',
-    title: 'Students Missing a Required Module',
-    category: 'sql',
-    difficulty: 'Easy',
-    xp: 40,
-    actionType: 'sql_blitz_solved',
-    duration: '12 mins',
-    language: 'sql',
-    description: 'Find students who have not completed one required module.',
-  },
-  {
-    id: 'sql-above-track-average',
-    title: 'Above-Average Learners per Track',
-    category: 'sql',
-    difficulty: 'Medium',
-    xp: 40,
-    actionType: 'sql_blitz_solved',
-    duration: '15 mins',
-    language: 'sql',
-    description:
-      'List learners whose score is strictly above the average for their own track.',
   },
   {
     id: 'logic-number-sequence',
@@ -172,52 +115,6 @@ const EXISTING_CHALLENGE_SNAPSHOTS = [
     language: 'typescript',
     description:
       'Build a reusable React hook that delays a rapidly changing value until typing settles.',
-  },
-  {
-    id: 'debug-stale-closure',
-    title: 'Stale Callback Timer',
-    category: 'debugging',
-    difficulty: 'Hard',
-    xp: 50,
-    actionType: 'debugging_solved',
-    duration: '10 mins',
-    language: 'typescript',
-    description: 'A polling hook keeps calling an old callback after the prop changes.',
-  },
-  {
-    id: 'debug-effect-deps',
-    title: 'Runaway Fetch Effect',
-    category: 'debugging',
-    difficulty: 'Medium',
-    xp: 50,
-    actionType: 'debugging_solved',
-    duration: '10 mins',
-    language: 'typescript',
-    description: 'A component re-fetches in an endless loop after every render.',
-  },
-  {
-    id: 'sql-top-earners',
-    title: 'Top 3 Performers per Cohort',
-    category: 'sql',
-    difficulty: 'Easy',
-    xp: 40,
-    actionType: 'sql_blitz_solved',
-    duration: '15 mins',
-    language: 'sql',
-    description:
-      'Return the top three ranked students in every batch using a window function.',
-    aliases: ['ch-sql'],
-  },
-  {
-    id: 'sql-cohort-revenue',
-    title: 'Cohort Revenue Rollup',
-    category: 'sql',
-    difficulty: 'Medium',
-    xp: 40,
-    actionType: 'sql_blitz_solved',
-    duration: '15 mins',
-    language: 'sql',
-    description: 'Join two tables and total the payments collected for each cohort.',
   },
   {
     id: 'logic-scheduling',
@@ -321,28 +218,6 @@ const GOOD_MERGE_INTERVALS = `function mergeIntervals(intervals) {
   return merged;
 }`;
 
-const P5_DEBUGGING_CASES = [
-  {
-    id: 'debug-async-foreach',
-    optionId: 'a',
-    explanations: [
-      'forEach ignores the promises returned by the async callback, so saveAll logs completion before the saves finish; await Promise.all over a map instead.',
-      "The async callback's promises are dropped by forEach, so the code moves on before the saves complete; wait on Promise.all with map instead.",
-    ],
-    keywordOnly: 'promise forEach await promise forEach await promise forEach await',
-  },
-  {
-    id: 'debug-state-mutation',
-    optionId: 'c',
-    explanations: [
-      'React compares the old and new state with Object.is, but push mutates the same array reference, so setTasks is ignored until you copy it with spread.',
-      'Because push changes the same array in place, React receives an identical reference and does not detect a new state value, so you should return a copied array with spread.',
-    ],
-    keywordOnly:
-      'mutation reference render mutation reference render mutation reference render',
-  },
-] as const;
-
 const P5_REASONING_CASES = [
   {
     id: 'logic-number-sequence',
@@ -376,45 +251,15 @@ const P5_REASONING_CASES = [
 const IRRELEVANT_EXPLANATION =
   'This response contains plenty of ordinary words yet discusses nothing about the actual puzzle.';
 
-const P5_SQL_REFERENCE_QUERIES: Record<string, string> = {
-  'sql-missing-module': `SELECT s.full_name
-FROM students s
-LEFT JOIN module_completions mc
-  ON mc.student_id = s.id AND mc.module_code = 'SQL Basics'
-WHERE s.track = 'Full-Stack React & .NET' AND mc.id IS NULL
-ORDER BY s.full_name;`,
-  'sql-above-track-average': `WITH scored AS (
-  SELECT track, student_name, score,
-         AVG(score) OVER (PARTITION BY track) AS track_avg
-  FROM learner_scores
-)
-SELECT track, student_name, score
-FROM scored
-WHERE score > track_avg
-ORDER BY track, score DESC, student_name;`,
-};
-
 describe('P5 catalog additions', () => {
   it('registers exactly the intended additions and preserves catalog uniqueness', () => {
-    expect(P5_CHALLENGES).toHaveLength(9);
-    expect(CHALLENGE_CATALOG).toHaveLength(20);
+    expect(P5_CHALLENGES).toHaveLength(5);
+    expect(CHALLENGE_CATALOG).toHaveLength(12);
     expect(challengesByCategory('coding').map((challenge) => challenge.id)).toEqual([
       'lru-cache',
       'debounce-hook',
       'balanced-brackets',
       'merge-intervals',
-    ]);
-    expect(challengesByCategory('debugging').map((challenge) => challenge.id)).toEqual([
-      'debug-stale-closure',
-      'debug-effect-deps',
-      'debug-async-foreach',
-      'debug-state-mutation',
-    ]);
-    expect(challengesByCategory('sql').map((challenge) => challenge.id)).toEqual([
-      'sql-top-earners',
-      'sql-cohort-revenue',
-      'sql-missing-module',
-      'sql-above-track-average',
     ]);
     expect(challengesByCategory('logic').map((challenge) => challenge.id)).toEqual([
       'logic-scheduling',
@@ -470,7 +315,6 @@ describe('P5 catalog additions', () => {
       }
       expect(findChallenge(expected.id)?.id).toBe(expected.id);
       expect(resolveChallengeId(expected.id)).toBe(expected.id);
-      expect(isSqlChallenge(challenge)).toBe(expected.category === 'sql');
     }
   });
 
@@ -495,14 +339,14 @@ describe('P5 catalog additions', () => {
       }
     }
     expect(findChallenge('ch-lru')?.id).toBe('lru-cache');
-    expect(findChallenge('ch-sql')?.id).toBe('sql-top-earners');
+    expect(findChallenge('ch-sql')).toBeUndefined();
     expect(findChallenge('ch-logic')?.id).toBe('logic-scheduling');
     expect(findChallenge('unknown-challenge')).toBeUndefined();
   });
 
-  it('provides four unique options for every new debugging and reasoning challenge', () => {
+  it('provides four unique options for every new reasoning challenge', () => {
     for (const expected of P5_CHALLENGES.filter(
-      (challenge) => challenge.category === 'debugging' || challenge.category === 'logic',
+      (challenge) => challenge.category === 'logic',
     )) {
       const challenge = findChallenge(expected.id);
       expect(challenge?.options).toHaveLength(4);
@@ -571,96 +415,6 @@ function mergeIntervals(intervals) { return intervals; }`;
       evaluation.checks.find((check) => check.label.includes('Sorts intervals'))?.passed,
     ).toBe(false);
   });
-});
-
-describe('P5 debugging challenges', () => {
-  for (const item of P5_DEBUGGING_CASES) {
-    it(`accepts valid paraphrases and rejects invalid explanations for ${item.id}`, () => {
-      const challenge = findChallenge(item.id);
-      expect(challenge?.category).toBe('debugging');
-      const correctOption = challenge?.options?.find((option) => option.id === item.optionId);
-      expect(correctOption).toBeDefined();
-
-      for (const explanation of item.explanations) {
-        const evaluation = evaluateDebuggingChallenge(item.id, item.optionId, explanation);
-        expect(evaluation.checks.every((check) => check.passed)).toBe(true);
-        expect(evaluation.passed).toBe(true);
-      }
-
-      const wrongOption = challenge?.options?.find((option) => option.id !== item.optionId)?.id;
-      expect(wrongOption).toBeDefined();
-      const wrongOptionEvaluation = evaluateDebuggingChallenge(
-        item.id,
-        wrongOption,
-        item.explanations[0],
-      );
-      expect(wrongOptionEvaluation.passed).toBe(false);
-      expect(
-        wrongOptionEvaluation.checks.find((check) => check.label.includes('Root cause'))?.passed,
-      ).toBe(false);
-
-      const emptyEvaluation = evaluateDebuggingChallenge(item.id, item.optionId, '');
-      expect(emptyEvaluation.passed).toBe(false);
-      expect(
-        emptyEvaluation.checks.find((check) => check.label.includes('at least'))?.passed,
-      ).toBe(false);
-
-      const shortEvaluation = evaluateDebuggingChallenge(item.id, item.optionId, 'too short');
-      expect(shortEvaluation.passed).toBe(false);
-
-      const keywordEvaluation = evaluateDebuggingChallenge(
-        item.id,
-        item.optionId,
-        item.keywordOnly,
-      );
-      expect(keywordEvaluation.passed).toBe(false);
-      expect(
-        keywordEvaluation.checks.find((check) => check.label.includes('at least'))?.passed,
-      ).toBe(true);
-      expect(
-        keywordEvaluation.checks.find((check) => check.label.includes('mechanism'))?.passed,
-      ).toBe(false);
-
-      const irrelevantEvaluation = evaluateDebuggingChallenge(
-        item.id,
-        item.optionId,
-        IRRELEVANT_EXPLANATION,
-      );
-      expect(irrelevantEvaluation.passed).toBe(false);
-      expect(
-        irrelevantEvaluation.checks.find((check) => check.label.includes('mechanism'))?.passed,
-      ).toBe(false);
-    });
-
-    it(`awards ${item.id} XP once through the existing submission flow`, () => {
-      const first = submitChallengeInState(createFreshState(), {
-        challengeId: item.id,
-        optionId: item.optionId,
-        explanation: item.explanations[0],
-      });
-      expect(first.passed).toBe(true);
-      expect(first.xpAwarded).toBe(XP_RULES.debugging_solved);
-      expect(first.alreadyClaimed).toBe(false);
-      expect(first.state.rewardReceipts).toHaveLength(1);
-      expect(first.state.rewardReceipts[0]).toMatchObject({
-        key: challengeReceiptKey(item.id, 'debugging'),
-        actionType: 'debugging_solved',
-        referenceId: item.id,
-        points: XP_RULES.debugging_solved,
-      });
-
-      const second = submitChallengeInState(first.state, {
-        challengeId: item.id,
-        optionId: item.optionId,
-        explanation: item.explanations[0],
-      });
-      expect(second.passed).toBe(true);
-      expect(second.xpAwarded).toBe(0);
-      expect(second.alreadyClaimed).toBe(true);
-      expect(second.state.rewardReceipts).toHaveLength(1);
-      expect(totalXp(second.state)).toBe(TRUSTED_BASELINE_XP + XP_RULES.debugging_solved);
-    });
-  }
 });
 
 describe('P5 reasoning challenges', () => {
@@ -795,140 +549,6 @@ describe('P5 reasoning challenges', () => {
       expect(totalXp(second.state)).toBe(TRUSTED_BASELINE_XP + XP_RULES.reasoning_solved);
     });
   }
-});
-
-describe('P5 SQL challenges', () => {
-  it('uses canonical ids, trusted local fixtures, AST validation and size limits', () => {
-    expect(SQL_CHALLENGES.map((challenge) => challenge.id)).toEqual([
-      'sql-top-earners',
-      'sql-cohort-revenue',
-      'sql-missing-module',
-      'sql-above-track-average',
-    ]);
-
-    for (const expected of P5_CHALLENGES.filter((challenge) => challenge.category === 'sql')) {
-      const challenge = findChallenge(expected.id);
-      expect(challenge).toBeDefined();
-      if (!challenge || !isSqlChallenge(challenge)) continue;
-
-      const resolved = resolveSqlFixture(expected.id);
-      expect(resolved.ok).toBe(true);
-      if (resolved.ok) {
-        expect(resolved.fixture.challengeId).toBe(expected.id);
-        expect(resolved.fixture.schemaSql).toBe(challenge.schemaSql);
-        expect(resolved.fixture.seedSql).toBe(challenge.seedSql);
-        expect(resolved.fixture.schemaBytes).toBeLessThanOrEqual(SQL_LIMITS.schemaBytes);
-        expect(resolved.fixture.seedBytes).toBeLessThanOrEqual(SQL_LIMITS.seedBytes);
-        expect(resolved.fixture.schemaBytes + resolved.fixture.seedBytes).toBeLessThanOrEqual(
-          SQL_LIMITS.requestBytes,
-        );
-      }
-
-      const schemaBytes = byteLength(challenge.schemaSql);
-      const seedBytes = byteLength(challenge.seedSql);
-      expect(schemaBytes).toBeGreaterThan(0);
-      expect(seedBytes).toBeGreaterThan(0);
-      expect(schemaBytes).toBeLessThanOrEqual(SQL_LIMITS.schemaBytes);
-      expect(seedBytes).toBeLessThanOrEqual(SQL_LIMITS.seedBytes);
-      expect(schemaBytes + seedBytes).toBeLessThanOrEqual(SQL_LIMITS.requestBytes);
-
-      const query = P5_SQL_REFERENCE_QUERIES[expected.id];
-      expect(query).toBeDefined();
-      if (!query) continue;
-      expect(byteLength(query)).toBeLessThanOrEqual(SQL_LIMITS.queryBytes);
-      expect(query.length).toBeLessThanOrEqual(SQL_LIMITS.queryChars);
-      expect(challenge.starterCode.length).toBeLessThanOrEqual(SQL_LIMITS.queryChars);
-      expect(byteLength(challenge.starterCode)).toBeLessThanOrEqual(SQL_LIMITS.queryBytes);
-      expect(validateSql(query).ok).toBe(true);
-      expect(challenge.expected.columns.length).toBeGreaterThan(0);
-      expect(challenge.expected.rows.length).toBeGreaterThan(0);
-      for (const row of challenge.expected.rows) {
-        expect(row).toHaveLength(challenge.expected.columns.length);
-      }
-    }
-
-    expect(resolveSqlFixture('ch-sql').ok).toBe(false);
-    expect(resolveSqlFixture('sql-missing-module ').ok).toBe(false);
-    expect(resolveSqlFixture('sql-above-track-average-alias').ok).toBe(false);
-    expect(resolveSqlFixture('SQL-MISSING-MODULE').ok).toBe(false);
-  });
-
-  it('executes P5 reference queries through trusted fixtures and matches expected tables', async () => {
-    for (const expected of P5_CHALLENGES.filter((challenge) => challenge.category === 'sql')) {
-      const challenge = findChallenge(expected.id);
-      expect(challenge).toBeDefined();
-      if (!challenge || !isSqlChallenge(challenge)) continue;
-      const query = P5_SQL_REFERENCE_QUERIES[expected.id];
-      expect(query).toBeDefined();
-      if (!query) continue;
-
-      const response = await runSqlSandbox({
-        id: 501,
-        challengeId: expected.id,
-        userSql: query,
-      });
-      expect(response.ok).toBe(true);
-      if (!response.ok) continue;
-      expect(compareSqlResult({ columns: response.columns, rows: response.rows }, challenge.expected)).toMatchObject({
-        columnsMatch: true,
-        rowCountMatch: true,
-        rowsMatch: true,
-        passed: true,
-      });
-    }
-  }, 60_000);
-
-  it('awards SQL reference solutions once and rejects wrong result tables', () => {
-    for (const expected of P5_CHALLENGES.filter((challenge) => challenge.category === 'sql')) {
-      const challenge = findChallenge(expected.id);
-      expect(challenge).toBeDefined();
-      if (!challenge || !isSqlChallenge(challenge)) continue;
-      const query = P5_SQL_REFERENCE_QUERIES[expected.id];
-      if (!query) continue;
-
-      const rejected = submitSqlInState(createFreshState(), {
-        challengeId: expected.id,
-        query,
-        columns: challenge.expected.columns,
-        rows: challenge.expected.rows.slice(1),
-        valid: true,
-      });
-      expect(rejected.passed).toBe(false);
-      expect(rejected.xpAwarded).toBe(0);
-      expect(rejected.state.rewardReceipts).toHaveLength(0);
-
-      const first = submitSqlInState(createFreshState(), {
-        challengeId: expected.id,
-        query,
-        columns: challenge.expected.columns,
-        rows: challenge.expected.rows,
-        valid: true,
-      });
-      expect(first.passed).toBe(true);
-      expect(first.xpAwarded).toBe(XP_RULES.sql_blitz_solved);
-      expect(first.alreadyClaimed).toBe(false);
-      expect(first.state.rewardReceipts).toHaveLength(1);
-      expect(first.state.rewardReceipts[0]).toMatchObject({
-        key: challengeReceiptKey(expected.id, 'sql'),
-        actionType: 'sql_blitz_solved',
-        referenceId: expected.id,
-        points: XP_RULES.sql_blitz_solved,
-      });
-
-      const second = submitSqlInState(first.state, {
-        challengeId: expected.id,
-        query,
-        columns: challenge.expected.columns,
-        rows: challenge.expected.rows,
-        valid: true,
-      });
-      expect(second.passed).toBe(true);
-      expect(second.xpAwarded).toBe(0);
-      expect(second.alreadyClaimed).toBe(true);
-      expect(second.state.rewardReceipts).toHaveLength(1);
-      expect(totalXp(second.state)).toBe(TRUSTED_BASELINE_XP + XP_RULES.sql_blitz_solved);
-    }
-  });
 });
 
 describe('P5 typing passages', () => {

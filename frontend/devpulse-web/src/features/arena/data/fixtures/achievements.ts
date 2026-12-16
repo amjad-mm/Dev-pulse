@@ -16,13 +16,6 @@ export const ACHIEVEMENT_DEFINITIONS: AchievementDefinition[] = [
     tone: 'pink',
   },
   {
-    id: 'sql-solver',
-    title: 'Query Runner',
-    description: 'Pass a SQL Blitz challenge.',
-    icon: 'database',
-    tone: 'lavender',
-  },
-  {
     id: 'reasoning-thinker',
     title: 'Clear Thinker',
     description: 'Solve a logical reasoning challenge.',
@@ -31,8 +24,8 @@ export const ACHIEVEMENT_DEFINITIONS: AchievementDefinition[] = [
   },
   {
     id: 'triple-threat',
-    title: 'Triple Threat',
-    description: 'Pass challenges in three different categories.',
+    title: 'Double Threat',
+    description: 'Pass challenges in both coding and logical reasoning.',
     icon: 'workspace_premium',
     tone: 'yellow',
   },
