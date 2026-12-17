@@ -115,7 +115,7 @@ export function QuestionDetail({
         <button
           type="button"
           onClick={onBack}
-          className={`inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e6e7f1] bg-white px-3.5 text-[12.5px] font-medium text-[#18191d] shadow-2xs transition-colors hover:bg-[#fafafe] ${FOCUS_RING_WORKSPACE}`}
+          className={`dp-inset inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium text-[var(--dp-text)] transition-colors hover:border-[var(--dp-accent-border)] ${FOCUS_RING_WORKSPACE}`}
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to questions
@@ -135,8 +135,8 @@ export function QuestionDetail({
             }
             className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING_WORKSPACE} ${
               saved
-                ? 'border-[#111216] bg-[#111216] text-white hover:bg-[#24262e]'
-                : 'border-[#e6e7f1] bg-white text-[#18191d] hover:bg-[#fafafe]'
+                ? 'border-[var(--dp-obsidian)] bg-[var(--dp-obsidian)] text-[var(--dp-obsidian-text)] hover:bg-[var(--dp-obsidian-2)]'
+                : 'border-border bg-light-surface text-[var(--dp-text)] hover:bg-light-surface-subtle'
             }`}
           >
             {savePending ? (
@@ -158,12 +158,12 @@ export function QuestionDetail({
             type="button"
             onClick={onCopyLink}
             aria-label={copyAriaLabel}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-full border bg-white px-3.5 text-[12.5px] font-medium transition-colors hover:bg-[#fafafe] ${FOCUS_RING_WORKSPACE} ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full border bg-light-surface px-3.5 text-[12.5px] font-medium transition-colors hover:bg-light-surface-subtle ${FOCUS_RING_WORKSPACE} ${
               copyState === 'error'
-                ? 'border-error/40 text-[#b42318]'
+                ? 'border-error/40 text-danger-text'
                 : copyState === 'copied'
-                  ? 'border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]'
-                  : 'border-[#e6e7f1] text-[#18191d]'
+                  ? 'border-success-border bg-success-surface text-success-text'
+                  : 'border-border text-[var(--dp-text)]'
             }`}
           >
             {copyState === 'copied' ? (
@@ -179,7 +179,7 @@ export function QuestionDetail({
               type="button"
               onClick={(event) => onDelete(question, event.currentTarget)}
               aria-label={`Delete question: ${question.title}`}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e6e7f1] bg-white px-3.5 text-[12.5px] font-medium text-[#b42318] transition-colors hover:border-[#fecdca] hover:bg-[#fef3f2] ${FOCUS_RING_WORKSPACE}`}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3.5 text-[12.5px] font-medium text-danger-text transition-colors hover:border-danger-border hover:bg-danger-surface ${FOCUS_RING_WORKSPACE}`}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               Delete
@@ -188,7 +188,7 @@ export function QuestionDetail({
         </div>
       </div>
 
-      <article className="min-w-0 rounded-[20px] border border-[#e6e7f1] bg-white p-5 shadow-[0_4px_16px_-6px_rgba(17,18,22,0.06)] sm:p-7">
+      <article className="dp-card min-w-0 p-5 sm:p-7">
         <div className="flex flex-wrap items-center gap-2 text-[12px]">
           <span
             className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${STACK_BADGE_TONE[question.stackTone]}`}
@@ -197,18 +197,18 @@ export function QuestionDetail({
           </span>
 
           {question.solved && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#047857]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-success-border bg-success-surface px-2.5 py-0.5 text-[11.5px] font-semibold text-success-text">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               Solved
             </span>
           )}
 
-          <span className="inline-flex items-center rounded-full border border-[#e6e7f1] bg-[#f6f6fb] px-2.5 py-0.5 text-[11.5px] font-medium text-[#3b3e4e]">
+          <span className="inline-flex items-center rounded-full border border-border bg-light-surface-subtle px-2.5 py-0.5 text-[11.5px] font-medium text-secondary-text">
             {question.difficulty}
           </span>
 
           {question.topic && (
-            <span className="inline-flex items-center rounded-full border border-[#e6e7f1] bg-white px-2.5 py-0.5 text-[11.5px] text-secondary-text">
+            <span className="inline-flex items-center rounded-full border border-border bg-light-surface-subtle px-2.5 py-0.5 text-[11.5px] text-secondary-text">
               {formatTopicLabel(question.topic)}
             </span>
           )}
@@ -217,12 +217,12 @@ export function QuestionDetail({
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="mt-3.5 font-display text-[22px] font-bold leading-[1.28] tracking-[-0.02em] text-[#18191d] outline-none sm:text-[27px]"
+          className="mt-3.5 font-display text-[22px] font-bold leading-[1.28] tracking-[-0.02em] text-[var(--dp-text)] outline-none sm:text-[27px]"
         >
           {question.title}
         </h1>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#eeeff6] pb-4">
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border pb-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <AuthorAvatar
               userId={question.authorId}
@@ -234,7 +234,7 @@ export function QuestionDetail({
               <UserProfileLink
                 userId={question.authorId}
                 content={
-                  <span className="block truncate text-[13px] font-semibold text-[#18191d] transition-colors hover:text-[#3b2082]">
+                  <span className="block truncate text-[13px] font-semibold text-[var(--dp-text)] transition-colors hover:text-[var(--dp-accent)]">
                     {question.author}
                   </span>
                 }
@@ -246,7 +246,7 @@ export function QuestionDetail({
             </span>
           </div>
           <span
-            className="hidden h-4 w-px bg-[#e6e7f1] sm:inline"
+            className="hidden h-4 w-px bg-border sm:inline"
             aria-hidden="true"
           />
           <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] text-secondary-text">
@@ -258,7 +258,7 @@ export function QuestionDetail({
         <div className="mt-5">
           <ProseText
             text={question.body}
-            className="max-w-[74ch] text-[15px] leading-[1.75] text-[#22242d]"
+            className="max-w-[74ch] text-[15px] leading-[1.75] text-[var(--dp-text)]"
           />
         </div>
 
@@ -270,7 +270,7 @@ export function QuestionDetail({
           />
         )}
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#eeeff6] pt-4">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <button
             type="button"
             onClick={() => onToggleVote(question.id)}
@@ -284,8 +284,8 @@ export function QuestionDetail({
             )}
             className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-[12.5px] font-semibold tabular-nums transition-colors disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING} ${
               question.upvotedByMe
-                ? 'border-[#d4cafb] bg-[#ede9fe] text-[#5b21b6] hover:bg-[#e1dafd]'
-                : 'border-[#e6e7f1] bg-white text-[#18191d] hover:bg-[#fafafe]'
+                ? 'border-[var(--dp-accent-border)] bg-[var(--dp-accent-soft)] text-[var(--dp-accent)] hover:bg-[var(--dp-inset-bg)]'
+                : 'border-border bg-light-surface text-[var(--dp-text)] hover:bg-light-surface-subtle'
             }`}
           >
             {votePending ? (
@@ -302,7 +302,7 @@ export function QuestionDetail({
           </button>
 
           {question.solved ? (
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#047857]">
+            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-success-text">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               Solved
             </span>
@@ -327,7 +327,7 @@ export function QuestionDetail({
         <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
           <h2
             id="learning-hub-answers-heading"
-            className="font-display text-[19px] font-bold tracking-[-0.015em] text-[#18191d]"
+            className="font-display text-[19px] font-bold tracking-[-0.015em] text-[var(--dp-text)]"
           >
             Answers{' '}
             <span className="font-semibold text-secondary-text">
@@ -342,10 +342,10 @@ export function QuestionDetail({
         </div>
 
         {!hasAnswers ? (
-          <div className="flex flex-col items-start gap-2.5 rounded-[18px] border border-[#e6e7f1] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(17,18,22,0.04)] sm:p-6">
-            <div className="flex items-center gap-2 text-[#18191d]">
+          <div className="dp-card flex flex-col items-start gap-2.5 p-5 sm:p-6">
+            <div className="flex items-center gap-2 text-[var(--dp-text)]">
               <MessageSquare
-                className="h-4.5 w-4.5 text-[#6d4aff]"
+                className="h-4.5 w-4.5 text-[var(--dp-accent)]"
                 aria-hidden="true"
               />
               <p className="text-[14px] font-semibold">No answers yet</p>
@@ -357,7 +357,7 @@ export function QuestionDetail({
             <button
               type="button"
               onClick={focusAnswerForm}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e6e7f1] bg-white px-4 text-[12.5px] font-semibold text-[#18191d] transition-colors hover:bg-[#fafafe] ${FOCUS_RING}`}
+              className={`dp-inset inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold text-[var(--dp-text)] transition-colors hover:border-[var(--dp-accent-border)] ${FOCUS_RING}`}
             >
               Write an answer
             </button>
@@ -372,8 +372,8 @@ export function QuestionDetail({
                   key={answer.id}
                   className={`min-w-0 rounded-[18px] border p-5 transition-colors sm:p-6 ${
                     answer.accepted
-                      ? 'border-[#a7f3d0] bg-[#f4fcf7] shadow-[inset_4px_0_0_#10b981,0_2px_10px_-4px_rgba(16,185,129,0.1)]'
-                      : 'border-[#e6e7f1] bg-white shadow-[0_2px_10px_-4px_rgba(17,18,22,0.04)]'
+                      ? 'border-success-border bg-success-surface shadow-[inset_4px_0_0_#16a34a,0_2px_10px_-4px_rgba(22,163,74,0.1)]'
+                      : 'border-border bg-light-surface shadow-[0_2px_10px_-4px_rgba(17,18,22,0.04)]'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -389,14 +389,14 @@ export function QuestionDetail({
                           <UserProfileLink
                             userId={answer.authorId}
                             content={
-                              <span className="block truncate text-[13px] font-semibold text-[#18191d] transition-colors hover:text-[#3b2082]">
+                              <span className="block truncate text-[13px] font-semibold text-[var(--dp-text)] transition-colors hover:text-[var(--dp-accent)]">
                                 {answer.author}
                               </span>
                             }
                             className={`block max-w-full rounded-sm ${FOCUS_RING}`}
                           />
                           {answer.accepted && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#d1fae5] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-success-surface px-2 py-0.5 text-[11px] font-semibold text-success-text">
                               <CheckCircle2
                                 className="h-3 w-3"
                                 aria-hidden="true"
@@ -431,8 +431,8 @@ export function QuestionDetail({
                         }
                         className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition-colors disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING} ${
                           answer.accepted
-                            ? 'border-[#86efac] bg-white text-[#047857] hover:bg-[#ecfdf5]'
-                            : 'border-[#e6e7f1] bg-white text-[#18191d] hover:bg-[#fafafe]'
+                            ? 'border-success-border bg-light-surface text-success-text hover:bg-success-surface'
+                            : 'border-border bg-light-surface text-[var(--dp-text)] hover:bg-light-surface-subtle'
                         }`}
                       >
                         {accepting ? (
@@ -456,7 +456,7 @@ export function QuestionDetail({
 
                   <ProseText
                     text={answer.body}
-                    className="mt-3.5 max-w-[74ch] text-[14.5px] leading-[1.7] text-[#22242d]"
+                    className="mt-3.5 max-w-[74ch] text-[14.5px] leading-[1.7] text-[var(--dp-text)]"
                   />
                   {answer.code && (
                     <CodeBlock
@@ -466,7 +466,7 @@ export function QuestionDetail({
                     />
                   )}
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#eef0f6] pt-3">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                     <button
                       type="button"
                       onClick={() => onToggleAnswerVote(answer.id)}
@@ -480,8 +480,8 @@ export function QuestionDetail({
                       )}
                       className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold tabular-nums transition-colors disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING} ${
                         answer.upvotedByMe
-                          ? 'border-[#d4cafb] bg-[#ede9fe] text-[#5b21b6] hover:bg-[#e1dafd]'
-                          : 'border-[#e6e7f1] bg-white text-[#18191d] hover:bg-[#fafafe]'
+                          ? 'border-[var(--dp-accent-border)] bg-[var(--dp-accent-soft)] text-[var(--dp-accent)] hover:bg-[var(--dp-inset-bg)]'
+                          : 'border-border bg-light-surface text-[var(--dp-text)] hover:bg-light-surface-subtle'
                       }`}
                     >
                       {answerVotePending ? (

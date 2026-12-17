@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Check } from 'lucide-react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { SmartImage } from '@/shared/components/SmartImage';
@@ -139,7 +140,7 @@ export function ProjectOpportunitiesView() {
         <button
           type="button"
           onClick={openPitch}
-          className="h-9 inline-flex items-center justify-center gap-1.5 rounded-full bg-dark-card px-5 font-body-sm text-white hover:bg-[#202124]"
+          className="dp-btn-dark h-9 inline-flex items-center justify-center gap-1.5 px-5 font-body-sm"
         >
           <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
             add
@@ -314,8 +315,9 @@ export function ProjectOpportunitiesView() {
                       Manage
                     </button>
                   ) : isJoined ? (
-                    <span className="rounded-full bg-mint text-on-mint px-4 py-1.5 font-label-sm">
-                      Joined ✓
+                    <span className="inline-flex items-center gap-1 rounded-full bg-mint px-4 py-1.5 font-label-sm text-on-mint">
+                      <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+                      Joined
                     </span>
                   ) : isPending ? (
                     <button
@@ -333,7 +335,7 @@ export function ProjectOpportunitiesView() {
                     <button
                       type="button"
                       onClick={() => openJoinModal(project)}
-                      className="rounded-full bg-dark-card px-4 py-1.5 font-label-sm text-white hover:bg-[#202124]"
+                      className="dp-btn-dark px-4 py-1.5 font-label-sm"
                     >
                       Request to join
                     </button>

@@ -96,7 +96,7 @@ export function DeleteQuestionDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-[#111216]/50 p-0 backdrop-blur-[3px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 backdrop-blur-[3px] sm:items-center sm:p-4"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget && !pending) {
@@ -111,19 +111,19 @@ export function DeleteQuestionDialog({
         aria-labelledby="delete-question-heading"
         aria-describedby="delete-question-description"
         aria-busy={pending}
-        className="lh-modal-panel flex w-full max-w-md flex-col overflow-hidden rounded-t-[22px] border border-[#e6e7f1] bg-white shadow-[0_28px_72px_-24px_rgba(17,18,22,0.45)] sm:rounded-[22px]"
+        className="lh-modal-panel dp-card flex w-full max-w-md flex-col overflow-hidden"
       >
-        <div className="flex items-start gap-3 border-b border-[#eeeff6] bg-[#faf9fe] px-5 py-4 sm:px-6">
+        <div className="flex items-start gap-3 border-b border-border bg-[var(--dp-inset-bg)] px-5 py-4 sm:px-6">
           <span
             aria-hidden="true"
-            className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#fef3f2] text-[#b42318]"
+            className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-danger-surface text-danger-text"
           >
             <Trash2 className="h-4.5 w-4.5" strokeWidth={2} />
           </span>
           <div className="min-w-0">
             <h2
               id="delete-question-heading"
-              className="font-display text-[19px] font-bold tracking-[-0.015em] text-[#18191d]"
+              className="font-display text-[19px] font-bold tracking-[-0.015em] text-[var(--dp-text)]"
             >
               Delete this question?
             </h2>
@@ -145,7 +145,7 @@ export function DeleteQuestionDialog({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2.5 bg-[#fafafd] px-5 py-3.5 sm:px-6">
+        <div className="flex items-center justify-end gap-2.5 bg-[var(--dp-inset-bg)] px-5 py-3.5 sm:px-6">
           <button
             ref={cancelRef}
             type="button"

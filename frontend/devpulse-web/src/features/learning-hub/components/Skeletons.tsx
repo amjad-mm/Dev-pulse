@@ -20,7 +20,7 @@ export function FeedSkeleton() {
         <div
           key={item}
           aria-hidden="true"
-          className="flex items-stretch gap-4 rounded-[18px] border border-[#e6e7f1] bg-white px-4 py-4 shadow-[0_2px_10px_-4px_rgba(17,18,22,0.05)] sm:px-5 sm:py-4.5"
+          className="dp-card flex items-stretch gap-4 px-4 py-4 sm:px-5 sm:py-4.5"
         >
           <div className="flex w-10 shrink-0 flex-col items-center justify-center gap-2">
             <SkeletonBlock className="h-4 w-4 rounded" />
@@ -66,18 +66,18 @@ export function RailSkeleton() {
   return (
     <div aria-hidden="true" className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
       <div className="lh-stats-card rounded-[18px] p-5 md:col-span-2 xl:col-span-1">
-        <div className="h-4 w-36 rounded bg-white/15" />
+        <div className="h-4 w-36 rounded bg-[rgba(255,255,255,0.15)]" />
         <div className="mt-4 grid grid-cols-3 gap-3">
           {[0, 1, 2].map((item) => (
             <div key={item} className="space-y-2">
-              <div className="h-6 w-12 rounded bg-white/20" />
-              <div className="h-3 w-14 rounded bg-white/12" />
+              <div className="h-6 w-12 rounded bg-[rgba(255,255,255,0.2)]" />
+              <div className="h-3 w-14 rounded bg-[rgba(255,255,255,0.12)]" />
             </div>
           ))}
         </div>
       </div>
 
-      <div className="rounded-[18px] border border-[#e6e7f1] bg-white p-4">
+      <div className="dp-card p-4">
         <div className="flex items-center justify-between">
           <SkeletonBlock className="h-4 w-32" />
           <SkeletonBlock className="h-3.5 w-14" />
@@ -97,7 +97,7 @@ export function RailSkeleton() {
         </div>
       </div>
 
-      <div className="rounded-[18px] border border-[#e6e7f1] bg-white p-4">
+      <div className="dp-card p-4">
         <div className="flex items-center justify-between">
           <SkeletonBlock className="h-4 w-36" />
           <SkeletonBlock className="h-3.5 w-14" />
@@ -137,10 +137,7 @@ export function DetailSkeleton() {
           <SkeletonBlock className="h-9 w-24 rounded-full" />
         </div>
       </div>
-      <div
-        aria-hidden="true"
-        className="rounded-[20px] border border-[#e6e7f1] bg-white p-5 sm:p-7"
-      >
+      <div aria-hidden="true" className="dp-card p-5 sm:p-7">
         <div className="flex items-center gap-2">
           <SkeletonBlock className="h-5 w-16 rounded-full" />
           <SkeletonBlock className="h-5 w-20 rounded-full" />
@@ -148,7 +145,7 @@ export function DetailSkeleton() {
         </div>
         <SkeletonBlock className="mt-4 h-7 w-[88%]" />
         <SkeletonBlock className="mt-2 h-7 w-[54%]" />
-        <div className="mt-4 flex items-center gap-2.5 border-b border-[#eeeff6] pb-4">
+        <div className="mt-4 flex items-center gap-2.5 border-b border-border pb-4">
           <SkeletonBlock className="h-8 w-8 rounded-full" />
           <SkeletonBlock className="h-3.5 w-28" />
           <SkeletonBlock className="h-3.5 w-36" />
@@ -160,7 +157,7 @@ export function DetailSkeleton() {
           <SkeletonBlock className="h-4 w-[52%]" />
         </div>
         <SkeletonBlock className="mt-5 h-28 w-full rounded-xl" />
-        <div className="mt-5 flex items-center justify-between border-t border-[#eeeff6] pt-4">
+        <div className="mt-5 flex items-center justify-between border-t border-border pt-4">
           <SkeletonBlock className="h-9 w-28 rounded-full" />
           <SkeletonBlock className="h-4 w-24" />
         </div>
@@ -171,7 +168,7 @@ export function DetailSkeleton() {
       </div>
       <div
         aria-hidden="true"
-        className="rounded-[18px] border border-[#e6e7f1] bg-white p-5 sm:p-6"
+        className="dp-card p-5 sm:p-6"
       >
         <div className="flex items-center gap-2.5">
           <SkeletonBlock className="h-8 w-8 rounded-full" />

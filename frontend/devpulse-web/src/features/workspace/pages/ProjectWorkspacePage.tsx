@@ -458,8 +458,8 @@ export function ProjectWorkspacePage() {
           </span>
           <p className="font-body-sm text-on-yellow">
             {project.status === 'paused'
-              ? 'This project is paused. You can still view the workspace and members can update the status of their assigned tasks, but new tasks and milestones are locked.'
-              : 'This project is closed and read-only. Reopen it from the project details page to resume work.'}
+              ? 'Paused. Task status updates are allowed; new tasks and milestones are locked.'
+              : 'Closed and read-only. Reopen it from project details to resume.'}
           </p>
         </div>
       )}
@@ -564,8 +564,8 @@ export function ProjectWorkspacePage() {
               {workspace.stats.totalTasks === 0 && (
                 <p className="font-body-sm text-secondary-text">
                   {canManageWorkspace
-                    ? 'Create the first task to start tracking project progress.'
-                    : 'The owner has not added any tasks yet.'}
+                    ? 'Create the first task to start tracking progress.'
+                    : 'No tasks added yet.'}
                 </p>
               )}
               <button
@@ -644,8 +644,7 @@ export function ProjectWorkspacePage() {
               </div>
               {workspace.recentActivity.length === 0 ? (
                 <p className="rounded-xl bg-light-surface-subtle px-3 py-4 font-body-sm text-secondary-text">
-                  No activity yet. Changes to tasks, milestones, and the team
-                  will appear here.
+                  No activity yet.
                 </p>
               ) : (
                 <ActivityTimeline
@@ -904,8 +903,8 @@ export function ProjectWorkspacePage() {
                   title="No tasks yet"
                   body={
                     canManageWorkspace
-                      ? 'Break the project into tasks, assign owners, and track progress on the board.'
-                      : 'The project owner has not added any tasks yet.'
+                      ? 'Create tasks, assign owners, and track progress.'
+                      : 'No tasks added yet.'
                   }
                   actionLabel={
                     canManageWorkspace ? 'Create the first task' : undefined
@@ -1034,7 +1033,7 @@ export function ProjectWorkspacePage() {
               Project activity
             </h2>
             <p className="font-label-sm text-secondary-text">
-              Every task, milestone, and team change is recorded automatically.
+              All task, milestone, and team changes are logged here.
             </p>
           </div>
 
@@ -1060,7 +1059,7 @@ export function ProjectWorkspacePage() {
             <WorkspaceEmpty
               icon="history"
               title="No activity yet"
-              body="Changes to tasks, milestones, and the team will appear here."
+              body="Task, milestone, and team changes will appear here."
             />
           ) : (
             <ActivityTimeline

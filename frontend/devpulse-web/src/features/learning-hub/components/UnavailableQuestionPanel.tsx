@@ -21,7 +21,7 @@ export function UnavailableQuestionPanel({ onBack }: { onBack: () => void }) {
       <button
         type="button"
         onClick={onBack}
-        className={`mt-1 inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-dark-card px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#24262c] ${FOCUS_RING}`}
+        className={`dp-btn-dark mt-1 inline-flex h-10 items-center justify-center gap-1.5 px-4 text-[13px] font-medium ${FOCUS_RING}`}
       >
         <span
           className="material-symbols-outlined text-[17px]"

@@ -192,7 +192,7 @@ export function AskQuestionModal({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-[#111216]/50 p-0 backdrop-blur-[3px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 backdrop-blur-[3px] sm:items-center sm:p-4"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget && !publishing) {
@@ -209,20 +209,20 @@ export function AskQuestionModal({
         aria-labelledby="ask-question-heading"
         aria-describedby="ask-question-description"
         aria-busy={publishing}
-        className="lh-modal-panel flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[22px] border border-[#e6e7f1] bg-white shadow-[0_28px_72px_-24px_rgba(17,18,22,0.45)] sm:max-h-[min(780px,calc(100dvh-2rem))] sm:rounded-[22px]"
+        className="lh-modal-panel dp-card flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[24px] sm:max-h-[min(780px,calc(100dvh-2rem))] sm:rounded-[24px]"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[#eeeff6] bg-[#faf9fe] px-5 py-4 sm:px-6">
+        <div className="flex items-start justify-between gap-3 border-b border-border bg-[var(--dp-inset-bg)] px-5 py-4 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
             <span
               aria-hidden="true"
-              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#111216] text-[#c4b5fd]"
+              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--dp-obsidian)] text-[#f2743f]"
             >
               <MessageSquarePlus className="h-4.5 w-4.5" strokeWidth={2} />
             </span>
             <div className="min-w-0">
               <h2
                 id="ask-question-heading"
-                className="font-display text-[19px] font-bold tracking-[-0.015em] text-[#18191d]"
+                className="font-display text-[19px] font-bold tracking-[-0.015em] text-[var(--dp-text)]"
               >
                 Ask a technical question
               </h2>
@@ -240,7 +240,7 @@ export function AskQuestionModal({
             onClick={onClose}
             disabled={publishing}
             aria-label="Close ask question dialog"
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-[#efeff7] hover:text-[#18191d] disabled:cursor-wait disabled:opacity-50 ${FOCUS_RING}`}
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)] disabled:cursor-wait disabled:opacity-50 ${FOCUS_RING}`}
           >
             <X className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
@@ -250,7 +250,7 @@ export function AskQuestionModal({
           <div>
             <label
               htmlFor="ask-question-title"
-              className="text-[12.5px] font-semibold text-[#18191d]"
+              className="text-[12.5px] font-semibold text-[var(--dp-text)]"
             >
               Title{' '}
               <span className="font-normal text-secondary-text">
@@ -294,7 +294,7 @@ export function AskQuestionModal({
             <div className="min-w-0">
               <label
                 htmlFor="ask-question-stack"
-                className="text-[12.5px] font-semibold text-[#18191d]"
+                className="text-[12.5px] font-semibold text-[var(--dp-text)]"
               >
                 Stack
               </label>
@@ -317,7 +317,7 @@ export function AskQuestionModal({
                 </select>
                 <div
                   aria-hidden="true"
-                  className={`${FIELD_BASE} flex h-10 items-center justify-between gap-2 border-border peer-hover:border-[#d5d8e3] peer-focus:border-primary-text peer-focus:bg-light-surface peer-focus:ring-2 peer-focus:ring-lavender/70`}
+                  className={`${FIELD_BASE} flex h-10 items-center justify-between gap-2 peer-focus:border-[var(--dp-accent)]`}
                 >
                   <span className="min-w-0 truncate">
                     {STACK_OPTIONS.find((option) => option.value === stack)
@@ -331,7 +331,7 @@ export function AskQuestionModal({
             <div className="min-w-0">
               <label
                 htmlFor="ask-question-topic"
-                className="text-[12.5px] font-semibold text-[#18191d]"
+                className="text-[12.5px] font-semibold text-[var(--dp-text)]"
               >
                 Topic
               </label>
@@ -356,7 +356,7 @@ export function AskQuestionModal({
                 </select>
                 <div
                   aria-hidden="true"
-                  className={`${FIELD_BASE} flex h-10 items-center justify-between gap-2 border-border peer-hover:border-[#d5d8e3] peer-focus:border-primary-text peer-focus:bg-light-surface peer-focus:ring-2 peer-focus:ring-lavender/70`}
+                  className={`${FIELD_BASE} flex h-10 items-center justify-between gap-2 peer-focus:border-[var(--dp-accent)]`}
                 >
                   <span className="min-w-0 truncate">
                     {TOPIC_FILTER_OPTIONS.find(
@@ -371,7 +371,7 @@ export function AskQuestionModal({
             <div className="min-w-0">
               <label
                 htmlFor="ask-question-difficulty"
-                className="text-[12.5px] font-semibold text-[#18191d]"
+                className="text-[12.5px] font-semibold text-[var(--dp-text)]"
               >
                 Difficulty
               </label>
@@ -396,7 +396,7 @@ export function AskQuestionModal({
                 </select>
                 <div
                   aria-hidden="true"
-                  className={`${FIELD_BASE} flex h-10 items-center justify-between gap-2 border-border peer-hover:border-[#d5d8e3] peer-focus:border-primary-text peer-focus:bg-light-surface peer-focus:ring-2 peer-focus:ring-lavender/70`}
+                  className={`${FIELD_BASE} flex h-10 items-center justify-between gap-2 peer-focus:border-[var(--dp-accent)]`}
                 >
                   <span className="min-w-0 truncate">
                     {DIFFICULTY_FILTER_OPTIONS.find(
@@ -412,7 +412,7 @@ export function AskQuestionModal({
           <div>
             <label
               htmlFor="ask-question-body"
-              className="text-[12.5px] font-semibold text-[#18191d]"
+              className="text-[12.5px] font-semibold text-[var(--dp-text)]"
             >
               Description{' '}
               <span className="font-normal text-secondary-text">
@@ -455,7 +455,7 @@ export function AskQuestionModal({
           <div>
             <label
               htmlFor="ask-question-code"
-              className="text-[12.5px] font-semibold text-[#18191d]"
+              className="text-[12.5px] font-semibold text-[var(--dp-text)]"
             >
               Code snippet{' '}
               <span className="font-normal text-secondary-text">
@@ -478,7 +478,7 @@ export function AskQuestionModal({
           </div>
         </div>
 
-        <div className="border-t border-[#eeeff6] bg-[#fafafd] px-5 py-3.5 sm:px-6">
+        <div className="border-t border-border bg-[var(--dp-inset-bg)] px-5 py-3.5 sm:px-6">
           {formError && (
             <p role="alert" className={`mb-2.5 ${ERROR_BANNER}`}>
               {formError}
@@ -497,7 +497,7 @@ export function AskQuestionModal({
               type="submit"
               disabled={publishing}
               aria-busy={publishing}
-              className={`inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#111216] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#24262c] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
+              className={`dp-btn-primary inline-flex h-10 items-center justify-center gap-2 px-5 text-[13px] font-semibold disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
             >
               {publishing && (
                 <span

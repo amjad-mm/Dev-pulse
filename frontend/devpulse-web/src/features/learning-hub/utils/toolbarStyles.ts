@@ -5,13 +5,13 @@ export const TOOLBAR_CONTROL_CLASS = `inline-flex h-10 shrink-0 items-center gap
 
 export function toolbarControlTone(active: boolean, open = false) {
   return active || open
-    ? 'border-[#d8cffb] bg-[#f6f3ff] text-[#3f2a73] shadow-[0_1px_2px_rgba(63,42,115,0.05)]'
-    : 'border-[#e5e6f0] bg-white text-[#242630] hover:border-[#cfd2e2] hover:bg-[#fafafe]';
+    ? 'border-[var(--dp-accent-border)] bg-[var(--dp-accent-soft)] text-[var(--dp-accent)] shadow-[0_1px_2px_rgba(217,83,30,0.08)]'
+    : 'border-border bg-light-surface text-primary-text hover:border-[var(--dp-accent-border)] hover:bg-light-surface-subtle';
 }
 
 /** Shared floating panel surface and motion for all toolbar popovers. */
 export const TOOLBAR_PANEL_CLASS =
-  'absolute z-50 flex flex-col overflow-hidden rounded-[14px] border border-[#e5e6ef] bg-white shadow-[0_18px_40px_-18px_rgba(17,18,22,0.28),0_2px_8px_-4px_rgba(17,18,22,0.08)] transition-[opacity,transform] duration-150 ease-out';
+  'dp-card absolute z-50 flex flex-col overflow-hidden transition-[opacity,transform] duration-150 ease-out';
 
 export function toolbarPanelMotion(
   visible: boolean,
@@ -27,4 +27,4 @@ export function toolbarPanelMotion(
 }
 
 export const TOOLBAR_PANEL_OPTION_FOCUS_CLASS =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#111216]';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dp-accent)]';

@@ -725,7 +725,7 @@ export const LearningHubView = () => {
             <button
               type="button"
               onClick={closeQuestion}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e6e7f1] bg-white px-3.5 text-[12.5px] font-medium text-[#18191d] transition-colors hover:bg-[#fafafe] ${FOCUS_RING_WORKSPACE}`}
+              className={`dp-inset inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium text-[var(--dp-text)] transition-colors hover:border-[var(--dp-accent-border)] ${FOCUS_RING_WORKSPACE}`}
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Back to questions
@@ -833,11 +833,11 @@ export const LearningHubView = () => {
                                 ? `Load more questions (${remainingCount} remaining)`
                                 : 'Load more questions'
                             }
-                            className={`inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#e6e7f1] bg-white px-5 text-[12.5px] font-semibold text-[#18191d] shadow-[0_2px_10px_-6px_rgba(17,18,22,0.08)] transition-colors hover:bg-[#fafafe] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING_WORKSPACE}`}
+                            className={`dp-inset inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-[12.5px] font-semibold text-[var(--dp-text)] transition-colors hover:border-[var(--dp-accent-border)] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING_WORKSPACE}`}
                           >
                             {loadingMore && (
                               <span
-                                className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-[#c9ccd9] border-t-[#18191d]"
+                                className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-border border-t-[var(--dp-text)]"
                                 aria-hidden="true"
                               />
                             )}

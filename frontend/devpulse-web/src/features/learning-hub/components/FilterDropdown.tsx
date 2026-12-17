@@ -152,7 +152,9 @@ export function FilterDropdown<T extends string>({
       >
         <Icon
           className={`h-[15px] w-[15px] shrink-0 transition-colors duration-200 ${
-            active || open ? 'text-[#6b5a99]' : 'text-[#6f7280]'
+            active || open
+              ? 'text-[var(--dp-accent)]'
+              : 'text-[var(--dp-text-secondary)]'
           }`}
           strokeWidth={1.9}
           aria-hidden="true"
@@ -161,7 +163,9 @@ export function FilterDropdown<T extends string>({
         <span
           aria-hidden="true"
           className={`h-3.5 w-px shrink-0 transition-colors duration-200 ${
-            active || open ? 'bg-[#d8cffb]' : 'bg-[#e7e8f0]'
+            active || open
+              ? 'bg-[var(--dp-accent-border)]'
+              : 'bg-border'
           }`}
         />
         <span
@@ -174,7 +178,11 @@ export function FilterDropdown<T extends string>({
         <ChevronDown
           className={`h-3.5 w-3.5 shrink-0 transition-[transform,color] duration-200 ${
             open ? 'rotate-180' : ''
-          } ${active || open ? 'text-[#5c468f]' : 'text-[#7b7e8c]'}`}
+          } ${
+            active || open
+              ? 'text-[var(--dp-accent)]'
+              : 'text-[var(--dp-text-muted)]'
+          }`}
           strokeWidth={2}
           aria-hidden="true"
         />
@@ -213,14 +221,14 @@ export function FilterDropdown<T extends string>({
                   onKeyDown={(event) => handleOptionKeyDown(event, index)}
                   className={`flex w-full items-center justify-between gap-3 rounded-[9px] px-3 py-2 text-left text-[12.5px] transition-colors duration-150 ${TOOLBAR_PANEL_OPTION_FOCUS_CLASS} ${
                     selected
-                      ? 'bg-[#f4f1fb] font-medium text-[#3f2a73]'
-                      : 'text-[#30323e] hover:bg-[#f7f7fb] hover:text-[#18191d]'
+                      ? 'bg-[var(--dp-accent-soft)] font-medium text-[var(--dp-accent)]'
+                      : 'text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)]'
                   }`}
                 >
                   <span className="min-w-0 truncate">{option.label}</span>
                   {selected && (
                     <Check
-                      className="h-3.5 w-3.5 shrink-0 text-[#4f3787]"
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--dp-accent)]"
                       strokeWidth={2.4}
                       aria-hidden="true"
                     />

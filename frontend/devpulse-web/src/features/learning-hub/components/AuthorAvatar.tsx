@@ -17,11 +17,11 @@ const SIZE_CLASSES: Record<AvatarSize, string> = {
 };
 
 const FALLBACK_TONES = [
-  'bg-[#EBE4FF] text-[#4C1D95]',
-  'bg-[#E3EEFF] text-[#1E4E8C]',
-  'bg-[#DDF5EC] text-[#0B6B51]',
-  'bg-[#FBE6F0] text-[#8F2D5B]',
-  'bg-[#FFF1D6] text-[#8A5A12]',
+  'bg-lavender text-on-lavender',
+  'bg-soft-blue text-on-soft-blue',
+  'bg-mint text-on-mint',
+  'bg-pink text-on-pink',
+  'bg-yellow text-on-yellow',
 ];
 
 export function getAuthorInitials(name: string): string {
@@ -54,13 +54,13 @@ export function AuthorAvatar({
       <UserProfileLink
         userId={userId}
         ariaLabel={`View ${name}'s profile`}
-        className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6d4aff]/40"
+        className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent-border)]"
         content={
           <img
             src={trimmedUrl}
             alt=""
             onError={() => setFailedUrl(trimmedUrl)}
-            className={`${sizing} shrink-0 rounded-full border border-[#e6e7f1] object-cover ${className}`}
+            className={`${sizing} shrink-0 rounded-full border border-border object-cover ${className}`}
           />
         }
       />
@@ -79,11 +79,11 @@ export function AuthorAvatar({
     <UserProfileLink
       userId={userId}
       ariaLabel={`View ${name}'s profile`}
-      className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6d4aff]/40"
+      className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent-border)]"
       content={
         <span
           aria-hidden="true"
-          className={`inline-flex ${sizing} shrink-0 select-none items-center justify-center rounded-full border border-[#e6e7f1] font-semibold leading-none ${FALLBACK_TONES[toneIndex]} ${className}`}
+          className={`inline-flex ${sizing} shrink-0 select-none items-center justify-center rounded-full border border-border font-semibold leading-none ${FALLBACK_TONES[toneIndex]} ${className}`}
         >
           {initials}
         </span>

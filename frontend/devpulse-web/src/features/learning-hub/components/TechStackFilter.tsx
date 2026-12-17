@@ -125,15 +125,15 @@ export function TechStackFilter({
         <Boxes
           className={`h-[15px] w-[15px] shrink-0 transition-colors duration-200 ${
             selectedStacks.length > 0 || open
-              ? 'text-[#6b5a99]'
-              : 'text-[#6f7280]'
+              ? 'text-[var(--dp-accent)]'
+              : 'text-[var(--dp-text-secondary)]'
           }`}
           strokeWidth={1.9}
           aria-hidden="true"
         />
         <span>Tech Stack</span>
         {selectedStacks.length > 0 && (
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#111216] px-1.5 text-[10.5px] font-semibold tabular-nums text-white">
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--dp-obsidian)] px-1.5 text-[10.5px] font-semibold tabular-nums text-white">
             {selectedStacks.length}
           </span>
         )}
@@ -142,8 +142,8 @@ export function TechStackFilter({
             open ? 'rotate-180' : ''
           } ${
             selectedStacks.length > 0 || open
-              ? 'text-[#5c468f]'
-              : 'text-[#7b7e8c]'
+              ? 'text-[var(--dp-accent)]'
+              : 'text-[var(--dp-text-muted)]'
           }`}
           strokeWidth={2}
           aria-hidden="true"
@@ -163,8 +163,8 @@ export function TechStackFilter({
             placement,
           )}`}
         >
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#eef0f6] px-3.5 py-2.5">
-            <span className="text-[12.5px] font-semibold text-[#18191d]">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3.5 py-2.5">
+            <span className="text-[12.5px] font-semibold text-[var(--dp-text)]">
               Tech Stack
             </span>
             {selectedStacks.length > 0 && (
@@ -174,7 +174,7 @@ export function TechStackFilter({
                   onClearStacks();
                   searchRef.current?.focus();
                 }}
-                className={`inline-flex h-7 items-center rounded-[7px] px-2 text-[11.5px] font-semibold text-[#5b3a9e] transition-colors duration-150 hover:bg-[#f4f1ff] ${FOCUS_RING}`}
+                className={`inline-flex h-7 items-center rounded-[7px] px-2 text-[11.5px] font-semibold text-[var(--dp-accent)] transition-colors duration-150 hover:bg-[var(--dp-accent-soft)] ${FOCUS_RING}`}
               >
                 Clear all
               </button>
@@ -187,7 +187,7 @@ export function TechStackFilter({
                 Search technologies
               </label>
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7b7e8c]"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--dp-text-muted)]"
                 aria-hidden="true"
               />
               <input
@@ -197,7 +197,7 @@ export function TechStackFilter({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search technologies..."
-                className="lh-search-input h-9 w-full rounded-[9px] border border-[#e5e6f0] bg-[#fafafe] pl-8 pr-8 text-[12.5px] text-primary-text placeholder:text-secondary-text transition-[border-color,background-color,box-shadow] duration-200 hover:border-[#cfd2e2] focus:border-[#b9a8ec] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#f0ecfb]"
+                className="dp-input lh-search-input h-9 w-full pl-8 pr-8 text-[12.5px] placeholder:text-secondary-text"
               />
               {query && (
                 <button
@@ -207,7 +207,7 @@ export function TechStackFilter({
                     searchRef.current?.focus();
                   }}
                   aria-label="Clear technology search"
-                  className={`absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[7px] text-secondary-text transition-colors duration-150 hover:bg-[#f0f1f6] hover:text-primary-text ${FOCUS_RING}`}
+                  className={`absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[7px] text-secondary-text transition-colors duration-150 hover:bg-[var(--dp-inset-bg)] hover:text-primary-text ${FOCUS_RING}`}
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -219,7 +219,7 @@ export function TechStackFilter({
             {filteredGroups.length > 0 ? (
               filteredGroups.map((group) => (
                 <div key={group.id} className="py-1">
-                  <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#7b7e8c]">
+                  <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dp-text-muted)]">
                     {group.label}
                   </p>
                   <div
@@ -238,16 +238,16 @@ export function TechStackFilter({
                           onClick={() => onToggleStack(stack)}
                           className={`flex w-full items-center gap-2.5 rounded-[9px] px-2 py-1.5 text-left text-[12.5px] transition-colors duration-150 ${TOOLBAR_PANEL_OPTION_FOCUS_CLASS} ${
                             isSelected
-                              ? 'bg-[#f4f1fb] font-medium text-[#3f2a73]'
-                              : 'text-[#30323e] hover:bg-[#f7f7fb]'
+                              ? 'bg-[var(--dp-accent-soft)] font-medium text-[var(--dp-accent)]'
+                              : 'text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)]'
                           }`}
                         >
                           <span
                             aria-hidden="true"
                             className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition-[background-color,border-color,color] duration-150 ${
                               isSelected
-                                ? 'border-[#111216] bg-[#111216] text-white'
-                                : 'border-[#c9ccdb] bg-white'
+                                ? 'border-[var(--dp-accent)] bg-[var(--dp-accent)] text-white'
+                                : 'border-border bg-light-surface'
                             }`}
                           >
                             {isSelected && (
@@ -268,14 +268,14 @@ export function TechStackFilter({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#eef0f6] bg-[#fcfcfe] px-3.5 py-2.5">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-[var(--dp-inset-bg)] px-3.5 py-2.5">
             <span className="text-[11.5px] tabular-nums text-secondary-text">
               {selectedStacks.length} selected
             </span>
             <button
               type="button"
               onClick={closeAndFocusTrigger}
-              className={`inline-flex h-8 items-center rounded-[8px] bg-[#111216] px-3 text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-[#23262f] ${FOCUS_RING}`}
+              className={`dp-btn-dark inline-flex h-8 items-center px-3 text-[12px] font-semibold ${FOCUS_RING}`}
             >
               Done
             </button>
