@@ -3,6 +3,7 @@ import {
   matchPlaceByQuery,
   type IndiaPlace,
 } from '@/features/job-map/constants/india-places';
+import { isOffshoreIslandPoint } from '@/features/job-map/lib/landmass-bounds';
 
 export interface NearMeLocation {
   label: string;
@@ -14,6 +15,31 @@ export interface NearMeLocation {
 
 const NEAR_ME_KEY = 'devpulse_near_me_v1';
 const INTERESTED_PLACES_KEY = 'devpulse_interested_places_v1';
+
+const MAINLAND_INDIA_BOUNDS = {
+  minLat: 6.5,
+  maxLat: 37.5,
+  minLng: 67.8,
+  maxLng: 97.6,
+} as const;
+
+/**
+ * True only for coordinates inside mainland India: inside the India bounding
+ * box and clear of the excluded offshore island chains (Andaman & Nicobar,
+ * Lakshadweep, Sri Lanka).
+ */
+export function isMainlandIndiaCoordinate(lat: number, lng: number): boolean {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  if (
+    lat < MAINLAND_INDIA_BOUNDS.minLat ||
+    lat > MAINLAND_INDIA_BOUNDS.maxLat ||
+    lng < MAINLAND_INDIA_BOUNDS.minLng ||
+    lng > MAINLAND_INDIA_BOUNDS.maxLng
+  ) {
+    return false;
+  }
+  return !isOffshoreIslandPoint(lat, lng);
+}
 
 export const DEFAULT_INTERESTED_PLACES = [
   'Kochi',
@@ -33,7 +59,8 @@ function loadSavedNearMe(): NearMeLocation | null {
       parsed &&
       typeof parsed.label === 'string' &&
       typeof parsed.lat === 'number' &&
-      typeof parsed.lng === 'number'
+      typeof parsed.lng === 'number' &&
+      isMainlandIndiaCoordinate(parsed.lat, parsed.lng)
     ) {
       return {
         label: parsed.label,
@@ -183,6 +210,14 @@ export function usePriorityLocation() {
         async (pos) => {
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
+          if (!isMainlandIndiaCoordinate(lat, lng)) {
+            setLocating(false);
+            setLocationError(
+              'Detected location is outside mainland India — pick a city below or choose Remote.',
+            );
+            resolve(null);
+            return;
+          }
           const label = await reverseGeocodePhoton(lat, lng);
           const next: NearMeLocation = {
             label,

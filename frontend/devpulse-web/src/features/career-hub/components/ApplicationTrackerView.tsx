@@ -25,11 +25,11 @@ interface ApplicationTrackerViewProps {
 }
 
 const STAGE_STYLE: Record<JobApplication['stage'], string> = {
-  Applied: 'border-sky-200/70 bg-sky-50 text-sky-700',
-  Shortlisted: 'border-emerald-200/70 bg-emerald-50 text-emerald-700',
-  Interview: 'border-amber-200/70 bg-amber-50 text-amber-800',
-  Offer: 'border-emerald-200/70 bg-emerald-50 text-emerald-700',
-  Rejected: 'border-rose-200/70 bg-rose-50 text-rose-700',
+  Applied: 'ch-stage ch-stage-applied',
+  Shortlisted: 'ch-stage ch-stage-shortlisted',
+  Interview: 'ch-stage ch-stage-interview',
+  Offer: 'ch-stage ch-stage-offer',
+  Rejected: 'ch-stage ch-stage-rejected',
 };
 
 function buildPrepJobContext(
@@ -190,31 +190,33 @@ export function ApplicationTrackerView({
 
   return (
     <div className="space-y-5">
-      {/* Pastel Pipeline Summary Strip matching Dashboard */}
+      {/* Theme-safe pipeline summary strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-violet-200/70 bg-violet-50/60 px-5 py-4">
-          <p className="text-xs font-medium text-violet-700">Total Tracked</p>
-          <p className="mt-1 text-2xl font-bold text-primary-text tabular-nums">
+        <div className="dp-card px-5 py-4">
+          <p className="text-xs font-medium text-[var(--dp-text-secondary)]">
+            Total Tracked
+          </p>
+          <p className="mt-1 text-2xl font-bold text-[var(--dp-text)] tabular-nums">
             {trackedApplications.length}
           </p>
         </div>
-        <div className="rounded-2xl border border-sky-200/70 bg-sky-50/60 px-5 py-4">
-          <p className="text-xs font-medium text-sky-700">Applied</p>
-          <p className="mt-1 text-2xl font-bold text-primary-text tabular-nums">
+        <div className="dp-card px-5 py-4">
+          <p className="ch-text-info text-xs font-medium">Applied</p>
+          <p className="mt-1 text-2xl font-bold text-[var(--dp-text)] tabular-nums">
             {stageCounts.applied}
           </p>
         </div>
-        <div className="rounded-2xl border border-amber-200/70 bg-amber-50/60 px-5 py-4">
-          <p className="text-xs font-medium text-amber-800">Interviews</p>
-          <p className="mt-1 text-2xl font-bold text-primary-text tabular-nums">
+        <div className="dp-card px-5 py-4">
+          <p className="ch-text-warning text-xs font-medium">Interviews</p>
+          <p className="mt-1 text-2xl font-bold text-[var(--dp-text)] tabular-nums">
             {stageCounts.interview}
           </p>
         </div>
-        <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/60 px-5 py-4">
-          <p className="text-xs font-medium text-emerald-700">
+        <div className="dp-card px-5 py-4">
+          <p className="ch-text-success text-xs font-medium">
             Shortlisted &amp; Offers
           </p>
-          <p className="mt-1 text-2xl font-bold text-primary-text tabular-nums">
+          <p className="mt-1 text-2xl font-bold text-[var(--dp-text)] tabular-nums">
             {stageCounts.shortlistedOrOffer}
           </p>
         </div>
@@ -224,16 +226,16 @@ export function ApplicationTrackerView({
         {/* Left: Tracked Applications Card */}
         <section
           aria-label="Tracked applications"
-          className={`${
+          className={`dp-card overflow-hidden ${
             activeApp ? 'lg:col-span-7' : 'lg:col-span-12'
-          } rounded-2xl border border-violet-200/70 bg-light-surface overflow-hidden`}
+          }`}
         >
-          <div className="border-b border-violet-100/80 bg-violet-50/60 px-6 py-4 flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-6 py-4">
             <div>
-              <h2 className="text-lg font-semibold text-violet-950">
+              <h2 className="text-lg font-semibold text-[var(--dp-text)]">
                 Tracked Applications
               </h2>
-              <p className="mt-0.5 text-sm text-secondary-text">
+              <p className="mt-0.5 text-sm text-[var(--dp-text-secondary)]">
                 {trackedApplications.length}{' '}
                 {trackedApplications.length === 1
                   ? 'active application'
@@ -249,20 +251,20 @@ export function ApplicationTrackerView({
                     aria-label="Confirm clearing tracked applications"
                     className="flex items-center gap-1.5"
                   >
-                    <span className="text-xs font-medium text-rose-700">
+                    <span className="ch-text-danger text-xs font-medium">
                       Clear all?
                     </span>
                     <button
                       type="button"
                       onClick={handleConfirmClear}
-                      className="inline-flex h-7 items-center rounded-full bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                      className="ch-btn-danger inline-flex h-7 items-center px-3 text-xs font-semibold cursor-pointer"
                     >
                       Yes, clear
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingClear(false)}
-                      className="inline-flex h-7 items-center rounded-full border border-border bg-light-surface px-3 text-xs font-medium text-secondary-text hover:bg-workspace cursor-pointer"
+                      className="inline-flex h-7 items-center rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-3 text-xs font-medium text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)] cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -271,12 +273,12 @@ export function ApplicationTrackerView({
                   <button
                     type="button"
                     onClick={() => setConfirmingClear(true)}
-                    className="inline-flex h-7 items-center rounded-full border border-border bg-light-surface px-3 text-xs font-medium text-secondary-text transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                    className="ch-btn-danger-ghost inline-flex h-7 items-center px-3 text-xs font-medium cursor-pointer"
                   >
                     Clear All
                   </button>
                 ))}
-              <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-violet-200/70 bg-light-surface px-3 text-xs font-semibold text-violet-700 tabular-nums">
+              <span className="dp-pill-xp inline-flex h-7 min-w-7 items-center justify-center px-3 text-xs tabular-nums">
                 {trackedApplications.length}
               </span>
             </div>
@@ -284,15 +286,15 @@ export function ApplicationTrackerView({
 
           {trackedApplications.length === 0 ? (
             <div className="p-10 text-center">
-              <p className="text-base font-semibold text-primary-text">
+              <p className="text-base font-semibold text-[var(--dp-text)]">
                 No tracked applications yet
               </p>
-              <p className="mt-1.5 text-sm text-secondary-text">
-                Track any role from Jobs or India Map to manage stages and practice interview prep.
+              <p className="mt-1.5 text-sm text-[var(--dp-text-secondary)]">
+                Track any role from Jobs or Map to follow stages and prep.
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-[var(--dp-inset-border)]">
               {trackedApplications.map((app) => {
                 const matchedJob = jobById.get(app.jobId);
                 const isSelected = activeApp?.id === app.id;
@@ -308,8 +310,10 @@ export function ApplicationTrackerView({
                 return (
                   <div
                     key={app.id}
-                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-5 transition-colors ${
-                      isSelected ? 'bg-violet-50/40' : 'hover:bg-light-surface-subtle'
+                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-l-2 px-6 py-5 transition-colors ${
+                      isSelected
+                        ? 'border-l-[var(--dp-accent)] bg-[var(--dp-accent-soft)]'
+                        : 'border-l-transparent hover:bg-[var(--dp-inset-bg)]'
                     }`}
                   >
                     <div className="flex items-start gap-3.5 min-w-0">
@@ -321,11 +325,11 @@ export function ApplicationTrackerView({
                         size="md"
                       />
                       <div className="min-w-0">
-                        <h3 className="truncate text-base font-semibold text-primary-text">
+                        <h3 className="truncate text-base font-semibold text-[var(--dp-text)]">
                           {app.company} — {app.role}
                         </h3>
                         {metaParts.length > 0 && (
-                          <p className="mt-0.5 truncate text-sm text-secondary-text">
+                          <p className="mt-0.5 truncate text-sm text-[var(--dp-text-secondary)]">
                             {metaParts.join(' • ')}
                           </p>
                         )}
@@ -342,7 +346,7 @@ export function ApplicationTrackerView({
                               </span>
                             ))}
                             {extraSkillsCount > 0 && (
-                              <span className="rounded-full border border-border bg-workspace px-2.5 py-0.5 text-xs font-medium text-secondary-text tabular-nums">
+                              <span className="dp-inset rounded-full px-2.5 py-0.5 text-xs font-medium text-[var(--dp-text-secondary)] tabular-nums">
                                 +{extraSkillsCount}
                               </span>
                             )}
@@ -361,7 +365,7 @@ export function ApplicationTrackerView({
                             e.target.value as JobApplication['stage'],
                           )
                         }
-                        className={`h-9 rounded-full border px-3.5 text-xs font-semibold cursor-pointer focus:outline-none ${STAGE_STYLE[app.stage]}`}
+                        className={`career-select h-9 rounded-full px-3.5 text-xs font-semibold cursor-pointer focus:outline-none ${STAGE_STYLE[app.stage]}`}
                       >
                         <option value="Applied">Applied</option>
                         <option value="Shortlisted">Shortlisted</option>
@@ -371,6 +375,7 @@ export function ApplicationTrackerView({
                       </select>
 
                       <HoverNeonAIButton
+                        className="ch-ai-glow"
                         size="sm"
                         active={isSelected}
                         onClick={() => handleOpenPrep(app)}
@@ -389,14 +394,14 @@ export function ApplicationTrackerView({
         {activeApp && (
           <aside
             aria-label="Technical interview prep"
-            className="lg:col-span-5 overflow-hidden rounded-2xl border border-violet-200/70 bg-light-surface flex flex-col shadow-sm"
+            className="dp-card lg:col-span-5 overflow-hidden flex flex-col"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-violet-100/80 bg-violet-50/60 px-6 py-4">
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-6 py-4">
               <div className="min-w-0">
-                <h2 className="truncate text-lg font-semibold text-violet-950">
+                <h2 className="truncate text-lg font-semibold text-[var(--dp-text)]">
                   Technical Prep — {activeApp.company}
                 </h2>
-                <p className="mt-0.5 truncate text-sm text-secondary-text">
+                <p className="mt-0.5 truncate text-sm text-[var(--dp-text-secondary)]">
                   {activeApp.role.split('(')[0].trim()} •{' '}
                   {activeJob?.location ?? 'India'}
                 </p>
@@ -405,7 +410,7 @@ export function ApplicationTrackerView({
               <div className="flex items-center gap-2 shrink-0">
                 {activePrep && (
                   <span
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
                   >
                     {activePrep.skillMatchPct}% Match
                   </span>
@@ -414,7 +419,7 @@ export function ApplicationTrackerView({
                   type="button"
                   onClick={() => setSelectedAppId(null)}
                   aria-label="Close technical prep drawer"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-secondary-text hover:bg-light-surface/70 cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--dp-text-secondary)] hover:bg-[var(--dp-accent-soft)] hover:text-[var(--dp-text)] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -427,23 +432,23 @@ export function ApplicationTrackerView({
                   {Array.from({ length: 4 }).map((_, i) => (
                     <div
                       key={i}
-                      className="h-16 rounded-xl bg-violet-50/40 animate-pulse"
+                      className="h-16 rounded-xl bg-[var(--dp-inset-bg)] animate-pulse"
                     />
                   ))}
                 </div>
               ) : activePrepError && !activePrep ? (
                 <div
                   role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50/60 p-6 text-center space-y-3"
+                  className="ch-alert-danger rounded-xl p-6 text-center space-y-3"
                 >
-                  <p className="text-base font-semibold text-primary-text">
-                    Unable to load interview prep
+                  <p className="text-base font-semibold">
+                    Unable to load prep
                   </p>
-                  <p className="text-sm text-secondary-text">{activePrepError}</p>
+                  <p className="text-sm opacity-90">{activePrepError}</p>
                   <button
                     type="button"
                     onClick={handleGenerateMore}
-                    className="inline-flex h-10 items-center rounded-full bg-accent px-5 text-sm font-semibold text-accent-contrast hover:opacity-90 cursor-pointer"
+                    className="dp-btn-primary inline-flex h-10 items-center px-5 text-sm font-semibold cursor-pointer"
                   >
                     Retry
                   </button>
@@ -455,7 +460,7 @@ export function ApplicationTrackerView({
                     return (
                       <div
                         key={idx}
-                        className="rounded-xl border border-border/80 bg-light-surface-subtle p-4 space-y-2"
+                        className="dp-inset rounded-xl p-4 space-y-2"
                       >
                         <span
                           className={`inline-flex items-center rounded-full px-3 py-0.5 text-xs font-semibold ${getPastelChipClass(
@@ -464,14 +469,14 @@ export function ApplicationTrackerView({
                         >
                           {item.category}
                         </span>
-                        <p className="text-sm text-primary-text leading-relaxed">
+                        <p className="text-sm text-[var(--dp-text)] leading-relaxed">
                           {idx + 1}. {item.question}
                         </p>
                         <button
                           type="button"
                           aria-expanded={isOpen}
                           onClick={() => toggleHint(idx)}
-                          className="inline-flex items-center gap-1 pt-0.5 text-xs font-semibold text-secondary-text hover:text-primary-text cursor-pointer"
+                          className="inline-flex items-center gap-1 pt-0.5 text-xs font-semibold text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)] cursor-pointer"
                         >
                           {isOpen ? (
                             <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -481,7 +486,7 @@ export function ApplicationTrackerView({
                           <span>{isOpen ? 'Hide Hint' : 'View Hint'}</span>
                         </button>
                         {isOpen && (
-                          <p className="rounded-xl border border-border bg-light-surface px-3.5 py-2.5 text-sm text-primary-text leading-relaxed">
+                          <p className="rounded-xl border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-3.5 py-2.5 text-sm text-[var(--dp-text)] leading-relaxed">
                             {item.hint}
                           </p>
                         )}
@@ -492,6 +497,7 @@ export function ApplicationTrackerView({
               ) : null}
 
               <HoverNeonAIButton
+                className="ch-ai-glow"
                 fullWidth
                 loading={loadingPrep}
                 onClick={handleGenerateMore}

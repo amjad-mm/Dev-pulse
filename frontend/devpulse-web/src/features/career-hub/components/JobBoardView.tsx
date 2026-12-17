@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
+  Briefcase,
   Check,
   ChevronDown,
   Copy,
   Globe,
+  Laptop,
+  Layers,
   Mail,
   MapPin,
   Phone,
@@ -433,7 +436,7 @@ export function JobBoardView({
         <div className="flex flex-1 min-w-[260px] flex-wrap items-center gap-2.5">
           <div className="relative flex flex-1 min-w-[210px] max-w-md items-center">
             <Search
-              className="pointer-events-none absolute left-3.5 h-4 w-4 text-secondary-text"
+              className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--dp-text-secondary)]"
               aria-hidden="true"
             />
             <input
@@ -444,7 +447,7 @@ export function JobBoardView({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search roles, companies, skills..."
               aria-label="Search roles, companies, or skills"
-              className="h-10 w-full rounded-full border border-border bg-light-surface pl-10 pr-4 text-sm text-primary-text placeholder:text-secondary-text focus:border-accent-border focus:outline-none"
+              className="dp-input ch-input-pill h-10 w-full pl-10 pr-4 text-sm placeholder:text-[var(--dp-text-secondary)]"
             />
           </div>
 
@@ -475,8 +478,8 @@ export function JobBoardView({
               className={cn(
                 'inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap',
                 filtersOpen || activeFilterCount > 0
-                  ? 'border-accent bg-accent text-accent-contrast'
-                  : 'border-border bg-light-surface text-primary-text hover:bg-workspace',
+                  ? 'border-[var(--dp-accent-border)] bg-[var(--dp-accent-soft)] text-[var(--dp-text)]'
+                  : 'border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] text-[var(--dp-text)] hover:border-[var(--dp-accent-border)] hover:bg-[var(--dp-inset-bg)]',
               )}
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -496,10 +499,10 @@ export function JobBoardView({
               <div
                 role="dialog"
                 aria-label="Job filters"
-                className="absolute right-0 top-12 z-40 w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-light-surface p-5 shadow-xl space-y-4"
+                className="dp-card absolute right-0 top-12 z-40 w-[360px] max-w-[calc(100vw-2rem)] p-5 shadow-xl space-y-4"
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-primary-text">
+                  <h3 className="text-sm font-semibold text-[var(--dp-text)]">
                     Filter Opportunities
                   </h3>
                   <div className="flex items-center gap-2">
@@ -507,7 +510,7 @@ export function JobBoardView({
                       <button
                         type="button"
                         onClick={resetAllBoardFilters}
-                        className="text-xs font-medium text-secondary-text hover:text-primary-text cursor-pointer"
+                        className="text-xs font-medium text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)] cursor-pointer"
                       >
                         Reset
                       </button>
@@ -516,7 +519,7 @@ export function JobBoardView({
                       type="button"
                       onClick={() => setFiltersOpen(false)}
                       aria-label="Close filters"
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-secondary-text hover:bg-light-surface-subtle hover:text-primary-text cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)] cursor-pointer"
                     >
                       <X className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -525,10 +528,10 @@ export function JobBoardView({
 
                 {/* Source */}
                 <div className="space-y-2">
-                  <span className="block text-xs font-semibold text-primary-text">
+                  <span className="block text-xs font-semibold text-[var(--dp-text)]">
                     Role Source
                   </span>
-                  <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-workspace p-1">
+                  <div className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] p-1">
                     {(
                       [
                         { id: 'all', label: 'All IT Roles' },
@@ -543,8 +546,8 @@ export function JobBoardView({
                         className={cn(
                           'rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
                           jobSource === opt.id
-                            ? 'bg-accent text-accent-contrast'
-                            : 'text-secondary-text hover:text-primary-text',
+                            ? 'bg-[var(--dp-accent-deep)] text-white'
+                            : 'text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]',
                         )}
                       >
                         {opt.label}
@@ -555,7 +558,7 @@ export function JobBoardView({
 
                 {/* IT Domains */}
                 <div className="space-y-2">
-                  <span className="block text-xs font-semibold text-primary-text">
+                  <span className="block text-xs font-semibold text-[var(--dp-text)]">
                     IT Domain
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -581,7 +584,7 @@ export function JobBoardView({
 
                 {/* Experience */}
                 <div className="space-y-2">
-                  <span className="block text-xs font-semibold text-primary-text">
+                  <span className="block text-xs font-semibold text-[var(--dp-text)]">
                     Experience
                   </span>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -594,8 +597,8 @@ export function JobBoardView({
                         className={cn(
                           'rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
                           experienceFilter === opt.id
-                            ? 'border-accent bg-accent text-accent-contrast font-semibold'
-                            : 'border-border bg-light-surface text-primary-text hover:bg-workspace',
+                            ? 'border-transparent bg-[var(--dp-accent-deep)] text-white font-semibold'
+                            : 'border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)]',
                         )}
                       >
                         {opt.label}
@@ -606,10 +609,10 @@ export function JobBoardView({
 
                 {/* Work Mode */}
                 <div className="space-y-2">
-                  <span className="block text-xs font-semibold text-primary-text">
+                  <span className="block text-xs font-semibold text-[var(--dp-text)]">
                     Work Mode
                   </span>
-                  <div className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-workspace p-1">
+                  <div className="grid grid-cols-4 gap-1 rounded-xl border border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] p-1">
                     {WORK_MODE_OPTIONS.map((opt) => (
                       <button
                         key={opt.id}
@@ -619,8 +622,8 @@ export function JobBoardView({
                         className={cn(
                           'rounded-lg px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer',
                           workModeFilter === opt.id
-                            ? 'bg-accent text-accent-contrast font-semibold'
-                            : 'text-secondary-text hover:text-primary-text',
+                            ? 'bg-[var(--dp-accent-deep)] text-white font-semibold'
+                            : 'text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]',
                         )}
                       >
                         {opt.label}
@@ -630,8 +633,8 @@ export function JobBoardView({
                 </div>
 
                 {/* Saved Toggle */}
-                <div className="flex items-center justify-between border-t border-border pt-3">
-                  <span className="text-sm font-medium text-primary-text">
+                <div className="flex items-center justify-between border-t border-[var(--dp-inset-border)] pt-3">
+                  <span className="text-sm font-medium text-[var(--dp-text)]">
                     Saved Roles Only ({savedJobs.length})
                   </span>
                   <button
@@ -641,15 +644,18 @@ export function JobBoardView({
                     aria-label="Filter saved roles only"
                     onClick={() => setSavedOnly((prev) => !prev)}
                     className={cn(
-                      'relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors cursor-pointer',
-                      savedOnly ? 'bg-accent' : 'bg-border',
+                      'relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors cursor-pointer',
+                      savedOnly
+                        ? 'border-transparent bg-[var(--dp-accent-deep)]'
+                        : 'border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)]',
                     )}
                   >
                     <span
                       className={cn(
                         'inline-block h-4.5 w-4.5 rounded-full shadow-xs transition-transform',
-                      savedOnly ? 'bg-accent-contrast' : 'bg-white',
-                        savedOnly ? 'translate-x-4.5' : 'translate-x-0.5',
+                        savedOnly
+                          ? 'translate-x-4.5 bg-[#ffffff]'
+                          : 'translate-x-0.5 bg-[var(--dp-text-secondary)]',
                       )}
                     />
                   </button>
@@ -659,6 +665,7 @@ export function JobBoardView({
           </div>
 
           <HoverNeonAIButton
+            className="ch-ai-glow"
             aria-pressed={smartMatchActive}
             active={smartMatchActive}
             onClick={() => {
@@ -681,16 +688,16 @@ export function JobBoardView({
       </div>
 
       {smartMatchActive && !hasMatchSignal && !bestFitHintDismissed && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-workspace px-3.5 py-2.5 text-xs text-primary-text">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-3.5 py-2.5 text-xs text-[var(--dp-text-secondary)]">
           <span className="min-w-0">
-            Showing top verified IT roles — add your resume in Prep Kit for personalized skill matching
+            Showing top verified IT roles — add your resume in Prep Kit for personalized matching
           </span>
           <div className="flex shrink-0 items-center gap-1.5">
             {onOpenPrepKit && (
               <button
                 type="button"
                 onClick={onOpenPrepKit}
-                className="rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast hover:opacity-90 cursor-pointer whitespace-nowrap"
+                className="dp-btn-primary px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer"
               >
                 Open Prep Kit →
               </button>
@@ -699,7 +706,7 @@ export function JobBoardView({
               type="button"
               onClick={() => setBestFitHintDismissed(true)}
               aria-label="Dismiss Best Fit hint"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-secondary-text hover:bg-light-surface-subtle hover:text-primary-text cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--dp-text-secondary)] hover:bg-[var(--dp-card-bg-solid)] hover:text-[var(--dp-text)] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -716,57 +723,57 @@ export function JobBoardView({
             Array.from({ length: 3 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-44 rounded-2xl border border-border bg-light-surface p-6 animate-pulse flex flex-col justify-between"
+                className="dp-card h-44 p-6 animate-pulse flex flex-col justify-between"
               >
                 <div className="flex items-center gap-3.5">
-                  <div className="h-11 w-11 rounded-xl bg-light-surface-subtle" />
+                  <div className="h-11 w-11 rounded-xl bg-[var(--dp-inset-bg)]" />
                   <div className="space-y-2 flex-1">
-                    <div className="h-4 w-1/2 rounded bg-light-surface-subtle" />
-                    <div className="h-3.5 w-1/3 rounded bg-light-surface-subtle" />
+                    <div className="h-4 w-1/2 rounded bg-[var(--dp-inset-bg)]" />
+                    <div className="h-3.5 w-1/3 rounded bg-[var(--dp-inset-bg)]" />
                   </div>
                 </div>
-                <div className="h-6 w-2/3 rounded bg-light-surface-subtle" />
+                <div className="h-6 w-2/3 rounded bg-[var(--dp-inset-bg)]" />
               </div>
             ))
           ) : liveError && jobs.length === 0 ? (
             <div
               role="alert"
-              className="rounded-2xl border border-rose-200 bg-rose-50/50 p-8 text-center"
+              className="ch-alert-danger rounded-2xl p-8 text-center"
             >
-              <p className="text-base font-semibold text-primary-text">
+              <p className="text-base font-semibold">
                 Unable to load live opportunities
               </p>
-              <p className="mt-1.5 text-sm text-secondary-text">{liveError}</p>
+              <p className="mt-1.5 text-sm opacity-90">{liveError}</p>
               <button
                 type="button"
                 onClick={onRetryLiveJobs}
-                className="mt-4 h-10 rounded-full bg-accent px-5 text-sm font-semibold text-accent-contrast hover:opacity-90 cursor-pointer"
+                className="dp-btn-primary mt-4 h-10 px-5 text-sm font-semibold cursor-pointer"
               >
                 Retry
               </button>
             </div>
           ) : filteredJobs.length === 0 ? (
             onlySaved && savedJobs.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border bg-light-surface p-10 text-center">
-                <p className="text-base font-semibold text-primary-text">
+              <div className="rounded-2xl border border-dashed border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] p-10 text-center">
+                <p className="text-base font-semibold text-[var(--dp-text)]">
                   Nothing saved yet
                 </p>
-                <p className="mt-1.5 text-sm text-secondary-text">
+                <p className="mt-1.5 text-sm text-[var(--dp-text-secondary)]">
                   No saved roles yet — bookmark any role from Jobs or India Map
                 </p>
               </div>
             ) : (
-              <div className="rounded-2xl border border-dashed border-border bg-light-surface p-10 text-center">
-                <p className="text-base font-semibold text-primary-text">
+              <div className="rounded-2xl border border-dashed border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] p-10 text-center">
+                <p className="text-base font-semibold text-[var(--dp-text)]">
                   No matching roles for this filter
                 </p>
-                <p className="mt-1.5 text-sm text-secondary-text">
+                <p className="mt-1.5 text-sm text-[var(--dp-text-secondary)]">
                   Adjust your search, location, or active filters to see more roles.
                 </p>
                 <button
                   type="button"
                   onClick={resetAllBoardFilters}
-                  className="mt-4 h-10 rounded-full bg-accent px-5 text-sm font-semibold text-accent-contrast hover:opacity-90 cursor-pointer"
+                  className="dp-btn-primary mt-4 h-10 px-5 text-sm font-semibold cursor-pointer"
                 >
                   Reset Filters
                 </button>
@@ -777,8 +784,8 @@ export function JobBoardView({
               const isTracked = trackedJobIds.has(job.id);
               const companyName = cleanCompanyName(job.company);
               const domainLabel = getITDomainLabel(job.resolvedDomain, false);
-              const visibleSkills = job.skills.slice(0, 4);
-              const extraSkillsCount = Math.max(0, job.skills.length - 4);
+              const visibleSkills = job.skills.slice(0, 3);
+              const extraSkillsCount = Math.max(0, job.skills.length - 3);
               const cardHasHrEmail = isValidEmail(job.hrEmail);
               const cardHasHrPhone = Boolean(sanitizeContactValue(job.hrPhone));
               const cardHasPortal = Boolean(
@@ -790,7 +797,7 @@ export function JobBoardView({
               return (
                 <article
                   key={job.id}
-                  className="rounded-2xl border border-border bg-light-surface p-5 sm:p-6 transition-colors hover:border-accent-border"
+                  className="dp-card dp-card-interactive p-5 sm:p-6"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="flex items-start gap-4 min-w-0">
@@ -802,60 +809,74 @@ export function JobBoardView({
                         size="lg"
                       />
                       <div className="min-w-0">
-                        <h2 className="text-base sm:text-lg font-semibold text-primary-text leading-snug">
+                        <h2 className="text-base sm:text-lg font-semibold text-[var(--dp-text)] leading-snug">
                           {job.title}
                         </h2>
-                        <p className="mt-1 text-sm text-secondary-text flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className="font-medium text-primary-text">
+                        <p className="mt-1 text-sm text-[var(--dp-text-secondary)] flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-medium text-[var(--dp-text)]">
                             {companyName}
                           </span>
                           <span aria-hidden="true">•</span>
-                          <span>{job.location}</span>
-                          <span aria-hidden="true">•</span>
-                          <span>{job.workMode}</span>
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin
+                              className="h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {job.location}
+                          </span>
                           {job.distanceKm !== undefined && (
                             <>
                               <span aria-hidden="true">•</span>
-                              <span className="text-emerald-700 font-medium">
+                              <span className="ch-text-success font-medium">
                                 {Math.round(job.distanceKm)} km away
                               </span>
                             </>
                           )}
                         </p>
 
-                        {/* Salary + Match + Type + Domain Pills */}
+                        {/* Secondary metadata as quiet icon + label items */}
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--dp-text-secondary)]">
+                          <span className="inline-flex items-center gap-1">
+                            <Laptop
+                              className="h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {job.workMode}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Briefcase
+                              className="h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {job.type}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Layers
+                              className="h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {domainLabel}
+                          </span>
+                        </div>
+
+                        {/* Max 2 pills: compensation + stack match */}
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <span
-                            className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold tabular-nums ${
+                            className={
                               job.compensation === 'Not disclosed'
-                                ? 'border-border bg-workspace text-secondary-text font-medium'
-                                : PASTEL_PILL_CLASSES.mint
-                            }`}
+                                ? 'dp-inset inline-flex items-center rounded-full px-3 py-1 text-xs font-medium text-[var(--dp-text-secondary)]'
+                                : `inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`
+                            }
                           >
                             {job.compensation}
                           </span>
                           {job.computedMatch !== null && job.computedMatch > 0 && (
                             <span
-                              className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
+                              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${PASTEL_PILL_CLASSES.mint}`}
                             >
                               {job.computedMatch}% Match
                             </span>
                           )}
-                          <span
-                            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${getPastelChipClass(
-                              job.type,
-                            )}`}
-                          >
-                            {job.type}
-                          </span>
-                          <span
-                            className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium ${getITDomainChipClass(
-                              job.resolvedDomain,
-                              false,
-                            )}`}
-                          >
-                            {domainLabel}
-                          </span>
                         </div>
                       </div>
                     </div>
@@ -865,7 +886,7 @@ export function JobBoardView({
                       <button
                         type="button"
                         onClick={() => setSelectedJobId(job.id)}
-                        className="inline-flex h-10 items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-accent-contrast hover:opacity-90 transition-colors cursor-pointer"
+                        className="dp-btn-primary inline-flex h-10 items-center justify-center px-5 text-sm font-semibold transition-colors cursor-pointer"
                       >
                         {isTracked ? 'Tracked' : 'View & Apply'}
                       </button>
@@ -880,8 +901,8 @@ export function JobBoardView({
                         aria-pressed={job.saved}
                         className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors cursor-pointer ${
                           job.saved
-                            ? 'border-accent bg-accent text-accent-contrast'
-                            : 'border-border bg-light-surface text-primary-text hover:bg-workspace'
+                            ? 'border-transparent bg-[var(--dp-accent-deep)] text-white'
+                            : 'border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)]'
                         }`}
                       >
                         <Bookmark
@@ -892,50 +913,59 @@ export function JobBoardView({
                     </div>
                   </div>
 
-                  {/* Stack Chips + Apply Channel Indicators + Timestamp */}
-                  <div className="mt-4 flex flex-wrap items-start justify-between gap-3 pt-3.5 border-t border-border">
+                  {/* Quiet skills + inline apply-channel metadata + timestamp */}
+                  <div className="mt-4 flex flex-wrap items-start justify-between gap-3 pt-3.5 border-t border-[var(--dp-inset-border)]">
                     <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {visibleSkills.map((skill) => (
-                          <span
-                            key={skill}
-                            className={`rounded-full px-3 py-1 text-xs font-medium ${getPastelChipClass(
-                              skill,
-                            )}`}
-                          >
-                            {skill}
-                          </span>
-                        ))}
-                        {extraSkillsCount > 0 && (
-                          <span className="rounded-full border border-border bg-workspace px-2.5 py-1 text-xs font-medium text-secondary-text tabular-nums">
-                            +{extraSkillsCount}
-                          </span>
-                        )}
-                      </div>
-                      {hasApplyChannels && (
+                      {visibleSkills.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5">
+                          {visibleSkills.map((skill) => (
+                            <span
+                              key={skill}
+                              className="dp-inset rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--dp-text-secondary)]"
+                            >
+                              {skill}
+                            </span>
+                          ))}
+                          {extraSkillsCount > 0 && (
+                            <span className="dp-inset rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--dp-text-secondary)] tabular-nums">
+                              +{extraSkillsCount}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {hasApplyChannels && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-[var(--dp-text-secondary)]">
                           {cardHasHrEmail && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700">
-                              <Mail className="h-3 w-3" aria-hidden="true" />
+                            <span className="inline-flex items-center gap-1">
+                              <Mail
+                                className="h-3.5 w-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
                               Direct HR Email
                             </span>
                           )}
                           {cardHasHrPhone && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
-                              <Phone className="h-3 w-3" aria-hidden="true" />
+                            <span className="inline-flex items-center gap-1">
+                              <Phone
+                                className="h-3.5 w-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
                               HR Phone
                             </span>
                           )}
                           {cardHasPortal && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-workspace px-2.5 py-1 text-[11px] font-medium text-secondary-text">
-                              <Globe className="h-3 w-3" aria-hidden="true" />
+                            <span className="inline-flex items-center gap-1">
+                              <Globe
+                                className="h-3.5 w-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
                               Official Site
                             </span>
                           )}
                         </div>
                       )}
                     </div>
-                    <span className="text-xs text-secondary-text tabular-nums">
+                    <span className="text-xs text-[var(--dp-text-muted)] tabular-nums">
                       {job.postedAgo}
                     </span>
                   </div>
@@ -948,15 +978,15 @@ export function JobBoardView({
       {/* Job Detail Slide-Over Modal / Drawer */}
       {selectedJob && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-slate-950/35 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex justify-end bg-[rgba(15,16,19,0.55)] backdrop-blur-[1px]"
           onClick={() => setSelectedJobId(null)}
         >
           <aside
             aria-label="Role details"
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-md flex-col border-l border-border bg-light-surface shadow-2xl"
+            className="flex h-full w-full max-w-md flex-col border-l border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] text-[var(--dp-text)] shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-border px-5 py-4">
+            <div className="flex items-center justify-between border-b border-[var(--dp-inset-border)] px-5 py-4">
               <div className="flex items-center gap-3 min-w-0">
                 <CompanyLogo
                   name={selectedJob.company}
@@ -966,10 +996,10 @@ export function JobBoardView({
                   size="md"
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-base font-semibold text-primary-text">
+                  <p className="truncate text-base font-semibold text-[var(--dp-text)]">
                     {cleanCompanyName(selectedJob.company)}
                   </p>
-                  <p className="truncate text-sm text-secondary-text flex items-center gap-1">
+                  <p className="truncate text-sm text-[var(--dp-text-secondary)] flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>{selectedJob.location}</span>
                   </p>
@@ -982,8 +1012,8 @@ export function JobBoardView({
                   aria-label="Bookmark role"
                   className={`flex h-9 w-9 items-center justify-center rounded-full border cursor-pointer ${
                     selectedJob.saved
-                      ? 'border-accent bg-accent text-accent-contrast'
-                      : 'border-border bg-light-surface text-primary-text hover:bg-workspace'
+                      ? 'border-transparent bg-[var(--dp-accent-deep)] text-white'
+                      : 'border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)]'
                   }`}
                 >
                   <Bookmark
@@ -995,7 +1025,7 @@ export function JobBoardView({
                   type="button"
                   onClick={() => setSelectedJobId(null)}
                   aria-label="Close role details"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-secondary-text hover:bg-workspace cursor-pointer"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--dp-inset-border)] text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)] cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1004,19 +1034,23 @@ export function JobBoardView({
 
             <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4">
               <div>
-                <h2 className="text-lg font-semibold text-primary-text leading-snug">
+                <h2 className="text-lg font-semibold text-[var(--dp-text)] leading-snug">
                   {selectedJob.title}
                 </h2>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <span
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${PASTEL_PILL_CLASSES.mint}`}
+                    className={`rounded-full px-3 py-1 text-xs ${
+                      selectedJob.compensation === 'Not disclosed'
+                        ? 'dp-inset font-medium text-[var(--dp-text-secondary)]'
+                        : `font-semibold ${PASTEL_PILL_CLASSES.mint}`
+                    }`}
                   >
                     {selectedJob.compensation}
                   </span>
                   {selectedJob.computedMatch !== null &&
                     selectedJob.computedMatch > 0 && (
                       <span
-                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${PASTEL_PILL_CLASSES.mint}`}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${PASTEL_PILL_CLASSES.mint}`}
                       >
                         {selectedJob.computedMatch}% Stack Match
                       </span>
@@ -1043,9 +1077,7 @@ export function JobBoardView({
                   {selectedJob.skills.map((skill) => (
                     <span
                       key={skill}
-                      className={`rounded-full px-3 py-1 text-xs font-medium ${getPastelChipClass(
-                        skill,
-                      )}`}
+                      className="dp-inset rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--dp-text-secondary)]"
                     >
                       {skill}
                     </span>
@@ -1053,16 +1085,16 @@ export function JobBoardView({
                 </div>
               )}
 
-              <p className="text-sm text-secondary-text leading-relaxed">
+              <p className="text-sm text-[var(--dp-text-secondary)] leading-relaxed">
                 {selectedJob.summary}
               </p>
 
               {selectedJob.requirements.length > 0 && (
-                <div className="rounded-xl border border-border bg-workspace p-4 space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-primary-text">
+                <div className="dp-inset rounded-xl p-4 space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--dp-text)]">
                     Key Qualifications
                   </h3>
-                  <ul className="list-disc pl-4 space-y-1.5 text-sm text-secondary-text leading-relaxed">
+                  <ul className="list-disc pl-4 space-y-1.5 text-sm text-[var(--dp-text-secondary)] leading-relaxed">
                     {selectedJob.requirements.map((req, idx) => (
                       <li key={idx}>{req}</li>
                     ))}
@@ -1071,25 +1103,27 @@ export function JobBoardView({
               )}
 
               {/* How to Apply — crystal-clear primary channels */}
-              <div className="overflow-hidden rounded-xl border border-border bg-light-surface">
-                <div className="flex items-center justify-between border-b border-border bg-workspace px-4 py-2.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-primary-text">
+              <div className="overflow-hidden rounded-2xl border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)]">
+                <div className="flex items-center justify-between border-b border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-4 py-2.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--dp-text)]">
                     How to Apply
                   </h3>
                   {trackedJobIds.has(selectedJob.id) && (
-                    <span className="rounded-full border border-emerald-200/70 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${PASTEL_PILL_CLASSES.mint}`}
+                    >
                       Tracked
                     </span>
                   )}
                 </div>
 
-                <div className="divide-y divide-border">
+                <div className="divide-y divide-[var(--dp-inset-border)]">
                   {selectedDirectApplyMailto && selectedJob.hrEmail && (
                     <div className="space-y-2.5 px-4 py-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-primary-text">
+                        <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-[var(--dp-text)]">
                           <Mail
-                            className="h-3.5 w-3.5 shrink-0 text-secondary-text"
+                            className="h-3.5 w-3.5 shrink-0 text-[var(--dp-text-secondary)]"
                             aria-hidden="true"
                           />
                           <span className="truncate">{selectedJob.hrEmail}</span>
@@ -1100,12 +1134,12 @@ export function JobBoardView({
                             handleCopyContact(selectedJob.hrEmail!, 'email')
                           }
                           aria-label="Copy HR email"
-                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-primary-text hover:bg-workspace cursor-pointer"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-2.5 py-1 text-xs font-medium text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)] cursor-pointer"
                         >
                           {copiedField === 'email' ? (
                             <>
-                              <Check className="h-3.5 w-3.5 text-emerald-700" />
-                              <span className="text-emerald-700">Copied</span>
+                              <Check className="ch-text-success h-3.5 w-3.5" />
+                              <span className="ch-text-success">Copied</span>
                             </>
                           ) : (
                             <>
@@ -1117,7 +1151,7 @@ export function JobBoardView({
                       </div>
                       <a
                         href={selectedDirectApplyMailto}
-                        className="flex w-full items-center justify-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-xs font-semibold text-accent-contrast hover:opacity-90 transition-colors"
+                        className="dp-btn-primary flex w-full items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition-colors"
                       >
                         <Mail
                           className="h-3.5 w-3.5 shrink-0"
@@ -1132,10 +1166,10 @@ export function JobBoardView({
                     <div className="flex items-center justify-between gap-2 px-4 py-3">
                       <a
                         href={selectedTelHref}
-                        className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-primary-text underline-offset-2 hover:text-accent-border hover:underline"
+                        className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--dp-text)] underline-offset-2 hover:underline"
                       >
                         <Phone
-                          className="h-3.5 w-3.5 shrink-0 text-secondary-text"
+                          className="h-3.5 w-3.5 shrink-0 text-[var(--dp-text-secondary)]"
                           aria-hidden="true"
                         />
                         <span className="truncate">Call HR · {selectedHrPhone}</span>
@@ -1144,12 +1178,12 @@ export function JobBoardView({
                         type="button"
                         onClick={() => handleCopyContact(selectedHrPhone, 'phone')}
                         aria-label="Copy HR phone number"
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-primary-text hover:bg-workspace cursor-pointer"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-2.5 py-1 text-xs font-medium text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)] cursor-pointer"
                       >
                         {copiedField === 'phone' ? (
                           <>
-                            <Check className="h-3.5 w-3.5 text-emerald-700" />
-                            <span className="text-emerald-700">Copied</span>
+                            <Check className="ch-text-success h-3.5 w-3.5" />
+                            <span className="ch-text-success">Copied</span>
                           </>
                         ) : (
                           <>
@@ -1166,7 +1200,7 @@ export function JobBoardView({
                       href={selectedOfficialPortal.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex w-full items-center justify-center gap-1.5 px-4 py-3 text-sm font-medium text-primary-text hover:bg-workspace"
+                      className="flex w-full items-center justify-center gap-1.5 px-4 py-3 text-sm font-medium text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)]"
                     >
                       <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{selectedOfficialPortal.label}</span>
@@ -1176,9 +1210,8 @@ export function JobBoardView({
                   {!selectedDirectApplyMailto &&
                     !selectedHrPhone &&
                     !selectedOfficialPortal && (
-                      <p className="px-4 py-3 text-xs text-secondary-text">
-                        No direct contact channel listed for this role. Use Track
-                        Application to log your application.
+                      <p className="px-4 py-3 text-xs text-[var(--dp-text-secondary)]">
+                        No direct contact channel listed — use Track Application below.
                       </p>
                     )}
 
@@ -1189,7 +1222,7 @@ export function JobBoardView({
                         onAnalyzeResume(selectedJob);
                         setSelectedJobId(null);
                       }}
-                      className="h-10 rounded-full border border-border bg-light-surface px-3 text-sm font-semibold text-primary-text hover:bg-workspace cursor-pointer"
+                      className="h-10 rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-3 text-sm font-semibold text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)] cursor-pointer"
                     >
                       Analyze Resume
                     </button>
@@ -1202,8 +1235,8 @@ export function JobBoardView({
                       }}
                       className={`h-10 rounded-full px-3 text-sm font-semibold ${
                         trackedJobIds.has(selectedJob.id)
-                          ? 'bg-emerald-50 text-emerald-700 cursor-default'
-                          : 'bg-accent text-accent-contrast hover:opacity-90 cursor-pointer'
+                          ? 'dp-inset text-[var(--dp-text-secondary)] cursor-default'
+                          : 'dp-btn-primary hover:opacity-90 cursor-pointer'
                       }`}
                     >
                       {trackedJobIds.has(selectedJob.id)
