@@ -12,16 +12,25 @@ import { getLiveBattleRepository } from '../data/create-live-battle-repository';
 import {
   BATTLE_COUNTDOWN_SECONDS,
   BATTLE_FALLBACK_POLL_MS,
+  BATTLE_INTRO_MS,
   BATTLE_OPPONENT_GRACE_MS,
 } from '../lib/live-battle/engine';
 import {
+  isBattleReactionEmoji,
   subscribeToBattleChannel,
   type BattleChannelConnection,
   type BattleConnectionState,
   type BattlePresence,
   type BattlePresenceState,
+  type BattleReaction,
+  type BattleReactionEmoji,
   type BattleSignal,
 } from '../lib/live-battle/realtime';
+
+export interface BattleReactionEvent {
+  id: number;
+  emoji: BattleReactionEmoji;
+}
 
 export interface LiveBattleHook {
   snapshot: LiveBattleSnapshot | null;
@@ -42,10 +51,13 @@ export interface LiveBattleHook {
   countdownEndsAt: number | null;
   opponentOfflineSince: number | null;
   canClaimForfeit: boolean;
+  opponentReaction: BattleReactionEvent | null;
   setActiveBattleId: (battleId: string | null) => void;
   setReady: (ready: boolean) => void;
   setLiveStatus: (status: LiveBattleLiveStatus, questionIndex?: number) => void;
   setQuestionIndex: (index: number) => void;
+  setTestProgress: (testsPassed: number, testsTotal: number) => void;
+  sendReaction: (emoji: BattleReactionEmoji) => void;
   reload: () => Promise<void>;
   clearError: () => void;
   clearNotice: () => void;
@@ -70,6 +82,8 @@ interface LocalPresenceState {
   status: LiveBattleLiveStatus;
   questionIndex: number;
   solvedCount: number;
+  testsPassed: number;
+  testsTotal: number;
 }
 
 const EMPTY_PRESENCE: BattlePresenceState = {
@@ -83,6 +97,8 @@ const FRESH_LOCAL_PRESENCE: LocalPresenceState = {
   status: 'idle',
   questionIndex: 0,
   solvedCount: 0,
+  testsPassed: 0,
+  testsTotal: 0,
 };
 
 /**
@@ -114,6 +130,9 @@ export function useLiveBattle(): LiveBattleHook {
     useState<LocalPresenceState>(FRESH_LOCAL_PRESENCE);
   const [countdownEndsAt, setCountdownEndsAt] = useState<number | null>(null);
   const [opponentOfflineSince, setOpponentOfflineSince] = useState<number | null>(null);
+  const [opponentReaction, setOpponentReaction] = useState<BattleReactionEvent | null>(
+    null,
+  );
 
   const mountedRef = useRef(true);
   const busyRef = useRef(false);
@@ -239,6 +258,8 @@ export function useLiveBattle(): LiveBattleHook {
       status: local.status,
       questionIndex: local.questionIndex,
       solvedCount: local.solvedCount,
+      testsPassed: local.testsPassed,
+      testsTotal: local.testsTotal,
       online: true,
       joinedAt: joinedAtRef.current,
     };
@@ -256,7 +277,9 @@ export function useLiveBattle(): LiveBattleHook {
         next.ready === current.ready &&
         next.status === current.status &&
         next.questionIndex === current.questionIndex &&
-        next.solvedCount === current.solvedCount
+        next.solvedCount === current.solvedCount &&
+        next.testsPassed === current.testsPassed &&
+        next.testsTotal === current.testsTotal
       ) {
         return;
       }
@@ -312,6 +335,12 @@ export function useLiveBattle(): LiveBattleHook {
                   ...(typeof signal.solvedCount === 'number'
                     ? { solvedCount: signal.solvedCount }
                     : {}),
+                  ...(typeof signal.testsTotal === 'number'
+                    ? { testsTotal: signal.testsTotal }
+                    : {}),
+                  ...(typeof signal.testsPassed === 'number'
+                    ? { testsPassed: signal.testsPassed }
+                    : {}),
                 },
               }
             : previous,
@@ -335,6 +364,20 @@ export function useLiveBattle(): LiveBattleHook {
       scheduleReload(60);
     },
     [scheduleReload],
+  );
+
+  const handleReaction = useCallback(
+    (reaction: BattleReaction) => {
+      if (!mountedRef.current) return;
+      const currentViewerId = snapshotRef.current?.viewer.id;
+      if (!currentViewerId || reaction.userId === currentViewerId) return;
+      if (!isBattleReactionEmoji(reaction.emoji)) return;
+      setOpponentReaction((previous) => ({
+        id: (previous?.id ?? 0) + 1,
+        emoji: reaction.emoji,
+      }));
+    },
+    [],
   );
 
   // Room-scoped Realtime subscription lifecycle.
@@ -362,6 +405,7 @@ export function useLiveBattle(): LiveBattleHook {
       onBattleChange: () => scheduleReload(120),
       onPresence: handlePresenceState,
       onSignal: handleSignal,
+      onReaction: handleReaction,
       onStatus: (status) => {
         if (mountedRef.current) setConnection(status);
       },
@@ -388,6 +432,7 @@ export function useLiveBattle(): LiveBattleHook {
     buildLocalPresence,
     handlePresenceState,
     handleSignal,
+    handleReaction,
     scheduleReload,
   ]);
 
@@ -409,7 +454,7 @@ export function useLiveBattle(): LiveBattleHook {
   useEffect(() => {
     if (!activeBattleId || !viewerId || !bothReady) return;
     if (activeBattle?.status !== 'accepted' || countdownEndsAt !== null) return;
-    const endsAt = Date.now() + BATTLE_COUNTDOWN_SECONDS * 1000;
+    const endsAt = Date.now() + BATTLE_INTRO_MS + BATTLE_COUNTDOWN_SECONDS * 1000;
     setCountdownEndsAt(endsAt);
     connectionRef.current?.send({
       type: 'countdown',
@@ -497,6 +542,7 @@ export function useLiveBattle(): LiveBattleHook {
     setPresence(EMPTY_PRESENCE);
     setCountdownEndsAt(null);
     setOpponentOfflineSince(null);
+    setOpponentReaction(null);
     seenOpponentRef.current = false;
     startTriggeredRef.current = null;
     timeoutHandledRef.current = null;
@@ -540,6 +586,8 @@ export function useLiveBattle(): LiveBattleHook {
           status,
           ...(safeIndex !== undefined ? { questionIndex: safeIndex } : {}),
           solvedCount: localPresenceRef.current.solvedCount,
+          testsPassed: localPresenceRef.current.testsPassed,
+          testsTotal: localPresenceRef.current.testsTotal,
         });
       }
     },
@@ -558,11 +606,34 @@ export function useLiveBattle(): LiveBattleHook {
           status: localPresenceRef.current.status,
           questionIndex: safeIndex,
           solvedCount: localPresenceRef.current.solvedCount,
+          testsPassed: localPresenceRef.current.testsPassed,
+          testsTotal: localPresenceRef.current.testsTotal,
         });
       }
     },
     [updateLocalPresence],
   );
+
+  const setTestProgress = useCallback(
+    (testsPassed: number, testsTotal: number) => {
+      const total = Math.max(
+        0,
+        Math.round(Number.isFinite(testsTotal) ? testsTotal : 0),
+      );
+      const passedRaw = Math.max(
+        0,
+        Math.round(Number.isFinite(testsPassed) ? testsPassed : 0),
+      );
+      const passed = total > 0 ? Math.min(total, passedRaw) : 0;
+      updateLocalPresence({ testsPassed: passed, testsTotal: total });
+    },
+    [updateLocalPresence],
+  );
+
+  const sendReaction = useCallback((emoji: BattleReactionEmoji) => {
+    if (!isBattleReactionEmoji(emoji)) return;
+    connectionRef.current?.sendReaction(emoji);
+  }, []);
 
   const run = useCallback(
     async (
@@ -770,6 +841,8 @@ export function useLiveBattle(): LiveBattleHook {
       status: localPresence.status,
       questionIndex: localPresence.questionIndex,
       solvedCount: localPresence.solvedCount,
+      testsPassed: localPresence.testsPassed,
+      testsTotal: localPresence.testsTotal,
       online: true,
       joinedAt: joinedAtRef.current,
     };
@@ -800,10 +873,13 @@ export function useLiveBattle(): LiveBattleHook {
     countdownEndsAt,
     opponentOfflineSince,
     canClaimForfeit,
+    opponentReaction,
     setActiveBattleId,
     setReady,
     setLiveStatus,
     setQuestionIndex,
+    setTestProgress,
+    sendReaction,
     reload,
     clearError,
     clearNotice,

@@ -19,8 +19,27 @@ export interface BattlePresence {
   status: LiveBattleLiveStatus;
   questionIndex: number;
   solvedCount: number;
+  /** Test-cases passed for the player's current question (frontend-only). */
+  testsPassed?: number;
+  /** Test-cases total for the player's current question (frontend-only). */
+  testsTotal?: number;
   online: boolean;
   joinedAt: number;
+}
+
+export const BATTLE_REACTION_EMOJIS = ['🔥', '⚡', '👏', '😅'] as const;
+export type BattleReactionEmoji = (typeof BATTLE_REACTION_EMOJIS)[number];
+
+export interface BattleReaction {
+  userId: string;
+  emoji: BattleReactionEmoji;
+}
+
+export function isBattleReactionEmoji(value: unknown): value is BattleReactionEmoji {
+  return (
+    typeof value === 'string' &&
+    (BATTLE_REACTION_EMOJIS as readonly string[]).includes(value)
+  );
 }
 
 export interface BattlePresenceState {
@@ -37,6 +56,8 @@ export type BattleSignal =
       status: LiveBattleLiveStatus;
       questionIndex?: number;
       solvedCount?: number;
+      testsPassed?: number;
+      testsTotal?: number;
     }
   | { type: 'countdown'; userId: string; endsAt: number }
   | { type: 'forfeit'; userId: string }
@@ -50,6 +71,7 @@ export interface BattleChannelHandlers {
   onBattleChange?: (payload: unknown) => void;
   onPresence?: (state: BattlePresenceState) => void;
   onSignal?: (signal: BattleSignal) => void;
+  onReaction?: (reaction: BattleReaction) => void;
   onStatus?: (state: BattleConnectionState) => void;
   onError?: (message: string) => void;
   reconnectBaseMs?: number;
@@ -60,6 +82,7 @@ export interface BattleChannelConnection {
   channelName: string;
   setPresence: (presence: BattlePresence) => void;
   send: (signal: BattleSignal) => void;
+  sendReaction: (emoji: BattleReactionEmoji) => void;
   unsubscribe: () => void;
   isSubscribed: () => boolean;
 }
@@ -100,6 +123,11 @@ export function normalizePresence(
   const status = LIVE_STATUSES.includes(record.status as LiveBattleLiveStatus)
     ? (record.status as LiveBattleLiveStatus)
     : 'idle';
+  const testsTotal = Math.max(0, Math.round(asNumber(record.testsTotal, 0)));
+  const testsPassed =
+    testsTotal > 0
+      ? Math.min(testsTotal, Math.max(0, Math.round(asNumber(record.testsPassed, 0))))
+      : 0;
   return {
     userId,
     ...(typeof record.name === 'string' && record.name.trim().length > 0
@@ -109,9 +137,20 @@ export function normalizePresence(
     status,
     questionIndex: Math.max(0, Math.round(asNumber(record.questionIndex, 0))),
     solvedCount: Math.max(0, Math.round(asNumber(record.solvedCount, 0))),
+    testsPassed,
+    testsTotal,
     online: asBoolean(record.online, true),
     joinedAt: Math.max(0, Math.round(asNumber(record.joinedAt, Date.now()))),
   };
+}
+
+export function normalizeBattleReaction(value: unknown): BattleReaction | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const userId = asString(record.userId).trim();
+  if (!userId) return null;
+  if (!isBattleReactionEmoji(record.emoji)) return null;
+  return { userId, emoji: record.emoji };
 }
 
 export function normalizeBattleSignal(value: unknown): BattleSignal | null {
@@ -137,6 +176,12 @@ export function normalizeBattleSignal(value: unknown): BattleSignal | null {
           : {}),
         ...(typeof record.solvedCount === 'number'
           ? { solvedCount: Math.max(0, Math.round(record.solvedCount)) }
+          : {}),
+        ...(typeof record.testsTotal === 'number'
+          ? { testsTotal: Math.max(0, Math.round(record.testsTotal)) }
+          : {}),
+        ...(typeof record.testsPassed === 'number'
+          ? { testsPassed: Math.max(0, Math.round(record.testsPassed)) }
           : {}),
       };
     }
@@ -308,6 +353,14 @@ export function subscribeToBattleChannel(
           const signal = normalizeBattleSignal(payload?.payload);
           if (signal && !closed) handlers.onSignal?.(signal);
         },
+      )
+      .on(
+        'broadcast',
+        { event: 'emoji-reaction' },
+        (payload: { payload?: unknown }) => {
+          const reaction = normalizeBattleReaction(payload?.payload);
+          if (reaction && !closed) handlers.onReaction?.(reaction);
+        },
       );
 
     handlers.onStatus?.('connecting');
@@ -336,6 +389,22 @@ export function subscribeToBattleChannel(
           }),
         ).catch(() => {
           // Broadcast is a lightweight signal; DB changes remain authoritative.
+        });
+      } catch {
+        // Ignore transient send failures during reconnect.
+      }
+    },
+    sendReaction: (emoji) => {
+      if (closed || !channel || !isBattleReactionEmoji(emoji)) return;
+      try {
+        void Promise.resolve(
+          channel.send({
+            type: 'broadcast',
+            event: 'emoji-reaction',
+            payload: { userId: handlers.userId, emoji },
+          }),
+        ).catch(() => {
+          // Reactions are best-effort and never block the battle.
         });
       } catch {
         // Ignore transient send failures during reconnect.

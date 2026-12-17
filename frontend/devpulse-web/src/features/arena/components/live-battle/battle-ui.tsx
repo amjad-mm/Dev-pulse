@@ -78,6 +78,115 @@ export function formatLocalTime(timestamp: number | string): string {
   });
 }
 
+export const DUELIST_RANKS = [
+  'Rookie',
+  'Contender',
+  'Challenger',
+  'Veteran',
+  'Elite',
+] as const;
+
+export type DuelistRank = (typeof DUELIST_RANKS)[number];
+
+export interface DuelistStanding {
+  rank: DuelistRank;
+  tier: number;
+  xpValue: number;
+  xp: string;
+}
+
+export function formatXp(value: number): string {
+  return `${String(value).replace(/\B(?=(?:\d{3})+(?!\d))/g, ',')} XP`;
+}
+
+/**
+ * Presentation-only standing for the cinematic intro and results screens.
+ * Battle payloads do not carry rank/XP fields (and we do not add queries), so
+ * the badge is derived deterministically from the participant identity.
+ */
+export function duelistStanding(participant: {
+  id: string;
+  name: string;
+}): DuelistStanding {
+  const seed = `${participant.id}:${participant.name}`;
+  let hash = 2166136261;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash ^= seed.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  const xpValue = 240 + (Math.abs(hash) % 3600);
+  const tier = Math.min(DUELIST_RANKS.length - 1, Math.floor(xpValue / 800));
+  return {
+    rank: DUELIST_RANKS[tier],
+    tier,
+    xpValue,
+    xp: formatXp(xpValue),
+  };
+}
+
+export function nextDuelistRank(standing: DuelistStanding): DuelistRank {
+  return DUELIST_RANKS[Math.min(DUELIST_RANKS.length - 1, standing.tier + 1)];
+}
+
+export type BattleHistoryOutcome = 'win' | 'loss' | 'draw' | 'cancelled';
+
+export interface BattleHistoryOutcomeInfo {
+  outcome: BattleHistoryOutcome;
+  letter: 'W' | 'L' | 'D' | 'C';
+  label: string;
+}
+
+export function battleHistoryOutcome(entry: LiveBattleEntry): BattleHistoryOutcomeInfo {
+  if (entry.status === 'completed') {
+    if (entry.winnerId === null) {
+      return { outcome: 'draw', letter: 'D', label: 'Draw' };
+    }
+    if (entry.viewerWon) {
+      return { outcome: 'win', letter: 'W', label: 'Win' };
+    }
+    return { outcome: 'loss', letter: 'L', label: 'Loss' };
+  }
+  if (entry.status === 'declined') {
+    return { outcome: 'cancelled', letter: 'C', label: 'Declined — cancelled' };
+  }
+  return { outcome: 'cancelled', letter: 'C', label: 'Cancelled' };
+}
+
+/**
+ * Current win streak scanning newest-first history. Cancelled/declined rooms
+ * are skipped without breaking the streak; any completed non-win ends it.
+ */
+export function currentWinStreak(entries: LiveBattleEntry[]): number {
+  let streak = 0;
+  for (const entry of entries) {
+    if (entry.status !== 'completed') continue;
+    if (entry.winnerId !== null && entry.viewerWon) {
+      streak += 1;
+      continue;
+    }
+    break;
+  }
+  return streak;
+}
+
+export const BattleHistoryPip: React.FC<{
+  entry: LiveBattleEntry;
+  className?: string;
+}> = ({ entry, className = '' }) => {
+  const info = battleHistoryOutcome(entry);
+  return (
+    <span
+      className={`lb-history-pip ${className}`}
+      data-outcome={info.outcome}
+      role="img"
+      aria-label={info.label}
+      title={info.label}
+    >
+      {info.letter}
+    </span>
+  );
+};
+
 export function statusLabel(status: LiveBattleStatus): string {
   switch (status) {
     case 'pending':
