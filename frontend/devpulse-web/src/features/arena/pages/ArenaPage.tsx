@@ -144,11 +144,11 @@ const ArenaScreen: React.FC = () => {
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
           {[0, 1, 2, 3].map((index) => (
             <div
               key={index}
-              className="h-28 animate-pulse rounded-2xl border border-border bg-light-surface motion-reduce:animate-none"
+              className="min-h-[320px] animate-pulse rounded-3xl border border-slate-800 bg-slate-900/60 backdrop-blur-md motion-reduce:animate-none"
             />
           ))}
         </div>
