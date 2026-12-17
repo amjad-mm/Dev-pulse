@@ -27,12 +27,14 @@ export interface UserProfile {
   id: string;
   email: string;
   full_name: string;
+  username: string | null;
   avatar_url: string | null;
   batch_code: string | null;
   domain: string | null;
   bio: string;
   skills: string[];
   city: string | null;
+  portfolio_url: string;
   github_url: string;
   linkedin_url: string;
   leetcode_url: string;
@@ -41,6 +43,7 @@ export interface UserProfile {
   total_xp: number;
   current_streak: number;
   last_active_date: string | null;
+  onboarding_completed: boolean | null;
   created_at: string;
   updated_at: string;
 }

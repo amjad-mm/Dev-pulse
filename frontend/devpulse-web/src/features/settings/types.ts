@@ -4,6 +4,8 @@ export type MapRenderMode = 'auto' | 'lite_svg';
 
 export type DensityPreference = 'comfortable' | 'compact';
 
+export type TextSizePreference = 'default' | 'medium' | 'large';
+
 export type QuickMailTone = 'direct' | 'warm' | 'formal';
 
 export type WorkModePreference = 'any' | 'onsite' | 'hybrid' | 'remote';
@@ -54,6 +56,7 @@ export interface AppearanceSettings {
   cursorGlow: boolean;
   reduceMotion: boolean;
   density: DensityPreference;
+  textSize: TextSizePreference;
 }
 
 export interface NotificationSettings {
@@ -94,9 +97,21 @@ export interface UserProfileForm {
 export type SettingsSectionId =
   | 'appearance'
   | 'arena'
+  | 'ai-engine'
   | 'notifications'
   | 'privacy'
   | 'security';
+
+/** Minimal background location stored while the floating settings modal is open. */
+export interface SettingsBackgroundLocation {
+  pathname: string;
+  search: string;
+  hash: string;
+}
+
+export interface SettingsLocationState {
+  backgroundLocation?: SettingsBackgroundLocation;
+}
 
 export const DEFAULT_DEVPULSE_SETTINGS: DevPulseSettings = {
   career: {
@@ -122,6 +137,7 @@ export const DEFAULT_DEVPULSE_SETTINGS: DevPulseSettings = {
     cursorGlow: true,
     reduceMotion: false,
     density: 'comfortable',
+    textSize: 'default',
   },
   notifications: {
     closingSoonAlerts: true,

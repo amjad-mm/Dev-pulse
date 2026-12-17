@@ -46,6 +46,7 @@ export function ConfirmActionModal({
 
   return (
     <div
+      data-dp-submodal="true"
       className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4"
       role="alertdialog"
       aria-modal="true"

@@ -188,6 +188,7 @@ export function DeleteAccountOtpModal({
 
   return createPortal(
     <div
+      data-dp-submodal="true"
       className="fixed inset-0 z-[95] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
