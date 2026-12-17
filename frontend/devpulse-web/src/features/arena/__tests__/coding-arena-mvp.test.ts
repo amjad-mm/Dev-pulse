@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Root } from 'react-dom/client';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { codingChallenges } from '../data/fixtures/coding-challenges';
-import type { CodingProblemDefinition } from '../types/arena';
+import type { ArenaChallengeDefinition, CodingProblemDefinition } from '../types/arena';
 import { CODING_LANGUAGES, type CodingLanguageId } from '../lib/coding/languages';
 import { getStarterCode } from '../lib/coding/drafts';
 import {
@@ -16,12 +17,20 @@ import {
 } from '../lib/coding/runner';
 import { XP_RULES } from '../data/xp-rules';
 import { SupabaseArenaRepository } from '../data/supabase-arena-repository';
+import { CodingArena } from '../components/CodingArena';
 import { CodingStudioLedger } from '../components/coding/CodingStudioLedger';
 import { DashboardMode } from '../components/DashboardMode';
+import { useArenaNavigation } from '../hooks/useArenaNavigation';
 import { solvedCount } from '../store/arena-selectors';
 import { CodingWorkspace } from '../components/coding/CodingWorkspace';
 import codingWorkspaceSource from '../components/coding/CodingWorkspace.tsx?raw';
 import { challengeRowFromFixture, createFakeSupabase } from './helpers/fake-supabase';
+import {
+  clickElement,
+  installMinimalDom,
+  type InstalledMinimalDom,
+  type MinimalElement,
+} from './helpers/minimal-dom';
 
 const supabaseHolder = vi.hoisted(() => ({
   client: null as unknown,
@@ -41,12 +50,29 @@ const arenaMock = vi.hoisted(() => ({
       passed: boolean;
       submittedAt: string;
     }>,
+    // Simulates a Supabase catalog with zero/partial rows: the curated
+    // Coding Studio catalog must still be navigable.
+    catalog: [] as ArenaChallengeDefinition[],
   },
   submitChallenge: vi.fn(),
 }));
 
 vi.mock('../store/arena-store', () => ({
   useArena: () => arenaMock,
+}));
+
+const devPulseMock = vi.hoisted(() => ({
+  arenaSubView: 'coding' as const,
+  setArenaSubView: vi.fn(),
+  selectedChallengeId: '',
+}));
+
+vi.mock('@/app/providers/DevPulseContext', () => ({
+  useDevPulse: () => devPulseMock,
+}));
+
+vi.mock('../components/coding/CodeMirrorEditorInner', () => ({
+  default: () => null,
 }));
 
 const CODING = codingChallenges as CodingProblemDefinition[];
@@ -818,5 +844,311 @@ describe('interactive coding console drawer', () => {
     expect(reducedMotionBlock).toContain('animation: none;');
     expect(reducedMotionBlock).toContain('.coding-result-status');
     expect(reducedMotionBlock).toContain('transition: none;');
+  });
+});
+
+describe('Coding Studio ledger navigation integration', () => {
+  const NavigationDrivenCodingArena: React.FC = () => {
+    const { mode, activeChallengeId, openChallenge, closeChallenge } =
+      useArenaNavigation();
+    return React.createElement(
+      'div',
+      { 'data-arena-mode': mode },
+      React.createElement(CodingArena, {
+        activeChallengeId,
+        onOpenChallenge: openChallenge,
+        onCloseChallenge: closeChallenge,
+      }),
+    );
+  };
+
+  let dom: InstalledMinimalDom;
+  let createRoot: typeof import('react-dom/client').createRoot;
+
+  beforeAll(async () => {
+    dom = installMinimalDom();
+    const reactDomClient = await import('react-dom/client');
+    createRoot = reactDomClient.createRoot;
+  });
+
+  afterAll(() => {
+    dom.restore();
+  });
+
+  afterEach(() => {
+    arenaMock.snapshot.solvedChallengeIds = [];
+    arenaMock.snapshot.catalog = [];
+  });
+
+  function requireElement(
+    element: MinimalElement | null,
+    label: string,
+  ): MinimalElement {
+    if (!element) throw new Error(`Expected ${label} to be rendered`);
+    return element;
+  }
+
+  function findButtonByText(
+    container: MinimalElement,
+    text: string,
+  ): MinimalElement | null {
+    return (
+      container
+        .querySelectorAll('button')
+        .find((button) => (button.textContent ?? '').trim().startsWith(text)) ?? null
+    );
+  }
+
+  function findButtonByAriaLabelPrefix(
+    container: MinimalElement,
+    prefix: string,
+  ): MinimalElement | null {
+    return (
+      container
+        .querySelectorAll('button')
+        .find((button) =>
+          (button.getAttribute('aria-label') ?? '').startsWith(prefix),
+        ) ?? null
+    );
+  }
+
+  async function press(element: MinimalElement): Promise<void> {
+    await act(async () => {
+      clickElement(element);
+    });
+  }
+
+  async function mountArena(): Promise<{
+    container: MinimalElement;
+    root: Root;
+  }> {
+    const container = dom.document.createElement('div');
+    dom.document.body.appendChild(container);
+    const root = createRoot(container as unknown as Element);
+    await act(async () => {
+      root.render(React.createElement(NavigationDrivenCodingArena));
+    });
+    return { container, root };
+  }
+
+  async function unmountArena(
+    root: Root,
+    container: MinimalElement,
+  ): Promise<void> {
+    await act(async () => {
+      root.unmount();
+    });
+    container.parentNode?.removeChild(container);
+  }
+
+  function expectWorkspaceControls(
+    workspace: MinimalElement,
+    expectedTitle: string,
+  ): void {
+    expect(workspace.textContent).toContain(expectedTitle);
+    expect(findButtonByText(workspace, 'Description')).not.toBeNull();
+    expect(workspace.querySelector('[data-coding-editor-pane="true"]')).not.toBeNull();
+    expect(workspace.querySelector('[data-coding-editor="true"]')).not.toBeNull();
+    expect(findButtonByText(workspace, 'Run')).not.toBeNull();
+    expect(findButtonByText(workspace, 'Submit')).not.toBeNull();
+  }
+
+  it('opens #01 Two Sum via Solve and #04 LRU Cache from the ledger when Supabase has no rows', async () => {
+    expect(arenaMock.snapshot.catalog).toHaveLength(0);
+    const { container, root } = await mountArena();
+    try {
+      expect(container.querySelector('[data-coding-ledger="true"]')).not.toBeNull();
+      expect(container.querySelector('[data-coding-workspace="true"]')).toBeNull();
+
+      const twoSumRow = requireElement(
+        container.querySelector('tr[data-challenge-id="two-sum"]'),
+        'Two Sum ledger row',
+      );
+      expect(twoSumRow.textContent).toContain('#01 Two Sum');
+      const solveTwoSum = requireElement(
+        twoSumRow.querySelector('button'),
+        'Two Sum Solve button',
+      );
+      expect((solveTwoSum.textContent ?? '').trim()).toBe('Solve');
+      await press(solveTwoSum);
+
+      const twoSumWorkspace = requireElement(
+        container.querySelector('[data-coding-workspace="true"]'),
+        'Two Sum workspace',
+      );
+      expectWorkspaceControls(twoSumWorkspace, '#01 Two Sum');
+      expect(twoSumWorkspace.textContent).toContain(
+        'Return the indices of two numbers that add up to a target value.',
+      );
+
+      await press(
+        requireElement(
+          findButtonByText(twoSumWorkspace, 'All Problems'),
+          'All Problems button',
+        ),
+      );
+      expect(container.querySelector('[data-coding-workspace="true"]')).toBeNull();
+      expect(container.querySelector('[data-coding-ledger="true"]')).not.toBeNull();
+
+      // Clicking the ledger row itself opens the workspace as well.
+      const balancedRow = requireElement(
+        container.querySelector('tr[data-challenge-id="balanced-brackets"]'),
+        'Balanced Bracket Checker row',
+      );
+      await press(balancedRow);
+      const balancedWorkspace = requireElement(
+        container.querySelector('[data-coding-workspace="true"]'),
+        'Balanced Bracket Checker workspace',
+      );
+      expectWorkspaceControls(balancedWorkspace, '#02 Balanced Bracket Checker');
+      await press(
+        requireElement(
+          findButtonByText(balancedWorkspace, 'All Problems'),
+          'All Problems button',
+        ),
+      );
+
+      const lruRow = requireElement(
+        container.querySelector('tr[data-challenge-id="lru-cache"]'),
+        'LRU Cache ledger row',
+      );
+      expect(lruRow.textContent).toContain('#04 LRU Cache with O(1) Operations');
+      const solveLru = requireElement(
+        lruRow.querySelector('button'),
+        'LRU Cache Solve button',
+      );
+      expect((solveLru.textContent ?? '').trim()).toBe('Solve');
+      await press(solveLru);
+
+      const lruWorkspace = requireElement(
+        container.querySelector('[data-coding-workspace="true"]'),
+        'LRU Cache workspace',
+      );
+      expectWorkspaceControls(lruWorkspace, '#04 LRU Cache with O(1) Operations');
+      expect(lruWorkspace.textContent).toContain(
+        'Implement a Least Recently Used cache where get and put both stay O(1) on average.',
+      );
+    } finally {
+      await unmountArena(root, container);
+    }
+  });
+
+  it('navigates Prev/Next across all eight curated problems', async () => {
+    const { container, root } = await mountArena();
+    try {
+      const twoSumButton = requireElement(
+        requireElement(
+          container.querySelector('tr[data-challenge-id="two-sum"]'),
+          'Two Sum row',
+        ).querySelector('button'),
+        'Two Sum Solve button',
+      );
+      await press(twoSumButton);
+
+      const expectedOrder = CODING.map(
+        (challenge) =>
+          `#${String(challenge.number).padStart(2, '0')} ${challenge.title}`,
+      );
+
+      for (let index = 0; index < expectedOrder.length; index += 1) {
+        const workspace = requireElement(
+          container.querySelector('[data-coding-workspace="true"]'),
+          `workspace for ${expectedOrder[index]}`,
+        );
+        const heading = workspace.querySelector('h1');
+        expect(heading?.textContent).toBe(expectedOrder[index]);
+        if (index === expectedOrder.length - 1) break;
+        const nextButton = requireElement(
+          findButtonByAriaLabelPrefix(workspace, 'Next problem'),
+          `Next button after ${expectedOrder[index]}`,
+        );
+        await press(nextButton);
+      }
+
+      const lastWorkspace = requireElement(
+        container.querySelector('[data-coding-workspace="true"]'),
+        'last workspace',
+      );
+      expect(lastWorkspace.querySelector('h1')?.textContent).toBe(expectedOrder[7]);
+      await press(
+        requireElement(
+          findButtonByAriaLabelPrefix(lastWorkspace, 'Previous problem'),
+          'Previous button on last problem',
+        ),
+      );
+      const previousWorkspace = requireElement(
+        container.querySelector('[data-coding-workspace="true"]'),
+        'previous workspace',
+      );
+      expect(previousWorkspace.querySelector('h1')?.textContent).toBe(expectedOrder[6]);
+    } finally {
+      await unmountArena(root, container);
+    }
+  });
+
+  it('opens workspaces from Review, mobile cards, and Quick Pick Unsolved', async () => {
+    arenaMock.snapshot.solvedChallengeIds = ['two-sum'];
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0);
+    const { container, root } = await mountArena();
+    try {
+      const twoSumRow = requireElement(
+        container.querySelector('tr[data-challenge-id="two-sum"]'),
+        'Two Sum row',
+      );
+      const reviewTwoSum = requireElement(
+        twoSumRow.querySelector('button'),
+        'Two Sum Review button',
+      );
+      expect((reviewTwoSum.textContent ?? '').trim()).toBe('Review');
+      await press(reviewTwoSum);
+      expectWorkspaceControls(
+        requireElement(
+          container.querySelector('[data-coding-workspace="true"]'),
+          'Two Sum workspace',
+        ),
+        '#01 Two Sum',
+      );
+      await press(
+        requireElement(
+          findButtonByText(container, 'All Problems'),
+          'All Problems button',
+        ),
+      );
+
+      const mobileLruCard = requireElement(
+        container.querySelector('button[data-challenge-id="lru-cache"]'),
+        'LRU Cache mobile card',
+      );
+      await press(mobileLruCard);
+      expectWorkspaceControls(
+        requireElement(
+          container.querySelector('[data-coding-workspace="true"]'),
+          'LRU Cache workspace',
+        ),
+        '#04 LRU Cache with O(1) Operations',
+      );
+      await press(
+        requireElement(
+          findButtonByText(container, 'All Problems'),
+          'All Problems button',
+        ),
+      );
+
+      const quickPick = requireElement(
+        findButtonByText(container, 'Quick Pick Unsolved'),
+        'Quick Pick Unsolved button',
+      );
+      await press(quickPick);
+      expectWorkspaceControls(
+        requireElement(
+          container.querySelector('[data-coding-workspace="true"]'),
+          'Quick Pick workspace',
+        ),
+        '#02 Balanced Bracket Checker',
+      );
+    } finally {
+      randomSpy.mockRestore();
+      await unmountArena(root, container);
+    }
   });
 });

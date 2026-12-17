@@ -1,11 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import type { CodingProblemDefinition } from '../types/arena';
 import { useArena } from '../store/arena-store';
-import { codingChallenges } from '../data/fixtures/coding-challenges';
+import {
+  CODING_CHALLENGE_CATALOG,
+  findCodingChallenge,
+} from '../lib/coding/catalog';
 import { CodingStudioLedger } from './coding/CodingStudioLedger';
 import { CodingWorkspace } from './coding/CodingWorkspace';
 
-const CODING_CHALLENGES = codingChallenges as CodingProblemDefinition[];
+const CODING_CHALLENGES: CodingProblemDefinition[] = CODING_CHALLENGE_CATALOG;
 
 export const CodingArena: React.FC<{
   activeChallengeId: string | null;
@@ -17,10 +20,7 @@ export const CodingArena: React.FC<{
   const { snapshot } = useArena();
   const [localFocusMode, setLocalFocusMode] = useState(false);
   const active = useMemo(
-    () =>
-      activeChallengeId
-        ? CODING_CHALLENGES.find((challenge) => challenge.id === activeChallengeId) ?? null
-        : null,
+    () => findCodingChallenge(activeChallengeId),
     [activeChallengeId],
   );
   const resolvedFocusMode = focusMode ?? localFocusMode;
