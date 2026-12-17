@@ -175,17 +175,11 @@ function PersonalDetailsCard({
   ].filter((value) => value.trim()).length;
 
   return (
-    <InteractiveBentoCard index={index} className="p-5">
+    <InteractiveBentoCard index={index} className="p-5 sm:p-6">
       <div className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-primary-text">
-            Profile Details
-          </h2>
-          <p className={cn(helperClass, 'mt-0.5')}>
-            How teammates and mentors see you across DevPulse. Open a section to
-            edit; changes save when you confirm from the bar below.
-          </p>
-        </div>
+        <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-primary-text">
+          Profile Details
+        </h2>
 
         <div className="flex flex-col gap-2">
           <SmoothAccordionRow
@@ -226,29 +220,24 @@ function PersonalDetailsCard({
                 <label htmlFor="profile-username" className={fieldLabelClass}>
                   Username
                 </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[13.5px] text-secondary-text">
-                    @
-                  </span>
-                  <input
-                    id="profile-username"
-                    name="username"
-                    type="text"
-                    autoComplete="username"
-                    value={profileForm.username}
-                    onChange={(event) =>
-                      updateProfileForm({
-                        username: event.target.value
-                          .replace(/\s+/g, '')
-                          .replace(/^@/, ''),
-                      })
-                    }
-                    placeholder="yourhandle"
-                    maxLength={30}
-                    disabled={loading}
-                    className={cn(fieldInputClass, 'pl-8')}
-                  />
-                </div>
+                <input
+                  id="profile-username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  value={profileForm.username}
+                  onChange={(event) =>
+                    updateProfileForm({
+                      username: event.target.value
+                        .replace(/\s+/g, '')
+                        .replace(/^@/, ''),
+                    })
+                  }
+                  placeholder="yourhandle"
+                  maxLength={30}
+                  disabled={loading}
+                  className={fieldInputClass}
+                />
                 <p className={helperClass}>Shown on your public profile.</p>
               </div>
 
@@ -492,7 +481,7 @@ function ProfileCompletionCard({
   onFocusMissing: () => void;
 }) {
   return (
-    <InteractiveBentoCard index={index} className="h-full p-5">
+    <InteractiveBentoCard index={index} className="h-full p-5 sm:p-6">
       <div className="flex h-full flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -649,7 +638,7 @@ function SavedResumeCard({
   const wordCount = countWords(resume.text);
 
   return (
-    <InteractiveBentoCard index={index} className="p-5">
+    <InteractiveBentoCard index={index} className="p-5 sm:p-6">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -872,7 +861,7 @@ function CoreTechStackCard({ index }: { index: number }) {
   );
 
   return (
-    <InteractiveBentoCard index={index} className="p-5">
+    <InteractiveBentoCard index={index} className="p-5 sm:p-6">
       <div className="flex flex-col gap-4">
         <div>
           <h2 className="text-[15px] font-semibold text-primary-text">
@@ -1008,7 +997,7 @@ function CareerDefaultsCard({ index }: { index: number }) {
     setOpenRow((prev) => (prev === id ? null : id));
 
   return (
-    <InteractiveBentoCard index={index} className="p-5">
+    <InteractiveBentoCard index={index} className="p-5 sm:p-6">
       <div className="flex flex-col gap-3">
         <div>
           <h2 className="text-[15px] font-semibold text-primary-text">
@@ -1486,9 +1475,9 @@ export const ProfileView: React.FC = () => {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] pb-10">
+    <div className="dp-profile mx-auto w-full max-w-[1180px] pb-10">
       {/* Profile Header */}
-      <section className="dp-stagger mb-4 rounded-xl border border-border bg-light-surface p-5">
+      <section className="dp-stagger mb-5 rounded-2xl border border-border bg-light-surface p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
             <div className="flex shrink-0 flex-col items-center gap-1.5">
@@ -1518,7 +1507,7 @@ export const ProfileView: React.FC = () => {
                 </h1>
               </div>
               <p className="mt-0.5 text-[13.5px] text-secondary-text">
-                @{username} &middot; {equippedBot.badge}
+                {username} &middot; Lv.{equippedBot.level}
               </p>
               {bio && (
                 <p className="mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-secondary-text">
@@ -1534,7 +1523,6 @@ export const ProfileView: React.FC = () => {
                   <span className="font-semibold tabular-nums text-primary-text">
                     {totalXp.toLocaleString()} XP
                   </span>
-                  &middot; {equippedBot.rankTitle}
                 </span>
               </div>
             </div>
@@ -1554,7 +1542,7 @@ export const ProfileView: React.FC = () => {
       </section>
 
       {/* Tabs */}
-      <div className="dp-stagger mb-4" style={{ animationDelay: '35ms' }}>
+      <div className="dp-stagger mb-5" style={{ animationDelay: '35ms' }}>
         <GlidingSegmentedControl
           ariaLabel="Profile sections"
           ariaRole="tablist"
@@ -1571,14 +1559,14 @@ export const ProfileView: React.FC = () => {
         <div
           role="tabpanel"
           aria-label="Overview & Companion"
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-5"
         >
           {/* 4 Stat Cards */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             {statCards.map((stat, index) => (
               <div
                 key={stat.label}
-                className="dp-stagger dp-interactive-card rounded-xl border border-border bg-light-surface p-4"
+                className="dp-stagger dp-interactive-card rounded-2xl border border-border bg-light-surface p-4 sm:p-5"
                 style={{ animationDelay: `${index * 35}ms` }}
               >
                 <span className="text-[12.5px] font-medium text-secondary-text">
@@ -1595,7 +1583,7 @@ export const ProfileView: React.FC = () => {
           </div>
 
           {/* Companion Status + Profile Completion */}
-          <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+          <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
             <div
               id="companion-vault"
               className="min-w-0 scroll-mt-4 xl:col-span-7"
@@ -1618,7 +1606,7 @@ export const ProfileView: React.FC = () => {
           </div>
 
           {/* Learning Activity + Weekly XP Trend */}
-          <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+          <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
             <div className="min-w-0 xl:col-span-7">
               <LearningActivityCard
                 weeks={activityCalendar.weeks}
@@ -1650,7 +1638,7 @@ export const ProfileView: React.FC = () => {
           />
 
           {/* Split Grid */}
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
             <div className="min-w-0 xl:col-span-7">
               <div id="personal-details" className="scroll-mt-4">
                 <PersonalDetailsCard
@@ -1662,8 +1650,8 @@ export const ProfileView: React.FC = () => {
             </div>
 
             {/* Right Column: Account + Recent Activity */}
-            <aside className="flex min-w-0 flex-col gap-4 xl:col-span-5">
-              <InteractiveBentoCard index={5} className="p-5">
+            <aside className="flex min-w-0 flex-col gap-5 xl:col-span-5">
+              <InteractiveBentoCard index={5} className="p-5 sm:p-6">
                 <h2 className="text-[15px] font-semibold text-primary-text">
                   Account
                 </h2>
@@ -1678,10 +1666,10 @@ export const ProfileView: React.FC = () => {
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-[12.5px] font-medium text-secondary-text">
-                      Companion rank
+                      Companion level
                     </dt>
-                    <dd className="text-[12.5px] font-semibold text-primary-text">
-                      {equippedBot.badge}
+                    <dd className="text-[12.5px] font-semibold tabular-nums text-primary-text">
+                      Lv.{equippedBot.level}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-3">
@@ -1712,7 +1700,7 @@ export const ProfileView: React.FC = () => {
                 </dl>
               </InteractiveBentoCard>
 
-              <InteractiveBentoCard index={6} className="p-5">
+              <InteractiveBentoCard index={6} className="p-5 sm:p-6">
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-[15px] font-semibold text-primary-text">
@@ -1779,9 +1767,9 @@ export const ProfileView: React.FC = () => {
         <div
           role="tabpanel"
           aria-label="Career & Resume"
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-5"
         >
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <SavedResumeCard
               index={0}
               resume={resume}
@@ -1794,7 +1782,7 @@ export const ProfileView: React.FC = () => {
         </div>
       )}
 
-      <div className="mt-4">
+      <div className="mt-5">
         <ProfileSaveBar />
       </div>
     </div>

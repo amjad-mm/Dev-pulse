@@ -6,6 +6,7 @@ import {
   BOT_MODULES,
   buildBotAvatar,
   getBotAvatar,
+  getBotLevelLabel,
   getBotsForModule,
   getEquippedBotId,
   getNextBotUnlock,
@@ -217,10 +218,7 @@ export function AvatarVaultModal({
                   <span className="mt-1.5 block truncate text-[12px] font-semibold text-primary-text">
                     {bot.name}
                   </span>
-                  <span className="mt-0.5 block text-[10.5px] text-secondary-text">
-                    {bot.rankTitle}
-                  </span>
-                  <span className="mt-1.5 inline-flex items-center gap-1 text-[10.5px] font-semibold text-secondary-text">
+                  <span className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-semibold text-secondary-text">
                     {unlocked ? (
                       equipped ? (
                         'Equipped'
@@ -255,7 +253,7 @@ export function AvatarVaultModal({
                 <span className="truncate">{status}</span>
               ) : (
                 <span className="truncate">
-                  {equippedBot.name} ({equippedBot.badge}) is equipped.
+                  {equippedBot.name} ({getBotLevelLabel(equippedBot)}) is equipped.
                 </span>
               )}
             </p>

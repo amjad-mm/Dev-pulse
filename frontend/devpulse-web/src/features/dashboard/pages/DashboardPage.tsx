@@ -187,8 +187,8 @@ export const DashboardView: React.FC = () => {
         </span>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="dp-dash-kpi rounded-2xl border border-border bg-lavender/40 p-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-lavender/40 p-4 sm:p-5">
           <span className="font-label-sm text-secondary-text">Total XP</span>
           <p className="font-stat-lg text-primary-text tabular-nums mt-1">
             {totalXp.toLocaleString()}
@@ -203,7 +203,7 @@ export const DashboardView: React.FC = () => {
                   : 'Not ranked yet'}
           </span>
         </div>
-        <div className="dp-dash-kpi rounded-2xl border border-border bg-yellow/50 p-4">
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-yellow/50 p-4 sm:p-5">
           <span className="font-label-sm text-secondary-text">Current Streak</span>
           <p className="font-stat-lg text-primary-text tabular-nums mt-1">
             {streakDays}d
@@ -214,7 +214,7 @@ export const DashboardView: React.FC = () => {
               : 'No activity logged yet'}
           </span>
         </div>
-        <div className="dp-dash-kpi rounded-2xl border border-border bg-mint/50 p-4">
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-mint/50 p-4 sm:p-5">
           <span className="font-label-sm text-secondary-text">XP This Week</span>
           <p className="font-stat-lg text-primary-text tabular-nums mt-1">
             {activityQuery.isPending ? '—' : `+${weeklyXp}`}
@@ -225,7 +225,7 @@ export const DashboardView: React.FC = () => {
               : 'Activity unavailable'}
           </span>
         </div>
-        <div className="dp-dash-kpi rounded-2xl border border-border bg-soft-blue/50 p-4">
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-soft-blue/50 p-4 sm:p-5">
           <span className="font-label-sm text-secondary-text">Challenges Solved</span>
           <p className="font-stat-lg text-primary-text tabular-nums mt-1">
             {activityQuery.isPending ? '—' : challengesSolved}
@@ -265,7 +265,7 @@ export const DashboardView: React.FC = () => {
       </div>
 
       {/* Recent Activity */}
-      <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-3">
+      <section className="rounded-2xl border border-border bg-light-surface p-5 sm:p-6 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-headline-md text-primary-text">Recent Activity</h2>
@@ -327,7 +327,7 @@ export const DashboardView: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <div className="xl:col-span-8 flex flex-col gap-5">
           {/* Arena Challenges */}
-          <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-4">
+          <section className="rounded-2xl border border-border bg-light-surface p-5 sm:p-6 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-headline-md text-primary-text">Arena Challenges</h2>
@@ -427,7 +427,7 @@ export const DashboardView: React.FC = () => {
           </section>
 
           {/* Community Posts */}
-          <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-3">
+          <section className="rounded-2xl border border-border bg-light-surface p-5 sm:p-6 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-headline-md text-primary-text">Community Posts</h2>
@@ -530,7 +530,7 @@ export const DashboardView: React.FC = () => {
 
         {/* Right Column: Leaderboard + Project Teams */}
         <aside className="xl:col-span-4 flex flex-col gap-5">
-          <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-3.5">
+          <section className="rounded-2xl border border-border bg-light-surface p-5 sm:p-6 flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-headline-md text-primary-text">Leaderboard</h2>
@@ -606,7 +606,7 @@ export const DashboardView: React.FC = () => {
             )}
           </section>
 
-          <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-3.5">
+          <section className="rounded-2xl border border-border bg-light-surface p-5 sm:p-6 flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-headline-md text-primary-text">Project Teams</h2>

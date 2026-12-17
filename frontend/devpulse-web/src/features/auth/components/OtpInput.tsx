@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from 'react';
+import '../auth-otp.css';
 
 const OTP_LENGTH = 6;
 
@@ -9,6 +16,7 @@ interface OtpInputProps {
   idPrefix?: string;
   /** Change this value to clear every box (e.g. after requesting a new code). */
   resetKey?: string | number;
+  autoFocus?: boolean;
 }
 
 function emptyDigits(): string[] {
@@ -16,7 +24,8 @@ function emptyDigits(): string[] {
 }
 
 /**
- * Six-box one-time-code input with paste and keyboard navigation.
+ * Six-box one-time-code input with auto-advance, backspace navigation and
+ * full 6-digit paste/autofill. Styled as large tactile frosted-glass squares.
  * Calls onChange with the digits joined left-to-right.
  */
 export function OtpInput({
@@ -25,6 +34,7 @@ export function OtpInput({
   disabled,
   idPrefix = 'otp',
   resetKey,
+  autoFocus = false,
 }: OtpInputProps) {
   const [digits, setDigits] = useState<string[]>(emptyDigits);
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
@@ -54,6 +64,18 @@ export function OtpInput({
     onChange(code);
   };
 
+  const fillFrom = (startIndex: number, chars: string[]): number => {
+    const next = [...digits];
+    let cursor = startIndex;
+    for (const char of chars) {
+      if (cursor >= OTP_LENGTH) break;
+      next[cursor] = char;
+      cursor += 1;
+    }
+    emit(next);
+    return Math.min(cursor, OTP_LENGTH - 1);
+  };
+
   const handleChange = (index: number, raw: string) => {
     const incoming = raw.replace(/\D/g, '');
     const next = [...digits];
@@ -64,20 +86,17 @@ export function OtpInput({
       return;
     }
 
-    const chars = incoming.split('');
-    let cursor = index;
-    for (const char of chars) {
-      if (cursor >= OTP_LENGTH) break;
-      next[cursor] = char;
-      cursor += 1;
-    }
-    emit(next);
-    const focusIndex = Math.min(cursor, OTP_LENGTH - 1);
+    // Autofill / full-code entry can land in any box — always fill left-to-right.
+    const startIndex = incoming.length >= OTP_LENGTH ? 0 : index;
+    const focusIndex = fillFrom(startIndex, incoming.split(''));
     inputsRef.current[focusIndex]?.focus();
     if (focusIndex === OTP_LENGTH - 1) inputsRef.current[focusIndex]?.select();
   };
 
-  const handleKeyDown = (index: number, event: KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (
+    index: number,
+    event: KeyboardEvent<HTMLInputElement>,
+  ) => {
     if (event.key === 'Backspace') {
       if (digits[index]) {
         const next = [...digits];
@@ -108,20 +127,17 @@ export function OtpInput({
     const pasted = event.clipboardData.getData('text').replace(/\D/g, '');
     if (!pasted) return;
     event.preventDefault();
-    const next = [...digits];
-    let cursor = index;
-    for (const char of pasted.slice(0, OTP_LENGTH - index)) {
-      next[cursor] = char;
-      cursor += 1;
-    }
-    emit(next);
-    const focusIndex = Math.min(cursor, OTP_LENGTH - 1);
+    // A full 6-digit paste always overwrites every box from the start.
+    const startIndex = pasted.length >= OTP_LENGTH ? 0 : index;
+    const chars = pasted.slice(0, OTP_LENGTH - startIndex).split('');
+    const focusIndex = fillFrom(startIndex, chars);
     inputsRef.current[focusIndex]?.focus();
+    if (focusIndex === OTP_LENGTH - 1) inputsRef.current[focusIndex]?.select();
   };
 
   return (
     <div
-      className="flex items-center justify-between gap-1.5"
+      className="dp-otp-inputs"
       role="group"
       aria-label="Six digit verification code"
     >
@@ -133,17 +149,23 @@ export function OtpInput({
           }}
           id={index === 0 ? `${idPrefix}-code` : undefined}
           name="otp"
+          type="text"
           value={digit}
           onChange={(event) => handleChange(index, event.target.value)}
           onFocus={(event) => event.currentTarget.select()}
           onKeyDown={(event) => handleKeyDown(index, event)}
           onPaste={(event) => handlePaste(index, event)}
           inputMode="numeric"
+          pattern="[0-9]*"
           autoComplete={index === 0 ? 'one-time-code' : 'off'}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
           maxLength={OTP_LENGTH}
           disabled={disabled}
+          autoFocus={autoFocus && index === 0}
           aria-label={`Digit ${index + 1} of ${OTP_LENGTH}`}
-          className="h-11 w-full min-w-0 rounded-xl border border-black bg-light-surface-subtle text-center font-body-sm font-bold tabular-nums text-primary-text outline-none transition-colors focus:border-black focus:ring-2 focus:ring-lavender disabled:opacity-60"
+          className="dp-otp-box"
         />
       ))}
     </div>

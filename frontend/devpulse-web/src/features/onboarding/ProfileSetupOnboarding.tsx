@@ -6,15 +6,24 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  Eye,
+  EyeOff,
+  LocateFixed,
+} from 'lucide-react';
 import logoUrl from '@/assets/logo.svg';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
+import { markAuthMethod } from '@/features/auth/lib/auth-method';
 import {
   CompanionBot,
   SKILL_SUGGESTIONS,
   useUserSettings,
 } from '@/features/settings';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
+import { getSupabaseClient } from '@/shared/lib/supabase';
 import { cn } from '@/utils/cn';
 import { env } from '@/utils/env';
 import {
@@ -26,6 +35,11 @@ import {
   validatePortfolioUrl,
   validateUsername,
 } from './onboarding-service';
+import {
+  findNearestHub,
+  getCurrentCoordinates,
+  reverseGeocodeCoordinates,
+} from './onboarding-location';
 import './onboarding.css';
 
 export interface ProfileSetupOnboardingProps {
@@ -45,23 +59,43 @@ type UsernameStatus =
 
 const USERNAME_DEBOUNCE_MS = 350;
 const FULL_NAME_MAX_LENGTH = 80;
+const PASSWORD_MIN_LENGTH = 8;
 
 /**
  * Mandatory post-auth onboarding gate.
  *
- * Step 1 (required): Full Name, unique Username (debounced live availability
- * check) and Home City — no skip, no close, no role/batch pickers. Saving
- * persists the starter bot avatar and `onboarding_completed = true`.
- * Step 2 (optional): Short Bio, Core Skills chips and a GitHub/Portfolio URL.
+ * Step 1 (required, no close/skip): interactive CompanionBot + provider pill,
+ * Display Name, unique plain Username (letters/numbers/`_`/`.` with debounced
+ * live check), Location with inline GPS Detect + nearest DevPulse hub, and a
+ * required Set Password field for Google/GitHub/Email OTP members (hidden for
+ * Email+Password signups). Continue persists the profile fields and marks
+ * `onboarding_completed = true`.
+ * Step 2 (optional): Short Bio, Core Skills pills and a GitHub/Portfolio URL,
+ * with a ghost Skip action and the violet Enter DevPulse action.
  */
 export function ProfileSetupOnboarding({
   onFinished,
 }: ProfileSetupOnboardingProps) {
   useDocumentTitle('Set up your profile');
-  const { user, profile, refreshProfile } = useAuth();
+  const {
+    user,
+    profile,
+    refreshProfile,
+    signInProvider,
+    signupMethod,
+  } = useAuth();
   const { reloadSettings } = useUserSettings();
 
   const userId = user?.id ?? null;
+  const needsPasswordSetup = !(
+    signInProvider === 'email' && signupMethod === 'password'
+  );
+  const providerLabel =
+    signInProvider === 'google'
+      ? 'Signed in with Google'
+      : signInProvider === 'github'
+        ? 'Signed in with GitHub'
+        : 'Email verified';
 
   const initialFullName = useMemo(
     () => (profile?.full_name ?? '').trim(),
@@ -69,7 +103,7 @@ export function ProfileSetupOnboarding({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const initialCity = useMemo(
+  const initialLocation = useMemo(
     () => (profile?.city ?? '').trim(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -90,7 +124,19 @@ export function ProfileSetupOnboarding({
   const [usernameStatus, setUsernameStatus] =
     useState<UsernameStatus>('idle');
   const [usernameMessage, setUsernameMessage] = useState<string | null>(null);
-  const [city, setCity] = useState(initialCity);
+  const [location, setLocation] = useState(initialLocation);
+  const [locationTouched, setLocationTouched] = useState(false);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [nearestHub, setNearestHub] = useState<string | null>(null);
+  const [detecting, setDetecting] = useState(false);
+  const [detectError, setDetectError] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordTouched, setPasswordTouched] = useState(false);
+  const [passwordServerError, setPasswordServerError] = useState<string | null>(
+    null,
+  );
   const [step1Error, setStep1Error] = useState<string | null>(null);
 
   // Step 2 state
@@ -107,6 +153,7 @@ export function ProfileSetupOnboarding({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const usernameCheckSeq = useRef(0);
   const mountedRef = useRef(true);
+  const locationAutoFilledRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -194,13 +241,28 @@ export function ProfileSetupOnboarding({
 
   const fullNameError =
     fullNameTouched && fullName.trim().length < 2
-      ? 'Enter your full name (at least 2 characters).'
+      ? 'Enter your display name (at least 2 characters).'
       : null;
+  const locationFieldError =
+    locationTouched && location.trim().length < 2
+      ? 'Enter your location, e.g. Manjeri, Kerala.'
+      : null;
+  const passwordFieldError =
+    needsPasswordSetup && passwordTouched && password.length < PASSWORD_MIN_LENGTH
+      ? password.length === 0
+        ? 'Set a password with at least 8 characters.'
+        : 'Password must be at least 8 characters.'
+      : null;
+  const shownLocationError = locationFieldError ?? detectError;
+  const shownPasswordError = passwordFieldError ?? passwordServerError;
 
   const canContinue =
     fullName.trim().length >= 2 &&
     usernameStatus === 'available' &&
     validateUsername(username) === null &&
+    location.trim().length >= 2 &&
+    (!needsPasswordSetup || password.length >= PASSWORD_MIN_LENGTH) &&
+    !detecting &&
     !saving;
 
   const skillOptions = useMemo(() => {
@@ -229,15 +291,72 @@ export function ProfileSetupOnboarding({
     onFinished();
   };
 
+  const handleDetectLocation = async () => {
+    if (detecting || saving) return;
+    setDetectError(null);
+    setStep1Error(null);
+
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setDetectError(
+        'Location detection is not supported on this device. Type your city manually.',
+      );
+      return;
+    }
+
+    setDetecting(true);
+    try {
+      const position = await getCurrentCoordinates();
+      if (!mountedRef.current) return;
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      const hub = findNearestHub(lat, lng);
+      setLatitude(lat);
+      setLongitude(lng);
+      setNearestHub(hub.name);
+
+      let label = '';
+      try {
+        label = await reverseGeocodeCoordinates(lat, lng);
+      } catch {
+        label = '';
+      }
+      if (!mountedRef.current) return;
+
+      if (label) {
+        locationAutoFilledRef.current = true;
+        setLocation(label);
+        setLocationTouched(true);
+        setDetectError(null);
+      } else if (!location.trim()) {
+        locationAutoFilledRef.current = false;
+        setDetectError(
+          'We found your coordinates but not your city name. Type it manually.',
+        );
+      }
+    } catch (error) {
+      if (!mountedRef.current) return;
+      setDetectError(
+        error instanceof Error
+          ? error.message
+          : 'Could not detect your location. Type your city manually.',
+      );
+    } finally {
+      if (mountedRef.current) setDetecting(false);
+    }
+  };
+
   const handleStep1Submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
     setStep1Error(null);
     setFullNameTouched(true);
+    setLocationTouched(true);
+    setPasswordTouched(true);
+    setPasswordServerError(null);
 
     const cleanName = fullName.trim();
     if (cleanName.length < 2) {
-      setStep1Error('Enter your full name (at least 2 characters).');
+      setStep1Error('Enter your display name (at least 2 characters).');
       return;
     }
 
@@ -257,29 +376,71 @@ export function ProfileSetupOnboarding({
       );
       return;
     }
-    if (!userId) return;
 
-    setSaving(true);
-    const result = await saveOnboardingStep1({
-      userId,
-      fullName: cleanName,
-      username: cleanUsername,
-      city,
-    });
-    if (!mountedRef.current) return;
-    setSaving(false);
-
-    if (!result.ok) {
-      if (result.code === 'username_taken') {
-        setUsernameStatus('taken');
-        setUsernameMessage('Username already taken');
-      } else {
-        setStep1Error(result.message);
-      }
+    const cleanLocation = location.trim();
+    if (cleanLocation.length < 2) {
+      setStep1Error('Enter your location, e.g. Manjeri, Kerala.');
       return;
     }
 
-    setStep(2);
+    if (needsPasswordSetup && password.length < PASSWORD_MIN_LENGTH) {
+      setStep1Error('Set a password with at least 8 characters.');
+      return;
+    }
+    if (!userId) return;
+
+    setSaving(true);
+    try {
+      if (needsPasswordSetup) {
+        const client = getSupabaseClient();
+        if (!client) {
+          setStep1Error(
+            'Cloud services are not configured yet. Please try again later.',
+          );
+          return;
+        }
+        const { error: passwordError } = await client.auth.updateUser({
+          password,
+          data: { signup_method: 'password' },
+        });
+        if (!mountedRef.current) return;
+        if (passwordError) {
+          setPasswordServerError(friendlyAuthError(passwordError));
+          return;
+        }
+        const userEmail = (user?.email ?? '').trim();
+        if (userEmail) markAuthMethod(userEmail, 'password');
+      }
+
+      const result = await saveOnboardingStep1({
+        userId,
+        fullName: cleanName,
+        username: cleanUsername,
+        city: cleanLocation,
+        latitude,
+        longitude,
+        nearestHub,
+      });
+      if (!mountedRef.current) return;
+
+      if (!result.ok) {
+        if (result.code === 'username_taken') {
+          setUsernameStatus('taken');
+          setUsernameMessage('Username already taken');
+        } else {
+          setStep1Error(result.message);
+        }
+        return;
+      }
+
+      setStep(2);
+    } catch (error) {
+      if (mountedRef.current) {
+        setStep1Error(friendlyAuthError(error));
+      }
+    } finally {
+      if (mountedRef.current) setSaving(false);
+    }
   };
 
   const handleStep2Submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -339,6 +500,18 @@ export function ProfileSetupOnboarding({
     setUsername(sanitizeUsername(event.target.value));
   };
 
+  const handleLocationChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setStep1Error(null);
+    setDetectError(null);
+    setLocation(event.target.value);
+    if (locationAutoFilledRef.current) {
+      locationAutoFilledRef.current = false;
+      setLatitude(null);
+      setLongitude(null);
+      setNearestHub(null);
+    }
+  };
+
   const usernameInvalid =
     usernameStatus === 'taken' ||
     usernameStatus === 'invalid' ||
@@ -394,12 +567,16 @@ export function ProfileSetupOnboarding({
                   <CompanionBot
                     botId="bot-m1-lv1"
                     size="lg"
-                    alt="Your Origin · Lv.1 starter companion"
+                    interactive
+                    alt="Your DevPulse companion"
                   />
                 </div>
-                <span className="dp-onboarding-bot-pill">
+                <span
+                  className="dp-onboarding-bot-pill"
+                  data-auth-provider={signInProvider ?? 'email'}
+                >
                   <span className="dp-onboarding-bot-dot" aria-hidden="true" />
-                  Origin · Lv.1 Starter
+                  {providerLabel}
                 </span>
               </div>
 
@@ -407,7 +584,7 @@ export function ProfileSetupOnboarding({
                 Set up your profile
               </h1>
               <p className="dp-onboarding-subtitle">
-                Pick your unique handle to get started on DevPulse.
+                A few details to personalize your DevPulse space.
               </p>
 
               <form
@@ -420,7 +597,7 @@ export function ProfileSetupOnboarding({
                     htmlFor="onboarding-full-name"
                     className="dp-onboarding-label"
                   >
-                    Full Name
+                    Display Name
                   </label>
                   <input
                     id="onboarding-full-name"
@@ -433,7 +610,7 @@ export function ProfileSetupOnboarding({
                       setFullName(event.target.value);
                     }}
                     onBlur={() => setFullNameTouched(true)}
-                    placeholder="Your full name"
+                    placeholder="Your name"
                     maxLength={FULL_NAME_MAX_LENGTH}
                     disabled={saving}
                     aria-invalid={Boolean(fullNameError)}
@@ -471,9 +648,6 @@ export function ProfileSetupOnboarding({
                       usernameInvalid && 'is-invalid',
                     )}
                   >
-                    <span className="dp-onboarding-at" aria-hidden="true">
-                      @
-                    </span>
                     <input
                       id="onboarding-username"
                       name="username"
@@ -520,27 +694,144 @@ export function ProfileSetupOnboarding({
 
                 <div className="dp-onboarding-field">
                   <label
-                    htmlFor="onboarding-city"
+                    htmlFor="onboarding-location"
                     className="dp-onboarding-label"
                   >
-                    Home City
+                    Location
                   </label>
-                  <input
-                    id="onboarding-city"
-                    name="city"
-                    type="text"
-                    autoComplete="address-level2"
-                    value={city}
-                    onChange={(event) => {
-                      setStep1Error(null);
-                      setCity(event.target.value);
-                    }}
-                    placeholder="e.g. Manjeri, Kerala"
-                    maxLength={80}
-                    disabled={saving}
-                    className="dp-onboarding-input"
-                  />
+                  <div
+                    className={cn(
+                      'dp-onboarding-location-shell',
+                      shownLocationError && 'is-invalid',
+                    )}
+                  >
+                    <input
+                      id="onboarding-location"
+                      name="location"
+                      type="text"
+                      autoComplete="address-level2"
+                      value={location}
+                      onChange={handleLocationChange}
+                      onBlur={() => setLocationTouched(true)}
+                      placeholder="Manjeri, Kerala"
+                      maxLength={80}
+                      disabled={saving}
+                      aria-invalid={Boolean(shownLocationError)}
+                      aria-describedby={
+                        shownLocationError
+                          ? 'onboarding-location-error'
+                          : nearestHub
+                            ? 'onboarding-location-hub'
+                            : undefined
+                      }
+                      className="dp-onboarding-location-input"
+                    />
+                    <button
+                      type="button"
+                      className="dp-onboarding-detect-btn"
+                      onClick={() => void handleDetectLocation()}
+                      disabled={saving || detecting}
+                    >
+                      {detecting ? (
+                        <span
+                          className="dp-onboarding-spinner"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <LocateFixed aria-hidden="true" />
+                      )}
+                      {detecting ? 'Detecting…' : 'Detect'}
+                    </button>
+                  </div>
+                  {shownLocationError ? (
+                    <p
+                      id="onboarding-location-error"
+                      className="dp-onboarding-field-error"
+                      role="alert"
+                    >
+                      {shownLocationError}
+                    </p>
+                  ) : nearestHub ? (
+                    <p
+                      id="onboarding-location-hub"
+                      className="dp-onboarding-helper dp-onboarding-hub-note"
+                    >
+                      Nearest hub: <strong>{nearestHub}</strong>
+                    </p>
+                  ) : null}
                 </div>
+
+                {needsPasswordSetup && (
+                  <div className="dp-onboarding-field">
+                    <label
+                      htmlFor="onboarding-password"
+                      className="dp-onboarding-label"
+                    >
+                      Set Password
+                    </label>
+                    <div
+                      className={cn(
+                        'dp-onboarding-password-shell',
+                        shownPasswordError && 'is-invalid',
+                      )}
+                    >
+                      <input
+                        id="onboarding-password"
+                        name="new-password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        value={password}
+                        onChange={(event) => {
+                          setStep1Error(null);
+                          setPasswordServerError(null);
+                          setPassword(event.target.value);
+                        }}
+                        onBlur={() => setPasswordTouched(true)}
+                        placeholder="At least 8 characters"
+                        minLength={PASSWORD_MIN_LENGTH}
+                        maxLength={72}
+                        disabled={saving}
+                        aria-invalid={Boolean(shownPasswordError)}
+                        aria-describedby={
+                          shownPasswordError
+                            ? 'onboarding-password-error'
+                            : 'onboarding-password-hint'
+                        }
+                        className="dp-onboarding-password-input"
+                      />
+                      <button
+                        type="button"
+                        className="dp-onboarding-eye-btn"
+                        onClick={() => setShowPassword((visible) => !visible)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        aria-pressed={showPassword}
+                        disabled={saving}
+                      >
+                        {showPassword ? (
+                          <EyeOff aria-hidden="true" />
+                        ) : (
+                          <Eye aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                    {shownPasswordError ? (
+                      <p
+                        id="onboarding-password-error"
+                        className="dp-onboarding-field-error"
+                        role="alert"
+                      >
+                        {shownPasswordError}
+                      </p>
+                    ) : (
+                      <p
+                        id="onboarding-password-hint"
+                        className="dp-onboarding-helper"
+                      >
+                        Minimum 8 characters.
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {step1Error && (
                   <p className="dp-onboarding-form-error" role="alert">
@@ -602,7 +893,7 @@ export function ProfileSetupOnboarding({
                       className="dp-onboarding-counter"
                       aria-hidden="true"
                     >
-                      {bio.length}/{BIO_MAX_LENGTH}
+                      ({bio.length}/{BIO_MAX_LENGTH})
                     </span>
                   </div>
                   <textarea
@@ -617,11 +908,7 @@ export function ProfileSetupOnboarding({
                     maxLength={BIO_MAX_LENGTH}
                     disabled={saving}
                     className="dp-onboarding-textarea"
-                    aria-describedby="onboarding-bio-hint"
                   />
-                  <p id="onboarding-bio-hint" className="dp-onboarding-helper">
-                    A short introduction — {BIO_MAX_LENGTH} characters max.
-                  </p>
                 </div>
 
                 <fieldset className="dp-onboarding-field dp-onboarding-skills">
@@ -656,7 +943,7 @@ export function ProfileSetupOnboarding({
                     htmlFor="onboarding-portfolio"
                     className="dp-onboarding-label"
                   >
-                    GitHub / Portfolio URL
+                    GitHub or Portfolio URL
                   </label>
                   <input
                     id="onboarding-portfolio"
@@ -719,7 +1006,14 @@ export function ProfileSetupOnboarding({
                     className="dp-onboarding-primary-btn"
                     disabled={saving}
                   >
-                    {saving ? 'Saving…' : 'Finish Setup'}
+                    {saving ? (
+                      'Saving…'
+                    ) : (
+                      <>
+                        Enter DevPulse
+                        <ArrowRight aria-hidden="true" />
+                      </>
+                    )}
                   </button>
                   <button
                     type="button"

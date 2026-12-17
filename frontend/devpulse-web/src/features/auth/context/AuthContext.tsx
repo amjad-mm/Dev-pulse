@@ -11,6 +11,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import { readAuthMethod } from '../lib/auth-method';
 import type {
   AuthUser,
   ProfileRole,
@@ -18,6 +19,8 @@ import type {
 } from '../types';
 
 export type OAuthProvider = 'google' | 'github';
+export type SignInProvider = OAuthProvider | 'email' | null;
+export type SignupMethod = 'password' | 'otp' | null;
 
 export interface AuthContextValue {
   user: AuthUser | null;
@@ -26,6 +29,10 @@ export interface AuthContextValue {
   profileLoading: boolean;
   /** True once the live `profiles` row for the signed-in user has settled. */
   profileReady: boolean;
+  /** Identity provider backing the current Supabase session. */
+  signInProvider: SignInProvider;
+  /** How an email account was created/signed in (`password` vs email OTP). */
+  signupMethod: SignupMethod;
   callbackError: string | null;
   clearCallbackError: () => void;
   reportCallbackError: (message: string) => void;
@@ -79,6 +86,37 @@ function metadataAvatar(authUser: SupabaseUser): string | null {
         : '';
   const trimmed = raw.trim();
   return trimmed || null;
+}
+
+function detectSignInProvider(authUser: SupabaseUser): SignInProvider {
+  const appMetadata = (authUser.app_metadata ?? {}) as Record<string, unknown>;
+  const rawProvider =
+    typeof appMetadata.provider === 'string'
+      ? appMetadata.provider.toLowerCase()
+      : '';
+  if (rawProvider === 'google' || rawProvider === 'github') return rawProvider;
+  if (rawProvider === 'email') return 'email';
+
+  const identities = Array.isArray(authUser.identities)
+    ? authUser.identities
+    : [];
+  for (const identity of identities) {
+    const provider = (identity as { provider?: unknown }).provider;
+    if (provider === 'google' || provider === 'github') return provider;
+    if (provider === 'email') return 'email';
+  }
+  return null;
+}
+
+function detectSignupMethod(authUser: SupabaseUser): SignupMethod {
+  const metadata = (authUser.user_metadata ?? {}) as Record<string, unknown>;
+  const rawMethod =
+    typeof metadata.signup_method === 'string'
+      ? metadata.signup_method.toLowerCase()
+      : '';
+  if (rawMethod === 'password' || rawMethod === 'otp') return rawMethod;
+  const email = typeof authUser.email === 'string' ? authUser.email : '';
+  return email ? readAuthMethod(email) : null;
 }
 
 function fallbackProfile(authUser: SupabaseUser): UserProfile {
@@ -179,6 +217,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
+  const [signInProvider, setSignInProvider] = useState<SignInProvider>(null);
+  const [signupMethod, setSignupMethod] = useState<SignupMethod>(null);
   const [callbackError, setCallbackError] = useState<string | null>(null);
 
   const rawUserRef = useRef<SupabaseUser | null>(null);
@@ -192,6 +232,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nextId = authUser.id;
       const prevId = userIdRef.current;
       const fallback = fallbackProfile(authUser);
+      setSignInProvider(detectSignInProvider(authUser));
+      setSignupMethod(detectSignupMethod(authUser));
 
       if (prevId !== nextId) {
         queryClient.clear();
@@ -232,6 +274,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null);
     setProfileLoading(false);
     setProfileReady(false);
+    setSignInProvider(null);
+    setSignupMethod(null);
   }, [queryClient]);
 
   const loadProfileForUser = useCallback(
@@ -393,6 +437,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       profileLoading,
       profileReady,
+      signInProvider,
+      signupMethod,
       callbackError,
       clearCallbackError,
       reportCallbackError,
@@ -406,6 +452,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       profileLoading,
       profileReady,
+      signInProvider,
+      signupMethod,
       callbackError,
       clearCallbackError,
       reportCallbackError,

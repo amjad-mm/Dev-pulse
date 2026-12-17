@@ -379,7 +379,7 @@ export function WeeklyXpTrendCard({
   const average = Math.round(weeklyTotal / 7);
 
   return (
-    <InteractiveBentoCard index={index} className="dp-analytics-card p-5">
+    <InteractiveBentoCard index={index} className="dp-analytics-card p-5 sm:p-6">
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-2.5">
           <div className="min-w-0">
