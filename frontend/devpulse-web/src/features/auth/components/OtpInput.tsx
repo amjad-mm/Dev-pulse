@@ -25,7 +25,7 @@ function emptyDigits(): string[] {
 
 /**
  * Six-box one-time-code input with auto-advance, backspace navigation and
- * full 6-digit paste/autofill. Styled as large tactile frosted-glass squares.
+ * full 6-digit paste/autofill. Styled as tactile warm-glass squares.
  * Calls onChange with the digits joined left-to-right.
  */
 export function OtpInput({
@@ -165,7 +165,7 @@ export function OtpInput({
           disabled={disabled}
           autoFocus={autoFocus && index === 0}
           aria-label={`Digit ${index + 1} of ${OTP_LENGTH}`}
-          className="dp-otp-box"
+          className="dp-input dp-otp-box"
         />
       ))}
     </div>
