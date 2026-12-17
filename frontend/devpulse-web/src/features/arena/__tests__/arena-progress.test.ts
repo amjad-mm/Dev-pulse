@@ -6,13 +6,20 @@ import {
   progressPercent,
   solvedCounts,
 } from '../lib/arena-progress';
-import {
-  CHALLENGE_CATALOG,
-  challengesByCategory,
-} from '../data/fixtures/challenges';
 import type { ArenaCategory } from '../types/arena';
 
 const CATEGORIES: ArenaCategory[] = ['coding', 'logic'];
+
+interface CatalogEntry {
+  id: string;
+  category: ArenaCategory;
+}
+
+const CATALOG: CatalogEntry[] = [
+  { id: 'coding-1', category: 'coding' },
+  { id: 'coding-2', category: 'coding' },
+  { id: 'logic-1', category: 'logic' },
+];
 
 describe('arena progress helpers', () => {
   it('clamps percentages to whole numbers between 0 and 100', () => {
@@ -31,42 +38,38 @@ describe('arena progress helpers', () => {
     expect(progressPercent(1, Number.POSITIVE_INFINITY)).toBe(0);
   });
 
-  it('counts catalog entries by category using the real catalog', () => {
-    const counts = catalogCounts();
+  it('counts catalog entries by category', () => {
+    const counts = catalogCounts(CATALOG);
     for (const category of CATEGORIES) {
-      expect(counts[category]).toBe(challengesByCategory(category).length);
+      expect(counts[category]).toBe(
+        CATALOG.filter((entry) => entry.category === category).length,
+      );
     }
-    expect(counts.coding + counts.logic).toBe(CHALLENGE_CATALOG.length);
+    expect(counts.coding + counts.logic).toBe(CATALOG.length);
   });
 
   it('counts solved catalog entries per category and ignores unknown IDs', () => {
-    const coding = challengesByCategory('coding');
-    const logic = challengesByCategory('logic');
-    const solvedIds = [
-      coding[0].id,
-      logic[0].id,
-      'unknown-challenge-id',
-      'ch-lru-legacy-alias',
-    ];
-    const counts = solvedCounts(solvedIds);
+    const counts = solvedCounts(
+      ['coding-1', 'logic-1', 'unknown-challenge-id'],
+      CATALOG,
+    );
     expect(counts.coding).toBe(1);
     expect(counts.logic).toBe(1);
   });
 
   it('builds category progress from the catalog and solved IDs', () => {
-    const coding = challengesByCategory('coding');
-    const progress = categoryProgress('coding', [coding[0].id]);
+    const progress = categoryProgress('coding', ['coding-1'], CATALOG);
     expect(progress.category).toBe('coding');
-    expect(progress.total).toBe(coding.length);
+    expect(progress.total).toBe(2);
     expect(progress.solved).toBe(1);
-    expect(progress.percent).toBe(progressPercent(1, coding.length));
+    expect(progress.percent).toBe(progressPercent(1, 2));
   });
 
   it('computes all category progress with a custom catalog', () => {
-    const catalog = [
-      { id: 'a', category: 'coding' as const },
-      { id: 'b', category: 'coding' as const },
-      { id: 'c', category: 'logic' as const },
+    const catalog: CatalogEntry[] = [
+      { id: 'a', category: 'coding' },
+      { id: 'b', category: 'coding' },
+      { id: 'c', category: 'logic' },
     ];
     const progress = allCategoryProgress(['a', 'c'], catalog);
     expect(progress.coding).toEqual({

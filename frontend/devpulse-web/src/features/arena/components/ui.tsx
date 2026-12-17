@@ -72,25 +72,6 @@ export const SectionHeading: React.FC<{
   </div>
 );
 
-export const LocalPreviewNotice: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div
-    role="note"
-    className={`flex items-start gap-2.5 rounded-xl border border-dashed border-[#A9B9F7] bg-soft-blue/40 px-3.5 py-3 font-body-sm text-on-soft-blue ${className}`}
-  >
-    <span
-      className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/75"
-      aria-hidden="true"
-    >
-      <span className="material-symbols-outlined text-[14px]">info</span>
-    </span>
-    <p className="min-w-0 break-words">
-      <span className="font-title-md">Local preview data. </span>
-      Arena progress is stored only in this browser for the demo. No account, database, or
-      server XP is touched.
-    </p>
-  </div>
-);
-
 export const BackButton: React.FC<{
   label?: string;
   onClick: () => void;

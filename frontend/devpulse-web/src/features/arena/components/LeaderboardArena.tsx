@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ArenaSnapshot } from '../types/arena';
 import { SmartImage } from '@/shared/components/SmartImage';
-import { BackButton, LocalPreviewNotice, Panel, Pill } from './ui';
+import { BackButton, Panel, Pill } from './ui';
 import { leaderboardRows, viewerRank } from '../store/arena-selectors';
 
 const RANK_BADGE_CLASS: Record<number, string> = {
@@ -28,8 +28,7 @@ export const LeaderboardArena: React.FC<{
           <div className="min-w-0">
             <h1 className="font-headline-lg text-primary-text">Cohort Leaderboard</h1>
             <p className="mt-1 max-w-2xl font-body-sm text-secondary-text">
-              Local preview standings built from the trusted demo baseline plus your earned
-              receipts.
+              Live cohort standings calculated from profiles and activity on the server.
             </p>
           </div>
           <Pill tone="lavender" className="shrink-0 tabular-nums">
@@ -37,8 +36,6 @@ export const LeaderboardArena: React.FC<{
           </Pill>
         </div>
       </div>
-
-      <LocalPreviewNotice />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Panel className="min-w-0 bg-yellow/60">
@@ -86,7 +83,7 @@ export const LeaderboardArena: React.FC<{
               {rows.length} developer{rows.length === 1 ? '' : 's'} ranked by total XP
             </p>
           </div>
-          <Pill tone="mint">Local preview</Pill>
+          <Pill tone="mint">Live</Pill>
         </div>
 
         {rows.length === 0 ? (
@@ -99,7 +96,7 @@ export const LeaderboardArena: React.FC<{
             </span>
             <p className="font-title-md text-primary-text">No standings yet</p>
             <p className="max-w-sm font-body-sm text-secondary-text">
-              Complete a challenge to appear on the local preview leaderboard.
+              Complete a challenge to appear on the leaderboard.
             </p>
           </div>
         ) : (
@@ -207,12 +204,10 @@ export const LeaderboardArena: React.FC<{
           </span>
           <div className="min-w-0">
             <p className="break-words font-body-sm text-secondary-text">
-              Production authority stays server-side. In this demo, XP is derived as the fixed
-              trusted baseline plus the sum of validated local receipts; quarantine entries are
-              displayed as a count only and never add XP.
+              Rankings and XP are computed server-side from live profiles and activity logs.
             </p>
             <p className="mt-2 font-label-sm text-secondary-text tabular-nums">
-              Quarantined local records: {snapshot.quarantineCount}
+              Top {rows.length} active developer{rows.length === 1 ? '' : 's'} shown
             </p>
           </div>
         </div>

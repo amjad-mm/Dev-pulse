@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { ArenaSnowfall } from '@/features/arena/components/ArenaSnowfall';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { useUnreadNotificationCount } from '@/features/notifications/hooks/useNotifications';
 import { AccountMenuDropdown } from '@/features/settings/components/AccountMenuDropdown';
 import { getRankTitleForXp } from '@/features/settings/lib/voxel-avatars';
 import { UserAvatar } from '@/features/settings/components/UserAvatar';
@@ -26,6 +27,8 @@ export function AppLayout() {
   const { pushToast } = useDevPulse();
   const { user, profile } = useAuth();
   const { profileForm } = useUserSettings();
+  const unreadNotificationsQuery = useUnreadNotificationCount();
+  const unreadNotificationCount = unreadNotificationsQuery.data ?? 0;
   const [searchQuery, setSearchQuery] = useState('');
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
@@ -187,10 +190,19 @@ export function AppLayout() {
             <button
               type="button"
               onClick={() => navigate('/notifications')}
-              aria-label="Notifications"
+              aria-label={
+                unreadNotificationCount > 0
+                  ? `Notifications (${unreadNotificationCount} unread)`
+                  : 'Notifications'
+              }
               className="relative flex h-9 w-9 items-center justify-center rounded-full text-primary-text transition-colors hover:bg-light-surface-subtle"
             >
               <span className="material-symbols-outlined text-[19px]" aria-hidden="true">notifications</span>
+              {unreadNotificationCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[10px] font-semibold leading-none text-white tabular-nums">
+                  {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                </span>
+              )}
             </button>
 
             <div className="relative">

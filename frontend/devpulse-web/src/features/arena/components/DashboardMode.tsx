@@ -1,7 +1,6 @@
 import React from 'react';
 import type { ArenaMode } from '../hooks/useArenaNavigation';
 import type { ArenaSnapshot } from '../types/arena';
-import { CHALLENGE_CATALOG } from '../data/fixtures/challenges';
 import {
   FOCUS_RING,
   Panel,
@@ -21,7 +20,17 @@ import {
   viewerRank,
 } from '../store/arena-selectors';
 import { allCategoryProgress } from '../lib/arena-progress';
-import { initialsForName } from '../lib/live-battle/simulation';
+
+function initialsForName(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter((part) => part.length > 0);
+  if (parts.length === 0) return 'DP';
+  const first = parts[0]?.charAt(0) ?? '';
+  const last = parts.length > 1 ? parts[parts.length - 1]?.charAt(0) ?? '' : '';
+  return `${first}${last}`.toUpperCase() || 'DP';
+}
 
 type ModeMeta = Pick<
   ArenaModeCardModel,
@@ -70,12 +79,11 @@ const MODE_META: ModeMeta[] = [
   {
     mode: 'live',
     title: 'Live Battle',
-    description: 'Face a mock rival in a fast 1v1 reasoning battle.',
+    description: 'Face a real opponent in a fast 1v1 battle.',
     icon: 'compare_arrows',
     ctaLabel: 'Play Now',
     accent: 'indigo',
     eyebrow: '1v1 Competition',
-    badgeLabel: 'Local demo',
   },
 ];
 
@@ -139,7 +147,7 @@ export const DashboardMode: React.FC<{
   const topThree = topLeaderboardRows(snapshot, 3);
   const topXp = topThree[0]?.xp ?? 0;
   const unlocked = snapshot.achievements.filter((achievement) => achievement.unlocked);
-  const categoryProgress = allCategoryProgress(snapshot.solvedChallengeIds);
+  const categoryProgress = allCategoryProgress(snapshot.solvedChallengeIds, snapshot.catalog);
 
   return (
     <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
@@ -152,7 +160,7 @@ export const DashboardMode: React.FC<{
               +{snapshot.earnedXp} earned
             </Pill>
           }
-          helper={`Baseline ${snapshot.baselineXp.toLocaleString()} + receipts`}
+          helper="Live XP from your profile"
           icon="bolt"
           tone="lavender"
           panelClassName="arena-kpi arena-kpi--xp"
@@ -160,14 +168,16 @@ export const DashboardMode: React.FC<{
         <ArenaStatCard
           label="Cohort rank"
           value={<OdometerNumber value={`#${rank}`} />}
-          helper="Local preview standing"
+          helper="Live leaderboard standing"
           icon="military_tech"
           tone="pink"
         />
         <ArenaStatCard
           label="Challenges solved"
           value={solved}
-          helper={`${CHALLENGE_CATALOG.length} in the local catalog`}
+          helper={`${snapshot.catalog.length} active challenge${
+            snapshot.catalog.length === 1 ? '' : 's'
+          }`}
           icon="task_alt"
           tone="mint"
         />
@@ -190,7 +200,7 @@ export const DashboardMode: React.FC<{
         <SectionHeading
           id="arena-modes-heading"
           title="Choose your arena"
-          description="Four focused ways to practice: Typing Sprint, Coding Challenges, Logical Reasoning, and Live Battle, which runs entirely in this browser with mock opponents."
+          description="Four focused ways to practice: Typing Sprint, Coding Challenges, Logical Reasoning, and Live Battle against real opponents."
           action={<Pill tone="lavender">4 playable modes</Pill>}
         />
         <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -200,7 +210,7 @@ export const DashboardMode: React.FC<{
               card.mode === 'typing'
                 ? `${typingCount} IST day${typingCount === 1 ? '' : 's'} earned · best ${bestWpm} WPM`
                 : card.mode === 'live'
-                  ? '3–5 questions • 60–180s'
+                  ? 'Real 1v1 challenge battles'
                   : null;
             return (
               <ArenaModeCard
@@ -225,7 +235,7 @@ export const DashboardMode: React.FC<{
           <SectionHeading
             id="arena-achievements-heading"
             title="Achievements"
-            description={`${unlocked.length} of ${snapshot.achievements.length} unlocked in this local demo.`}
+            description={`${unlocked.length} of ${snapshot.achievements.length} unlocked.`}
           />
           <ProgressBar
             value={unlocked.length}
@@ -284,7 +294,7 @@ export const DashboardMode: React.FC<{
           <SectionHeading
             id="arena-top-three-heading"
             title="Top 3 leaderboard"
-            description="Local preview data, refreshed from your derived XP."
+            description="Live standings from the cohort leaderboard."
             action={
               <button
                 type="button"
@@ -312,7 +322,7 @@ export const DashboardMode: React.FC<{
 
                 return (
                   <li
-                    key={row.name}
+                    key={`${row.rank}-${row.name}`}
                     data-podium-tier={podiumTier}
                     data-podium-tone={podiumTone}
                     data-xp-ratio={xpRatio}
@@ -385,11 +395,6 @@ export const DashboardMode: React.FC<{
                 );
               })}
             </ol>
-          )}
-          {snapshot.typingEvidence.length > 0 && (
-            <p className="font-label-sm text-secondary-text">
-              Typing reward days are retained without a cap: one small record per earned IST date.
-            </p>
           )}
         </Panel>
       </div>

@@ -34,25 +34,6 @@ export function useToggleLike() {
   });
 }
 
-export function useToggleBookmark() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      postId,
-      bookmarked,
-    }: {
-      postId: string;
-      bookmarked: boolean;
-    }) =>
-      bookmarked
-        ? communityApi.unbookmarkPost(postId)
-        : communityApi.bookmarkPost(postId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: communityKeys.all });
-    },
-  });
-}
-
 export function useCreateComment() {
   const queryClient = useQueryClient();
   return useMutation({

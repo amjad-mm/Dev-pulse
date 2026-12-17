@@ -1,11 +1,9 @@
-import type { ArenaPersistedState } from '../types/arena';
-
 /**
  * Conservative local clock protection.
  *
  * The guard only reacts to significant changes. Small NTP/sync adjustments and
  * normal elapsed time (including sleep/suspension) are tolerated. It never
- * rewrites receipts or evidence and never grants extra XP.
+ * grants extra XP.
  */
 export const CLOCK_TOLERANCE_MS = 5 * 60_000;
 export const CLOCK_FORWARD_SUSPICIOUS_MS = 10 * 60_000;
@@ -80,54 +78,6 @@ export function checkClockTransition(previous: ClockPoint, current: ClockPoint):
   }
 
   return ok(wallDelta);
-}
-
-/** The latest timestamp already trusted in persisted Arena progress. */
-export function latestTrustedTimestampMs(state: ArenaPersistedState): number | null {
-  const candidates: Array<unknown> = [];
-  for (const receipt of state.rewardReceipts) candidates.push(receipt.awardedAt);
-  for (const evidence of state.typingRewardEvidence) candidates.push(evidence.earnedAt);
-  for (const submission of state.progress.submissions) candidates.push(submission.submittedAt);
-  for (const attempt of state.progress.typingAttempts) candidates.push(attempt.completedAt);
-  for (const unlock of state.progress.achievements) candidates.push(unlock.unlockedAt);
-  for (const entry of state.quarantine) candidates.push(entry.at);
-
-  let latest: number | null = null;
-  for (const candidate of candidates) {
-    if (typeof candidate !== 'string') continue;
-    const time = Date.parse(candidate);
-    if (!Number.isFinite(time)) continue;
-    if (latest === null || time > latest) latest = time;
-  }
-  return latest;
-}
-
-/**
- * State-level rollback protection: if the device clock is now significantly
- * earlier than trusted progress, the mutation must not award XP or rewrite
- * receipts/evidence.
- */
-export function evaluateStateClock(state: ArenaPersistedState, nowMs: number): ClockCheck {
-  if (!Number.isFinite(nowMs)) {
-    return {
-      kind: 'backward',
-      ok: false,
-      driftMs: 0,
-      warning: CLOCK_BACKWARD_WARNING,
-    };
-  }
-  const anchor = latestTrustedTimestampMs(state);
-  if (anchor === null) return ok(0);
-  const driftMs = nowMs - anchor;
-  if (driftMs < -CLOCK_TOLERANCE_MS) {
-    return {
-      kind: 'backward',
-      ok: false,
-      driftMs,
-      warning: CLOCK_BACKWARD_WARNING,
-    };
-  }
-  return ok(driftMs);
 }
 
 export function monotonicNow(): number {

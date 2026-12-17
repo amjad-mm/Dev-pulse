@@ -37,45 +37,6 @@ const COMMENT_SELECT = `
   author:profiles!post_comments_author_id_fkey (id, full_name, role, avatar_url, batch_code)
 `;
 
-const BOOKMARK_KEY_PREFIX = 'devpulse_community_bookmarks_v1';
-
-function bookmarkKey(userId: string): string {
-  return `${BOOKMARK_KEY_PREFIX}:${userId}`;
-}
-
-function readBookmarkIds(userId: string | null): string[] {
-  if (!userId || typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(bookmarkKey(userId));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === 'string');
-  } catch {
-    return [];
-  }
-}
-
-function writeBookmarkIds(userId: string, ids: string[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(bookmarkKey(userId), JSON.stringify(ids));
-  } catch {
-    // Ignore storage quota errors — bookmarking degrades gracefully.
-  }
-}
-
-function setLocalBookmark(
-  userId: string,
-  postId: string,
-  bookmarked: boolean,
-): void {
-  const current = new Set(readBookmarkIds(userId));
-  if (bookmarked) current.add(postId);
-  else current.delete(postId);
-  writeBookmarkIds(userId, [...current]);
-}
-
 function unwrapEmbed(value: unknown): Record<string, unknown> | null {
   if (!value) return null;
   if (Array.isArray(value)) {
@@ -116,25 +77,18 @@ function mapPost(
   row: Record<string, unknown>,
   userId: string | null,
   likedPostIds: Set<string>,
-  bookmarkedIds: Set<string>,
 ): CommunityPost {
   const id = String(row.id ?? '');
   return {
     id,
     title: String(row.title ?? ''),
     body: String(row.body ?? ''),
-    codeSnippet:
-      typeof row.code_snippet === 'string' && row.code_snippet.length > 0
-        ? row.code_snippet
-        : null,
     tag: normalizeTag(row.tag),
     author: mapAuthor(row.author),
     createdAt: String(row.created_at ?? ''),
-    updatedAt: String(row.updated_at ?? row.created_at ?? ''),
     likeCount: embedCount(row.post_likes),
     commentCount: embedCount(row.post_comments),
     likedByMe: likedPostIds.has(id),
-    bookmarkedByMe: bookmarkedIds.has(id),
     canDelete: Boolean(userId) && String(row.author_id ?? '') === userId,
   };
 }
@@ -208,7 +162,7 @@ async function listPosts(
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
 
-  if ((view === 'mine' || view === 'bookmarks') && !userId) {
+  if (view === 'mine' && !userId) {
     return { items: [], page, pageSize, total: 0, hasNext: false };
   }
 
@@ -218,25 +172,15 @@ async function listPosts(
 
   if (view === 'mine') {
     query = query.eq('author_id', userId as string);
-  } else if (view === 'bookmarks') {
-    const bookmarkIds = readBookmarkIds(userId);
-    if (bookmarkIds.length === 0) {
-      return { items: [], page, pageSize, total: 0, hasNext: false };
-    }
-    query = query.in('id', bookmarkIds);
   }
 
   if (params.tag) {
     query = query.eq('tag', params.tag);
   }
 
-  if (view === 'bookmarks') {
-    query = query.order('created_at', { ascending: false });
-  } else {
-    query = query
-      .order('is_pinned', { ascending: false })
-      .order('created_at', { ascending: false });
-  }
+  query = query
+    .order('is_pinned', { ascending: false })
+    .order('created_at', { ascending: false });
 
   const { data, error, count } = await query.range(from, to);
   if (error) {
@@ -246,8 +190,7 @@ async function listPosts(
   const rows = (data ?? []) as Array<Record<string, unknown>>;
   const postIds = rows.map((row) => String(row.id ?? '')).filter(Boolean);
   const likedIds = await fetchLikedPostIds(client, userId, postIds);
-  const bookmarkIds = new Set(readBookmarkIds(userId));
-  const items = rows.map((row) => mapPost(row, userId, likedIds, bookmarkIds));
+  const items = rows.map((row) => mapPost(row, userId, likedIds));
   const total = typeof count === 'number' ? count : items.length;
 
   return {
@@ -274,8 +217,6 @@ export const communityApi = {
 
   getMyPosts: (params: PostListParams) => listPosts('mine', params),
 
-  getBookmarks: (params: PostListParams) => listPosts('bookmarks', params),
-
   getPost: async (postId: string): Promise<CommunityPost> => {
     const client = requireSupabaseClient();
     const userId = await currentUserId(client);
@@ -292,52 +233,31 @@ export const communityApi = {
     }
     const row = data as Record<string, unknown>;
     const likedIds = await fetchLikedPostIds(client, userId, [postId]);
-    const bookmarkIds = new Set(readBookmarkIds(userId));
-    return mapPost(row, userId, likedIds, bookmarkIds);
+    return mapPost(row, userId, likedIds);
   },
 
   createPost: async (input: CreatePostInput): Promise<CommunityPost> => {
     const { client, userId } = await requireSignedIn();
-    const payload: Record<string, unknown> = {
-      author_id: userId,
-      title: input.title,
-      body: input.body,
-      tag: input.tag,
-    };
     const snippet = input.codeSnippet?.trim();
-    if (snippet) payload.code_snippet = snippet;
-
-    let insertResult = await client
+    const body = snippet
+      ? `${input.body}\n\n\`\`\`\n${snippet}\n\`\`\``
+      : input.body;
+    const { data: insertData, error: insertError } = await client
       .from('community_posts')
-      .insert(payload)
+      .insert({
+        author_id: userId,
+        title: input.title,
+        body,
+        tag: input.tag,
+      })
       .select('id')
       .single();
 
-    // Older schemas do not have a code_snippet column; preserve the snippet
-    // inside the post body instead of failing the publish.
-    if (
-      insertResult.error &&
-      snippet &&
-      /code_snippet|column.*does not exist/i.test(insertResult.error.message)
-    ) {
-      const fallbackPayload: Record<string, unknown> = {
-        author_id: userId,
-        title: input.title,
-        body: `${input.body}\n\n\`\`\`\n${snippet}\n\`\`\``,
-        tag: input.tag,
-      };
-      insertResult = await client
-        .from('community_posts')
-        .insert(fallbackPayload)
-        .select('id')
-        .single();
-    }
-
-    if (insertResult.error) {
-      throw mapQueryError(insertResult.error, 'Unable to publish your post.');
+    if (insertError) {
+      throw mapQueryError(insertError, 'Unable to publish your post.');
     }
     const postId = String(
-      (insertResult.data as { id?: unknown } | null)?.id ?? '',
+      (insertData as { id?: unknown } | null)?.id ?? '',
     );
     if (!postId) {
       throw new Error('Unable to publish your post. Please try again.');
@@ -391,22 +311,6 @@ export const communityApi = {
       throw mapQueryError(error, 'Unable to update like.');
     }
     return { liked: false, likeCount: await countLikes(postId) };
-  },
-
-  bookmarkPost: async (postId: string): Promise<{ bookmarked: boolean }> => {
-    const client = requireSupabaseClient();
-    const userId = await currentUserId(client);
-    if (!userId) throw new Error('Please sign in to continue.');
-    setLocalBookmark(userId, postId, true);
-    return { bookmarked: true };
-  },
-
-  unbookmarkPost: async (postId: string): Promise<{ bookmarked: boolean }> => {
-    const client = requireSupabaseClient();
-    const userId = await currentUserId(client);
-    if (!userId) throw new Error('Please sign in to continue.');
-    setLocalBookmark(userId, postId, false);
-    return { bookmarked: false };
   },
 
   getComments: async (

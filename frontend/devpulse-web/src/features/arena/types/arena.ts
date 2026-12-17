@@ -9,8 +9,12 @@ export type ArenaCategory = 'coding' | 'logic';
 
 export type RewardActionType =
   | 'challenge_solved'
+  | 'sql_blitz_solved'
+  | 'debugging_solved'
   | 'reasoning_solved'
-  | 'typing_sprint_completed';
+  | 'typing_sprint_completed'
+  | 'battle_completed'
+  | 'battle_won';
 
 export interface RewardReceipt {
   key: string;
@@ -27,20 +31,6 @@ export interface TypingRewardEvidence {
   mode: TypingModeId;
 }
 
-export type QuarantineKind =
-  | 'receipt'
-  | 'submission'
-  | 'typing-evidence'
-  | 'typing-attempt'
-  | 'baseline'
-  | 'snapshot';
-
-export interface QuarantinedEntry {
-  kind: QuarantineKind;
-  reason: string;
-  at: string;
-}
-
 export interface ArenaSubmission {
   id: string;
   challengeId: string;
@@ -49,21 +39,6 @@ export interface ArenaSubmission {
   submittedAt: string;
   mode?: 'static' | 'reasoning';
   detail?: string;
-}
-
-export interface ArenaPersistedProgress {
-  submissions: ArenaSubmission[];
-  typingAttempts: TypingAttempt[];
-  achievements: AchievementUnlock[];
-}
-
-export interface ArenaPersistedState {
-  schemaVersion: number;
-  baselineXp: number;
-  rewardReceipts: RewardReceipt[];
-  typingRewardEvidence: TypingRewardEvidence[];
-  quarantine: QuarantinedEntry[];
-  progress: ArenaPersistedProgress;
 }
 
 export interface AchievementUnlock {
@@ -98,17 +73,13 @@ export interface ArenaChallengeDefinition {
   starterCode: string;
   hint: string;
   testCases: ArenaTestCase[];
+  /** Expected solution keywords from the database challenge definition. */
+  expectedKeywords?: string[];
+  /** Structured challenge metadata (hint, context terms, ...). */
+  metadata?: Record<string, unknown>;
   /** Multiple-choice options for reasoning challenges. */
   options?: Array<{ id: string; label: string }>;
-  /** Legacy/hash aliases used by the dashboard deep links. */
-  aliases?: string[];
 }
-
-export interface CodingChallengeDefinition extends ArenaChallengeDefinition {
-  category: 'coding' | 'logic';
-}
-
-export type ArenaChallengeCatalogEntry = CodingChallengeDefinition;
 
 // ---------------------------------------------------------------------------
 // Typing
@@ -198,13 +169,10 @@ export interface ArenaSnapshot {
   todayIstDate: string;
   /** Recoverable storage problem surfaced to the UI, or null when healthy. */
   persistenceWarning: string | null;
-}
-
-export interface ArenaExportBundle {
-  format: 'devpulse.arena.export';
-  schemaVersion: number;
-  exportedAt: string;
-  state: ArenaPersistedState;
+  /** Active challenge catalog loaded from the database. */
+  catalog: ArenaChallengeDefinition[];
+  /** Live cohort leaderboard loaded from `leaderboard_view`. */
+  leaderboard: ArenaLeaderboardRow[];
 }
 
 export interface TypingAttemptInput {
@@ -259,12 +227,6 @@ export interface ArenaRepository {
   recordTypingAttempt(input: TypingAttemptInput): Promise<TypingAttemptOutcome>;
   submitChallenge(input: ChallengeSubmissionInput): Promise<SubmissionOutcome>;
   submitReasoningAnswer(input: ReasoningSubmissionInput): Promise<SubmissionOutcome>;
-  resetProgress(): Promise<ArenaSnapshot>;
-  startNewDemoSession(): Promise<ArenaSnapshot>;
-  exportState(): Promise<ArenaExportBundle>;
-  importState(input: unknown): Promise<ArenaSnapshot>;
-  /** Optional local-only hook used by the cross-tab `storage` listener. */
-  applyExternalRaw?(raw: string | null): ArenaSnapshot | null;
 }
 
 export interface ArenaLeaderboardRow {

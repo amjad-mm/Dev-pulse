@@ -1,9 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import type { CodingChallengeDefinition } from '../types/arena';
+import type { ArenaChallengeDefinition } from '../types/arena';
 import { useArena } from '../store/arena-store';
 import { useSubmissionGuard } from '../hooks/useSubmissionGuard';
 import { useAnswerEditorProtection } from '../hooks/useAnswerEditorProtection';
-import { challengesByCategory } from '../data/fixtures/challenges';
 import { evaluateCodingChallenge } from '../lib/challenge-checks';
 import {
   ChallengeCatalogCard,
@@ -11,7 +10,6 @@ import {
   DifficultyBadge,
   FOCUS_RING,
   FOCUS_RING_DARK,
-  LocalPreviewNotice,
   Panel,
   Pill,
   PrimaryButton,
@@ -20,20 +18,26 @@ import {
 } from './ui';
 import type { CheckLine } from '../lib/challenge-checks';
 
-const CODING_CHALLENGES = challengesByCategory('coding') as CodingChallengeDefinition[];
-
 export const CodingArena: React.FC<{
   activeChallengeId: string | null;
   onOpenChallenge: (challengeId: string) => void;
   onCloseChallenge: () => void;
 }> = ({ activeChallengeId, onOpenChallenge, onCloseChallenge }) => {
   const { snapshot } = useArena();
+  const challenges = useMemo(
+    () =>
+      (snapshot?.catalog ?? []).filter(
+        (challenge): challenge is ArenaChallengeDefinition =>
+          challenge.category === 'coding',
+      ),
+    [snapshot],
+  );
   const active = useMemo(
     () =>
       activeChallengeId
-        ? CODING_CHALLENGES.find((challenge) => challenge.id === activeChallengeId) ?? null
+        ? challenges.find((challenge) => challenge.id === activeChallengeId) ?? null
         : null,
-    [activeChallengeId],
+    [activeChallengeId, challenges],
   );
 
   if (active && snapshot) {
@@ -58,34 +62,47 @@ export const CodingArena: React.FC<{
         </p>
       </div>
 
-      <LocalPreviewNotice />
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {CODING_CHALLENGES.map((challenge) => {
-          const solved = solvedIds.includes(challenge.id);
-          return (
-            <ChallengeCatalogCard
-              key={challenge.id}
-              badgeLabel="Coding"
-              badgeTone="lavender"
-              solved={solved}
-              xp={challenge.xp}
-              title={challenge.title}
-              description={challenge.description}
-              difficulty={challenge.difficulty}
-              duration={challenge.duration}
-              actionLabel={solved ? 'Review challenge' : 'Open challenge'}
-              onOpen={() => onOpenChallenge(challenge.id)}
-            />
-          );
-        })}
-      </div>
+      {challenges.length === 0 ? (
+        <Panel className="flex flex-col items-center gap-2 py-10 text-center">
+          <span
+            className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-light-surface-subtle text-secondary-text"
+            aria-hidden="true"
+          >
+            <span className="material-symbols-outlined text-[24px]">code_off</span>
+          </span>
+          <p className="font-title-md text-primary-text">No coding challenges yet</p>
+          <p className="max-w-sm font-body-sm text-secondary-text">
+            Active coding challenges will appear here once they are published.
+          </p>
+        </Panel>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {challenges.map((challenge) => {
+            const solved = solvedIds.includes(challenge.id);
+            return (
+              <ChallengeCatalogCard
+                key={challenge.id}
+                badgeLabel="Coding"
+                badgeTone="lavender"
+                solved={solved}
+                xp={challenge.xp}
+                title={challenge.title}
+                description={challenge.description}
+                difficulty={challenge.difficulty}
+                duration={challenge.duration}
+                actionLabel={solved ? 'Review challenge' : 'Open challenge'}
+                onOpen={() => onOpenChallenge(challenge.id)}
+              />
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
 
 const CodingWorkspace: React.FC<{
-  challenge: CodingChallengeDefinition;
+  challenge: ArenaChallengeDefinition;
   solved: boolean;
   onBack: () => void;
 }> = ({ challenge, solved, onBack }) => {
@@ -109,7 +126,7 @@ const CodingWorkspace: React.FC<{
   const editorProtection = useAnswerEditorProtection(handleBlockedInput);
 
   const runChecks = () => {
-    const evaluation = evaluateCodingChallenge(challenge.id, code);
+    const evaluation = evaluateCodingChallenge(challenge, code);
     setChecks(evaluation.checks);
     setPassed(evaluation.passed);
     setAwarded(null);
@@ -150,10 +167,14 @@ const CodingWorkspace: React.FC<{
               }`
             : 'Submission recorded. Checks need attention.',
       );
-    } catch {
+    } catch (error) {
       guard.fail();
-      setError('The submission could not be saved on this device.');
-      setAnnouncement('The submission could not be saved. You can try again.');
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : 'The submission could not be saved. Please try again.';
+      setError(message);
+      setAnnouncement(`${message} You can try again.`);
     }
   };
 
@@ -232,22 +253,29 @@ const CodingWorkspace: React.FC<{
           )}
           <div className="flex flex-col gap-2">
             <h2 className="font-title-md text-primary-text">Sample test cases</h2>
-            {challenge.testCases.map((testCase) => (
-              <div
-                key={testCase.label}
-                className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-light-surface-subtle p-3 font-code text-xs"
-              >
-                <span className="break-words font-medium text-primary-text">
-                  {testCase.label}
-                </span>
-                <span className="break-words whitespace-pre-wrap text-secondary-text">
-                  Input: {testCase.input}
-                </span>
-                <span className="break-words whitespace-pre-wrap text-primary-text">
-                  Expected: {testCase.expected}
-                </span>
-              </div>
-            ))}
+            {challenge.testCases.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border bg-light-surface-subtle p-3 font-body-sm text-secondary-text">
+                No sample test cases are provided for this challenge. Checks validate the
+                required structure before submission.
+              </p>
+            ) : (
+              challenge.testCases.map((testCase) => (
+                <div
+                  key={testCase.label}
+                  className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-light-surface-subtle p-3 font-code text-xs"
+                >
+                  <span className="break-words font-medium text-primary-text">
+                    {testCase.label}
+                  </span>
+                  <span className="break-words whitespace-pre-wrap text-secondary-text">
+                    Input: {testCase.input}
+                  </span>
+                  <span className="break-words whitespace-pre-wrap text-primary-text">
+                    Expected: {testCase.expected}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
           <div className="flex items-start gap-2 rounded-xl bg-soft-blue/50 p-3 font-body-sm text-on-soft-blue">
             <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px]" aria-hidden="true">

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
-  LiveBattleActionResult,
-  LiveBattleConfig,
+  LiveBattleCreateInput,
   LiveBattleSnapshot,
+  LiveBattleSubmitOutcome,
 } from '../types/live-battle';
 import { getLiveBattleRepository } from '../data/create-live-battle-repository';
 
@@ -17,22 +17,20 @@ export interface LiveBattleHook {
   reload: () => Promise<void>;
   clearError: () => void;
   clearNotice: () => void;
-  createRoom: (config: LiveBattleConfig) => Promise<boolean>;
-  joinRoom: (code: string) => Promise<boolean>;
-  leaveRoom: () => Promise<boolean>;
-  setReady: (ready: boolean) => Promise<boolean>;
-  startBattle: () => Promise<boolean>;
-  submitAnswer: (questionIndex: number, optionId: string) => Promise<boolean>;
-  nextQuestion: () => Promise<boolean>;
-  replay: () => Promise<boolean>;
+  createBattle: (input: LiveBattleCreateInput) => Promise<boolean>;
+  respondBattle: (battleId: string, accept: boolean) => Promise<boolean>;
+  cancelBattle: (battleId: string) => Promise<boolean>;
+  startBattle: (battleId: string) => Promise<boolean>;
+  submitCode: (battleId: string, code: string) => Promise<LiveBattleSubmitOutcome | null>;
 }
 
-const TICK_INTERVAL_MS = 500;
+const CLOCK_INTERVAL_MS = 1_000;
+const POLL_INTERVAL_MS = 4_000;
 
 /**
- * Connects the Live Battle screens to the local repository. The screens never
- * touch mock plans or answer keys directly, so P9 can swap the repository for a
- * realtime backend adapter without rewriting the UI.
+ * Connects the Live Battle screens to the Supabase-backed `arena_battles`
+ * repository. Battles refresh on a polling interval so both participants see
+ * status changes without a realtime socket.
  */
 export function useLiveBattle(): LiveBattleHook {
   const repository = getLiveBattleRepository();
@@ -65,9 +63,11 @@ export function useLiveBattle(): LiveBattleHook {
     try {
       const next = await repository.load();
       applySnapshot(next);
-    } catch {
+    } catch (err) {
       if (mountedRef.current) {
-        setLoadError('The local Live Battle data could not be loaded.');
+        setLoadError(
+          err instanceof Error ? err.message : 'Live Battle data is unavailable.',
+        );
       }
     } finally {
       if (mountedRef.current) setLoading(false);
@@ -79,22 +79,31 @@ export function useLiveBattle(): LiveBattleHook {
   }, [reload]);
 
   useEffect(() => {
-    const unsubscribe = repository.subscribe(() => {
-      applySnapshot(repository.getSnapshot());
-    });
-    const interval = window.setInterval(() => {
-      repository.tick?.();
+    const clock = window.setInterval(() => {
       if (mountedRef.current) setNow(Date.now());
-    }, TICK_INTERVAL_MS);
+    }, CLOCK_INTERVAL_MS);
+    const poll = window.setInterval(() => {
+      if (busyRef.current || !mountedRef.current) return;
+      if (document.visibilityState === 'hidden') return;
+      void repository
+        .load()
+        .then((next) => {
+          applySnapshot(next);
+          if (mountedRef.current) setLoadError(null);
+        })
+        .catch(() => {
+          // Keep the last good snapshot while polling; explicit reload surfaces errors.
+        });
+    }, POLL_INTERVAL_MS);
     return () => {
-      unsubscribe();
-      window.clearInterval(interval);
+      window.clearInterval(clock);
+      window.clearInterval(poll);
     };
   }, [applySnapshot, repository]);
 
   const run = useCallback(
     async (
-      action: () => Promise<LiveBattleActionResult>,
+      action: () => Promise<LiveBattleSnapshot>,
       successNotice?: string,
     ): Promise<boolean> => {
       if (busyRef.current) return false;
@@ -103,17 +112,15 @@ export function useLiveBattle(): LiveBattleHook {
       setError(null);
       setNotice(null);
       try {
-        const result = await action();
-        applySnapshot(result.snapshot);
-        if (!result.ok) {
-          if (mountedRef.current) setError(result.error.message);
-          return false;
-        }
+        const next = await action();
+        applySnapshot(next);
         if (successNotice && mountedRef.current) setNotice(successNotice);
         return true;
-      } catch {
+      } catch (err) {
         if (mountedRef.current) {
-          setError('The local battle state could not be updated.');
+          setError(
+            err instanceof Error ? err.message : 'Live Battle could not be updated.',
+          );
         }
         return false;
       } finally {
@@ -124,49 +131,65 @@ export function useLiveBattle(): LiveBattleHook {
     [applySnapshot],
   );
 
-  const createRoom = useCallback(
-    (config: LiveBattleConfig) => run(() => repository.createRoom(config)),
+  const createBattle = useCallback(
+    (input: LiveBattleCreateInput) =>
+      run(() => repository.createBattle(input), 'Challenge sent to your opponent.'),
     [repository, run],
   );
 
-  const joinRoom = useCallback(
-    (code: string) => run(() => repository.joinRoom(code)),
+  const respondBattle = useCallback(
+    (battleId: string, accept: boolean) =>
+      run(
+        () => repository.respondBattle(battleId, accept),
+        accept ? 'Challenge accepted. Start the battle when ready.' : 'Challenge declined.',
+      ),
     [repository, run],
   );
 
-  const leaveRoom = useCallback(() => {
-    const phase = snapshotRef.current?.activeRoom?.phase;
-    const message =
-      phase === 'active' || phase === 'countdown'
-        ? 'You left the battle. This local battle was discarded and no score was recorded.'
-        : 'You left the battle room.';
-    return run(() => repository.leaveRoom(), message);
-  }, [repository, run]);
-
-  const setReady = useCallback(
-    (ready: boolean) => run(() => repository.setReady(ready)),
+  const cancelBattle = useCallback(
+    (battleId: string) =>
+      run(() => repository.cancelBattle(battleId), 'Challenge cancelled.'),
     [repository, run],
   );
 
   const startBattle = useCallback(
-    () => run(() => repository.startBattle()),
+    (battleId: string) => run(() => repository.startBattle(battleId)),
     [repository, run],
   );
 
-  const submitAnswer = useCallback(
-    (questionIndex: number, optionId: string) =>
-      run(() => repository.submitAnswer(questionIndex, optionId)),
-    [repository, run],
-  );
-
-  const nextQuestion = useCallback(
-    () => run(() => repository.nextQuestion()),
-    [repository, run],
-  );
-
-  const replay = useCallback(
-    () => run(() => repository.replay()),
-    [repository, run],
+  const submitCode = useCallback(
+    async (battleId: string, code: string): Promise<LiveBattleSubmitOutcome | null> => {
+      if (busyRef.current) return null;
+      busyRef.current = true;
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const result = await repository.submitCode(battleId, code);
+        applySnapshot(result.snapshot);
+        if (mountedRef.current) {
+          if (result.outcome.passed) {
+            setNotice(
+              result.outcome.xpAwarded > 0
+                ? `Solution verified. +${result.outcome.xpAwarded} XP awarded.`
+                : 'Solution verified. Battle completed.',
+            );
+          } else if (!result.outcome.completed) {
+            setError('The solution did not pass all checks yet. Keep trying.');
+          }
+        }
+        return result.outcome;
+      } catch (err) {
+        if (mountedRef.current) {
+          setError(err instanceof Error ? err.message : 'The solution could not be submitted.');
+        }
+        return null;
+      } finally {
+        busyRef.current = false;
+        if (mountedRef.current) setBusy(false);
+      }
+    },
+    [applySnapshot, repository],
   );
 
   const clearError = useCallback(() => setError(null), []);
@@ -183,13 +206,10 @@ export function useLiveBattle(): LiveBattleHook {
     reload,
     clearError,
     clearNotice,
-    createRoom,
-    joinRoom,
-    leaveRoom,
-    setReady,
+    createBattle,
+    respondBattle,
+    cancelBattle,
     startBattle,
-    submitAnswer,
-    nextQuestion,
-    replay,
+    submitCode,
   };
 }

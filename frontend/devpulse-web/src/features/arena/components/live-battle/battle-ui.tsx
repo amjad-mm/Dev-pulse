@@ -1,5 +1,5 @@
 import React from 'react';
-import type { LiveBattlePhase } from '../../types/live-battle';
+import type { LiveBattleStatus } from '../../types/live-battle';
 import { Pill } from '../ui';
 
 const AVATAR_TONES = [
@@ -16,6 +16,17 @@ export function avatarToneClass(seed: string): string {
     hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
   }
   return AVATAR_TONES[hash % AVATAR_TONES.length];
+}
+
+export function initialsForName(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter((part) => part.length > 0);
+  if (parts.length === 0) return 'DP';
+  const first = parts[0]?.charAt(0) ?? '';
+  const last = parts.length > 1 ? parts[parts.length - 1]?.charAt(0) ?? '' : '';
+  return `${first}${last}`.toUpperCase() || 'DP';
 }
 
 export const PlayerAvatar: React.FC<{
@@ -42,34 +53,6 @@ export const PlayerAvatar: React.FC<{
   );
 };
 
-export const MockBadge: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <Pill tone="yellow" className={className}>
-    <span className="material-symbols-outlined text-[12px]" aria-hidden="true">
-      smart_toy
-    </span>
-    Mock
-  </Pill>
-);
-
-export const SimulationNotice: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div
-    role="note"
-    className={`flex items-start gap-2.5 rounded-xl border border-dashed border-[#A9B9F7] bg-soft-blue/40 px-3.5 py-3 font-body-sm text-on-soft-blue ${className}`}
-  >
-    <span
-      className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/75"
-      aria-hidden="true"
-    >
-      <span className="material-symbols-outlined text-[14px]">smart_toy</span>
-    </span>
-    <p className="min-w-0 break-words">
-      <span className="font-title-md">Local simulation. </span>
-      Opponents marked <strong>Mock</strong> are simulated by this browser. No WebSocket,
-      server, XP, reward receipt, or leaderboard row is involved.
-    </p>
-  </div>
-);
-
 export function formatClock(totalSeconds: number): string {
   const safe = Math.max(0, Math.ceil(totalSeconds));
   const minutes = Math.floor(safe / 60);
@@ -77,43 +60,53 @@ export function formatClock(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-export function formatAnswerSeconds(ms: number): string {
-  return `${(Math.max(0, ms) / 1_000).toFixed(1)}s`;
+export function formatLocalTime(timestamp: number | string): string {
+  const date = typeof timestamp === 'number' ? new Date(timestamp) : new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return '—';
+  return date.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
-export function phaseLabel(phase: LiveBattlePhase): string {
-  switch (phase) {
-    case 'waiting':
-      return 'Waiting room';
-    case 'countdown':
-      return 'Starting';
+export function statusLabel(status: LiveBattleStatus): string {
+  switch (status) {
+    case 'pending':
+      return 'Pending';
+    case 'accepted':
+      return 'Accepted';
     case 'active':
-      return 'In battle';
+      return 'Active';
     case 'completed':
-      return 'Results ready';
+      return 'Completed';
+    case 'declined':
+      return 'Declined';
+    case 'cancelled':
+      return 'Cancelled';
     default:
       return 'Battle';
   }
 }
 
-export function phaseTone(phase: LiveBattlePhase): 'mint' | 'yellow' | 'lavender' | 'neutral' {
-  switch (phase) {
-    case 'waiting':
+export function statusTone(
+  status: LiveBattleStatus,
+): 'mint' | 'yellow' | 'lavender' | 'pink' | 'neutral' {
+  switch (status) {
+    case 'pending':
       return 'yellow';
-    case 'countdown':
+    case 'accepted':
       return 'lavender';
     case 'active':
       return 'mint';
+    case 'declined':
+      return 'pink';
+    case 'cancelled':
     case 'completed':
-      return 'neutral';
     default:
       return 'neutral';
   }
 }
 
-export function formatLocalTime(timestamp: number): string {
-  return new Date(timestamp).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+export const StatusPill: React.FC<{ status: LiveBattleStatus }> = ({ status }) => (
+  <Pill tone={statusTone(status)}>{statusLabel(status)}</Pill>
+);
