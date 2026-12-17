@@ -41,10 +41,19 @@ const ArenaScreen: React.FC = () => {
   const { snapshot, loading, loadError, saveError, reload, clearSaveError } = useArena();
   const { mode, activeChallengeId, go, openChallenge, closeChallenge } = useArenaNavigation();
   const [arenaAtmosphere, setArenaAtmosphere] = useArenaAtmosphere();
+  const [codingFocusMode, setCodingFocusMode] = useState(false);
   const [navEdges, setNavEdges] = useState({ left: false, right: false });
   const modeNavRef = useRef<HTMLElement>(null);
 
   const rank = viewerRank(snapshot);
+  const hideArenaHeader =
+    mode === 'coding' && activeChallengeId !== null && codingFocusMode;
+
+  useEffect(() => {
+    if (mode !== 'coding' || !activeChallengeId) {
+      setCodingFocusMode(false);
+    }
+  }, [mode, activeChallengeId]);
 
   const updateNavEdges = useCallback(() => {
     const nav = modeNavRef.current;
@@ -189,7 +198,13 @@ const ArenaScreen: React.FC = () => {
   }
 
   return (
-    <div className={`${ARENA_SHELL_CLASS} gap-4 sm:gap-5`}>
+    <div
+      className={`${ARENA_SHELL_CLASS} gap-4 sm:gap-5${
+        hideArenaHeader ? ' arena-coding-focus' : ''
+      }`}
+      data-coding-focus={hideArenaHeader ? 'true' : 'false'}
+    >
+      {!hideArenaHeader && (
       <div className="arena-winter-hero relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-border bg-light-surface p-3 shadow-xs sm:p-4">
         <ArenaHeaderAtmosphereParticles mode={arenaAtmosphere} />
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
@@ -293,6 +308,7 @@ const ArenaScreen: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {saveError && (
         <Banner tone="error" role="alert" icon="save" onDismiss={clearSaveError}>
@@ -315,6 +331,8 @@ const ArenaScreen: React.FC = () => {
           activeChallengeId={activeChallengeId}
           onOpenChallenge={openChallenge}
           onCloseChallenge={closeChallenge}
+          focusMode={codingFocusMode}
+          onFocusChange={setCodingFocusMode}
         />
       )}
       {mode === 'logic' && (
