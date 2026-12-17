@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import { useLiveBattle, type LiveBattleHook } from '../hooks/useLiveBattle';
 import type {
   LiveBattleEntry,
@@ -356,17 +357,26 @@ const BattleListItem: React.FC<{
 }> = ({ entry, busy, onOpen, onRespond, onCancel, onStart }) => {
   const other = entry.isChallenger ? entry.opponent : entry.challenger;
   const otherName = other?.name ?? 'Open opponent';
+  const otherNameNode = (
+    <UserProfileLink
+      userId={other?.id}
+      content={
+        <span className="transition-colors hover:text-primary-text">{otherName}</span>
+      }
+      className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+    />
+  );
   const summary =
     entry.status === 'completed'
       ? entry.viewerWon
         ? 'You won'
         : entry.winnerId
-          ? `${otherName} won`
+          ? <>{otherNameNode} won</>
           : 'Completed without a winner'
       : entry.status === 'pending'
         ? entry.isOpponent
-          ? `${entry.challenger.name} challenged you`
-          : `Waiting for ${otherName}`
+          ? <>{otherNameNode} challenged you</>
+          : <>Waiting for {otherNameNode}</>
         : entry.status === 'accepted'
           ? 'Accepted — ready to start'
           : entry.status === 'declined'
@@ -378,10 +388,17 @@ const BattleListItem: React.FC<{
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-light-surface p-3.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-3">
-        <PlayerAvatar
-          name={otherName}
-          initials={initialsForName(otherName)}
-          seed={other?.id ?? entry.id}
+        <UserProfileLink
+          userId={other?.id}
+          ariaLabel={other ? `View ${other.name}'s profile` : undefined}
+          className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+          content={
+            <PlayerAvatar
+              name={otherName}
+              initials={initialsForName(otherName)}
+              seed={other?.id ?? entry.id}
+            />
+          }
         />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -533,6 +550,7 @@ const BattleRoom: React.FC<{
 
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-3">
           <Duelist
+            userId={entry.challenger.id}
             name={entry.challenger.name}
             label={entry.isChallenger ? 'You' : 'Challenger'}
             seed={entry.challenger.id}
@@ -540,6 +558,7 @@ const BattleRoom: React.FC<{
           />
           <div className="arena-vs">VS</div>
           <Duelist
+            userId={entry.opponent?.id}
             align="right"
             name={entry.opponent?.name ?? 'Open opponent'}
             label={entry.isOpponent ? 'You' : 'Opponent'}
@@ -651,20 +670,37 @@ const BattleRoom: React.FC<{
 };
 
 const Duelist: React.FC<{
+  userId?: string | null;
   name: string;
   label: string;
   seed: string;
   submitted: boolean;
   align?: 'left' | 'right';
-}> = ({ name, label, seed, submitted, align = 'left' }) => (
+}> = ({ userId, name, label, seed, submitted, align = 'left' }) => (
   <div
     className={`flex min-w-0 items-center gap-2 ${
       align === 'right' ? 'flex-row-reverse text-right' : ''
     }`}
   >
-    <PlayerAvatar name={name} initials={initialsForName(name)} seed={seed} />
+    <UserProfileLink
+      userId={userId}
+      ariaLabel={`View ${name}'s profile`}
+      className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+      content={
+        <PlayerAvatar name={name} initials={initialsForName(name)} seed={seed} />
+      }
+    />
     <div className="min-w-0">
-      <p className="truncate font-title-md text-white">{name}</p>
+      <UserProfileLink
+        userId={userId}
+        title={name}
+        content={
+          <span className="block truncate font-title-md text-white transition-colors hover:text-white/80">
+            {name}
+          </span>
+        }
+        className="block min-w-0 max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+      />
       <p className="font-label-sm text-white/60">{label}</p>
       <span
         className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] ${

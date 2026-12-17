@@ -1,4 +1,5 @@
 import { ProjectAvatar } from '@/features/projects/components/ProjectAvatar';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import { formatRelativeTime } from '@/features/projects/utils/format';
 import type { ProjectActivity } from '../types';
 import { activityIcon, activityTone } from '../utils/format';
@@ -45,7 +46,15 @@ export function ActivityTimeline({
                     className="h-4 w-4 text-[7px]"
                   />
                   <span className="font-label-sm text-secondary-text">
-                    {activity.actor.fullName}
+                    <UserProfileLink
+                      userId={activity.actor.id}
+                      content={
+                        <span className="transition-colors hover:text-primary-text">
+                          {activity.actor.fullName}
+                        </span>
+                      }
+                      className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                    />
                   </span>
                 </span>
               )}

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ArenaSnapshot } from '../types/arena';
 import { SmartImage } from '@/shared/components/SmartImage';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import { BackButton, Panel, Pill } from './ui';
 import { leaderboardRows, viewerRank } from '../store/arena-selectors';
 
@@ -62,7 +63,19 @@ export const LeaderboardArena: React.FC<{
             className="mt-1 truncate font-title-md text-on-lavender"
             title={leader?.name ?? undefined}
           >
-            {leader?.name ?? '—'}
+            {leader ? (
+              <UserProfileLink
+                userId={leader.id}
+                content={
+                  <span className="transition-colors hover:text-on-lavender/80">
+                    {leader.name}
+                  </span>
+                }
+                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-lavender/40"
+              />
+            ) : (
+              '—'
+            )}
           </p>
           <p className="truncate font-label-sm text-on-lavender/80 tabular-nums">
             {leader ? `${leader.xp.toLocaleString()} XP` : ''}
@@ -150,15 +163,30 @@ export const LeaderboardArena: React.FC<{
                     </td>
                     <td className="max-w-[220px] px-4 py-3 sm:max-w-[280px] sm:px-5">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <SmartImage
-                          src={row.avatar}
-                          alt=""
-                          className="h-8 w-8 shrink-0 rounded-full object-cover"
+                        <UserProfileLink
+                          userId={row.id}
+                          ariaLabel={`View ${row.name}'s profile`}
+                          className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                          content={
+                            <SmartImage
+                              src={row.avatar}
+                              alt=""
+                              className="h-8 w-8 shrink-0 rounded-full object-cover"
+                            />
+                          }
                         />
                         <div className="min-w-0">
                           <div className="flex min-w-0 items-center gap-1.5">
                             <p className="truncate text-primary-text" title={row.name}>
-                              {row.name}
+                              <UserProfileLink
+                                userId={row.id}
+                                content={
+                                  <span className="transition-colors hover:text-primary-text/80">
+                                    {row.name}
+                                  </span>
+                                }
+                                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                              />
                             </p>
                             {row.isMe && (
                               <span className="shrink-0 rounded-full bg-dark-card px-2 py-0.5 font-label-sm text-white">

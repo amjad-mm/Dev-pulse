@@ -1,4 +1,5 @@
 import React from 'react';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import type { ArenaMode } from '../hooks/useArenaNavigation';
 import type { ArenaSnapshot } from '../types/arena';
 import {
@@ -368,17 +369,31 @@ export const DashboardMode: React.FC<{
                           </span>
                         )}
                       </span>
-                      <span
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-white font-label-sm font-semibold text-secondary-text"
-                        aria-hidden="true"
-                      >
-                        {initialsForName(row.name)}
-                      </span>
+                      <UserProfileLink
+                        userId={row.id}
+                        ariaLabel={`View ${row.name}'s profile`}
+                        className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                        content={
+                          <span
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-white font-label-sm font-semibold text-secondary-text"
+                            aria-hidden="true"
+                          >
+                            {initialsForName(row.name)}
+                          </span>
+                        }
+                      />
                       <div className="min-w-0">
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <p className="truncate font-title-md text-primary-text" title={row.name}>
-                            {row.name}
-                          </p>
+                          <UserProfileLink
+                            userId={row.id}
+                            title={row.name}
+                            content={
+                              <span className="block truncate font-title-md text-primary-text transition-colors hover:text-primary-text/80">
+                                {row.name}
+                              </span>
+                            }
+                            className="block min-w-0 max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                          />
                           {row.isMe && (
                             <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 font-label-sm text-secondary-text">
                               You

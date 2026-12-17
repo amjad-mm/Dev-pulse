@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { ArenaSnowfall } from '@/features/arena/components/ArenaSnowfall';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useUnreadNotificationCount } from '@/features/notifications/hooks/useNotifications';
@@ -9,6 +8,7 @@ import { getRankTitleForXp } from '@/features/settings/lib/voxel-avatars';
 import { UserAvatar } from '@/features/settings/components/UserAvatar';
 import { useUserSettings } from '@/features/settings/context/SettingsContext';
 import { GlobalPlatformBanner } from '@/features/super-admin/components/GlobalPlatformBanner';
+import { UserSearchDropdown } from '@/features/user-search';
 import { cn } from '@/utils/cn';
 import { env } from '@/utils/env';
 
@@ -24,12 +24,10 @@ const NAV_ITEMS = [
 export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { pushToast } = useDevPulse();
   const { user, profile } = useAuth();
   const { profileForm } = useUserSettings();
   const unreadNotificationsQuery = useUnreadNotificationCount();
   const unreadNotificationCount = unreadNotificationsQuery.data ?? 0;
-  const [searchQuery, setSearchQuery] = useState('');
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   const settingsActive = location.pathname.startsWith('/settings');
@@ -165,25 +163,7 @@ export function AppLayout() {
         {/* Top White Header */}
         <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-light-surface px-4 sm:px-5">
           <div className="flex flex-1 min-w-0 items-center gap-2.5">
-            <div className="relative flex flex-1 max-w-64 sm:max-w-80 min-w-0 items-center">
-              <span className="material-symbols-outlined pointer-events-none absolute left-3 text-[17px] text-secondary-text" aria-hidden="true">
-                search
-              </span>
-              <input
-                id="global-header-search"
-                name="globalSearch"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && searchQuery.trim()) {
-                    pushToast(`Searching DevPulse for "${searchQuery.trim()}"`);
-                  }
-                }}
-                placeholder="Search questions, challenges, jobs..."
-                className="h-9 w-full flex-1 max-w-64 min-w-0 rounded-full border border-border bg-light-surface-subtle pl-9 pr-4 text-[12.5px] text-primary-text placeholder:text-secondary-text focus:border-primary-text focus:outline-none sm:max-w-80"
-              />
-            </div>
+            <UserSearchDropdown />
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">

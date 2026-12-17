@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import type { CommunityPost } from '../types';
 import { formatRelativeTime } from '../utils/format';
 import { AuthorAvatar } from './AuthorAvatar';
@@ -114,9 +115,15 @@ export function CommunitySidebar({
                     className="h-8 w-8 text-[11px]"
                   />
                   <div className="min-w-0">
-                    <p className="font-body-sm text-primary-text truncate">
-                      {contributor.name}
-                    </p>
+                    <UserProfileLink
+                      userId={contributor.id}
+                      content={
+                        <span className="block font-body-sm text-primary-text truncate transition-colors hover:text-primary-text/80">
+                          {contributor.name}
+                        </span>
+                      }
+                      className="block max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                    />
                     <p className="font-label-sm text-secondary-text">
                       {contributor.postCount}{' '}
                       {contributor.postCount === 1 ? 'post' : 'posts'} •{' '}

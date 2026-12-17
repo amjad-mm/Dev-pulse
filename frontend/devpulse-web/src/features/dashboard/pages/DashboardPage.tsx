@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { SmartImage } from '@/shared/components/SmartImage';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import type { DashboardActivityItem } from '../api/dashboard.api';
 import {
   useDashboardActivity,
@@ -603,27 +604,43 @@ export const DashboardView: React.FC = () => {
               <ul className="flex flex-col gap-2">
                 {posts.map((post) => (
                   <li key={post.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRoute('community');
-                        setCommunityTab('feed');
-                      }}
-                      className="w-full rounded-xl border border-border bg-light-surface-subtle px-3.5 py-3 flex items-start justify-between gap-3 text-left hover:border-primary-text/30 transition-colors"
-                    >
+                    <div className="w-full rounded-xl border border-border bg-light-surface-subtle px-3.5 py-3 flex items-start justify-between gap-3">
                       <div className="flex items-start gap-2.5 min-w-0">
-                        <SmartImage
-                          src={post.author_avatar_url ?? undefined}
-                          alt={post.author_name}
-                          className="h-8 w-8 shrink-0 rounded-full object-cover border border-border"
-                          fallbackIcon="person"
+                        <UserProfileLink
+                          userId={post.author_id}
+                          ariaLabel={`View ${post.author_name}'s profile`}
+                          className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                          content={
+                            <SmartImage
+                              src={post.author_avatar_url ?? undefined}
+                              alt={post.author_name}
+                              className="h-8 w-8 shrink-0 rounded-full object-cover border border-border"
+                              fallbackIcon="person"
+                            />
+                          }
                         />
                         <div className="min-w-0">
-                          <p className="font-body-sm font-medium text-primary-text truncate">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRoute('community');
+                              setCommunityTab('feed');
+                            }}
+                            className="block w-full rounded-sm text-left font-body-sm font-medium text-primary-text truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                          >
                             {post.title}
-                          </p>
+                          </button>
                           <p className="font-label-sm text-secondary-text truncate">
-                            {post.author_name} • {roleLabel(post.author_role)} •{' '}
+                            <UserProfileLink
+                              userId={post.author_id}
+                              content={
+                                <span className="transition-colors hover:text-primary-text">
+                                  {post.author_name}
+                                </span>
+                              }
+                              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                            />{' '}
+                            • {roleLabel(post.author_role)} •{' '}
                             {timeAgo(post.created_at)}
                           </p>
                           <div className="mt-1.5 flex items-center gap-3 font-label-sm text-secondary-text tabular-nums">
@@ -645,7 +662,7 @@ export const DashboardView: React.FC = () => {
                       <span className="font-label-sm shrink-0 rounded-full bg-mint text-on-mint px-2.5 py-0.5">
                         {post.tag}
                       </span>
-                    </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -702,15 +719,30 @@ export const DashboardView: React.FC = () => {
                       <span className="w-6 shrink-0 text-center font-label-sm font-semibold text-secondary-text tabular-nums">
                         #{row.rank}
                       </span>
-                      <SmartImage
-                        src={row.avatar_url ?? undefined}
-                        alt={row.full_name}
-                        className="h-8 w-8 shrink-0 rounded-full object-cover border border-border"
-                        fallbackIcon="person"
+                      <UserProfileLink
+                        userId={row.id}
+                        ariaLabel={`View ${row.full_name}'s profile`}
+                        className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                        content={
+                          <SmartImage
+                            src={row.avatar_url ?? undefined}
+                            alt={row.full_name}
+                            className="h-8 w-8 shrink-0 rounded-full object-cover border border-border"
+                            fallbackIcon="person"
+                          />
+                        }
                       />
                       <div className="min-w-0 flex-1">
                         <p className="font-body-sm font-medium text-primary-text truncate">
-                          {row.full_name}
+                          <UserProfileLink
+                            userId={row.id}
+                            content={
+                              <span className="transition-colors hover:text-primary-text/80">
+                                {row.full_name}
+                              </span>
+                            }
+                            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                          />
                           {isMe ? ' (You)' : ''}
                         </p>
                         <p className="font-label-sm text-secondary-text truncate">
@@ -781,17 +813,28 @@ export const DashboardView: React.FC = () => {
               <ul className="flex flex-col gap-2">
                 {projectTeams.map((team) => (
                   <li key={team.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRoute('community');
-                        setCommunityTab('opportunities');
-                      }}
-                      className="w-full rounded-xl border border-border bg-light-surface-subtle p-3.5 text-left hover:border-primary-text/30 transition-colors"
-                    >
-                      <p className="font-title-md text-primary-text">{team.title}</p>
+                    <div className="w-full rounded-xl border border-border bg-light-surface-subtle p-3.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRoute('community');
+                          setCommunityTab('opportunities');
+                        }}
+                        className="block w-full rounded-sm text-left font-title-md text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                      >
+                        {team.title}
+                      </button>
                       <p className="mt-0.5 font-label-sm text-secondary-text">
-                        by {team.owner_name}
+                        by{' '}
+                        <UserProfileLink
+                          userId={team.owner_id}
+                          content={
+                            <span className="transition-colors hover:text-primary-text">
+                              {team.owner_name}
+                            </span>
+                          }
+                          className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                        />
                       </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {team.tech_stack.slice(0, 3).map((tech) => (
@@ -811,7 +854,7 @@ export const DashboardView: React.FC = () => {
                           </span>
                         ))}
                       </div>
-                    </button>
+                    </div>
                   </li>
                 ))}
               </ul>

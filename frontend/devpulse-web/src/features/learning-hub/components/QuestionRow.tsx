@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
   ArrowDown,
   ArrowRight,
@@ -199,13 +200,20 @@ export function QuestionRow({
             <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#6e717d]">
               <div className="flex min-w-0 items-center gap-2">
                 <AuthorAvatar
+                  userId={question.authorId}
                   name={question.author}
                   avatarUrl={question.authorAvatar}
                   size="sm"
                 />
-                <span className="truncate font-semibold text-[#18191d]">
-                  {question.author}
-                </span>
+                <UserProfileLink
+                  userId={question.authorId}
+                  content={
+                    <span className="block truncate font-semibold text-[#18191d] transition-colors hover:text-[#3b2082]">
+                      {question.author}
+                    </span>
+                  }
+                  className={`block min-w-0 max-w-full truncate rounded-sm ${FOCUS_RING}`}
+                />
               </div>
               <span aria-hidden="true" className="text-[#c5c8d6]">
                 •

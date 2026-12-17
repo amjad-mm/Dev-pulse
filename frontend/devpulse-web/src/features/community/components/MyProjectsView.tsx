@@ -1,6 +1,7 @@
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { SmartImage } from '@/shared/components/SmartImage';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
   useCommunityProjects,
   useOwnerJoinRequests,
@@ -229,16 +230,29 @@ export function MyProjectsView() {
                     className="rounded-2xl border border-border bg-light-surface p-4 flex flex-wrap items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <SmartImage
-                        src={request.userAvatarUrl ?? undefined}
-                        alt={request.userName}
-                        className="h-9 w-9 shrink-0 rounded-full object-cover border border-border"
-                        fallbackIcon="person"
+                      <UserProfileLink
+                        userId={request.userId}
+                        ariaLabel={`View ${request.userName}'s profile`}
+                        className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                        content={
+                          <SmartImage
+                            src={request.userAvatarUrl ?? undefined}
+                            alt={request.userName}
+                            className="h-9 w-9 shrink-0 rounded-full object-cover border border-border"
+                            fallbackIcon="person"
+                          />
+                        }
                       />
                       <div className="min-w-0">
-                        <p className="font-body-sm font-medium text-primary-text truncate">
-                          {request.userName}
-                        </p>
+                        <UserProfileLink
+                          userId={request.userId}
+                          content={
+                            <span className="block font-body-sm font-medium text-primary-text truncate transition-colors hover:text-primary-text/80">
+                              {request.userName}
+                            </span>
+                          }
+                          className="block max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                        />
                         <p className="font-label-sm text-secondary-text">
                           wants to join <span className="text-primary-text">{request.projectTitle}</span> as{' '}
                           {request.roleRequested ?? 'Developer'}
@@ -290,7 +304,16 @@ export function MyProjectsView() {
                   <div>
                     <h3 className="font-title-md text-primary-text">{project.title}</h3>
                     <p className="font-label-sm text-secondary-text">
-                      by {project.ownerName}
+                      by{' '}
+                      <UserProfileLink
+                        userId={project.ownerId}
+                        content={
+                          <span className="transition-colors hover:text-primary-text">
+                            {project.ownerName}
+                          </span>
+                        }
+                        className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                      />
                     </p>
                   </div>
                   <span className="font-label-sm shrink-0 bg-mint text-on-mint rounded-full px-2.5 py-0.5">
@@ -338,7 +361,17 @@ export function MyProjectsView() {
                       {project.title}
                     </p>
                     <p className="font-label-sm text-secondary-text">
-                      Owner: {project.ownerName} • Waiting for review
+                      Owner:{' '}
+                      <UserProfileLink
+                        userId={project.ownerId}
+                        content={
+                          <span className="transition-colors hover:text-primary-text">
+                            {project.ownerName}
+                          </span>
+                        }
+                        className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                      />{' '}
+                      • Waiting for review
                     </p>
                   </div>
                   <button
