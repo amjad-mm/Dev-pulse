@@ -28,11 +28,11 @@ export function NotificationsSection() {
   return (
     <div className="space-y-4">
       <section className="dp-settings-card p-5">
-        <h2 className="text-[14px] font-semibold text-primary-text">
+        <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
           Notifications
         </h2>
         <div className="mt-1 grid gap-x-8 sm:grid-cols-2">
-          <div className="border-b border-border">
+          <div className="border-b border-[color:var(--dp-inset-border)]">
             <SettingsToggle
               id="settings-closing-soon"
               checked={notifications.closingSoonAlerts}
@@ -40,7 +40,7 @@ export function NotificationsSection() {
               onChange={(checked) => setNotification('closingSoonAlerts', checked)}
             />
           </div>
-          <div className="border-b border-border">
+          <div className="border-b border-[color:var(--dp-inset-border)]">
             <SettingsToggle
               id="settings-matching-openings"
               checked={notifications.matchingOpenings}
@@ -48,7 +48,7 @@ export function NotificationsSection() {
               onChange={(checked) => setNotification('matchingOpenings', checked)}
             />
           </div>
-          <div className="border-b border-border">
+          <div className="border-b border-[color:var(--dp-inset-border)]">
             <SettingsToggle
               id="settings-streak-reminder"
               checked={notifications.dailyStreakReminder}
@@ -58,7 +58,7 @@ export function NotificationsSection() {
               }
             />
           </div>
-          <div className="border-b border-border">
+          <div className="border-b border-[color:var(--dp-inset-border)]">
             <SettingsToggle
               id="settings-cohort-rank"
               checked={notifications.weeklyCohortRank}
@@ -66,7 +66,7 @@ export function NotificationsSection() {
               onChange={(checked) => setNotification('weeklyCohortRank', checked)}
             />
           </div>
-          <div className="border-b border-border sm:border-b-0">
+          <div className="border-b border-[color:var(--dp-inset-border)] sm:border-b-0">
             <SettingsToggle
               id="settings-replies-mentions"
               checked={notifications.repliesAndMentions}
@@ -81,10 +81,10 @@ export function NotificationsSection() {
 
       <section className="dp-settings-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-[14px] font-semibold text-primary-text">
+          <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
             Email Digest
           </h2>
-          <p className="mt-0.5 text-[11.5px] text-secondary-text">
+          <p className="mt-0.5 text-[11.5px] text-[var(--dp-text-secondary)]">
             One weekly roundup. Off by default.
           </p>
         </div>

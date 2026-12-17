@@ -33,10 +33,10 @@ export function PrivacySection() {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <section className="dp-settings-card p-5">
-        <h2 className="text-[14px] font-semibold text-primary-text">
+        <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
           Visibility
         </h2>
-        <div className="mt-1 divide-y divide-border">
+        <div className="mt-1 divide-y divide-[color:var(--dp-inset-border)]">
           <SettingsToggle
             id="settings-leaderboard-visible"
             checked={privacy.leaderboardVisible}
@@ -61,23 +61,23 @@ export function PrivacySection() {
           />
         </div>
 
-        <p className="mt-3 rounded-xl border border-[#7C3AED]/20 bg-[#7C3AED]/[0.06] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-secondary-text">
+        <p className="mt-3 rounded-xl border border-[color:var(--dp-accent-border)] bg-[var(--dp-accent-soft)] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[var(--dp-text-secondary)]">
           Private by default. Only you can see your profile details.
         </p>
       </section>
 
       <section className="dp-settings-card p-5">
-        <h2 className="text-[14px] font-semibold text-primary-text">
+        <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
           Your Data
         </h2>
-        <p className="mt-0.5 text-[11.5px] text-secondary-text">
+        <p className="mt-0.5 text-[11.5px] text-[var(--dp-text-secondary)]">
           Take a copy or clear this device.
         </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#7C3AED] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#6D28D9] active:scale-[0.985]"
+            className="dp-btn-primary inline-flex h-9 items-center justify-center gap-1.5 px-4 text-[12.5px] font-semibold active:scale-[0.985]"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Download My Data
@@ -88,7 +88,7 @@ export function PrivacySection() {
           <button
             type="button"
             onClick={handleClearCache}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border bg-light-surface/60 px-4 text-[12.5px] font-semibold text-primary-text transition-colors hover:bg-light-surface active:scale-[0.985]"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-4 text-[12.5px] font-semibold text-[var(--dp-text)] transition-colors hover:border-[color:var(--dp-accent-border)] hover:bg-[var(--dp-inset-bg)] active:scale-[0.985]"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             Clear Browser Cache

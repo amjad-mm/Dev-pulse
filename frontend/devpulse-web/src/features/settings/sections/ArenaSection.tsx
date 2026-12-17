@@ -66,10 +66,10 @@ export function ArenaSection() {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <section className="dp-settings-card p-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[14px] font-semibold text-primary-text">
+          <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
             Code Editor
           </h2>
-          <span className="rounded-full border border-border bg-light-surface/60 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-text">
+          <span className="rounded-full border border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--dp-text-secondary)]">
             {arena.defaultLanguage}
           </span>
         </div>
@@ -89,7 +89,7 @@ export function ArenaSection() {
                   },
                 }))
               }
-              className={settingsInputClass}
+              className={`${settingsInputClass} dp-input`}
             >
               {LANGUAGE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -100,7 +100,7 @@ export function ArenaSection() {
           </SettingsField>
 
           <div>
-            <p className="mb-1.5 text-[12.5px] font-semibold text-primary-text">
+            <p className="mb-1.5 text-[12.5px] font-semibold text-[var(--dp-text)]">
               Font Size
             </p>
             <GlidingSegmentedControl
@@ -119,7 +119,7 @@ export function ArenaSection() {
           </div>
 
           <div>
-            <p className="mb-1.5 text-[12.5px] font-semibold text-primary-text">
+            <p className="mb-1.5 text-[12.5px] font-semibold text-[var(--dp-text)]">
               Indentation
             </p>
             <GlidingSegmentedControl
@@ -163,21 +163,21 @@ export function ArenaSection() {
           </div>
         </div>
 
-        <div className="mt-3 overflow-hidden rounded-xl border border-border bg-[#12131A]">
+        <div className="mt-3 overflow-hidden rounded-xl border border-[color:var(--dp-obsidian-border)] bg-[#0F1013]">
           <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
             <span className="flex items-center gap-1" aria-hidden="true">
               <span className="h-1.5 w-1.5 rounded-full bg-[#F87171]" />
               <span className="h-1.5 w-1.5 rounded-full bg-[#FBBF24]" />
               <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
             </span>
-            <span className="font-mono text-[10px] uppercase tracking-wide text-[#8B90A0]">
+            <span className="font-mono text-[10px] uppercase tracking-wide text-[#9E988F]">
               Preview
             </span>
           </div>
           <pre
             data-testid="arena-code-preview"
             aria-label="Editor preview"
-            className="overflow-auto p-3 font-mono leading-relaxed text-[#E6E3F5]"
+            className="overflow-auto p-3 font-mono leading-relaxed text-[#F7F4EF]"
             style={{
               fontSize: `${arena.editorFontSize}px`,
               tabSize: arena.tabSize,
@@ -192,7 +192,7 @@ export function ArenaSection() {
 
       <div className="space-y-4">
         <section className="dp-settings-card p-5">
-          <h2 className="text-[14px] font-semibold text-primary-text">
+          <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
             Study Goals
           </h2>
           <div className="mt-3">
@@ -212,7 +212,7 @@ export function ArenaSection() {
         </section>
 
         <section className="dp-settings-card p-5">
-          <h2 className="text-[14px] font-semibold text-primary-text">
+          <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
             Difficulty
           </h2>
           <div className="mt-3">

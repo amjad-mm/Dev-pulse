@@ -41,19 +41,19 @@ function ThemePreview({ theme }: { theme: ThemePreference }) {
     return (
       <div
         aria-hidden="true"
-        className="flex h-[68px] w-full overflow-hidden rounded-lg border border-border"
+        className="flex h-[68px] w-full overflow-hidden rounded-lg border border-[color:var(--dp-inset-border)]"
       >
-        <div className="flex w-1/2 flex-col gap-1.5 bg-[#F8F6FF] p-2">
+        <div className="flex w-1/2 flex-col gap-1.5 bg-[#FBF9F5] p-2">
           <BrowserDots />
-          <span className="mt-1 h-1.5 w-9 rounded-full bg-[#7C3AED]" />
-          <span className="h-1 w-7 rounded-full bg-[#C9C2E4]" />
-          <span className="mt-auto h-4 w-full rounded bg-[#EDE9FA]" />
+          <span className="mt-1 h-1.5 w-9 rounded-full bg-[var(--dp-accent)]" />
+          <span className="h-1 w-7 rounded-full bg-[#C9BFB2]" />
+          <span className="mt-auto h-4 w-full rounded bg-[#ECE6DD]" />
         </div>
-        <div className="flex w-1/2 flex-col gap-1.5 bg-[#17141F] p-2">
+        <div className="flex w-1/2 flex-col gap-1.5 bg-[#1C1D21] p-2">
           <BrowserDots />
-          <span className="mt-1 h-1.5 w-9 rounded-full bg-[#8B5CF6]" />
-          <span className="h-1 w-7 rounded-full bg-[#4B465C]" />
-          <span className="mt-auto h-4 w-full rounded bg-[#242033]" />
+          <span className="mt-1 h-1.5 w-9 rounded-full bg-[var(--dp-accent)]" />
+          <span className="h-1 w-7 rounded-full bg-[#6B665F]" />
+          <span className="mt-auto h-4 w-full rounded bg-[#2A2B30]" />
         </div>
       </div>
     );
@@ -64,33 +64,33 @@ function ThemePreview({ theme }: { theme: ThemePreference }) {
     <div
       aria-hidden="true"
       className={cn(
-        'flex h-[68px] w-full overflow-hidden rounded-lg border border-border',
-        dark ? 'bg-[#17141F]' : 'bg-[#F8F6FF]',
+        'flex h-[68px] w-full overflow-hidden rounded-lg border border-[color:var(--dp-inset-border)]',
+        dark ? 'bg-[#1C1D21]' : 'bg-[#FBF9F5]',
       )}
     >
       <div
         className={cn(
           'flex w-[30%] flex-col gap-1.5 p-2',
-          dark ? 'bg-[#100E17]' : 'bg-[#EEEAF8]',
+          dark ? 'bg-[#151619]' : 'bg-[#ECE6DD]',
         )}
       >
-        <span className={cn('h-1 w-5 rounded-full', dark ? 'bg-[#4B465C]' : 'bg-[#C9C2E4]')} />
-        <span className={cn('h-1 w-4 rounded-full', dark ? 'bg-[#332F42]' : 'bg-[#DCD6EE]')} />
-        <span className={cn('h-1 w-5 rounded-full', dark ? 'bg-[#332F42]' : 'bg-[#DCD6EE]')} />
+        <span className={cn('h-1 w-5 rounded-full', dark ? 'bg-[#6B665F]' : 'bg-[#C9BFB2]')} />
+        <span className={cn('h-1 w-4 rounded-full', dark ? 'bg-[#2F3036]' : 'bg-[#DCD3C7]')} />
+        <span className={cn('h-1 w-5 rounded-full', dark ? 'bg-[#2F3036]' : 'bg-[#DCD3C7]')} />
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-2">
         <BrowserDots />
-        <span className="mt-0.5 h-1.5 w-10 rounded-full bg-[#7C3AED]" />
+        <span className="mt-0.5 h-1.5 w-10 rounded-full bg-[var(--dp-accent)]" />
         <span
           className={cn(
             'h-1 w-8 rounded-full',
-            dark ? 'bg-[#4B465C]' : 'bg-[#C9C2E4]',
+            dark ? 'bg-[#6B665F]' : 'bg-[#C9BFB2]',
           )}
         />
         <span
           className={cn(
             'mt-auto h-4 w-full rounded',
-            dark ? 'bg-[#242033]' : 'bg-[#EDE9FA]',
+            dark ? 'bg-[#2A2B30]' : 'bg-[#ECE6DD]',
           )}
         />
       </div>
@@ -105,7 +105,7 @@ export function AppearanceSection() {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <section className="dp-settings-card p-5">
-        <h2 className="text-[14px] font-semibold text-primary-text">
+        <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
           Interface Theme
         </h2>
         <div
@@ -131,8 +131,8 @@ export function AppearanceSection() {
                 className={cn(
                   'rounded-xl border p-2 text-left transition-colors duration-150 active:scale-[0.985]',
                   active
-                    ? 'border-[#7C3AED] bg-[#7C3AED]/[0.06] ring-1 ring-[#7C3AED]/25'
-                    : 'border-border bg-light-surface/50 hover:border-[#7C3AED]/35',
+                    ? 'border-[color:var(--dp-accent)] bg-[var(--dp-accent-soft)] ring-1 ring-[var(--dp-accent-border)]'
+                    : 'border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] hover:border-[color:var(--dp-accent-border)]',
                 )}
               >
                 <ThemePreview theme={option.value} />
@@ -142,13 +142,13 @@ export function AppearanceSection() {
                     className={cn(
                       'flex h-3.5 w-3.5 items-center justify-center rounded-full border',
                       active
-                        ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
-                        : 'border-border bg-light-surface',
+                        ? 'border-[color:var(--dp-accent)] bg-[var(--dp-accent)] text-white'
+                        : 'border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)]',
                     )}
                   >
                     {active && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
                   </span>
-                  <span className="text-[12px] font-semibold text-primary-text">
+                  <span className="text-[12px] font-semibold text-[var(--dp-text)]">
                     {option.label}
                   </span>
                 </span>
@@ -159,10 +159,10 @@ export function AppearanceSection() {
       </section>
 
       <section className="dp-settings-card p-5">
-        <h2 className="text-[14px] font-semibold text-primary-text">
+        <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
           Display &amp; Effects
         </h2>
-        <div className="mt-1 divide-y divide-border">
+        <div className="mt-1 divide-y divide-[color:var(--dp-inset-border)]">
           <SettingsToggle
             id="settings-map-2d-lite"
             checked={appearance.mapRenderMode === 'lite_svg'}
@@ -203,7 +203,7 @@ export function AppearanceSection() {
       </section>
 
       <section className="dp-settings-card p-5">
-        <h2 className="text-[14px] font-semibold text-primary-text">
+        <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
           Layout Density
         </h2>
         <div className="mt-3">
@@ -223,7 +223,7 @@ export function AppearanceSection() {
       </section>
 
       <section className="dp-settings-card p-5">
-        <h2 className="text-[14px] font-semibold text-primary-text">Text Size</h2>
+        <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">Text Size</h2>
         <div className="mt-3">
           <GlidingSegmentedControl
             ariaLabel="Text size"
