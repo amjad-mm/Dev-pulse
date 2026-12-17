@@ -1,0 +1,56 @@
+[
+  {
+    "id": "first-step",
+    "title": "First Step",
+    "description": "Complete your profile setup",
+    "criteriaType": "onboarding",
+    "target": 1,
+    "xpReward": 25,
+    "accent": "violet"
+  },
+  {
+    "id": "streak-7",
+    "title": "7-Day Streak",
+    "description": "Stay active for 7 consecutive days",
+    "criteriaType": "streak_days",
+    "target": 7,
+    "xpReward": 50,
+    "accent": "amber"
+  },
+  {
+    "id": "resume-ready",
+    "title": "Resume Ready",
+    "description": "Save your resume in Career & Resume",
+    "criteriaType": "resume_saved",
+    "target": 1,
+    "xpReward": 25,
+    "accent": "emerald"
+  },
+  {
+    "id": "arena-solver",
+    "title": "Arena Finisher",
+    "description": "Earn 200+ XP across challenges & lessons",
+    "criteriaType": "total_xp",
+    "target": 200,
+    "xpReward": 30,
+    "accent": "sky"
+  },
+  {
+    "id": "origin-apex",
+    "title": "Origin Apex",
+    "description": "Unlock Origin · Lv.5 Obsidian Apex Crown",
+    "criteriaType": "total_xp",
+    "target": 1500,
+    "xpReward": 100,
+    "accent": "gold"
+  },
+  {
+    "id": "sovereign",
+    "title": "Sovereign Prestige",
+    "description": "Reach Prestige · Lv.5 Sovereign Platinum",
+    "criteriaType": "total_xp",
+    "target": 9000,
+    "xpReward": 250,
+    "accent": "indigo"
+  }
+]

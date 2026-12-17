@@ -8,13 +8,10 @@ import {
   type UserProfileForm,
 } from '../types';
 import {
-  buildPresetAvatar,
-  parsePresetAvatar,
-} from './avatar-presets';
-import {
-  buildVoxelAvatar,
-  parseVoxelAvatar,
-} from './voxel-avatars';
+  buildBotAvatar,
+  DEFAULT_BOT_ID,
+  getBotIdFromAvatarUrl,
+} from './bot-avatars';
 
 export const SETTINGS_STORAGE_KEY = 'devpulse_user_settings_v1';
 export const PROFILE_STORAGE_KEY = 'devpulse_user_profile_v1';
@@ -91,6 +88,7 @@ function normalizeSkills(value: unknown): string[] {
 const THEMES = ['light', 'dark', 'system'] as const;
 const MAP_RENDER_MODES = ['auto', 'lite_svg'] as const;
 const DENSITIES = ['comfortable', 'compact'] as const;
+const TEXT_SIZES = ['default', 'medium', 'large'] as const;
 const WORK_MODES = ['any', 'onsite', 'hybrid', 'remote'] as const;
 const MAP_REGIONS = ['all-india', 'south-india', 'kerala'] as const;
 const QUICK_MAIL_TONES = ['direct', 'warm', 'formal'] as const;
@@ -208,6 +206,11 @@ export function normalizeSettings(raw: unknown): DevPulseSettings {
         appearance.density,
         DENSITIES,
         DEFAULT_DEVPULSE_SETTINGS.appearance.density,
+      ),
+      textSize: asEnum(
+        appearance.textSize,
+        TEXT_SIZES,
+        DEFAULT_DEVPULSE_SETTINGS.appearance.textSize,
       ),
     },
     notifications: {
@@ -500,23 +503,16 @@ function normalizeHttpUrl(
 }
 
 /**
- * Avatars accept four shapes: a canonical voxel avatar (`voxel:<id>`), a legacy
- * preset (`preset:<id>:<backdrop>`), an uploaded image data URL, or a normal
- * http(s) image link. Every shape is normalised so a typo can never store an
- * unresolvable avatar id.
+ * MVP avatars are exclusively Tech Bots from the 10-bot evolution vault,
+ * persisted as `bot:<id>`. Legacy voxel/preset/photo values resolve to the
+ * default companion (`bot-m1-lv1` — Minimal Base Pod, 0 XP).
  */
 function normalizeAvatarUrl(value: string): string {
   const trimmed = value.trim();
-  if (!trimmed) return '';
-  const voxel = parseVoxelAvatar(trimmed);
-  if (voxel) {
-    return buildVoxelAvatar(voxel.id);
-  }
-  const preset = parsePresetAvatar(trimmed);
-  if (preset) {
-    return buildPresetAvatar(preset.presetId, preset.backdropId);
-  }
-  return normalizeHttpUrl(trimmed, 'Avatar URL', 'avatarUrl', true);
+  if (!trimmed) return buildBotAvatar(DEFAULT_BOT_ID);
+  const botId = getBotIdFromAvatarUrl(trimmed);
+  if (botId) return buildBotAvatar(botId);
+  return buildBotAvatar(DEFAULT_BOT_ID);
 }
 
 export interface SaveProfileResult {

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "bot-m1-lv1",
+    "module": 1,
+    "moduleName": "Origin Series",
+    "level": 1,
+    "badge": "Origin \u00b7 Lv.1",
+    "name": "Minimal Base Pod",
+    "rankTitle": "Origin I",
+    "requiredXp": 0,
+    "src": "/avatars/bot-m1-lv1.png",
+    "filename": "bot-m1-lv1.png"
+  },
+  {
+    "id": "bot-m1-lv2",
+    "module": 1,
+    "moduleName": "Origin Series",
+    "level": 2,
+    "badge": "Origin \u00b7 Lv.2",
+    "name": "Studio Audio",
+    "rankTitle": "Origin II",
+    "requiredXp": 200,
+    "src": "/avatars/bot-m1-lv2.png",
+    "filename": "bot-m1-lv2.png"
+  },
+  {
+    "id": "bot-m1-lv3",
+    "module": 1,
+    "moduleName": "Origin Series",
+    "level": 3,
+    "badge": "Origin \u00b7 Lv.3",
+    "name": "Tinted Visor Pro",
+    "rankTitle": "Origin III",
+    "requiredXp": 500,
+    "src": "/avatars/bot-m1-lv3.png",
+    "filename": "bot-m1-lv3.png"
+  },
+  {
+    "id": "bot-m1-lv4",
+    "module": 1,
+    "moduleName": "Origin Series",
+    "level": 4,
+    "badge": "Origin \u00b7 Lv.4",
+    "name": "Hardware Halo",
+    "rankTitle": "Origin IV",
+    "requiredXp": 950,
+    "src": "/avatars/bot-m1-lv4.png",
+    "filename": "bot-m1-lv4.png"
+  },
+  {
+    "id": "bot-m1-lv5",
+    "module": 1,
+    "moduleName": "Origin Series",
+    "level": 5,
+    "badge": "Origin \u00b7 Lv.5",
+    "name": "Obsidian Apex Crown",
+    "rankTitle": "Origin Apex",
+    "requiredXp": 1500,
+    "src": "/avatars/bot-m1-lv5.png",
+    "filename": "bot-m1-lv5.png"
+  },
+  {
+    "id": "bot-m2-lv1",
+    "module": 2,
+    "moduleName": "Prestige Series",
+    "level": 1,
+    "badge": "Prestige \u00b7 Lv.1",
+    "name": "Obsidian Base",
+    "rankTitle": "Prestige I",
+    "requiredXp": 2200,
+    "src": "/avatars/bot-m2-lv1.png",
+    "filename": "bot-m2-lv1.png"
+  },
+  {
+    "id": "bot-m2-lv2",
+    "module": 2,
+    "moduleName": "Prestige Series",
+    "level": 2,
+    "badge": "Prestige \u00b7 Lv.2",
+    "name": "Carbon Audio",
+    "rankTitle": "Prestige II",
+    "requiredXp": 3400,
+    "src": "/avatars/bot-m2-lv2.png",
+    "filename": "bot-m2-lv2.png"
+  },
+  {
+    "id": "bot-m2-lv3",
+    "module": 2,
+    "moduleName": "Prestige Series",
+    "level": 3,
+    "badge": "Prestige \u00b7 Lv.3",
+    "name": "Stealth Visor Pro",
+    "rankTitle": "Prestige III",
+    "requiredXp": 5000,
+    "src": "/avatars/bot-m2-lv3.png",
+    "filename": "bot-m2-lv3.png"
+  },
+  {
+    "id": "bot-m2-lv4",
+    "module": 2,
+    "moduleName": "Prestige Series",
+    "level": 4,
+    "badge": "Prestige \u00b7 Lv.4",
+    "name": "Eclipse Halo",
+    "rankTitle": "Prestige IV",
+    "requiredXp": 6800,
+    "src": "/avatars/bot-m2-lv4.png",
+    "filename": "bot-m2-lv4.png"
+  },
+  {
+    "id": "bot-m2-lv5",
+    "module": 2,
+    "moduleName": "Prestige Series",
+    "level": 5,
+    "badge": "Prestige \u00b7 Lv.5",
+    "name": "Sovereign Platinum",
+    "rankTitle": "Sovereign Apex",
+    "requiredXp": 9000,
+    "src": "/avatars/bot-m2-lv5.png",
+    "filename": "bot-m2-lv5.png"
+  }
+]

@@ -24,6 +24,8 @@ export interface AuthContextValue {
   profile: UserProfile | null;
   loading: boolean;
   profileLoading: boolean;
+  /** True once the live `profiles` row for the signed-in user has settled. */
+  profileReady: boolean;
   callbackError: string | null;
   clearCallbackError: () => void;
   reportCallbackError: (message: string) => void;
@@ -37,7 +39,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 const VALID_ROLES: ProfileRole[] = ['student', 'mentor', 'super_admin'];
 
 const PROFILE_COLUMNS =
-  'id, email, full_name, avatar_url, batch_code, domain, bio, skills, city, github_url, linkedin_url, leetcode_url, role, is_banned, total_xp, current_streak, last_active_date, created_at, updated_at';
+  'id, email, full_name, username, avatar_url, batch_code, domain, bio, skills, city, portfolio_url, github_url, linkedin_url, leetcode_url, role, is_banned, total_xp, current_streak, last_active_date, onboarding_completed, created_at, updated_at';
 
 function asString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
@@ -91,12 +93,14 @@ function fallbackProfile(authUser: SupabaseUser): UserProfile {
     id: authUser.id,
     email,
     full_name: fullName,
+    username: null,
     avatar_url: metadataAvatar(authUser),
     batch_code: null,
     domain: null,
     bio: '',
     skills: [],
     city: null,
+    portfolio_url: '',
     github_url: '',
     linkedin_url: '',
     leetcode_url: '',
@@ -105,6 +109,7 @@ function fallbackProfile(authUser: SupabaseUser): UserProfile {
     total_xp: 0,
     current_streak: 0,
     last_active_date: null,
+    onboarding_completed: null,
     created_at: now,
     updated_at: now,
   };
@@ -120,17 +125,20 @@ function mapProfileRow(
     ? (rawRole as ProfileRole)
     : 'student';
   const rowEmail = asString(row.email).trim();
+  const username = asString(row.username).trim().replace(/^@+/, '').toLowerCase();
 
   return {
     id: authUser.id,
     email: rowEmail || base.email,
     full_name: asString(row.full_name).trim() || base.full_name,
+    username: username || null,
     avatar_url: asNullableString(row.avatar_url) ?? base.avatar_url,
     batch_code: asNullableString(row.batch_code),
     domain: asNullableString(row.domain),
     bio: asString(row.bio),
     skills: normalizeSkills(row.skills),
     city: asNullableString(row.city),
+    portfolio_url: asString(row.portfolio_url),
     github_url: asString(row.github_url),
     linkedin_url: asString(row.linkedin_url),
     leetcode_url: asString(row.leetcode_url),
@@ -139,6 +147,10 @@ function mapProfileRow(
     total_xp: asNumber(row.total_xp),
     current_streak: asNumber(row.current_streak),
     last_active_date: asNullableString(row.last_active_date),
+    onboarding_completed:
+      typeof row.onboarding_completed === 'boolean'
+        ? row.onboarding_completed
+        : null,
     created_at: asString(row.created_at, base.created_at),
     updated_at: asString(row.updated_at, base.updated_at),
   };
@@ -166,6 +178,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [profileReady, setProfileReady] = useState(false);
   const [callbackError, setCallbackError] = useState<string | null>(null);
 
   const rawUserRef = useRef<SupabaseUser | null>(null);
@@ -183,6 +196,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (prevId !== nextId) {
         queryClient.clear();
         userIdRef.current = nextId;
+        setProfileReady(false);
+        setProfileLoading(true);
         setProfile(fallback);
       } else {
         setProfile((prev) => prev ?? fallback);
@@ -216,6 +231,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setProfile(null);
     setProfileLoading(false);
+    setProfileReady(false);
   }, [queryClient]);
 
   const loadProfileForUser = useCallback(
@@ -252,6 +268,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ) {
         setProfile(nextProfile);
         setUser(toAuthUser(authUser, nextProfile));
+        setProfileReady(true);
         if (showLoading) setProfileLoading(false);
       }
 
@@ -375,6 +392,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       loading,
       profileLoading,
+      profileReady,
       callbackError,
       clearCallbackError,
       reportCallbackError,
@@ -387,6 +405,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       loading,
       profileLoading,
+      profileReady,
       callbackError,
       clearCallbackError,
       reportCallbackError,
