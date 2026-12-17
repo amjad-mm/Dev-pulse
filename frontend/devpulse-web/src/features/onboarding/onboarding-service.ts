@@ -11,13 +11,9 @@ export const USERNAME_MIN_LENGTH = 2;
 export const USERNAME_MAX_LENGTH = 30;
 export const BIO_MAX_LENGTH = 160;
 
-/** Lowercase alphanumeric + `_`/`-`; strips pasted `@` and stray characters. */
+/** Lowercase letters/numbers plus `_` and `.`; strips all stray characters. */
 export function sanitizeUsername(raw: string): string {
-  return raw
-    .replace(/^@+/, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '')
-    .slice(0, USERNAME_MAX_LENGTH);
+  return raw.toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, USERNAME_MAX_LENGTH);
 }
 
 export function validateUsername(username: string): string | null {
@@ -27,8 +23,8 @@ export function validateUsername(username: string): string | null {
   if (username.length > USERNAME_MAX_LENGTH) {
     return `Username must be ${USERNAME_MAX_LENGTH} characters or fewer.`;
   }
-  if (!/^[a-z0-9_-]+$/.test(username)) {
-    return 'Use lowercase letters, numbers, hyphens and underscores only.';
+  if (!/^[a-z0-9_.]+$/.test(username)) {
+    return 'Use lowercase letters, numbers, underscores and dots only.';
   }
   return null;
 }
@@ -85,9 +81,32 @@ export interface SaveOnboardingStep1Input {
   fullName: string;
   username: string;
   city: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  nearestHub?: string | null;
 }
 
-/** Persists required Step 1 fields and marks onboarding complete. */
+interface ProfileUpdateError {
+  code?: string;
+  message?: string;
+}
+
+function isMissingLocationColumnError(error: ProfileUpdateError): boolean {
+  if (error.code === 'PGRST204' || error.code === '42703') return true;
+  const message = error.message ?? '';
+  return (
+    /(latitude|longitude|nearest_hub)/i.test(message) &&
+    /(column|schema cache|could not find)/i.test(message)
+  );
+}
+
+/**
+ * Persists required Step 1 fields and marks onboarding complete.
+ *
+ * The profile update includes GPS-derived `latitude`, `longitude` and
+ * `nearest_hub`. Until those columns exist in a given environment the save
+ * transparently falls back to the core columns so onboarding never blocks.
+ */
 export async function saveOnboardingStep1(
   input: SaveOnboardingStep1Input,
 ): Promise<OnboardingSaveResult> {
@@ -100,20 +119,37 @@ export async function saveOnboardingStep1(
     };
   }
 
-  try {
-    const { data, error } = await client
+  const basePayload = {
+    full_name: input.fullName.trim(),
+    username: input.username.trim(),
+    city: input.city.trim(),
+    avatar_url: ONBOARDING_AVATAR_URL,
+    onboarding_completed: true,
+    updated_at: new Date().toISOString(),
+  };
+  const fullPayload = {
+    ...basePayload,
+    latitude: input.latitude ?? null,
+    longitude: input.longitude ?? null,
+    nearest_hub: input.nearestHub ?? null,
+  };
+
+  const runUpdate = (payload: Record<string, unknown>) =>
+    client
       .from('profiles')
-      .update({
-        full_name: input.fullName.trim(),
-        username: input.username.trim(),
-        city: input.city.trim(),
-        avatar_url: ONBOARDING_AVATAR_URL,
-        onboarding_completed: true,
-        updated_at: new Date().toISOString(),
-      })
+      .update(payload)
       .eq('id', input.userId)
       .select('id')
       .maybeSingle();
+
+  try {
+    let { data, error } = await runUpdate(fullPayload);
+
+    if (error && isMissingLocationColumnError(error)) {
+      const retry = await runUpdate(basePayload);
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       if (isUniqueViolation(error)) return usernameTakenResult();

@@ -98,7 +98,7 @@ export function LearningActivityCard({
   };
 
   return (
-    <InteractiveBentoCard index={index} className="dp-analytics-card p-5">
+    <InteractiveBentoCard index={index} className="dp-analytics-card p-5 sm:p-6">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
