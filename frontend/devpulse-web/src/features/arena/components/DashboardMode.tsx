@@ -200,6 +200,7 @@ export const DashboardMode: React.FC<{
     snapshot.solvedChallengeIds,
     progressCatalog,
   );
+  const cohortPlayers = snapshot.leaderboard.length;
 
   return (
     <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
@@ -266,14 +267,16 @@ export const DashboardMode: React.FC<{
           description="Four focused ways to practice: Typing Sprint, Coding Challenges, Logical Reasoning, and Live Battle against real opponents."
           action={<Pill tone="lavender">4 playable modes</Pill>}
         />
-        <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
           {MODE_META.map((card) => {
             const progress = card.category ? categoryProgress[card.category] : null;
             const detailLine =
               card.mode === 'typing'
                 ? `${typingCount} IST day${typingCount === 1 ? '' : 's'} earned · best ${bestWpm} WPM`
                 : card.mode === 'live'
-                  ? 'Real 1v1 challenge battles'
+                  ? cohortPlayers > 0
+                    ? `${cohortPlayers} ${cohortPlayers === 1 ? 'player' : 'players'} on the cohort board · real 1v1 battles`
+                    : 'Real 1v1 challenge battles'
                   : null;
             return (
               <ArenaModeCard
