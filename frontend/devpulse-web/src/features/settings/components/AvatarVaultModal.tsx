@@ -27,9 +27,9 @@ export interface AvatarVaultModalProps {
 }
 
 /**
- * Companion Collection modal with Origin Series and Prestige Series tabs.
- * Only unlocked companions can be equipped; custom photo uploads and avatar
- * URL inputs are intentionally absent for MVP.
+ * Companion Collection modal with two companion collections and clean
+ * Lv.1–Lv.5 badges. Only unlocked companions can be equipped; custom photo
+ * uploads and avatar URL inputs are intentionally absent for MVP.
  */
 export function AvatarVaultModal({
   open,
@@ -102,22 +102,21 @@ export function AvatarVaultModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="avatar-vault-title"
-        className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-light-surface/95 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.45)] backdrop-blur-2xl"
+        className="dp-card relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden"
       >
-        <header className="flex items-start justify-between gap-3 border-b border-border/70 px-5 py-4">
+        <header className="flex items-start justify-between gap-3 border-b border-[var(--dp-inset-border)] px-5 py-4">
           <div className="min-w-0">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-secondary-text">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--dp-text-secondary)]">
               Companion Collection
             </p>
             <h2
               id="avatar-vault-title"
-              className="mt-0.5 text-[17px] font-semibold tracking-[-0.015em] text-primary-text"
+              className="mt-0.5 text-[17px] font-semibold tracking-[-0.015em] text-[var(--dp-text)]"
             >
-              10 Companions · Two Series
+              10 Companions · Lv.1–Lv.5
             </h2>
-            <p className="mt-0.5 text-[12px] leading-relaxed text-secondary-text">
-              {safeXp.toLocaleString()} XP · {unlockedCount} of 10 companions
-              unlocked
+            <p className="mt-0.5 text-[12px] text-[var(--dp-text-secondary)]">
+              {safeXp.toLocaleString()} XP · {unlockedCount} of 10 unlocked
             </p>
           </div>
           <button
@@ -125,37 +124,37 @@ export function AvatarVaultModal({
             type="button"
             onClick={onClose}
             aria-label="Close companion vault"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-secondary-text transition-colors hover:bg-light-surface-subtle hover:text-primary-text"
+            className="dp-inset flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--dp-text-secondary)] transition-colors hover:text-[var(--dp-text)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <div className="flex flex-col gap-2.5 rounded-xl border border-border/70 bg-light-surface-subtle/50 p-3.5">
+          <div className="dp-inset flex flex-col gap-2.5 rounded-xl p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[12px] leading-relaxed text-secondary-text">
+              <p className="text-[12px] text-[var(--dp-text-secondary)]">
                 {nextUnlock ? (
                   <>
                     Earn{' '}
-                    <span className="font-semibold tabular-nums text-primary-text">
+                    <span className="font-semibold tabular-nums text-[var(--dp-text)]">
                       {Math.max(0, nextUnlock.requiredXp - safeXp).toLocaleString()} more XP
                     </span>{' '}
                     to unlock{' '}
-                    <span className="font-semibold text-primary-text">
+                    <span className="font-semibold text-[var(--dp-text)]">
                       {nextUnlock.name}
                     </span>{' '}
                     ({nextUnlock.badge})
                   </>
                 ) : (
-                  'Every companion is unlocked. Choose your favourite.'
+                  'All companions unlocked.'
                 )}
               </p>
-              <span className="text-[11px] font-semibold tabular-nums text-secondary-text">
+              <span className="text-[11px] font-semibold tabular-nums text-[var(--dp-text-secondary)]">
                 {progress}% to next unlock
               </span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--dp-card-stroke)]">
               <div
                 className="dp-vault-progress h-full rounded-full transition-[width] duration-500 ease-out"
                 style={{ width: `${progress}%` }}
@@ -167,14 +166,14 @@ export function AvatarVaultModal({
             <GlidingSegmentedControl
               options={BOT_MODULES.map((module) => ({
                 value: module.module,
-                label: module.label,
+                label: `Collection ${module.module}`,
               }))}
               value={activeModule}
               onChange={(next) => {
                 setActiveModule(next);
                 setStatus(null);
               }}
-              ariaLabel="Companion series"
+              ariaLabel="Companion collection"
               ariaRole="tablist"
               stretch
             />
@@ -194,18 +193,18 @@ export function AvatarVaultModal({
                   data-locked={unlocked ? 'false' : 'true'}
                   onClick={() => handlePick(bot)}
                   className={cn(
-                    'dp-bot-card group relative flex flex-col items-center rounded-xl border p-3 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary-text/40',
+                    'dp-bot-card dp-card-interactive group relative flex flex-col items-center rounded-xl border p-3 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--dp-accent-border)]',
                     unlocked
-                      ? 'border-border bg-light-surface hover:border-primary-text/30'
-                      : 'cursor-not-allowed border-border/70 bg-light-surface/70',
-                    equipped && 'border-primary-text/60 ring-1 ring-primary-text/30',
+                      ? 'border-[var(--dp-card-stroke)] bg-[var(--dp-card-bg-solid)] hover:border-[var(--dp-accent-border)]'
+                      : 'dp-inset cursor-not-allowed opacity-75',
+                    equipped && 'border-[var(--dp-accent)] ring-1 ring-[var(--dp-accent-border)]',
                   )}
                 >
-                  <span className="absolute left-2 top-2 rounded-full border border-border bg-light-surface-subtle px-2 py-0.5 text-[10px] font-semibold text-secondary-text">
+                  <span className="dp-pill-xp absolute left-2 top-2 px-2 py-0.5 text-[10px]">
                     Lv.{bot.level}
                   </span>
                   {equipped && (
-                    <span className="absolute right-2 top-2 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-primary-text text-accent-contrast">
+                    <span className="dp-equipped-check absolute right-2 top-2 flex h-4.5 w-4.5 items-center justify-center rounded-full">
                       <Check className="h-2.5 w-2.5" aria-hidden="true" />
                     </span>
                   )}
@@ -215,10 +214,10 @@ export function AvatarVaultModal({
                     alt={bot.name}
                     className={cn(!unlocked && 'opacity-45 grayscale')}
                   />
-                  <span className="mt-1.5 block truncate text-[12px] font-semibold text-primary-text">
+                  <span className="mt-1.5 block truncate text-[12px] font-semibold text-[var(--dp-text)]">
                     {bot.name}
                   </span>
-                  <span className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-semibold text-secondary-text">
+                  <span className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--dp-text-secondary)]">
                     {unlocked ? (
                       equipped ? (
                         'Equipped'
@@ -239,12 +238,12 @@ export function AvatarVaultModal({
           </div>
         </div>
 
-        <footer className="border-t border-border/70 px-5 py-3">
+        <footer className="border-t border-[var(--dp-inset-border)] px-5 py-3">
           <div className="flex items-center justify-between gap-3">
             <p
               className={cn(
-                'flex min-h-5 min-w-0 items-center gap-1.5 text-[11.5px] leading-relaxed',
-                status ? 'text-primary-text' : 'text-secondary-text',
+                'flex min-h-5 min-w-0 items-center gap-1.5 text-[11.5px]',
+                status ? 'text-[var(--dp-text)]' : 'text-[var(--dp-text-secondary)]',
               )}
               role="status"
               aria-live="polite"
@@ -253,14 +252,14 @@ export function AvatarVaultModal({
                 <span className="truncate">{status}</span>
               ) : (
                 <span className="truncate">
-                  {equippedBot.name} ({getBotLevelLabel(equippedBot)}) is equipped.
+                  {equippedBot.name} ({getBotLevelLabel(equippedBot)}) equipped.
                 </span>
               )}
             </p>
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-9 shrink-0 items-center rounded-lg bg-accent px-4 text-[12.5px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 active:scale-[0.985]"
+              className="dp-btn-primary inline-flex h-9 shrink-0 items-center px-4 text-[12.5px] font-semibold"
             >
               Done
             </button>

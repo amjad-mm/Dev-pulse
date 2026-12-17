@@ -126,10 +126,10 @@ export function AchievementsCard({
     <InteractiveBentoCard index={index} className="p-5 sm:p-6">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-primary-text">
+          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[var(--dp-text)]">
             Achievements
           </h2>
-          <span className="dp-violet-chip inline-flex items-center rounded-full px-3 py-1 text-[11.5px] font-semibold tabular-nums">
+          <span className="dp-pill-xp inline-flex items-center rounded-full px-3 py-1 text-[11.5px] font-semibold tabular-nums">
             {unlockedCount} / {ACHIEVEMENTS.length} Unlocked
           </span>
         </div>

@@ -102,15 +102,15 @@ export function LearningActivityCard({
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-primary-text">
+            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[var(--dp-text)]">
               Learning Activity
             </h2>
-            <p className="mt-0.5 text-[12.5px] text-secondary-text">
+            <p className="mt-0.5 text-[12px] text-[var(--dp-text-secondary)]">
               {loading
-                ? 'Loading your last 12 weeks…'
+                ? 'Loading…'
                 : error
-                  ? 'Activity could not be loaded right now.'
-                  : 'Your awarded XP and activity from the last 12 weeks'}
+                  ? 'Activity unavailable.'
+                  : 'Last 12 weeks'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -118,14 +118,14 @@ export function LearningActivityCard({
               <Flame className="h-3.5 w-3.5" aria-hidden="true" />
               {streakDays}-Day Streak
             </span>
-            <span className="dp-violet-soft-pill inline-flex items-center rounded-full px-3 py-1 text-[12px] font-semibold tabular-nums">
+            <span className="dp-pill-xp inline-flex items-center rounded-full px-3 py-1 text-[12px] font-semibold tabular-nums">
               {activityXp.toLocaleString()} XP · 12 Weeks
             </span>
             {actionLabel && onAction && (
               <button
                 type="button"
                 onClick={onAction}
-                className="inline-flex h-8 items-center rounded-full border border-border bg-light-surface px-3 text-[12px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+                className="inline-flex h-8 items-center rounded-full border border-[var(--dp-accent-border)] bg-[var(--dp-accent-soft)] px-3 text-[12px] font-semibold text-[var(--dp-accent)] transition-colors duration-150 active:scale-[0.985]"
               >
                 {actionLabel}
               </button>
@@ -134,15 +134,15 @@ export function LearningActivityCard({
         </div>
 
         {error && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-light-surface-subtle px-3.5 py-2.5">
-            <span className="text-[12px] text-secondary-text">
-              We couldn&apos;t load your activity history.
+          <div className="dp-inset flex items-center justify-between gap-3 rounded-xl border-dashed px-3.5 py-2.5">
+            <span className="text-[12px] text-[var(--dp-text-secondary)]">
+              Activity unavailable.
             </span>
             {onRetry && (
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-light-surface px-3 text-[12px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+                className="dp-btn-dark inline-flex h-8 shrink-0 items-center px-3 text-[12px] font-semibold"
               >
                 Retry
               </button>
@@ -254,11 +254,11 @@ export function LearningActivityCard({
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11.5px] text-secondary-text">
+            <span className="text-[11.5px] text-[var(--dp-text-secondary)]">
               12 weeks ago
             </span>
             <div className="flex items-center gap-1.5">
-              <span className="text-[11.5px] text-secondary-text">Less</span>
+              <span className="text-[11.5px] text-[var(--dp-text-secondary)]">Less</span>
               {[0, 1, 2, 3, 4].map((level) => (
                 <span
                   key={level}
@@ -267,7 +267,7 @@ export function LearningActivityCard({
                   aria-hidden="true"
                 />
               ))}
-              <span className="text-[11.5px] text-secondary-text">More</span>
+              <span className="text-[11.5px] text-[var(--dp-text-secondary)]">More</span>
             </div>
           </div>
         </div>

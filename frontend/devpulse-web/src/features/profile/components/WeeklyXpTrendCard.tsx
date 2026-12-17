@@ -239,9 +239,21 @@ function SmoothAreaChart({
     >
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" className="dp-chart-area-stop-top" />
-          <stop offset="55%" className="dp-chart-area-stop-mid" />
-          <stop offset="100%" className="dp-chart-area-stop-bottom" />
+          <stop
+            offset="0%"
+            className="dp-chart-area-stop-top"
+            stopColor="var(--dp-accent-hover)"
+          />
+          <stop
+            offset="55%"
+            className="dp-chart-area-stop-mid"
+            stopColor="var(--dp-accent)"
+          />
+          <stop
+            offset="100%"
+            className="dp-chart-area-stop-bottom"
+            stopColor="var(--dp-accent-deep)"
+          />
         </linearGradient>
       </defs>
 
@@ -272,6 +284,7 @@ function SmoothAreaChart({
               textAnchor="end"
               dominantBaseline="middle"
               className="dp-chart-axis"
+              style={{ fill: 'var(--dp-text-secondary)' }}
             >
               {tick} XP
             </text>
@@ -284,6 +297,7 @@ function SmoothAreaChart({
         d={linePath}
         fill="none"
         className="dp-chart-line"
+        stroke="var(--dp-accent)"
         strokeWidth="2.6"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -301,12 +315,17 @@ function SmoothAreaChart({
         cy={activePoint.y}
         r={11}
         className="dp-chart-point-glow"
+        style={{ fill: 'var(--dp-accent-soft)' }}
       />
       <circle
         cx={activePoint.x}
         cy={activePoint.y}
         r={4.6}
         className="dp-chart-point"
+        style={{
+          fill: 'var(--dp-accent)',
+          stroke: 'var(--dp-card-bg-solid)',
+        }}
         strokeWidth={2.4}
       />
 
@@ -318,12 +337,17 @@ function SmoothAreaChart({
           height={22}
           rx={8}
           className="dp-chart-tooltip-bg"
+          style={{
+            fill: 'var(--dp-accent)',
+            stroke: 'var(--dp-accent-hover)',
+          }}
         />
         <text
           x={0}
           y={-7}
           textAnchor="middle"
           className="dp-chart-tooltip-text"
+          style={{ fill: '#ffffff' }}
         >
           {activePoint.tooltip}
         </text>
@@ -336,6 +360,7 @@ function SmoothAreaChart({
           y={VIEW_H - 8}
           textAnchor="middle"
           className="dp-chart-axis"
+          style={{ fill: 'var(--dp-text-secondary)' }}
         >
           {coord.axisLabel ?? coord.label}
         </text>
@@ -384,40 +409,36 @@ export function WeeklyXpTrendCard({
         <div className="flex flex-wrap items-start justify-between gap-2.5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-primary-text">
+              <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[var(--dp-text)]">
                 Weekly XP Trend
               </h2>
-              <span className="dp-xp-pill inline-flex items-center rounded-full px-3 py-1 text-[12px] font-semibold tabular-nums">
-                +{weeklyTotal.toLocaleString()} XP this week
+              <span className="dp-pill-xp inline-flex items-center rounded-full px-3 py-1 text-[12px] font-semibold tabular-nums">
+                +{weeklyTotal.toLocaleString()} XP
               </span>
             </div>
-            <p className="mt-0.5 text-[12.5px] text-secondary-text">
-              <span className="dp-chart-subtitle-light">
-                Daily XP progress across the current week
-              </span>
-              <span className="dp-chart-subtitle-dark">
-                Weekly XP progression across the last 12 weeks
-              </span>
+            <p className="mt-0.5 text-[12px] text-[var(--dp-text-secondary)]">
+              <span className="dp-chart-subtitle-light">Current week</span>
+              <span className="dp-chart-subtitle-dark">Last 12 weeks</span>
             </p>
           </div>
-          <div className="dp-chart-stats flex-wrap items-center gap-2 text-[12px] text-secondary-text">
+          <div className="dp-chart-stats flex-wrap items-center gap-2 text-[12px] text-[var(--dp-text-secondary)]">
             <span>
               Peak:{' '}
-              <strong className="font-semibold tabular-nums text-primary-text">
+              <strong className="font-semibold tabular-nums text-[var(--dp-text)]">
                 {peak.toLocaleString()} XP
               </strong>
             </span>
             <span className="dp-stat-dot" aria-hidden="true" />
             <span>
               Average:{' '}
-              <strong className="font-semibold tabular-nums text-primary-text">
+              <strong className="font-semibold tabular-nums text-[var(--dp-text)]">
                 {average.toLocaleString()} XP
               </strong>
             </span>
             <span className="dp-stat-dot" aria-hidden="true" />
             <span>
               This week:{' '}
-              <strong className="font-semibold tabular-nums text-primary-text">
+              <strong className="font-semibold tabular-nums text-[var(--dp-text)]">
                 {weeklyTotal.toLocaleString()} XP
               </strong>
             </span>

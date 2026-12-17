@@ -29,7 +29,7 @@ import {
   usePublicProfileStats,
 } from '../hooks/useProfileData';
 
-const helperClass = 'mt-1 text-[12.5px] leading-relaxed text-secondary-text';
+const helperClass = 'mt-1 text-[11.5px] text-[var(--dp-text-muted)]';
 
 function formatMemberSince(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -152,7 +152,7 @@ function PublicProfileMessageCard({
 }) {
   return (
     <div className="mx-auto w-full max-w-[1180px] pb-10">
-      <div className="rounded-xl border border-dashed border-border bg-light-surface p-10 text-center">
+      <div className="dp-card border-dashed p-10 text-center">
         <span
           className="material-symbols-outlined text-[30px] text-secondary-text"
           aria-hidden="true"
@@ -162,7 +162,7 @@ function PublicProfileMessageCard({
         <p className="mt-2 text-[15px] font-semibold text-primary-text">
           {title}
         </p>
-        <p className="mx-auto mt-1 max-w-md text-[12.5px] leading-relaxed text-secondary-text">
+        <p className="mx-auto mt-1 max-w-md text-[12px] text-[var(--dp-text-secondary)]">
           {description}
         </p>
         {children && (
@@ -177,7 +177,7 @@ function PublicProfileMessageCard({
 
 function ProjectPreviewCard({ project }: { project: ProfileProject }) {
   return (
-    <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-light-surface-subtle p-4">
+    <div className="dp-inset flex flex-col justify-between gap-3 rounded-xl p-4">
       <div>
         <div className="mb-1 flex items-start justify-between gap-2">
           <h3 className="text-[13.5px] font-semibold text-primary-text">
@@ -194,8 +194,8 @@ function ProjectPreviewCard({ project }: { project: ProfileProject }) {
             {project.isOpen ? 'Open' : 'Closed'}
           </span>
         </div>
-        <p className="line-clamp-2 text-[12.5px] leading-relaxed text-secondary-text">
-          {project.description || 'No description added yet.'}
+        <p className="line-clamp-2 text-[12px] leading-relaxed text-[var(--dp-text-secondary)]">
+          {project.description || 'No description.'}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -259,11 +259,11 @@ export const PublicProfilePage: React.FC = () => {
     return (
       <PublicProfileMessageCard
         title="Profile not found"
-        description="This profile link is invalid or the profile is no longer available."
+        description="Invalid or unavailable profile link."
       >
         <Link
           to="/dashboard"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985]"
+          className="dp-btn-primary inline-flex h-9 items-center gap-1.5 px-4 text-[13px] font-semibold"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Back to Dashboard
@@ -280,18 +280,18 @@ export const PublicProfilePage: React.FC = () => {
     return (
       <PublicProfileMessageCard
         title="We couldn't load this profile"
-        description="Check your connection and try again."
+        description="Check your connection."
       >
         <button
           type="button"
           onClick={() => void profileQuery.refetch()}
-          className="inline-flex h-9 items-center rounded-xl bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985]"
+          className="dp-btn-primary inline-flex h-9 items-center px-4 text-[13px] font-semibold"
         >
           Retry
         </button>
         <Link
           to="/dashboard"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-light-surface px-4 text-[13px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+          className="dp-inset inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-[var(--dp-text)]"
         >
           Back to Dashboard
         </Link>
@@ -303,11 +303,11 @@ export const PublicProfilePage: React.FC = () => {
     return (
       <PublicProfileMessageCard
         title="Profile not found"
-        description="This profile may not exist or is no longer available."
+        description="This profile is unavailable."
       >
         <Link
           to="/dashboard"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985]"
+          className="dp-btn-primary inline-flex h-9 items-center gap-1.5 px-4 text-[13px] font-semibold"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Back to Dashboard
@@ -357,7 +357,7 @@ export const PublicProfilePage: React.FC = () => {
         ? 'Loading challenge stats…'
         : hasStatsError
           ? 'Stats unavailable'
-          : 'Distinct challenges passed',
+          : 'Challenges passed',
     },
     {
       label: 'Team Projects',
@@ -376,7 +376,7 @@ export const PublicProfilePage: React.FC = () => {
     { label: 'Role', value: roleLabel },
   ];
   if (profile.username) {
-    detailRows.push({ label: 'Username', value: `@${profile.username}` });
+    detailRows.push({ label: 'Username', value: profile.username });
   }
   if (profile.domain) {
     detailRows.push({ label: 'Domain', value: profile.domain });
@@ -399,7 +399,7 @@ export const PublicProfilePage: React.FC = () => {
   return (
     <div className="mx-auto w-full max-w-[1180px] pb-10">
       {/* Public profile header */}
-      <section className="dp-stagger mb-4 rounded-xl border border-border bg-light-surface p-5">
+      <section className="dp-card dp-stagger mb-4 p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
             <div className="flex shrink-0 flex-col items-center gap-1.5">
@@ -419,12 +419,12 @@ export const PublicProfilePage: React.FC = () => {
                 <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-primary-text">
                   {profile.full_name}
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-light-surface-subtle px-2.5 py-0.5 text-[11.5px] font-semibold text-primary-text">
+                <span className="dp-inset inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--dp-text)]">
                   {roleLabel}
                 </span>
               </div>
               <p className="mt-0.5 text-[13.5px] text-secondary-text">
-                {profile.username ? `@${profile.username} · ` : ''}
+                {profile.username ? `${profile.username} · ` : ''}
                 {rankTitle}
               </p>
               {profile.bio && (
@@ -453,7 +453,7 @@ export const PublicProfilePage: React.FC = () => {
             {isOwnProfile && (
               <Link
                 to="/profile"
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985]"
+                className="dp-btn-primary inline-flex h-9 items-center justify-center gap-1.5 px-3.5 text-[13px] font-semibold"
               >
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                 Edit your profile
@@ -462,7 +462,7 @@ export const PublicProfilePage: React.FC = () => {
             <button
               type="button"
               onClick={() => void handleCopyProfileLink()}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-light-surface px-3.5 text-[13px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+              className="dp-inset inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold text-[var(--dp-text)] transition-colors duration-150 active:scale-[0.985]"
             >
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
               Copy Profile Link
@@ -476,7 +476,7 @@ export const PublicProfilePage: React.FC = () => {
         {statCards.map((stat, index) => (
           <div
             key={stat.label}
-            className="dp-interactive-card rounded-xl border border-border bg-light-surface p-4"
+            className="dp-card dp-card-interactive p-4"
             style={{ animationDelay: `${(index + 1) * 35}ms` }}
           >
             <span className="text-[12.5px] font-medium text-secondary-text">
@@ -493,9 +493,9 @@ export const PublicProfilePage: React.FC = () => {
       </div>
 
       {(hasStatsError || hasRankError) && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-light-surface px-4 py-3">
-          <span className="text-[12.5px] text-secondary-text">
-            Some profile statistics couldn&apos;t be loaded right now.
+        <div className="dp-inset mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border-dashed px-4 py-3">
+          <span className="text-[12px] text-[var(--dp-text-secondary)]">
+            Some stats couldn&apos;t load.
           </span>
           <button
             type="button"
@@ -503,7 +503,7 @@ export const PublicProfilePage: React.FC = () => {
               if (hasRankError) void rankQuery.refetch();
               if (hasStatsError) void statsQuery.refetch();
             }}
-            className="inline-flex h-8 items-center rounded-lg border border-border bg-light-surface px-3.5 text-[12px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+            className="dp-btn-dark inline-flex h-8 items-center px-3.5 text-[12px] font-semibold"
           >
             Retry stats
           </button>
@@ -513,39 +513,39 @@ export const PublicProfilePage: React.FC = () => {
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
         <div className="flex flex-col gap-4 xl:col-span-8">
           {/* About */}
-          <section className="dp-interactive-card rounded-xl border border-border bg-light-surface p-5">
+          <section className="dp-card dp-card-interactive p-5">
             <div className="flex flex-col gap-2">
-              <h2 className="text-[15px] font-semibold text-primary-text">
+              <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
                 About
               </h2>
               {profile.bio ? (
-                <p className="whitespace-pre-line text-[13px] leading-relaxed text-secondary-text">
+                <p className="whitespace-pre-line text-[13px] leading-relaxed text-[var(--dp-text-secondary)]">
                   {profile.bio}
                 </p>
               ) : (
-                <p className="text-[12.5px] leading-relaxed text-secondary-text">
-                  This member hasn&apos;t added a bio yet.
+                <p className="text-[12px] text-[var(--dp-text-secondary)]">
+                  No bio yet.
                 </p>
               )}
             </div>
           </section>
 
           {/* Skills */}
-          <section className="dp-interactive-card rounded-xl border border-border bg-light-surface p-5">
+          <section className="dp-card dp-card-interactive p-5">
             <div className="flex flex-col gap-4">
-              <h2 className="text-[15px] font-semibold text-primary-text">
+              <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
                 Skills &amp; Stack
               </h2>
               {safeSkills.length === 0 ? (
-                <p className="text-[12.5px] leading-relaxed text-secondary-text">
-                  No skills added yet.
+                <p className="text-[12px] text-[var(--dp-text-secondary)]">
+                  No skills yet.
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {safeSkills.map((skill) => (
                     <span
                       key={skill}
-                      className="rounded-full border border-border bg-light-surface-subtle px-3 py-1 text-[12.5px] font-medium text-primary-text"
+                      className="dp-inset rounded-full px-3 py-1 text-[12.5px] font-medium text-[var(--dp-text)]"
                     >
                       {skill}
                     </span>
@@ -556,9 +556,9 @@ export const PublicProfilePage: React.FC = () => {
           </section>
 
           {/* Featured projects preview (counts come from the aggregate RPC) */}
-          <section className="dp-interactive-card rounded-xl border border-border bg-light-surface p-5">
+          <section className="dp-card dp-card-interactive p-5">
             <div className="flex flex-col gap-3">
-              <h2 className="text-[15px] font-semibold text-primary-text">
+              <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
                 Featured Projects
               </h2>
 
@@ -577,14 +577,14 @@ export const PublicProfilePage: React.FC = () => {
               )}
 
               {!projectsQuery.isPending && projectsQuery.isError && (
-                <div className="rounded-xl border border-dashed border-border bg-light-surface-subtle p-4 text-center">
-                  <p className="text-[12.5px] text-secondary-text">
+                <div className="dp-inset rounded-xl border-dashed p-4 text-center">
+                  <p className="text-[12px] text-[var(--dp-text-secondary)]">
                     Couldn&apos;t load projects.
                   </p>
                   <button
                     type="button"
                     onClick={() => void projectsQuery.refetch()}
-                    className="mt-2 inline-flex h-8 items-center rounded-lg border border-border bg-light-surface px-3.5 text-[12px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+                    className="dp-btn-dark mt-2 inline-flex h-8 items-center px-3.5 text-[12px] font-semibold"
                   >
                     Retry
                   </button>
@@ -594,9 +594,9 @@ export const PublicProfilePage: React.FC = () => {
               {!projectsQuery.isPending &&
                 !projectsQuery.isError &&
                 featuredProjects.length === 0 && (
-                  <div className="rounded-xl border border-dashed border-border bg-light-surface-subtle p-4 text-center">
-                    <p className="text-[12.5px] leading-relaxed text-secondary-text">
-                      No team projects to show yet.
+                  <div className="dp-inset rounded-xl border-dashed p-4 text-center">
+                    <p className="text-[12px] text-[var(--dp-text-secondary)]">
+                      No projects yet.
                     </p>
                   </div>
                 )}
@@ -616,8 +616,8 @@ export const PublicProfilePage: React.FC = () => {
 
         {/* Right column: public details and safe external links */}
         <aside className="flex flex-col gap-4 xl:col-span-4">
-          <section className="dp-interactive-card rounded-xl border border-border bg-light-surface p-5">
-            <h2 className="text-[15px] font-semibold text-primary-text">
+          <section className="dp-card dp-card-interactive p-5">
+            <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
               Profile Details
             </h2>
             <dl className="mt-3 flex flex-col gap-2.5">
@@ -637,13 +637,13 @@ export const PublicProfilePage: React.FC = () => {
             </dl>
           </section>
 
-          <section className="dp-interactive-card rounded-xl border border-border bg-light-surface p-5">
-            <h2 className="text-[15px] font-semibold text-primary-text">
+          <section className="dp-card dp-card-interactive p-5">
+            <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
               Developer Links
             </h2>
             {links.length === 0 ? (
               <p className={cn(helperClass, 'mt-2')}>
-                No public links shared yet.
+                No public links yet.
               </p>
             ) : (
               <ul className="mt-3 flex flex-col gap-2">
@@ -655,7 +655,7 @@ export const PublicProfilePage: React.FC = () => {
                         href={link.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-light-surface-subtle px-3 py-2.5 transition-colors duration-150 hover:border-primary-text/30"
+                        className="dp-inset group flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors duration-150 hover:border-[var(--dp-accent-border)]"
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <Icon

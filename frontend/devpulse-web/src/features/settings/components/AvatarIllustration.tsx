@@ -166,8 +166,8 @@ function DevGlasses() {
       <circle cx="56.5" cy="43.2" r="1.7" fill="#101827" />
       <path d="M35.5 35.5c2-1.4 5-1.5 7-.4M53.5 35.1c2-1.1 5-1 7 .4" stroke="#1f2a44" strokeWidth="1.6" strokeLinecap="round" fill="none" />
       <path d="M43 51.5c1.5 1.6 3 2.3 5 2.3s3.5-.7 5-2.3" stroke="#a1603c" strokeWidth="1.7" strokeLinecap="round" fill="none" />
-      <path d="M42 57.5h12l3 5.5H39Z" fill="#eef2ff" />
-      <path d="M48 58v4" stroke="#a5b4fc" strokeWidth="1.4" />
+      <path d="M42 57.5h12l3 5.5H39Z" fill="#fff7ed" />
+      <path d="M48 58v4" stroke="#fdba74" strokeWidth="1.4" />
     </g>
   );
 }
@@ -203,25 +203,25 @@ function DevHoodie() {
 function DevBeanie() {
   return (
     <g>
-      <ellipse cx="48" cy="98" rx="35" ry="25" fill="#4c1d95" />
-      <path d="M30 98c1-14 8-23 18-23s17 9 18 23Z" fill="#5b21b6" />
+      <ellipse cx="48" cy="98" rx="35" ry="25" fill="#7c2d12" />
+      <path d="M30 98c1-14 8-23 18-23s17 9 18 23Z" fill="#9a3412" />
       <path d="M41 66h14v8a7 7 0 0 1-14 0Z" fill="#eec3a4" />
       <circle cx="48" cy="45" r="17.5" fill="#f7d7c4" />
       <circle cx="31" cy="46" r="3.1" fill="#eec3a4" />
       <circle cx="65" cy="46" r="3.1" fill="#eec3a4" />
-      <path d="M32 34c2-4 7-6 12-6h8c5 0 10 2 12 6Z" fill="#6d28d9" />
-      <path d="M29.5 33.5c0-12 8-20 18.5-20s18.5 8 18.5 20Z" fill="#7c3aed" />
-      <path d="M30 30.5c1.5-10 8.5-15.5 18-15.5s16.5 5.5 18 15.5" stroke="#8b5cf6" strokeWidth="2" fill="none" />
-      <path d="M36 20.5 33 33M48 15.5V33M60 20.5 63 33" stroke="#6d28d9" strokeWidth="1.6" strokeLinecap="round" />
-      <rect x="29" y="31.5" width="38" height="7.5" rx="3.6" fill="#8b5cf6" />
-      <path d="M34 35h28" stroke="#a78bfa" strokeWidth="1.2" strokeDasharray="2 2" />
-      <circle cx="48" cy="10.5" r="4.6" fill="#c4b5fd" />
+      <path d="M32 34c2-4 7-6 12-6h8c5 0 10 2 12 6Z" fill="#b84214" />
+      <path d="M29.5 33.5c0-12 8-20 18.5-20s18.5 8 18.5 20Z" fill="#d9531e" />
+      <path d="M30 30.5c1.5-10 8.5-15.5 18-15.5s16.5 5.5 18 15.5" stroke="#e8632b" strokeWidth="2" fill="none" />
+      <path d="M36 20.5 33 33M48 15.5V33M60 20.5 63 33" stroke="#b84214" strokeWidth="1.6" strokeLinecap="round" />
+      <rect x="29" y="31.5" width="38" height="7.5" rx="3.6" fill="#e8632b" />
+      <path d="M34 35h28" stroke="#fdba74" strokeWidth="1.2" strokeDasharray="2 2" />
+      <circle cx="48" cy="10.5" r="4.6" fill="#fed7aa" />
       <path d="M36.5 36.5c2.5-2.5 7-3.5 11.5-2.5-1.5 2-2.5 4-2.5 6.5-4-.2-7-1.6-9-4Z" fill="#7c4a2d" />
       <path d="M37 40.5c1.7-1 4.3-1 5.9 0M53.1 40.5c1.6-1 4.2-1 5.9 0" stroke="#5b3a25" strokeWidth="1.4" strokeLinecap="round" fill="none" />
       <circle cx="40.3" cy="44.6" r="1.8" fill="#3b2418" />
       <circle cx="55.7" cy="44.6" r="1.8" fill="#3b2418" />
       <path d="M43.5 51.2c1.4 1.7 2.9 2.5 4.5 2.5s3.1-.8 4.5-2.5" stroke="#a1603c" strokeWidth="1.7" strokeLinecap="round" fill="none" />
-      <path d="M41 58h14l2 6H39Z" fill="#ede9fe" />
+      <path d="M41 58h14l2 6H39Z" fill="#ffedd5" />
     </g>
   );
 }
@@ -334,16 +334,16 @@ function PixelBot() {
       <rect x="42" y="42" width="12" height="3" fill="#22d3ee" />
       <rect x="22" y="30" width="6" height="14" fill="#94a3b8" />
       <rect x="68" y="30" width="6" height="14" fill="#94a3b8" />
-      <rect x="22" y="44" width="6" height="5" fill="#6366f1" />
-      <rect x="68" y="44" width="6" height="5" fill="#6366f1" />
-      <rect x="30" y="54" width="36" height="24" fill="#6366f1" />
-      <rect x="36" y="60" width="24" height="10" fill="#4338ca" />
-      <rect x="40" y="64" width="4" height="3" fill="#c7d2fe" />
-      <rect x="48" y="64" width="8" height="3" fill="#c7d2fe" />
-      <rect x="26" y="78" width="10" height="4" fill="#4338ca" />
-      <rect x="60" y="78" width="10" height="4" fill="#4338ca" />
+      <rect x="22" y="44" width="6" height="5" fill="#e8632b" />
+      <rect x="68" y="44" width="6" height="5" fill="#e8632b" />
+      <rect x="30" y="54" width="36" height="24" fill="#e8632b" />
+      <rect x="36" y="60" width="24" height="10" fill="#b84214" />
+      <rect x="40" y="64" width="4" height="3" fill="#ffedd5" />
+      <rect x="48" y="64" width="8" height="3" fill="#ffedd5" />
+      <rect x="26" y="78" width="10" height="4" fill="#b84214" />
+      <rect x="60" y="78" width="10" height="4" fill="#b84214" />
       <rect x="18" y="24" width="3" height="3" fill="#22d3ee" />
-      <rect x="75" y="20" width="3" height="3" fill="#a5b4fc" />
+      <rect x="75" y="20" width="3" height="3" fill="#fdba74" />
     </g>
   );
 }
@@ -448,12 +448,12 @@ function CyberTerminal() {
       <circle cx="32" cy="30" r="2" fill="#fbbf24" />
       <circle cx="39" cy="30" r="2" fill="#34d399" />
       <rect x="24" y="43" width="20" height="3" rx="1.5" fill="#22d3ee" />
-      <rect x="24" y="50" width="30" height="3" rx="1.5" fill="#6366f1" />
+      <rect x="24" y="50" width="30" height="3" rx="1.5" fill="#e8632b" />
       <rect x="24" y="57" width="14" height="3" rx="1.5" fill="#38bdf8" />
       <rect x="24" y="64" width="24" height="3" rx="1.5" fill="#22d3ee" fillOpacity="0.6" />
       <rect x="56" y="49" width="14" height="10" rx="3" fill="#22d3ee" fillOpacity="0.16" stroke="#22d3ee" strokeOpacity="0.6" />
       <path d="M60 54h6M63 51v6" stroke="#22d3ee" strokeWidth="1.3" strokeLinecap="round" />
-      <path d="M74 14l3 5 5 3-5 3-3 5-3-5-5-3 5-3Z" fill="#818cf8" fillOpacity="0.9" />
+      <path d="M74 14l3 5 5 3-5 3-3 5-3-5-5-3 5-3Z" fill="#fb923c" fillOpacity="0.9" />
       <circle cx="18" cy="20" r="1.6" fill="#22d3ee" />
       <circle cx="80" cy="26" r="1.2" fill="#38bdf8" />
       <path d="M28 84h40" stroke="#22d3ee" strokeOpacity="0.3" strokeWidth="1.2" strokeLinecap="round" />
