@@ -16,6 +16,7 @@ export interface CodeMirrorEditorInnerProps {
   onSubmitShortcut?: () => void;
   readOnly?: boolean;
   ariaLabel?: string;
+  theme?: 'dark' | 'light';
 }
 
 const BASIC_SETUP: BasicSetupOptions = {
@@ -70,6 +71,7 @@ const CodeMirrorEditorInner: React.FC<CodeMirrorEditorInnerProps> = ({
   onSubmitShortcut,
   readOnly = false,
   ariaLabel,
+  theme = 'dark',
 }) => {
   const [languageExtension, setLanguageExtension] = useState<Extension | null>(null);
   const onChangeRef = useRef(onChange);
@@ -134,7 +136,7 @@ const CodeMirrorEditorInner: React.FC<CodeMirrorEditorInnerProps> = ({
       <CodeMirror
         value={value}
         height="100%"
-        theme={oneDark}
+        theme={theme === 'dark' ? oneDark : 'light'}
         extensions={extensions}
         onChange={handleChange}
         editable={!readOnly}
