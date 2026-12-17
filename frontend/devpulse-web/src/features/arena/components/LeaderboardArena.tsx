@@ -2,7 +2,7 @@ import React from 'react';
 import type { ArenaSnapshot } from '../types/arena';
 import { SmartImage } from '@/shared/components/SmartImage';
 import { UserProfileLink } from '@/shared/components/UserProfileLink';
-import { BackButton, Panel, Pill } from './ui';
+import { BackButton, Panel, Pill, SecondaryButton } from './ui';
 import { leaderboardRows, viewerRank } from '../store/arena-selectors';
 
 const RANK_BADGE_CLASS: Record<number, string> = {
@@ -12,9 +12,54 @@ const RANK_BADGE_CLASS: Record<number, string> = {
 };
 
 export const LeaderboardArena: React.FC<{
-  snapshot: ArenaSnapshot;
+  snapshot: ArenaSnapshot | null;
+  loading?: boolean;
+  loadError?: string | null;
+  onRetry?: () => void;
   onBack: () => void;
-}> = ({ snapshot, onBack }) => {
+}> = ({ snapshot, loading, loadError, onRetry, onBack }) => {
+  if (!snapshot && loading) {
+    return (
+      <div className="flex min-w-0 flex-col gap-5">
+        <BackButton onClick={onBack} />
+        <Panel className="flex flex-col items-start gap-2" aria-label="Leaderboard loading">
+          <p role="status" aria-live="polite" className="font-title-md text-primary-text">
+            Loading cohort standings…
+          </p>
+          <p className="font-body-sm text-secondary-text">
+            Fetching live rankings and XP from Supabase.
+          </p>
+        </Panel>
+      </div>
+    );
+  }
+
+  if (!snapshot) {
+    return (
+      <div className="flex min-w-0 flex-col gap-5">
+        <BackButton onClick={onBack} />
+        <Panel className="flex flex-col items-start gap-3">
+          <div className="min-w-0">
+            <h2 className="font-headline-md text-primary-text">
+              Leaderboard could not load
+            </h2>
+            <p role="alert" className="mt-1 break-words font-body-sm text-secondary-text">
+              {loadError ?? 'Arena data is unavailable.'}
+            </p>
+          </div>
+          {onRetry && (
+            <SecondaryButton onClick={onRetry}>
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                refresh
+              </span>
+              Try again
+            </SecondaryButton>
+          )}
+        </Panel>
+      </div>
+    );
+  }
+
   const rows = leaderboardRows(snapshot);
   const rank = viewerRank(snapshot);
   const leader = rows[0];
@@ -233,6 +278,11 @@ export const LeaderboardArena: React.FC<{
           <div className="min-w-0">
             <p className="break-words font-body-sm text-secondary-text">
               Rankings and XP are computed server-side from live profiles and activity logs.
+            </p>
+            <p className="mt-2 break-words font-body-sm text-secondary-text">
+              Solved counts are a known schema gap: leaderboard_view does not expose a
+              solved-count column yet, so the Solved column shows 0 until that view is
+              extended.
             </p>
             <p className="mt-2 font-label-sm text-secondary-text tabular-nums">
               Top {rows.length} active developer{rows.length === 1 ? '' : 's'} shown

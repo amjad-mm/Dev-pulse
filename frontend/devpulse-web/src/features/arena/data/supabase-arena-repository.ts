@@ -237,6 +237,7 @@ export function mapChallengeRow(row: ChallengeRow): ArenaChallengeDefinition | n
     expectedKeywords: asStringArray(row.expected_keywords),
     metadata,
     options: mapOptionLabels(row.options),
+    dataSource: 'supabase',
   };
 }
 

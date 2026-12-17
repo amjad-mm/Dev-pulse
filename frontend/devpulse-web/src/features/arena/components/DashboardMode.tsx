@@ -8,6 +8,7 @@ import {
   Pill,
   ProgressBar,
   SectionHeading,
+  SecondaryButton,
   type Tone,
 } from './ui';
 import { ArenaModeCard, type ArenaModeCardModel } from './ArenaModeCard';
@@ -21,6 +22,7 @@ import {
   viewerRank,
 } from '../store/arena-selectors';
 import { allCategoryProgress } from '../lib/arena-progress';
+import { mergeCodingCatalog } from '../lib/coding/catalog';
 
 function initialsForName(name: string): string {
   const parts = name
@@ -138,9 +140,46 @@ const ArenaStatCard: React.FC<{
 const PODIUM_TONES = ['gold', 'silver', 'bronze'] as const;
 
 export const DashboardMode: React.FC<{
-  snapshot: ArenaSnapshot;
+  snapshot: ArenaSnapshot | null;
+  loading?: boolean;
+  loadError?: string | null;
+  onRetry?: () => void;
   onOpenMode: (mode: ArenaMode) => void;
-}> = ({ snapshot, onOpenMode }) => {
+}> = ({ snapshot, loading, loadError, onRetry, onOpenMode }) => {
+  if (!snapshot && loading) {
+    return (
+      <Panel className="flex flex-col items-start gap-2" aria-label="Dashboard loading">
+        <p role="status" aria-live="polite" className="font-title-md text-primary-text">
+          Loading dashboard…
+        </p>
+        <p className="font-body-sm text-secondary-text">
+          Fetching your Arena progress, achievements, and standings from Supabase.
+        </p>
+      </Panel>
+    );
+  }
+
+  if (!snapshot) {
+    return (
+      <Panel className="flex flex-col items-start gap-3">
+        <div className="min-w-0">
+          <h2 className="font-headline-md text-primary-text">Dashboard could not load</h2>
+          <p role="alert" className="mt-1 break-words font-body-sm text-secondary-text">
+            {loadError ?? 'Arena data is unavailable.'}
+          </p>
+        </div>
+        {onRetry && (
+          <SecondaryButton onClick={onRetry}>
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              refresh
+            </span>
+            Try again
+          </SecondaryButton>
+        )}
+      </Panel>
+    );
+  }
+
   const rank = viewerRank(snapshot);
   const solved = solvedCount(snapshot);
   const typingCount = claimedTypingDays(snapshot);
@@ -148,7 +187,20 @@ export const DashboardMode: React.FC<{
   const topThree = topLeaderboardRows(snapshot, 3);
   const topXp = topThree[0]?.xp ?? 0;
   const unlocked = snapshot.achievements.filter((achievement) => achievement.unlocked);
-  const categoryProgress = allCategoryProgress(snapshot.solvedChallengeIds, snapshot.catalog);
+  // Supabase rows stay primary; unmatched curated coding problems remain as
+  // flagged static fallback so coding progress still reflects all 8 problems.
+  const codingCatalog = mergeCodingCatalog(snapshot.catalog);
+  const codingFallbackCount = codingCatalog.filter(
+    (challenge) => challenge.dataSource === 'static-fallback',
+  ).length;
+  const progressCatalog = [
+    ...codingCatalog,
+    ...snapshot.catalog.filter((challenge) => challenge.category === 'logic'),
+  ];
+  const categoryProgress = allCategoryProgress(
+    snapshot.solvedChallengeIds,
+    progressCatalog,
+  );
 
   return (
     <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
@@ -176,9 +228,7 @@ export const DashboardMode: React.FC<{
         <ArenaStatCard
           label="Challenges solved"
           value={solved}
-          helper={`${snapshot.catalog.length} active challenge${
-            snapshot.catalog.length === 1 ? '' : 's'
-          }`}
+          helper={`${categoryProgress.coding.solved} of ${categoryProgress.coding.total} solved · ${categoryProgress.logic.solved} of ${categoryProgress.logic.total} logic`}
           icon="task_alt"
           tone="mint"
         />
@@ -192,6 +242,19 @@ export const DashboardMode: React.FC<{
           iconClassName="arena-kpi__icon"
         />
       </div>
+
+      {codingFallbackCount > 0 && (
+        <p
+          role="status"
+          data-arena-fallback="true"
+          className="break-words rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2.5 font-body-sm text-amber-800"
+        >
+          Static fallback · {codingFallbackCount} coding challenge
+          {codingFallbackCount === 1 ? '' : 's'} have no matching Supabase row yet and
+          stay read-only locally. Coding progress counts them until SQL seed data is
+          applied.
+        </p>
+      )}
 
       <section
         id="arena-modes"
@@ -245,7 +308,12 @@ export const DashboardMode: React.FC<{
             tone="mint"
           />
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {snapshot.achievements.map((achievement) => (
+            {snapshot.achievements.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border bg-light-surface-subtle p-3 font-body-sm text-secondary-text sm:col-span-2">
+                No achievements are available yet.
+              </p>
+            ) : (
+              snapshot.achievements.map((achievement) => (
               <div
                 key={achievement.id}
                 data-achievement-id={achievement.id}
@@ -284,7 +352,8 @@ export const DashboardMode: React.FC<{
                   </p>
                 </div>
               </div>
-            ))}
+              ))
+            )}
           </div>
         </Panel>
 

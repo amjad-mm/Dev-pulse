@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Briefcase,
@@ -17,53 +24,56 @@ import {
 } from 'lucide-react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
-import type { UserProfile } from '@/features/auth/types';
 import {
   fetchSavedProfileResume,
   saveProfileResume,
 } from '@/features/job-map/lib/supabase-client';
-import { AvatarVaultModal } from '@/features/settings/components/AvatarVaultModal';
 import {
   GlidingSegmentedControl,
   InteractiveBentoCard,
   SmoothAccordionRow,
 } from '@/features/settings/components/InteractivePrimitives';
 import { UserAvatar } from '@/features/settings/components/UserAvatar';
-import { VoxelAvatar } from '@/features/settings/components/VoxelAvatar';
 import { useUserSettings } from '@/features/settings/context/SettingsContext';
-import { deleteSavedResumeEverywhere } from '@/features/settings/lib/settings-service';
 import {
-  getNextAvatarUnlock,
-  getRankTitleForXp,
-  getVaultProgress,
-  isAvatarUnlocked,
-  parseVoxelAvatar,
-  VOXEL_AVATARS,
-} from '@/features/settings/lib/voxel-avatars';
+  buildBotAvatar,
+  getBotAvatar,
+  getEquippedBotId,
+  isBotUnlocked,
+  type BotAvatar,
+} from '@/features/settings/lib/bot-avatars';
+import { deleteSavedResumeEverywhere } from '@/features/settings/lib/settings-service';
 import {
   HOME_CITY_SUGGESTIONS,
   SKILL_SUGGESTIONS,
   type QuickMailTone,
 } from '@/features/settings/types';
 import { cn } from '@/utils/cn';
-import type { ActivityLogEntry, ProfileProject } from '../api/profile.api';
+import type { ProfileProject } from '../api/profile.api';
+import { AchievementsCard } from '../components/AchievementsCard';
+import { CompanionVaultCard } from '../components/CompanionVaultCard';
+import { LearningActivityCard } from '../components/LearningActivityCard';
+import { WeeklyXpTrendCard } from '../components/WeeklyXpTrendCard';
 import {
   useProfileActivity,
   useProfileProjects,
   useProfileRank,
 } from '../hooks/useProfileData';
+import { buildActivityCalendar } from '../lib/activity';
 
-interface DayCell {
-  date: Date;
-  key: string;
-  label: string;
-  count: number;
-  points: number;
+const BIO_LIMIT = 160;
+
+interface SavedResumeState {
+  text: string;
+  fileName: string | null;
+  source: 'profile' | 'local' | 'none';
 }
 
-const DAY_MS = 86_400_000;
-const HEATMAP_DAYS = 84;
-const BIO_LIMIT = 160;
+const EMPTY_RESUME: SavedResumeState = {
+  text: '',
+  fileName: null,
+  source: 'none',
+};
 
 const fieldInputClass =
   'h-10 w-full rounded-xl border border-border bg-light-surface px-3.5 text-[13.5px] text-primary-text placeholder:text-secondary-text outline-none transition-colors duration-150 focus:border-primary-text';
@@ -71,71 +81,43 @@ const fieldInputClass =
 const fieldLabelClass = 'mb-1.5 block text-[13.5px] font-semibold text-primary-text';
 const helperClass = 'mt-1 text-[12.5px] leading-relaxed text-secondary-text';
 
-function localDayKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function startOfDay(date: Date): Date {
-  const copy = new Date(date);
-  copy.setHours(0, 0, 0, 0);
-  return copy;
-}
-
-function buildActivityDays(logs: ActivityLogEntry[]): DayCell[] {
-  const byDay = new Map<string, { count: number; points: number }>();
-  for (const log of logs) {
-    const created = new Date(log.created_at);
-    if (Number.isNaN(created.getTime())) continue;
-    const key = localDayKey(created);
-    const existing = byDay.get(key) ?? { count: 0, points: 0 };
-    existing.count += 1;
-    existing.points += log.points;
-    byDay.set(key, existing);
-  }
-
-  const today = startOfDay(new Date());
-  const days: DayCell[] = [];
-  for (let offset = HEATMAP_DAYS - 1; offset >= 0; offset -= 1) {
-    const date = new Date(today.getTime() - offset * DAY_MS);
-    const key = localDayKey(date);
-    const stats = byDay.get(key);
-    days.push({
-      date,
-      key,
-      label: date.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-      }),
-      count: stats?.count ?? 0,
-      points: stats?.points ?? 0,
-    });
-  }
-  return days;
-}
-
-function heatmapCellClass(count: number): string {
-  if (count <= 0) return 'border border-border bg-light-surface';
-  if (count === 1) return 'bg-primary-text/20';
-  if (count <= 3) return 'bg-primary-text/45';
-  return 'bg-primary-text/75';
-}
-
-function completionItems(
-  profile: UserProfile,
-  formPortfolioUrl: string,
-): Array<{ label: string; done: boolean }> {
+function completionItems({
+  fullName,
+  username,
+  city,
+  bio,
+  hasSkills,
+  hasSavedResume,
+  githubUrl,
+  linkedinUrl,
+  portfolioUrl,
+}: {
+  fullName: string;
+  username: string;
+  city: string;
+  bio: string;
+  hasSkills: boolean;
+  hasSavedResume: boolean;
+  githubUrl: string;
+  linkedinUrl: string;
+  portfolioUrl: string;
+}): Array<{ label: string; done: boolean }> {
   return [
-    { label: 'Full name', done: profile.full_name.trim().length >= 2 },
-    { label: 'Profile avatar', done: Boolean(profile.avatar_url?.trim()) },
-    { label: 'Short bio', done: profile.bio.trim().length >= 20 },
-    { label: 'Home city', done: Boolean(profile.city?.trim()) },
-    { label: 'At least one skill', done: profile.skills.length > 0 },
-    { label: 'GitHub profile', done: Boolean(profile.github_url.trim()) },
-    { label: 'LinkedIn profile', done: Boolean(profile.linkedin_url.trim()) },
-    { label: 'Portfolio link', done: Boolean(formPortfolioUrl.trim()) },
+    { label: 'Full Name', done: fullName.trim().length >= 2 },
+    {
+      label: 'Username',
+      done: username.trim().replace(/^@/, '').length >= 2,
+    },
+    { label: 'Home City', done: city.trim().length >= 2 },
+    { label: 'Short Bio', done: bio.trim().length >= 20 },
+    { label: 'Core Skills', done: hasSkills },
+    { label: 'Saved Resume', done: hasSavedResume },
+    {
+      label: 'Developer Links',
+      done: [githubUrl, linkedinUrl, portfolioUrl].some(
+        (value) => value.trim().length > 0,
+      ),
+    },
   ];
 }
 
@@ -153,10 +135,6 @@ function formatActivityLabel(actionType: string): string {
     .join(' ');
 }
 
-function roleLabelFor(role: string | undefined | null): 'Student' | 'Mentor' {
-  return role === 'mentor' ? 'Mentor' : 'Student';
-}
-
 function countWords(text: string): number {
   const trimmed = text.trim();
   return trimmed ? trimmed.split(/\s+/).length : 0;
@@ -166,150 +144,30 @@ function countWords(text: string): number {
    Identity tab cards
 ---------------------------------------------------------------------------- */
 
-function VaultCard({
-  xp,
-  avatarUrl,
-  onOpenVault,
-  index,
-}: {
-  xp: number;
-  avatarUrl: string;
-  onOpenVault: () => void;
-  index: number;
-}) {
-  const rank = getRankTitleForXp(xp);
-  const nextUnlock = getNextAvatarUnlock(xp);
-  const progress = getVaultProgress(xp);
-  const unlockedCount = VOXEL_AVATARS.filter((avatar) =>
-    isAvatarUnlocked(avatar, xp),
-  ).length;
-  const equipped = parseVoxelAvatar(avatarUrl);
-  const gap = nextUnlock ? Math.max(0, nextUnlock.requiredXp - xp) : 0;
-
-  return (
-    <InteractiveBentoCard index={index} className="p-5">
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-secondary-text">
-              Avatar Progression Vault
-            </p>
-            <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 className="text-[15px] font-semibold text-primary-text">
-                {rank}
-              </h2>
-              <span className="text-[22px] font-semibold leading-none tracking-tight tabular-nums text-primary-text">
-                {xp.toLocaleString()} XP
-              </span>
-              <span className="text-[12.5px] text-secondary-text">
-                {unlockedCount} / {VOXEL_AVATARS.length} avatars unlocked
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenVault}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985]"
-          >
-            View All 20 Avatars
-          </button>
-        </div>
-
-        <div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-light-surface-subtle">
-            <div
-              className="h-full rounded-full bg-primary-text transition-[width] duration-500 ease-out"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
-            <p className="text-[12.5px] leading-relaxed text-secondary-text">
-              {nextUnlock ? (
-                <>
-                  Earn{' '}
-                  <span className="font-semibold tabular-nums text-primary-text">
-                    {gap.toLocaleString()} more XP
-                  </span>{' '}
-                  in Arena &amp; Learning Hub to unlock{' '}
-                  <span className="font-semibold text-primary-text">
-                    {nextUnlock.rankTitle}
-                  </span>
-                </>
-              ) : (
-                'Every avatar is unlocked. Pick the one that fits you best.'
-              )}
-            </p>
-            <span className="text-[11.5px] font-semibold tabular-nums text-secondary-text">
-              {progress}% to next unlock
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-10 gap-1.5 sm:gap-2">
-          {VOXEL_AVATARS.map((avatar) => {
-            const unlocked = isAvatarUnlocked(avatar, xp);
-            const isEquipped = unlocked && equipped?.id === avatar.id;
-            return (
-              <button
-                key={avatar.id}
-                type="button"
-                onClick={onOpenVault}
-                title={
-                  unlocked
-                    ? `${avatar.name} · ${avatar.rankTitle}`
-                    : `${avatar.name} · unlocks at ${avatar.requiredXp.toLocaleString()} XP`
-                }
-                aria-label={
-                  unlocked
-                    ? `${avatar.name} — unlocked`
-                    : `${avatar.name} — locked until ${avatar.requiredXp.toLocaleString()} XP`
-                }
-                className={cn(
-                  'dp-avatar-tile relative aspect-square overflow-hidden rounded-lg border bg-light-surface-subtle outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40',
-                  unlocked ? 'border-border' : 'border-border/70 opacity-55',
-                  isEquipped && 'border-primary-text ring-1 ring-primary-text/50',
-                )}
-              >
-                <VoxelAvatar
-                  source={avatar}
-                  label={`${avatar.name} preview`}
-                  animate={false}
-                />
-                {!unlocked && (
-                  <span className="absolute inset-0 flex items-center justify-center bg-light-surface/35">
-                    <Lock
-                      className="h-3 w-3 text-primary-text"
-                      aria-hidden="true"
-                    />
-                  </span>
-                )}
-                {isEquipped && (
-                  <span className="absolute right-0.5 top-0.5 flex h-3 w-3 items-center justify-center rounded-full bg-primary-text text-accent-contrast">
-                    <Check className="h-2 w-2" aria-hidden="true" />
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </InteractiveBentoCard>
-  );
-}
+type PersonalAccordionId = 'personal' | 'links' | null;
 
 function PersonalDetailsCard({
-  roleLabel,
   index,
+  openRow,
+  onOpenRowChange,
 }: {
-  roleLabel: 'Student' | 'Mentor';
   index: number;
+  openRow: PersonalAccordionId;
+  onOpenRowChange: (row: PersonalAccordionId) => void;
 }) {
   const {
     profileForm,
     updateProfileForm,
     loading,
   } = useUserSettings();
-  const [linksOpen, setLinksOpen] = useState(false);
+  const toggleRow = (id: Exclude<PersonalAccordionId, null>) =>
+    onOpenRowChange(openRow === id ? null : id);
+  const profileFilledCount = [
+    profileForm.fullName.trim(),
+    profileForm.username.trim(),
+    profileForm.city.trim(),
+    profileForm.bio.trim().length >= 20 ? profileForm.bio.trim() : '',
+  ].filter(Boolean).length;
   const linksFilled = [
     profileForm.githubUrl,
     profileForm.linkedinUrl,
@@ -320,222 +178,226 @@ function PersonalDetailsCard({
     <InteractiveBentoCard index={index} className="p-5">
       <div className="flex flex-col gap-4">
         <div>
-          <h2 className="text-[15px] font-semibold text-primary-text">
-            Personal Details
+          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-primary-text">
+            Profile Details
           </h2>
           <p className={cn(helperClass, 'mt-0.5')}>
-            How teammates and mentors see you across DevPulse. Changes save when
-            you confirm from the bar below.
+            How teammates and mentors see you across DevPulse. Open a section to
+            edit; changes save when you confirm from the bar below.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="profile-full-name" className={fieldLabelClass}>
-              Full Name
-            </label>
-            <input
-              id="profile-full-name"
-              name="fullName"
-              type="text"
-              autoComplete="name"
-              value={profileForm.fullName}
-              onChange={(event) =>
-                updateProfileForm({ fullName: event.target.value })
-              }
-              placeholder="Your name"
-              maxLength={80}
-              disabled={loading}
-              className={fieldInputClass}
-            />
-          </div>
+        <div className="flex flex-col gap-2">
+          <SmoothAccordionRow
+            id="profile-personal-details"
+            open={openRow === 'personal'}
+            onToggle={() => toggleRow('personal')}
+            title="Personal Details"
+            description="Full Name, Username, Home City, Short Bio"
+            summary={
+              profileFilledCount > 0
+                ? `${profileFilledCount} / 4 filled`
+                : 'Add your details'
+            }
+            actionLabel="Edit"
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="profile-full-name" className={fieldLabelClass}>
+                  Full Name
+                </label>
+                <input
+                  id="profile-full-name"
+                  name="fullName"
+                  type="text"
+                  autoComplete="name"
+                  value={profileForm.fullName}
+                  onChange={(event) =>
+                    updateProfileForm({ fullName: event.target.value })
+                  }
+                  placeholder="Your name"
+                  maxLength={80}
+                  disabled={loading}
+                  className={fieldInputClass}
+                />
+              </div>
 
-          <div>
-            <label htmlFor="profile-username" className={fieldLabelClass}>
-              Username
-            </label>
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[13.5px] text-secondary-text">
-                @
-              </span>
-              <input
-                id="profile-username"
-                name="username"
-                type="text"
-                autoComplete="username"
-                value={profileForm.username}
-                onChange={(event) =>
-                  updateProfileForm({
-                    username: event.target.value
-                      .replace(/\s+/g, '')
-                      .replace(/^@/, ''),
-                  })
-                }
-                placeholder="yourhandle"
-                maxLength={30}
-                disabled={loading}
-                className={cn(fieldInputClass, 'pl-8')}
-              />
+              <div>
+                <label htmlFor="profile-username" className={fieldLabelClass}>
+                  Username
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[13.5px] text-secondary-text">
+                    @
+                  </span>
+                  <input
+                    id="profile-username"
+                    name="username"
+                    type="text"
+                    autoComplete="username"
+                    value={profileForm.username}
+                    onChange={(event) =>
+                      updateProfileForm({
+                        username: event.target.value
+                          .replace(/\s+/g, '')
+                          .replace(/^@/, ''),
+                      })
+                    }
+                    placeholder="yourhandle"
+                    maxLength={30}
+                    disabled={loading}
+                    className={cn(fieldInputClass, 'pl-8')}
+                  />
+                </div>
+                <p className={helperClass}>Shown on your public profile.</p>
+              </div>
+
+              <div>
+                <label htmlFor="profile-home-city" className={fieldLabelClass}>
+                  Home City
+                </label>
+                <input
+                  id="profile-home-city"
+                  name="city"
+                  type="text"
+                  list="profile-home-city-suggestions"
+                  value={profileForm.city}
+                  onChange={(event) =>
+                    updateProfileForm({ city: event.target.value })
+                  }
+                  placeholder="Kochi, Kerala"
+                  disabled={loading}
+                  className={fieldInputClass}
+                />
+                <datalist id="profile-home-city-suggestions">
+                  {HOME_CITY_SUGGESTIONS.map((city) => (
+                    <option key={city} value={city} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div className="sm:col-span-2">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="profile-bio"
+                    className="text-[13.5px] font-semibold text-primary-text"
+                  >
+                    Short Bio
+                  </label>
+                  <span className="text-[12px] tabular-nums text-secondary-text">
+                    {profileForm.bio.length}/{BIO_LIMIT}
+                  </span>
+                </div>
+                <textarea
+                  id="profile-bio"
+                  name="bio"
+                  value={profileForm.bio}
+                  onChange={(event) =>
+                    updateProfileForm({
+                      bio: event.target.value.slice(0, BIO_LIMIT),
+                    })
+                  }
+                  maxLength={BIO_LIMIT}
+                  rows={3}
+                  placeholder="Full-stack developer building calm, useful interfaces."
+                  disabled={loading}
+                  className="w-full resize-y rounded-xl border border-border bg-light-surface px-3.5 py-2.5 text-[13.5px] leading-relaxed text-primary-text placeholder:text-secondary-text outline-none transition-colors duration-150 focus:border-primary-text disabled:opacity-60"
+                />
+                <p className={helperClass}>
+                  A short introduction — where you are, what you build, and what
+                  you want to learn next.
+                </p>
+              </div>
             </div>
-            <p className={helperClass}>Shown on your public profile.</p>
-          </div>
+          </SmoothAccordionRow>
 
-          <div>
-            <label htmlFor="profile-home-city" className={fieldLabelClass}>
-              Home City
-            </label>
-            <input
-              id="profile-home-city"
-              name="city"
-              type="text"
-              list="profile-home-city-suggestions"
-              value={profileForm.city}
-              onChange={(event) =>
-                updateProfileForm({ city: event.target.value })
-              }
-              placeholder="Kochi, Kerala"
-              disabled={loading}
-              className={fieldInputClass}
-            />
-            <datalist id="profile-home-city-suggestions">
-              {HOME_CITY_SUGGESTIONS.map((city) => (
-                <option key={city} value={city} />
-              ))}
-            </datalist>
-          </div>
-
-          <div>
-            <span className={fieldLabelClass}>Role</span>
-            <div className="flex h-10 items-center justify-between gap-2 rounded-xl border border-border bg-light-surface-subtle px-3.5">
-              <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-primary-text">
-                <Lock className="h-3.5 w-3.5 text-secondary-text" aria-hidden="true" />
-                {roleLabel}
-              </span>
-              <span className="text-[12px] text-secondary-text">
-                Read-only
-              </span>
+          <SmoothAccordionRow
+            id="profile-developer-links"
+            open={openRow === 'links'}
+            onToggle={() => toggleRow('links')}
+            title="Developer Links"
+            description="GitHub, LinkedIn, and Portfolio"
+            summary={
+              linksFilled > 0 ? `${linksFilled} linked` : 'None added yet'
+            }
+            actionLabel="Edit"
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="profile-github" className={fieldLabelClass}>
+                  GitHub
+                </label>
+                <div className="relative">
+                  <Code2
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary-text"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="profile-github"
+                    name="githubUrl"
+                    type="url"
+                    value={profileForm.githubUrl}
+                    onChange={(event) =>
+                      updateProfileForm({ githubUrl: event.target.value })
+                    }
+                    placeholder="github.com/yourhandle"
+                    disabled={loading}
+                    className={cn(fieldInputClass, 'pl-8 text-[12.5px]')}
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="profile-linkedin" className={fieldLabelClass}>
+                  LinkedIn
+                </label>
+                <div className="relative">
+                  <Briefcase
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary-text"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="profile-linkedin"
+                    name="linkedinUrl"
+                    type="url"
+                    value={profileForm.linkedinUrl}
+                    onChange={(event) =>
+                      updateProfileForm({ linkedinUrl: event.target.value })
+                    }
+                    placeholder="linkedin.com/in/yourhandle"
+                    disabled={loading}
+                    className={cn(fieldInputClass, 'pl-8 text-[12.5px]')}
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="profile-portfolio" className={fieldLabelClass}>
+                  Portfolio
+                </label>
+                <div className="relative">
+                  <Link2
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary-text"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="profile-portfolio"
+                    name="portfolioUrl"
+                    type="url"
+                    value={profileForm.portfolioUrl}
+                    onChange={(event) =>
+                      updateProfileForm({ portfolioUrl: event.target.value })
+                    }
+                    placeholder="yourportfolio.dev"
+                    disabled={loading}
+                    className={cn(fieldInputClass, 'pl-8 text-[12.5px]')}
+                  />
+                </div>
+              </div>
             </div>
-            <p className={helperClass}>Assigned by your cohort admin.</p>
-          </div>
-
-          <div className="sm:col-span-2">
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label
-                htmlFor="profile-bio"
-                className="text-[13.5px] font-semibold text-primary-text"
-              >
-                Bio
-              </label>
-              <span className="text-[12px] tabular-nums text-secondary-text">
-                {profileForm.bio.length}/{BIO_LIMIT}
-              </span>
-            </div>
-            <textarea
-              id="profile-bio"
-              name="bio"
-              value={profileForm.bio}
-              onChange={(event) =>
-                updateProfileForm({
-                  bio: event.target.value.slice(0, BIO_LIMIT),
-                })
-              }
-              maxLength={BIO_LIMIT}
-              rows={3}
-              placeholder="Full-stack developer building calm, useful interfaces."
-              disabled={loading}
-              className="w-full resize-y rounded-xl border border-border bg-light-surface px-3.5 py-2.5 text-[13.5px] leading-relaxed text-primary-text placeholder:text-secondary-text outline-none transition-colors duration-150 focus:border-primary-text disabled:opacity-60"
-            />
             <p className={helperClass}>
-              A short introduction — where you are, what you build, and what you
-              want to learn next.
+              Shared publicly only when enabled in Privacy.
             </p>
-          </div>
+          </SmoothAccordionRow>
         </div>
-
-        <SmoothAccordionRow
-          id="profile-developer-links"
-          open={linksOpen}
-          onToggle={() => setLinksOpen((prev) => !prev)}
-          title="Developer Links"
-          description="GitHub, LinkedIn, and Portfolio"
-          summary={linksFilled > 0 ? `${linksFilled} linked` : 'None added yet'}
-          actionLabel="Edit"
-        >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label htmlFor="profile-github" className={fieldLabelClass}>
-                GitHub
-              </label>
-              <div className="relative">
-                <Code2
-                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary-text"
-                  aria-hidden="true"
-                />
-                <input
-                  id="profile-github"
-                  name="githubUrl"
-                  type="url"
-                  value={profileForm.githubUrl}
-                  onChange={(event) =>
-                    updateProfileForm({ githubUrl: event.target.value })
-                  }
-                  placeholder="github.com/yourhandle"
-                  disabled={loading}
-                  className={cn(fieldInputClass, 'pl-8 text-[12.5px]')}
-                />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="profile-linkedin" className={fieldLabelClass}>
-                LinkedIn
-              </label>
-              <div className="relative">
-                <Briefcase
-                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary-text"
-                  aria-hidden="true"
-                />
-                <input
-                  id="profile-linkedin"
-                  name="linkedinUrl"
-                  type="url"
-                  value={profileForm.linkedinUrl}
-                  onChange={(event) =>
-                    updateProfileForm({ linkedinUrl: event.target.value })
-                  }
-                  placeholder="linkedin.com/in/yourhandle"
-                  disabled={loading}
-                  className={cn(fieldInputClass, 'pl-8 text-[12.5px]')}
-                />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="profile-portfolio" className={fieldLabelClass}>
-                Portfolio
-              </label>
-              <div className="relative">
-                <Link2
-                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary-text"
-                  aria-hidden="true"
-                />
-                <input
-                  id="profile-portfolio"
-                  name="portfolioUrl"
-                  type="url"
-                  value={profileForm.portfolioUrl}
-                  onChange={(event) =>
-                    updateProfileForm({ portfolioUrl: event.target.value })
-                  }
-                  placeholder="yourportfolio.dev"
-                  disabled={loading}
-                  className={cn(fieldInputClass, 'pl-8 text-[12.5px]')}
-                />
-              </div>
-            </div>
-          </div>
-          <p className={helperClass}>
-            Shared publicly only when enabled in Privacy.
-          </p>
-        </SmoothAccordionRow>
       </div>
     </InteractiveBentoCard>
   );
@@ -618,26 +480,90 @@ function ProfileSaveBar() {
   );
 }
 
+function ProfileCompletionCard({
+  index,
+  completionPct,
+  missingItems,
+  onFocusMissing,
+}: {
+  index: number;
+  completionPct: number;
+  missingItems: Array<{ label: string; done: boolean }>;
+  onFocusMissing: () => void;
+}) {
+  return (
+    <InteractiveBentoCard index={index} className="h-full p-5">
+      <div className="flex h-full flex-col gap-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-[15px] font-semibold text-primary-text">
+              Profile Completion
+            </h2>
+            <p className={cn(helperClass, 'mt-0.5')}>
+              Finish your profile to stand out to teams and mentors
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full border border-border bg-light-surface-subtle px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-primary-text">
+            {completionPct}%
+          </span>
+        </div>
+
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-light-surface-subtle">
+          <div
+            className="h-full rounded-full bg-primary-text transition-all duration-500 ease-out"
+            style={{ width: `${completionPct}%` }}
+          />
+        </div>
+
+        {missingItems.length === 0 ? (
+          <p className="rounded-xl border border-success-border bg-success-surface px-3 py-2 text-[12.5px] text-success-text">
+            Your profile is complete. Nice work!
+          </p>
+        ) : (
+          <div className="flex flex-1 flex-col gap-2">
+            <p className="text-[12.5px] font-semibold text-secondary-text">
+              Still missing ({missingItems.length})
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {missingItems.map((item) => (
+                <span
+                  key={item.label}
+                  className="rounded-full border border-border bg-light-surface-subtle px-2.5 py-0.5 text-[11.5px] text-secondary-text"
+                >
+                  {item.label}
+                </span>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={onFocusMissing}
+              className="mt-auto inline-flex h-9 items-center justify-center rounded-xl border border-border bg-light-surface text-[13px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+            >
+              Complete profile
+            </button>
+          </div>
+        )}
+      </div>
+    </InteractiveBentoCard>
+  );
+}
+
 /* ----------------------------------------------------------------------------
    Career & Resume tab cards
 ---------------------------------------------------------------------------- */
 
-interface SavedResumeState {
-  text: string;
-  fileName: string | null;
-  source: 'profile' | 'local' | 'none';
-}
-
-const EMPTY_RESUME: SavedResumeState = {
-  text: '',
-  fileName: null,
-  source: 'none',
-};
-
-function SavedResumeCard({ index }: { index: number }) {
+function SavedResumeCard({
+  index,
+  resume,
+  loadingResume,
+  setResume,
+}: {
+  index: number;
+  resume: SavedResumeState;
+  loadingResume: boolean;
+  setResume: Dispatch<SetStateAction<SavedResumeState>>;
+}) {
   const { pushToast } = useDevPulse();
-  const [resume, setResume] = useState<SavedResumeState>(EMPTY_RESUME);
-  const [loadingResume, setLoadingResume] = useState(true);
   const [readingFile, setReadingFile] = useState(false);
   const [editing, setEditing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -646,23 +572,6 @@ function SavedResumeCard({ index }: { index: number }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      const saved = await fetchSavedProfileResume();
-      if (!active) return;
-      setResume({
-        text: saved.text,
-        fileName: saved.fileName,
-        source: saved.source,
-      });
-      setLoadingResume(false);
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const handleFile = async (file: File | undefined) => {
     if (!file || readingFile) return;
@@ -1287,9 +1196,10 @@ function CareerDefaultsCard({ index }: { index: number }) {
 ---------------------------------------------------------------------------- */
 
 export const ProfileView: React.FC = () => {
-  const { setRoute, setCommunityTab, pushToast } = useDevPulse();
+  const { pushToast } = useDevPulse();
   const { user, profile, profileLoading, refreshProfile } = useAuth();
   const {
+    settings,
     profileForm,
     updateProfileForm,
     saveProfileChanges,
@@ -1299,8 +1209,12 @@ export const ProfileView: React.FC = () => {
   const activeTab: 'identity' | 'career' =
     searchParams.get('tab') === 'career' ? 'career' : 'identity';
 
-  const [vaultOpen, setVaultOpen] = useState(false);
+  const [resume, setResume] = useState<SavedResumeState>(EMPTY_RESUME);
+  const [loadingResume, setLoadingResume] = useState(true);
+  const [personalAccordion, setPersonalAccordion] =
+    useState<PersonalAccordionId>(null);
   const avatarSavePendingRef = useRef(false);
+  const pendingEquipNameRef = useRef<string | null>(null);
   const [avatarSaveTick, setAvatarSaveTick] = useState(0);
 
   const userId = user?.id ?? null;
@@ -1316,29 +1230,54 @@ export const ProfileView: React.FC = () => {
     void (async () => {
       const result = await saveProfileChanges();
       if (!result.ok) {
-        pushToast(result.error ?? 'Could not save your avatar.');
+        pendingEquipNameRef.current = null;
+        pushToast(result.error ?? 'Could not save your companion.');
+        return;
+      }
+      const equippedName = pendingEquipNameRef.current;
+      pendingEquipNameRef.current = null;
+      if (result.error) {
+        pushToast('Companion saved on this device — cloud sync is unavailable');
+      } else if (equippedName) {
+        pushToast(`${equippedName} equipped`);
       }
     })();
   }, [avatarSaveTick, saveProfileChanges, pushToast]);
+
+  // Lift the saved resume so Career & Resume and Profile Completion stay in
+  // lockstep even while the Career tab is unmounted.
+  useEffect(() => {
+    let active = true;
+    setLoadingResume(true);
+    void (async () => {
+      try {
+        const saved = await fetchSavedProfileResume();
+        if (!active) return;
+        setResume({
+          text: saved.text,
+          fileName: saved.fileName,
+          source: saved.source,
+        });
+      } catch {
+        if (!active) return;
+        setResume(EMPTY_RESUME);
+      } finally {
+        if (active) setLoadingResume(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   const activityQuery = useProfileActivity(userId);
   const rankQuery = useProfileRank(userId);
   const projectsQuery = useProfileProjects(userId);
 
   const logs = useMemo(() => activityQuery.data ?? [], [activityQuery.data]);
-  const activityDays = useMemo(() => buildActivityDays(logs), [logs]);
-  const weekDays = useMemo(() => activityDays.slice(-7), [activityDays]);
-  const weekStartIso = useMemo(() => {
-    const start = startOfDay(new Date());
-    start.setDate(start.getDate() - 6);
-    return start.toISOString();
-  }, []);
-  const weeklyXp = useMemo(
-    () =>
-      logs
-        .filter((log) => Date.parse(log.created_at) >= Date.parse(weekStartIso))
-        .reduce((total, log) => total + log.points, 0),
-    [logs, weekStartIso],
+  const activityCalendar = useMemo(
+    () => buildActivityCalendar(logs),
+    [logs],
   );
   const challengesSolved = useMemo(
     () => logs.filter((log) => log.action_type === 'challenge_solved').length,
@@ -1390,9 +1329,20 @@ export const ProfileView: React.FC = () => {
     );
   }
 
-  const totalXp = Number.isFinite(profile.total_xp)
+  const profileXp = Number.isFinite(profile.total_xp)
     ? Math.max(0, profile.total_xp)
     : 0;
+  const activityXp = activityCalendar.activityXp;
+  const weeklyXp = activityCalendar.weeklyXp;
+  // Authoritative ledger total from the Supabase profile row — never derived
+  // from activity logs so the UI cannot invent or inflate XP.
+  const totalXp = profileXp;
+  const streakDays = Math.max(
+    Number.isFinite(profile.current_streak)
+      ? Math.max(0, profile.current_streak)
+      : 0,
+    activityCalendar.computedStreak,
+  );
   const email = profile.email || user?.email || '';
   const displayName =
     profileForm.fullName || profile.full_name || 'DevPulse Member';
@@ -1400,42 +1350,38 @@ export const ProfileView: React.FC = () => {
     profileForm.username ||
     (email.split('@')[0] ?? '').replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase() ||
     'devpulse';
-  const roleLabel = roleLabelFor(profileForm.role || profile.role);
-  const rankTitle = getRankTitleForXp(totalXp);
   const homeCity = profileForm.city || profile.city || '';
   const avatarUrl = profileForm.avatarUrl || profile.avatar_url || '';
+  const equippedBot = getBotAvatar(getEquippedBotId(avatarUrl, totalXp));
   const bio = profileForm.bio || profile.bio || '';
 
   const ownedCount = projects.filter((project) => project.isOwner).length;
   const joinedCount = projects.length - ownedCount;
-  const featuredProjects = projects.slice(0, 2);
 
-  const completion = completionItems(profile, profileForm.portfolioUrl);
+  const completionSkills =
+    profileForm.skills.length > 0 ? profileForm.skills : settings.career.skills;
+  const hasSavedResume = resume.text.trim().length > 0;
+  const completion = completionItems({
+    fullName: profileForm.fullName,
+    username: profileForm.username,
+    city: profileForm.city,
+    bio: profileForm.bio,
+    hasSkills: completionSkills.length > 0,
+    hasSavedResume,
+    githubUrl: profileForm.githubUrl,
+    linkedinUrl: profileForm.linkedinUrl,
+    portfolioUrl: profileForm.portfolioUrl,
+  });
   const completedCount = completion.filter((item) => item.done).length;
   const completionPct = Math.round((completedCount / completion.length) * 100);
   const missingItems = completion.filter((item) => !item.done);
-
-  const maxPoints = Math.max(1, ...weekDays.map((day) => day.points));
-  const chartLeft = 34;
-  const chartRight = 534;
-  const chartTop = 16;
-  const chartBottom = 78;
-  const chartStep = (chartRight - chartLeft) / 6;
-  const chartCoords = weekDays.map((day, index) => ({
-    x: chartLeft + index * chartStep,
-    y: chartBottom - (day.points / maxPoints) * (chartBottom - chartTop),
-    day,
-  }));
-  const linePath = chartCoords
-    .map(
-      (coord, index) =>
-        `${index === 0 ? 'M' : 'L'}${coord.x.toFixed(1)} ${coord.y.toFixed(1)}`,
+  const hasProfileSetup = completion
+    .filter((item) =>
+      ['Full Name', 'Username', 'Home City', 'Short Bio', 'Core Skills'].includes(
+        item.label,
+      ),
     )
-    .join(' ');
-  const areaPath = `${linePath} L ${chartRight} ${chartBottom} L ${chartLeft} ${chartBottom} Z`;
-
-  const displaySkills =
-    profile.skills.length > 0 ? profile.skills : profileForm.skills;
+    .every((item) => item.done);
 
   const handleCopyProfileLink = async () => {
     if (typeof window === 'undefined') return;
@@ -1452,8 +1398,11 @@ export const ProfileView: React.FC = () => {
     }
   };
 
-  const handleAvatarApply = (nextAvatarUrl: string) => {
-    updateProfileForm({ avatarUrl: nextAvatarUrl });
+  const handleEquipBot = (bot: BotAvatar) => {
+    if (getEquippedBotId(avatarUrl, totalXp) === bot.id) return;
+    if (!isBotUnlocked(bot, totalXp)) return;
+    pendingEquipNameRef.current = bot.name;
+    updateProfileForm({ avatarUrl: buildBotAvatar(bot.id) });
     avatarSavePendingRef.current = true;
     setAvatarSaveTick((tick) => tick + 1);
   };
@@ -1467,6 +1416,42 @@ export const ProfileView: React.FC = () => {
     document
       .getElementById('personal-details')
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const scrollToVault = () => {
+    if (activeTab !== 'identity') {
+      navigate('/profile');
+      window.setTimeout(() => {
+        document
+          .getElementById('companion-vault')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
+      return;
+    }
+    document
+      .getElementById('companion-vault')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const focusMissingCompletion = () => {
+    const firstMissing = missingItems[0];
+    if (!firstMissing) return;
+    if (
+      firstMissing.label === 'Saved Resume' ||
+      firstMissing.label === 'Core Skills'
+    ) {
+      setActiveTab('career');
+      window.setTimeout(() => {
+        document
+          .getElementById('profile-tabs')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
+      return;
+    }
+    setPersonalAccordion(
+      firstMissing.label === 'Developer Links' ? 'links' : 'personal',
+    );
+    window.setTimeout(scrollToPersonalDetails, 80);
   };
 
   const statCards = [
@@ -1483,7 +1468,7 @@ export const ProfileView: React.FC = () => {
     },
     {
       label: 'Current Streak',
-      value: `${profile.current_streak}d`,
+      value: `${streakDays}d`,
       helper: profile.last_active_date
         ? `Last active ${new Date(profile.last_active_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
         : 'No activity logged yet',
@@ -1509,20 +1494,20 @@ export const ProfileView: React.FC = () => {
             <div className="flex shrink-0 flex-col items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setVaultOpen(true)}
-                aria-label="Open Avatar Vault"
-                title="Open Avatar Vault"
+                onClick={scrollToVault}
+                aria-label="Jump to Companion Vault"
+                title="Jump to Companion Vault"
                 className="rounded-full outline-none transition-transform duration-150 hover:scale-[1.02] active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-text/40"
               >
                 <UserAvatar
                   avatarUrl={avatarUrl}
                   name={displayName}
                   size="xl"
-                  alt={`${displayName} avatar`}
+                  alt={`${displayName} companion avatar`}
                 />
               </button>
               <span className="text-[11px] font-medium text-secondary-text">
-                Avatar Vault
+                {equippedBot.name}
               </span>
             </div>
 
@@ -1531,12 +1516,9 @@ export const ProfileView: React.FC = () => {
                 <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-primary-text">
                   {displayName}
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-light-surface-subtle px-2.5 py-0.5 text-[11.5px] font-semibold text-primary-text">
-                  {roleLabel}
-                </span>
               </div>
               <p className="mt-0.5 text-[13.5px] text-secondary-text">
-                @{username} &middot; {rankTitle}
+                @{username} &middot; {equippedBot.badge}
               </p>
               {bio && (
                 <p className="mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-secondary-text">
@@ -1552,7 +1534,7 @@ export const ProfileView: React.FC = () => {
                   <span className="font-semibold tabular-nums text-primary-text">
                     {totalXp.toLocaleString()} XP
                   </span>
-                  &middot; {rankTitle}
+                  &middot; {equippedBot.rankTitle}
                 </span>
               </div>
             </div>
@@ -1577,7 +1559,7 @@ export const ProfileView: React.FC = () => {
           ariaLabel="Profile sections"
           ariaRole="tablist"
           options={[
-            { value: 'identity', label: 'Overview & Identity' },
+            { value: 'identity', label: 'Overview & Companion' },
             { value: 'career', label: 'Career & Resume' },
           ]}
           value={activeTab}
@@ -1588,23 +1570,16 @@ export const ProfileView: React.FC = () => {
       {activeTab === 'identity' ? (
         <div
           role="tabpanel"
-          aria-label="Overview & Identity"
+          aria-label="Overview & Companion"
           className="flex flex-col gap-4"
         >
-          <VaultCard
-            xp={totalXp}
-            avatarUrl={avatarUrl}
-            onOpenVault={() => setVaultOpen(true)}
-            index={0}
-          />
-
           {/* 4 Stat Cards */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {statCards.map((stat, index) => (
               <div
                 key={stat.label}
                 className="dp-stagger dp-interactive-card rounded-xl border border-border bg-light-surface p-4"
-                style={{ animationDelay: `${(index + 1) * 35}ms` }}
+                style={{ animationDelay: `${index * 35}ms` }}
               >
                 <span className="text-[12.5px] font-medium text-secondary-text">
                   {stat.label}
@@ -1619,397 +1594,76 @@ export const ProfileView: React.FC = () => {
             ))}
           </div>
 
+          {/* Companion Status + Profile Completion */}
+          <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+            <div
+              id="companion-vault"
+              className="min-w-0 scroll-mt-4 xl:col-span-7"
+            >
+              <CompanionVaultCard
+                xp={totalXp}
+                avatarUrl={avatarUrl}
+                onEquip={handleEquipBot}
+                index={0}
+              />
+            </div>
+            <div className="min-w-0 xl:col-span-5">
+              <ProfileCompletionCard
+                index={1}
+                completionPct={completionPct}
+                missingItems={missingItems}
+                onFocusMissing={focusMissingCompletion}
+              />
+            </div>
+          </div>
+
+          {/* Learning Activity + Weekly XP Trend */}
+          <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+            <div className="min-w-0 xl:col-span-7">
+              <LearningActivityCard
+                weeks={activityCalendar.weeks}
+                activityXp={activityXp}
+                activeDays={activityCalendar.activeDays}
+                streakDays={streakDays}
+                loading={activityQuery.isPending}
+                error={activityQuery.isError}
+                onRetry={() => void activityQuery.refetch()}
+                index={1}
+              />
+            </div>
+            <div className="min-w-0 xl:col-span-5">
+              <WeeklyXpTrendCard
+                dailyWeek={activityCalendar.dailyWeek}
+                weeklyTotals={activityCalendar.weeklyTotals}
+                weeklyXp={weeklyXp}
+                index={2}
+              />
+            </div>
+          </div>
+
+          <AchievementsCard
+            totalXp={totalXp}
+            streakDays={streakDays}
+            hasProfileSetup={hasProfileSetup}
+            hasSavedResume={hasSavedResume}
+            index={3}
+          />
+
           {/* Split Grid */}
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
-            <div className="flex flex-col gap-4 xl:col-span-8">
+            <div className="min-w-0 xl:col-span-7">
               <div id="personal-details" className="scroll-mt-4">
-                <PersonalDetailsCard roleLabel={roleLabel} index={1} />
+                <PersonalDetailsCard
+                  openRow={personalAccordion}
+                  onOpenRowChange={setPersonalAccordion}
+                  index={4}
+                />
               </div>
-
-              {/* Activity Graph */}
-              <InteractiveBentoCard index={2} className="p-5">
-                <div className="flex flex-col gap-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-[15px] font-semibold text-primary-text">
-                        Activity &amp; Streak Graph
-                      </h2>
-                      <p className={cn(helperClass, 'mt-0.5')}>
-                        {activityQuery.isPending
-                          ? 'Loading your activity…'
-                          : activityQuery.isError
-                            ? 'Activity could not be loaded right now.'
-                            : `${logs.length} awarded ${logs.length === 1 ? 'activity' : 'activities'} in the last 12 weeks`}
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center rounded-full border border-border bg-light-surface-subtle px-2.5 py-1 text-[12px] font-semibold tabular-nums text-primary-text">
-                      {profile.current_streak}d Current Streak
-                    </span>
-                  </div>
-
-                  {activityQuery.isError && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-light-surface-subtle p-4">
-                      <span className="text-[12.5px] text-secondary-text">
-                        We couldn&apos;t load your activity history.
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => void activityQuery.refetch()}
-                        className="inline-flex h-8 items-center rounded-lg border border-border bg-light-surface px-3 text-[12px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
-                      >
-                        Retry
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="flex flex-col gap-2 rounded-xl border border-border bg-light-surface-subtle p-3.5">
-                    <div
-                      className="grid grid-cols-12 gap-1.5"
-                      role="img"
-                      aria-label="12-week activity heatmap"
-                    >
-                      {Array.from({ length: 12 }, (_, columnIndex) => (
-                        <div
-                          key={columnIndex}
-                          className="flex flex-col gap-1.5"
-                        >
-                          {Array.from({ length: 7 }, (_, rowIndex) => {
-                            const day =
-                              activityDays[columnIndex * 7 + rowIndex];
-                            if (!day) {
-                              return (
-                                <span key={rowIndex} className="h-3 rounded-sm" />
-                              );
-                            }
-                            return (
-                              <span
-                                key={day.key}
-                                title={`${day.label}: ${day.count} ${day.count === 1 ? 'activity' : 'activities'}, ${day.points} XP`}
-                                className={`h-3 rounded-sm ${heatmapCellClass(day.count)}`}
-                              />
-                            );
-                          })}
-                        </div>
-                      ))}
-                    </div>
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-[12px] text-secondary-text">
-                        12 weeks ago
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[12px] text-secondary-text">
-                          Less
-                        </span>
-                        <span className="h-3 w-3 rounded-sm border border-border bg-light-surface" />
-                        <span className="h-3 w-3 rounded-sm bg-primary-text/20" />
-                        <span className="h-3 w-3 rounded-sm bg-primary-text/45" />
-                        <span className="h-3 w-3 rounded-sm bg-primary-text/75" />
-                        <span className="text-[12px] text-secondary-text">
-                          More
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13.5px] font-semibold text-primary-text">
-                        Weekly XP Trend
-                      </span>
-                      <span className="inline-flex items-center rounded-full border border-border bg-light-surface-subtle px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-primary-text">
-                        +{weeklyXp} XP this week
-                      </span>
-                    </div>
-                    <svg
-                      viewBox="0 0 560 104"
-                      className="h-24 w-full"
-                      role="img"
-                      aria-label="Daily XP earned over the last seven days"
-                    >
-                      <line
-                        x1="20"
-                        y1="78"
-                        x2="540"
-                        y2="78"
-                        className="stroke-border"
-                        strokeWidth="1"
-                      />
-                      <line
-                        x1="20"
-                        y1="44"
-                        x2="540"
-                        y2="44"
-                        className="stroke-border"
-                        strokeWidth="1"
-                        strokeDasharray="4 4"
-                      />
-                      {logs.length > 0 && (
-                        <>
-                          <path
-                            d={areaPath}
-                            className="fill-primary-text"
-                            fillOpacity="0.08"
-                          />
-                          <path
-                            d={linePath}
-                            fill="none"
-                            className="stroke-primary-text"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </>
-                      )}
-                      {chartCoords.map((coord) => (
-                        <circle
-                          key={coord.day.key}
-                          cx={coord.x}
-                          cy={coord.y}
-                          r={coord.day.points > 0 ? 3.5 : 2.5}
-                          className={
-                            coord.day.points > 0
-                              ? 'fill-primary-text stroke-light-surface'
-                              : 'fill-border'
-                          }
-                          strokeWidth={coord.day.points > 0 ? 1 : 0}
-                        />
-                      ))}
-                      {chartCoords.map((coord) => (
-                        <text
-                          key={coord.day.key}
-                          x={coord.x}
-                          y="98"
-                          textAnchor="middle"
-                          className="fill-secondary-text"
-                          fontSize="10"
-                          fontWeight="500"
-                        >
-                          {coord.day.date.toLocaleDateString(undefined, {
-                            weekday: 'short',
-                          })}
-                        </text>
-                      ))}
-                    </svg>
-                  </div>
-                </div>
-              </InteractiveBentoCard>
-
-              {/* Skills */}
-              <InteractiveBentoCard index={3} className="p-5">
-                <div className="flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-[15px] font-semibold text-primary-text">
-                      Skills &amp; Stack
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('career')}
-                      className="text-[12.5px] font-semibold text-primary-text underline underline-offset-2 transition-opacity duration-150 hover:opacity-70"
-                    >
-                      Edit skills
-                    </button>
-                  </div>
-                  {displaySkills.length === 0 ? (
-                    <p className="text-[12.5px] leading-relaxed text-secondary-text">
-                      No skills added yet. Add the technologies you work with to
-                      help teammates find you for projects.
-                    </p>
-                  ) : (
-                    <div className="flex flex-wrap gap-1.5">
-                      {displaySkills.map((skill) => (
-                        <span
-                          key={skill}
-                          className="rounded-full border border-border bg-light-surface-subtle px-3 py-1 text-[12.5px] font-medium text-primary-text"
-                        >
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </InteractiveBentoCard>
-
-              {/* Featured Projects */}
-              <InteractiveBentoCard index={4} className="p-5">
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-[15px] font-semibold text-primary-text">
-                      Featured Projects
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRoute('community');
-                        setCommunityTab('my-projects');
-                      }}
-                      className="text-[12.5px] font-semibold text-secondary-text transition-colors duration-150 hover:text-primary-text"
-                    >
-                      View all
-                    </button>
-                  </div>
-
-                  {projectsQuery.isPending && (
-                    <div
-                      className="grid grid-cols-1 gap-3 md:grid-cols-2"
-                      aria-hidden="true"
-                    >
-                      {[0, 1].map((index) => (
-                        <div
-                          key={index}
-                          className="h-32 animate-pulse rounded-xl border border-border bg-light-surface-subtle"
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  {!projectsQuery.isPending && projectsQuery.isError && (
-                    <div className="rounded-xl border border-dashed border-border bg-light-surface-subtle p-4 text-center">
-                      <p className="text-[12.5px] text-secondary-text">
-                        Couldn&apos;t load your projects.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => void projectsQuery.refetch()}
-                        className="mt-2 inline-flex h-8 items-center rounded-lg border border-border bg-light-surface px-3.5 text-[12px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
-                      >
-                        Retry
-                      </button>
-                    </div>
-                  )}
-
-                  {!projectsQuery.isPending &&
-                    !projectsQuery.isError &&
-                    featuredProjects.length === 0 && (
-                      <div className="rounded-xl border border-dashed border-border bg-light-surface-subtle p-4 text-center">
-                        <p className="text-[12.5px] leading-relaxed text-secondary-text">
-                          No projects yet. Pitch an idea or join a team to
-                          showcase your work here.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRoute('community');
-                            setCommunityTab('opportunities');
-                          }}
-                          className="mt-2 inline-flex h-8 items-center rounded-lg bg-accent px-3.5 text-[12px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985]"
-                        >
-                          Browse opportunities
-                        </button>
-                      </div>
-                    )}
-
-                  {!projectsQuery.isPending &&
-                    !projectsQuery.isError &&
-                    featuredProjects.length > 0 && (
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        {featuredProjects.map((project) => (
-                          <button
-                            key={project.id}
-                            type="button"
-                            onClick={() => {
-                              setRoute('community');
-                              setCommunityTab('my-projects');
-                            }}
-                            className="dp-interactive-card flex flex-col justify-between gap-3 rounded-xl border border-border bg-light-surface-subtle p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
-                          >
-                            <div>
-                              <div className="mb-1 flex items-start justify-between gap-2">
-                                <h3 className="text-[13.5px] font-semibold text-primary-text">
-                                  {project.title}
-                                </h3>
-                                <span
-                                  className={cn(
-                                    'shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-                                    project.isOpen
-                                      ? 'border-success-border bg-success-surface text-success-text'
-                                      : 'border-border bg-light-surface text-secondary-text',
-                                  )}
-                                >
-                                  {project.isOpen ? 'Open' : 'Closed'}
-                                </span>
-                              </div>
-                              <p className="line-clamp-2 text-[12.5px] leading-relaxed text-secondary-text">
-                                {project.description}
-                              </p>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {project.techStack.slice(0, 3).map((technology) => (
-                                <span
-                                  key={technology}
-                                  className="rounded-full border border-border bg-light-surface px-2.5 py-0.5 text-[11px] font-medium text-primary-text"
-                                >
-                                  {technology}
-                                </span>
-                              ))}
-                              <span className="ml-auto text-[11.5px] text-secondary-text">
-                                {project.isOwner ? 'Owner' : 'Team member'}
-                              </span>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                </div>
-              </InteractiveBentoCard>
             </div>
 
-            {/* Right Column: Completion, Account, Recent Activity */}
-            <aside className="flex flex-col gap-4 xl:col-span-4">
-              <InteractiveBentoCard index={3} className="p-5">
-                <div className="flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-[15px] font-semibold text-primary-text">
-                        Profile Completion
-                      </h2>
-                      <p className={cn(helperClass, 'mt-0.5')}>
-                        Finish your profile to stand out to teams and mentors
-                      </p>
-                    </div>
-                    <span className="shrink-0 rounded-full border border-border bg-light-surface-subtle px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-primary-text">
-                      {completionPct}%
-                    </span>
-                  </div>
-
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-light-surface-subtle">
-                    <div
-                      className="h-full rounded-full bg-primary-text transition-all duration-500 ease-out"
-                      style={{ width: `${completionPct}%` }}
-                    />
-                  </div>
-
-                  {missingItems.length === 0 ? (
-                    <p className="rounded-xl border border-success-border bg-success-surface px-3 py-2 text-[12.5px] text-success-text">
-                      Your profile is complete. Nice work!
-                    </p>
-                  ) : (
-                    <div className="flex flex-col gap-2">
-                      <p className="text-[12.5px] font-semibold text-secondary-text">
-                        Still missing ({missingItems.length})
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {missingItems.map((item) => (
-                          <span
-                            key={item.label}
-                            className="rounded-full border border-border bg-light-surface-subtle px-2.5 py-0.5 text-[11.5px] text-secondary-text"
-                          >
-                            {item.label}
-                          </span>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={scrollToPersonalDetails}
-                        className="mt-1 inline-flex h-9 items-center justify-center rounded-xl border border-border bg-light-surface text-[13px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
-                      >
-                        Complete profile
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </InteractiveBentoCard>
-
-              <InteractiveBentoCard index={4} className="p-5">
+            {/* Right Column: Account + Recent Activity */}
+            <aside className="flex min-w-0 flex-col gap-4 xl:col-span-5">
+              <InteractiveBentoCard index={5} className="p-5">
                 <h2 className="text-[15px] font-semibold text-primary-text">
                   Account
                 </h2>
@@ -2024,10 +1678,10 @@ export const ProfileView: React.FC = () => {
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-[12.5px] font-medium text-secondary-text">
-                      Role
+                      Companion rank
                     </dt>
                     <dd className="text-[12.5px] font-semibold text-primary-text">
-                      {roleLabel}
+                      {equippedBot.badge}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-3">
@@ -2058,7 +1712,7 @@ export const ProfileView: React.FC = () => {
                 </dl>
               </InteractiveBentoCard>
 
-              <InteractiveBentoCard index={5} className="p-5">
+              <InteractiveBentoCard index={6} className="p-5">
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-[15px] font-semibold text-primary-text">
@@ -2128,7 +1782,12 @@ export const ProfileView: React.FC = () => {
           className="flex flex-col gap-4"
         >
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <SavedResumeCard index={0} />
+            <SavedResumeCard
+              index={0}
+              resume={resume}
+              loadingResume={loadingResume}
+              setResume={setResume}
+            />
             <CoreTechStackCard index={1} />
           </div>
           <CareerDefaultsCard index={2} />
@@ -2138,14 +1797,6 @@ export const ProfileView: React.FC = () => {
       <div className="mt-4">
         <ProfileSaveBar />
       </div>
-
-      <AvatarVaultModal
-        open={vaultOpen}
-        onClose={() => setVaultOpen(false)}
-        avatarUrl={avatarUrl}
-        xp={totalXp}
-        onApply={handleAvatarApply}
-      />
     </div>
   );
 };

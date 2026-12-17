@@ -1,9 +1,22 @@
 import { useEffect, useMemo } from 'react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
-import { SmartImage } from '@/shared/components/SmartImage';
+import { LearningActivityCard } from '@/features/profile/components/LearningActivityCard';
+import { WeeklyXpTrendCard } from '@/features/profile/components/WeeklyXpTrendCard';
+import {
+  buildActivityCalendar,
+  deriveStreakDays,
+  deriveTotalXp,
+} from '@/features/profile/lib/activity';
+import { CompanionBot } from '@/features/settings/components/CompanionBot';
+import { UserAvatar } from '@/features/settings/components/UserAvatar';
+import {
+  getBotIdFromAvatarUrl,
+  getEquippedBotId,
+  getHighestUnlockedBotId,
+} from '@/features/settings/lib/bot-avatars';
+import type { DashboardLeaderboardRow } from '../api/dashboard.api';
 import { UserProfileLink } from '@/shared/components/UserProfileLink';
-import type { DashboardActivityItem } from '../api/dashboard.api';
 import {
   useDashboardActivity,
   useDashboardChallenges,
@@ -12,57 +25,11 @@ import {
   useDashboardProjectTeams,
 } from '../hooks/useDashboardData';
 
-const DAY_MS = 86_400_000;
-const HEATMAP_DAYS = 84;
-
-interface ActivityDay {
-  key: string;
-  label: string;
-  count: number;
-  points: number;
-}
-
-function localDayKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function buildActivityDays(logs: DashboardActivityItem[]): ActivityDay[] {
-  const byDay = new Map<string, { count: number; points: number }>();
-  for (const log of logs) {
-    const created = new Date(log.created_at);
-    if (Number.isNaN(created.getTime())) continue;
-    const key = localDayKey(created);
-    const current = byDay.get(key) ?? { count: 0, points: 0 };
-    current.count += 1;
-    current.points += log.points;
-    byDay.set(key, current);
-  }
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const days: ActivityDay[] = [];
-  for (let offset = HEATMAP_DAYS - 1; offset >= 0; offset -= 1) {
-    const date = new Date(today.getTime() - offset * DAY_MS);
-    const key = localDayKey(date);
-    const stats = byDay.get(key);
-    days.push({
-      key,
-      label: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-      count: stats?.count ?? 0,
-      points: stats?.points ?? 0,
-    });
-  }
-  return days;
-}
-
-function heatmapCellClass(count: number): string {
-  if (count <= 0) return 'bg-workspace border border-border';
-  if (count === 1) return 'bg-mint';
-  if (count <= 3) return 'bg-green/60';
-  return 'bg-green';
+function leaderboardBotId(row: DashboardLeaderboardRow): string {
+  return (
+    getBotIdFromAvatarUrl(row.avatar_url) ??
+    getHighestUnlockedBotId(row.total_xp)
+  );
 }
 
 function formatActivityLabel(actionType: string): string {
@@ -71,12 +38,6 @@ function formatActivityLabel(actionType: string): string {
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
-}
-
-function roleLabel(role: string): string {
-  if (!role) return 'Developer';
-  if (role === 'super_admin') return 'Super Admin';
-  return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
 function timeAgo(iso: string): string {
@@ -113,41 +74,14 @@ export const DashboardView: React.FC = () => {
   const projectsQuery = useDashboardProjectTeams();
 
   const logs = useMemo(() => activityQuery.data ?? [], [activityQuery.data]);
-  const activityDays = useMemo(() => buildActivityDays(logs), [logs]);
-  const weekDays = useMemo(() => activityDays.slice(-7), [activityDays]);
-  const weekStartIso = useMemo(() => {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    start.setDate(start.getDate() - 6);
-    return start.toISOString();
-  }, []);
-  const weeklyXp = useMemo(
-    () =>
-      logs
-        .filter((log) => Date.parse(log.created_at) >= Date.parse(weekStartIso))
-        .reduce((total, log) => total + log.points, 0),
-    [logs, weekStartIso],
+  const activityCalendar = useMemo(
+    () => buildActivityCalendar(logs),
+    [logs],
   );
   const challengesSolved = useMemo(
     () => logs.filter((log) => log.action_type === 'challenge_solved').length,
     [logs],
   );
-
-  const maxPoints = Math.max(1, ...weekDays.map((day) => day.points));
-  const chartLeft = 30;
-  const chartRight = 530;
-  const chartTop = 14;
-  const chartBottom = 70;
-  const chartStep = (chartRight - chartLeft) / 6;
-  const chartCoords = weekDays.map((day, index) => ({
-    x: chartLeft + index * chartStep,
-    y: chartBottom - (day.points / maxPoints) * (chartBottom - chartTop),
-    day,
-  }));
-  const linePath = chartCoords
-    .map((coord, index) => `${index === 0 ? 'M' : 'L'}${coord.x.toFixed(1)} ${coord.y.toFixed(1)}`)
-    .join(' ');
-  const areaPath = `${linePath} L ${chartRight} ${chartBottom} L ${chartLeft} ${chartBottom} Z`;
 
   if (profileLoading && !profile) {
     return (
@@ -194,6 +128,15 @@ export const DashboardView: React.FC = () => {
   }
 
   const firstName = profile.full_name.split(' ')[0] || 'Developer';
+  const profileXp = Number.isFinite(profile.total_xp)
+    ? Math.max(0, profile.total_xp)
+    : 0;
+  const totalXp = deriveTotalXp(profileXp, activityCalendar);
+  const streakDays = deriveStreakDays(
+    profile.current_streak,
+    activityCalendar,
+  );
+  const weeklyXp = activityCalendar.weeklyXp;
   const leaderboardData = leaderboardQuery.data;
   const leaderboardRows = leaderboardData?.rows ?? [];
   const myRank = leaderboardData?.myRank ?? null;
@@ -218,7 +161,7 @@ export const DashboardView: React.FC = () => {
   );
 
   return (
-    <main className="flex-1 p-4 sm:p-6 flex flex-col gap-5">
+    <main className="dp-dashboard flex-1 p-4 sm:p-6 flex flex-col gap-5">
       {/* Welcome Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -226,231 +169,164 @@ export const DashboardView: React.FC = () => {
             Welcome back, {firstName}
           </h1>
           <p className="font-body-sm text-secondary-text">
-            Bridgeon Skillversity • {profile.batch_code ?? 'Batch not set'} •{' '}
-            {profile.domain ?? 'Developer track'}
+            Bridgeon Skillversity • {profile.domain || 'Developer track'}
           </p>
         </div>
         <span
           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-label-sm tabular-nums ${
-            profile.current_streak > 0
-              ? 'bg-mint text-on-mint'
+            streakDays > 0
+              ? 'dp-streak-pill'
               : 'bg-light-surface-subtle border border-border text-secondary-text'
           }`}
         >
           <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
             local_fire_department
           </span>
-          {profile.current_streak > 0
-            ? `${profile.current_streak}-Day Streak`
+          {streakDays > 0
+            ? `${streakDays}-Day Streak`
             : 'Start your streak today'}
         </span>
       </div>
 
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-lavender/40 p-4">
+          <span className="font-label-sm text-secondary-text">Total XP</span>
+          <p className="font-stat-lg text-primary-text tabular-nums mt-1">
+            {totalXp.toLocaleString()}
+          </p>
+          <span className="font-label-sm text-primary-text">
+            {leaderboardQuery.isPending
+              ? 'Loading rank…'
+              : leaderboardQuery.isError
+                ? 'Rank unavailable'
+                : myRank !== null
+                  ? `Rank #${myRank} on the leaderboard`
+                  : 'Not ranked yet'}
+          </span>
+        </div>
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-yellow/50 p-4">
+          <span className="font-label-sm text-secondary-text">Current Streak</span>
+          <p className="font-stat-lg text-primary-text tabular-nums mt-1">
+            {streakDays}d
+          </p>
+          <span className="font-label-sm text-primary-text">
+            {profile.last_active_date
+              ? `Last active ${new Date(profile.last_active_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+              : 'No activity logged yet'}
+          </span>
+        </div>
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-mint/50 p-4">
+          <span className="font-label-sm text-secondary-text">XP This Week</span>
+          <p className="font-stat-lg text-primary-text tabular-nums mt-1">
+            {activityQuery.isPending ? '—' : `+${weeklyXp}`}
+          </p>
+          <span className="font-label-sm text-primary-text">
+            {activityQuery.isSuccess
+              ? `${logs.length} ${logs.length === 1 ? 'activity' : 'activities'} in 12 weeks`
+              : 'Activity unavailable'}
+          </span>
+        </div>
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-soft-blue/50 p-4">
+          <span className="font-label-sm text-secondary-text">Challenges Solved</span>
+          <p className="font-stat-lg text-primary-text tabular-nums mt-1">
+            {activityQuery.isPending ? '—' : challengesSolved}
+          </p>
+          <span className="font-label-sm text-primary-text">
+            {challengesQuery.isSuccess
+              ? `${challenges.length} active in Arena`
+              : 'From awarded Arena activity'}
+          </span>
+        </div>
+      </div>
+
+      {/* Learning Activity + Weekly XP Trend */}
+      <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-7">
+          <LearningActivityCard
+            weeks={activityCalendar.weeks}
+            activityXp={activityCalendar.activityXp}
+            activeDays={activityCalendar.activeDays}
+            streakDays={streakDays}
+            loading={activityQuery.isPending}
+            error={activityQuery.isError}
+            onRetry={() => void activityQuery.refetch()}
+            actionLabel="Full profile"
+            onAction={() => setRoute('profile')}
+            index={1}
+          />
+        </div>
+        <div className="min-w-0 xl:col-span-5">
+          <WeeklyXpTrendCard
+            dailyWeek={activityCalendar.dailyWeek}
+            weeklyTotals={activityCalendar.weeklyTotals}
+            weeklyXp={weeklyXp}
+            index={2}
+          />
+        </div>
+      </div>
+
+      {/* Recent Activity */}
+      <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-headline-md text-primary-text">Recent Activity</h2>
+            <p className="font-body-sm text-secondary-text">
+              Your latest awarded XP from the last 12 weeks
+            </p>
+          </div>
+          {activityQuery.isSuccess && logs.length > 0 && (
+            <span className="font-label-sm text-secondary-text tabular-nums shrink-0">
+              {logs.length} {logs.length === 1 ? 'entry' : 'entries'}
+            </span>
+          )}
+        </div>
+
+        {activityQuery.isPending && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-hidden="true">
+            {[0, 1, 2, 3].map((index) => (
+              <div key={index} className="h-14 rounded-xl bg-light-surface-subtle animate-pulse" />
+            ))}
+          </div>
+        )}
+
+        {activityQuery.isError && renderErrorRow("We couldn't load your activity.", () => void activityQuery.refetch())}
+
+        {activityQuery.isSuccess && logs.length === 0 && (
+          <p className="font-body-sm text-secondary-text">
+            No awarded activity in the last 12 weeks yet. Solve a challenge
+            or post in the community to start your history.
+          </p>
+        )}
+
+        {activityQuery.isSuccess && logs.length > 0 && (
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {logs.slice(0, 4).map((log) => (
+              <li
+                key={log.id}
+                className="flex items-center justify-between gap-3 rounded-xl bg-light-surface-subtle px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="font-body-sm text-primary-text truncate">
+                    {formatActivityLabel(log.action_type)}
+                  </p>
+                  <p className="font-label-sm text-secondary-text">
+                    {new Date(log.created_at).toLocaleDateString(undefined, {
+                      month: 'short',
+                      day: 'numeric',
+                    })}
+                  </p>
+                </div>
+                <span className="dp-violet-soft-pill font-label-sm rounded-full px-2.5 py-0.5 tabular-nums shrink-0">
+                  +{log.points} XP
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <div className="xl:col-span-8 flex flex-col gap-5">
-          {/* Real Stat Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-2xl border border-border bg-lavender/40 p-4">
-              <span className="font-label-sm text-secondary-text">Total XP</span>
-              <p className="font-stat-lg text-primary-text tabular-nums mt-1">
-                {profile.total_xp.toLocaleString()}
-              </p>
-              <span className="font-label-sm text-primary-text">
-                {leaderboardQuery.isPending
-                  ? 'Loading rank…'
-                  : leaderboardQuery.isError
-                    ? 'Rank unavailable'
-                    : myRank !== null
-                      ? `Rank #${myRank} on the leaderboard`
-                      : 'Not ranked yet'}
-              </span>
-            </div>
-            <div className="rounded-2xl border border-border bg-yellow/50 p-4">
-              <span className="font-label-sm text-secondary-text">Current Streak</span>
-              <p className="font-stat-lg text-primary-text tabular-nums mt-1">
-                {profile.current_streak}d
-              </p>
-              <span className="font-label-sm text-primary-text">
-                {profile.last_active_date
-                  ? `Last active ${new Date(profile.last_active_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
-                  : 'No activity logged yet'}
-              </span>
-            </div>
-            <div className="rounded-2xl border border-border bg-mint/50 p-4">
-              <span className="font-label-sm text-secondary-text">XP This Week</span>
-              <p className="font-stat-lg text-primary-text tabular-nums mt-1">
-                {activityQuery.isPending ? '—' : `+${weeklyXp}`}
-              </p>
-              <span className="font-label-sm text-primary-text">
-                {activityQuery.isSuccess
-                  ? `${logs.length} ${logs.length === 1 ? 'activity' : 'activities'} in 12 weeks`
-                  : 'Activity unavailable'}
-              </span>
-            </div>
-            <div className="rounded-2xl border border-border bg-soft-blue/50 p-4">
-              <span className="font-label-sm text-secondary-text">Challenges Solved</span>
-              <p className="font-stat-lg text-primary-text tabular-nums mt-1">
-                {activityQuery.isPending ? '—' : challengesSolved}
-              </p>
-              <span className="font-label-sm text-primary-text">
-                {challengesQuery.isSuccess
-                  ? `${challenges.length} active in Arena`
-                  : 'From awarded Arena activity'}
-              </span>
-            </div>
-          </div>
-
-          {/* Activity Graph */}
-          <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-headline-md text-primary-text">Learning Activity</h2>
-                <p className="font-body-sm text-secondary-text">
-                  Your awarded XP and activity from the last 12 weeks
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRoute('profile')}
-                className="font-label-sm text-primary-text border border-border rounded-full px-3 py-1 hover:bg-light-surface-subtle transition-colors"
-              >
-                Full profile
-              </button>
-            </div>
-
-            {activityQuery.isError && renderErrorRow("We couldn't load your activity.", () => void activityQuery.refetch())}
-
-            {!activityQuery.isError && (
-              <>
-                <div className="rounded-xl border border-border bg-light-surface-subtle p-3.5 flex flex-col gap-2">
-                  <div
-                    className="grid grid-cols-12 gap-1.5"
-                    role="img"
-                    aria-label="12-week activity heatmap"
-                  >
-                    {Array.from({ length: 12 }, (_, columnIndex) => (
-                      <div key={columnIndex} className="flex flex-col gap-1.5">
-                        {Array.from({ length: 7 }, (_, rowIndex) => {
-                          const day = activityDays[columnIndex * 7 + rowIndex];
-                          if (!day) {
-                            return <span key={rowIndex} className="h-3 rounded-sm" />;
-                          }
-                          return (
-                            <span
-                              key={day.key}
-                              title={`${day.label}: ${day.count} ${day.count === 1 ? 'activity' : 'activities'}, ${day.points} XP`}
-                              className={`h-3 rounded-sm ${heatmapCellClass(day.count)}`}
-                            />
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="font-label-sm text-secondary-text">12 weeks ago</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-label-sm text-secondary-text">Less</span>
-                      <span className="w-3 h-3 rounded-sm bg-workspace border border-border" />
-                      <span className="w-3 h-3 rounded-sm bg-mint" />
-                      <span className="w-3 h-3 rounded-sm bg-green" />
-                      <span className="font-label-sm text-secondary-text">More</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-title-md text-primary-text">Weekly XP Trend</span>
-                    <span className="font-label-sm bg-mint text-on-mint rounded-full px-2.5 py-0.5 tabular-nums">
-                      +{weeklyXp} XP this week
-                    </span>
-                  </div>
-                  <svg
-                    viewBox="0 0 560 96"
-                    className="w-full h-24"
-                    role="img"
-                    aria-label="Daily XP earned over the last seven days"
-                  >
-                    <line x1="20" y1="70" x2="540" y2="70" stroke="#ECECF2" strokeWidth="1" />
-                    <line x1="20" y1="42" x2="540" y2="42" stroke="#ECECF2" strokeWidth="1" strokeDasharray="4 4" />
-                    {logs.length > 0 && (
-                      <>
-                        <path d={areaPath} fill="#C7F2DF" opacity="0.55" />
-                        <path
-                          d={linePath}
-                          fill="none"
-                          stroke="#29C99A"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </>
-                    )}
-                    {chartCoords.map((coord) => (
-                      <circle
-                        key={coord.day.key}
-                        cx={coord.x}
-                        cy={coord.y}
-                        r={coord.day.points > 0 ? 3.5 : 2.5}
-                        fill={coord.day.points > 0 ? '#29C99A' : '#C7D2E2'}
-                        stroke="#080808"
-                        strokeWidth={coord.day.points > 0 ? 1 : 0}
-                      />
-                    ))}
-                    {chartCoords.map((coord) => (
-                      <text
-                        key={coord.day.key}
-                        x={coord.x}
-                        y="90"
-                        textAnchor="middle"
-                        fill="#646470"
-                        fontSize="10"
-                        fontWeight="500"
-                      >
-                        {new Date(`${coord.day.key}T00:00:00`).toLocaleDateString(undefined, {
-                          weekday: 'short',
-                        })}
-                      </text>
-                    ))}
-                  </svg>
-                </div>
-
-                {activityQuery.isSuccess && logs.length > 0 && (
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {logs.slice(0, 4).map((log) => (
-                      <li
-                        key={log.id}
-                        className="flex items-center justify-between gap-3 rounded-xl bg-light-surface-subtle px-3 py-2"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-body-sm text-primary-text truncate">
-                            {formatActivityLabel(log.action_type)}
-                          </p>
-                          <p className="font-label-sm text-secondary-text">
-                            {new Date(log.created_at).toLocaleDateString(undefined, {
-                              month: 'short',
-                              day: 'numeric',
-                            })}
-                          </p>
-                        </div>
-                        <span className="font-label-sm bg-mint text-on-mint rounded-full px-2.5 py-0.5 tabular-nums shrink-0">
-                          +{log.points} XP
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {activityQuery.isSuccess && logs.length === 0 && (
-                  <p className="font-body-sm text-secondary-text">
-                    No awarded activity in the last 12 weeks yet. Solve a
-                    challenge or post in the community to start your history.
-                  </p>
-                )}
-              </>
-            )}
-          </section>
-
           {/* Arena Challenges */}
           <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -611,11 +487,11 @@ export const DashboardView: React.FC = () => {
                           ariaLabel={`View ${post.author_name}'s profile`}
                           className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
                           content={
-                            <SmartImage
-                              src={post.author_avatar_url ?? undefined}
-                              alt={post.author_name}
-                              className="h-8 w-8 shrink-0 rounded-full object-cover border border-border"
-                              fallbackIcon="person"
+                            <UserAvatar
+                              avatarUrl={post.author_avatar_url}
+                              name={post.author_name}
+                              size="sm"
+                              className="border border-border"
                             />
                           }
                         />
@@ -640,8 +516,7 @@ export const DashboardView: React.FC = () => {
                               }
                               className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
                             />{' '}
-                            • {roleLabel(post.author_role)} •{' '}
-                            {timeAgo(post.created_at)}
+                            · {timeAgo(post.created_at)}
                           </p>
                           <div className="mt-1.5 flex items-center gap-3 font-label-sm text-secondary-text tabular-nums">
                             <span className="inline-flex items-center gap-1">
@@ -707,12 +582,17 @@ export const DashboardView: React.FC = () => {
               <ol className="flex flex-col gap-1.5">
                 {leaderboardRows.map((row) => {
                   const isMe = row.id === userId;
+                  const rowTotalXp = isMe ? totalXp : row.total_xp;
+                  const rowStreak = isMe ? streakDays : row.current_streak;
+                  const botId = isMe
+                    ? getEquippedBotId(profile.avatar_url, totalXp)
+                    : leaderboardBotId(row);
                   return (
                     <li
                       key={row.id}
                       className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 ${
                         isMe
-                          ? 'bg-lavender/70 border border-lavender'
+                          ? 'dp-dash-highlight-row bg-lavender/70 border border-lavender'
                           : 'bg-light-surface-subtle'
                       }`}
                     >
@@ -724,11 +604,10 @@ export const DashboardView: React.FC = () => {
                         ariaLabel={`View ${row.full_name}'s profile`}
                         className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
                         content={
-                          <SmartImage
-                            src={row.avatar_url ?? undefined}
-                            alt={row.full_name}
-                            className="h-8 w-8 shrink-0 rounded-full object-cover border border-border"
-                            fallbackIcon="person"
+                          <CompanionBot
+                            botId={botId}
+                            size="sm"
+                            alt={`${row.full_name} companion`}
                           />
                         }
                       />
@@ -746,11 +625,11 @@ export const DashboardView: React.FC = () => {
                           {isMe ? ' (You)' : ''}
                         </p>
                         <p className="font-label-sm text-secondary-text truncate">
-                          {row.batch_code ?? 'No batch'} • {row.current_streak}d streak
+                          {rowStreak}d streak
                         </p>
                       </div>
                       <span className="font-label-sm font-semibold text-primary-text tabular-nums shrink-0">
-                        {row.total_xp.toLocaleString()} XP
+                        {rowTotalXp.toLocaleString()} XP
                       </span>
                     </li>
                   );

@@ -313,7 +313,6 @@ export async function fetchProfileProjects(
 const ALLOWED_PATCH_KEYS: Array<keyof EditableProfilePatch> = [
   'full_name',
   'avatar_url',
-  'batch_code',
   'domain',
   'bio',
   'skills',

@@ -24,7 +24,6 @@ export interface DashboardLeaderboardRow {
   id: string;
   full_name: string;
   avatar_url: string | null;
-  batch_code: string | null;
   domain: string | null;
   total_xp: number;
   current_streak: number;
@@ -116,7 +115,7 @@ export async function fetchDashboardLeaderboard(userId: string): Promise<{
     client
       .from('leaderboard_view')
       .select(
-        'id, full_name, avatar_url, batch_code, domain, total_xp, current_streak, weekly_xp, rank',
+        'id, full_name, avatar_url, domain, total_xp, current_streak, weekly_xp, rank',
       )
       .order('rank', { ascending: true })
       .limit(10),
@@ -144,10 +143,6 @@ export async function fetchDashboardLeaderboard(userId: string): Promise<{
     avatar_url:
       typeof row.avatar_url === 'string' && row.avatar_url.length > 0
         ? row.avatar_url
-        : null,
-    batch_code:
-      typeof row.batch_code === 'string' && row.batch_code.length > 0
-        ? row.batch_code
         : null,
     domain:
       typeof row.domain === 'string' && row.domain.length > 0

@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import type { ArenaSubView } from '@/shared/types/devpulse';
-import type { ArenaCategory, ArenaChallengeDefinition } from '../types/arena';
+import type { ArenaCategory } from '../types/arena';
 import { useArena } from '../store/arena-store';
+import {
+  findMergedCodingChallenge,
+  mergeCodingCatalog,
+} from '../lib/coding/catalog';
 
 export type ArenaMode =
   | 'dashboard'
@@ -61,13 +65,24 @@ export function useArenaNavigation(): ArenaNavigation {
   const { arenaSubView, setArenaSubView, selectedChallengeId } = useDevPulse();
   const { snapshot } = useArena();
   const catalog = snapshot?.catalog ?? [];
+  const codingCatalog = useMemo(() => mergeCodingCatalog(snapshot?.catalog), [snapshot?.catalog]);
 
-  const findInCatalog = useCallback(
-    (challengeId: string | null): ArenaChallengeDefinition | null => {
+  const resolveChallenge = useCallback(
+    (challengeId: string | null): { id: string; category: ArenaCategory } | null => {
       if (!challengeId) return null;
-      return catalog.find((challenge) => challenge.id === challengeId) ?? null;
+      // Resolve merged Coding Studio entries (Supabase row ID, curated
+      // slug, or legacy alias) before falling back to the raw DB catalog.
+      const coding = findMergedCodingChallenge(challengeId, codingCatalog);
+      if (coding) {
+        return { id: coding.id, category: coding.category };
+      }
+      const live = catalog.find((challenge) => challenge.id === challengeId);
+      if (live) {
+        return { id: live.id, category: live.category };
+      }
+      return null;
     },
-    [catalog],
+    [catalog, codingCatalog],
   );
 
   const [mode, setMode] = useState<ArenaMode>(() => subViewToMode(arenaSubView));
@@ -91,21 +106,21 @@ export function useArenaNavigation(): ArenaNavigation {
     lastSubView.current = arenaSubView;
     const nextMode = subViewToMode(arenaSubView);
     setMode(nextMode);
-    const linked = findInCatalog(selectedChallengeId);
+    const linked = resolveChallenge(selectedChallengeId);
     if (linked && modeForCategory(linked.category) === nextMode) {
       setActiveChallengeId(linked.id);
     }
-  }, [arenaSubView, selectedChallengeId, findInCatalog]);
+  }, [arenaSubView, selectedChallengeId, resolveChallenge]);
 
   // React to a fresh challenge deep link once the catalog is available.
   useEffect(() => {
     if (!selectedChallengeId || selectedChallengeId === lastLinkedId.current) return;
-    const challenge = findInCatalog(selectedChallengeId);
+    const challenge = resolveChallenge(selectedChallengeId);
     if (!challenge) return;
     lastLinkedId.current = selectedChallengeId;
     setActiveChallengeId(challenge.id);
     setMode(modeForCategory(challenge.category));
-  }, [selectedChallengeId, findInCatalog]);
+  }, [selectedChallengeId, resolveChallenge]);
 
   const go = useCallback(
     (next: ArenaMode) => {
@@ -120,7 +135,7 @@ export function useArenaNavigation(): ArenaNavigation {
 
   const openChallenge = useCallback(
     (challengeId: string) => {
-      const challenge = findInCatalog(challengeId);
+      const challenge = resolveChallenge(challengeId);
       if (!challenge) return;
       lastLinkedId.current = challengeId;
       setActiveChallengeId(challenge.id);
@@ -128,7 +143,7 @@ export function useArenaNavigation(): ArenaNavigation {
       setMode(nextMode);
       syncSubView(nextMode);
     },
-    [findInCatalog, syncSubView],
+    [resolveChallenge, syncSubView],
   );
 
   const closeChallenge = useCallback(() => {

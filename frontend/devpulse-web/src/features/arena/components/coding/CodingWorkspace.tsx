@@ -1,0 +1,1395 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Code2,
+  History,
+  Lightbulb,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  RotateCcw,
+  Send,
+  XCircle,
+} from 'lucide-react';
+import type { CodingProblemDefinition, SubmissionOutcome } from '../../types/arena';
+import { useArena } from '../../store/arena-store';
+import { useSubmissionGuard } from '../../hooks/useSubmissionGuard';
+import {
+  hybridCodeRunner,
+  JS_WORKER_TIMEOUT_MESSAGE,
+  JS_WORKER_TIMEOUT_MS,
+  type CodeRunResult,
+  type TestCaseResult,
+} from '../../lib/coding/runner';
+import {
+  CODING_LANGUAGES,
+  getCodingLanguage,
+  type CodingLanguageId,
+} from '../../lib/coding/languages';
+import {
+  DRAFT_SAVE_DEBOUNCE_MS,
+  resolveInitialLanguage,
+  resolveLanguageCode,
+  writeDraft,
+} from '../../lib/coding/drafts';
+import {
+  readAttempts,
+  recordAttempt,
+  type CodingAttemptRecord,
+} from '../../lib/coding/attempts';
+import {
+  requestFocusToggle,
+  resetWorkspaceStarter,
+  switchWorkspaceLanguage,
+} from '../../lib/coding/workspace-state';
+import { FOCUS_RING } from '../ui';
+import { formatProblemNumber } from './CodingStudioLedger';
+import { LazyCodeEditor } from './LazyCodeEditor';
+import '../../styles/arena-ui.css';
+
+type LeftTab = 'description' | 'hints' | 'submissions';
+type MobilePane = 'problem' | 'code' | 'output';
+type ConsoleTab = 'testcases' | 'results';
+type RunStatus = 'idle' | 'running' | 'passed' | 'failed';
+
+const LEFT_TABS: ReadonlyArray<{ id: LeftTab; label: string }> = [
+  { id: 'description', label: 'Description' },
+  { id: 'hints', label: 'Hints' },
+  { id: 'submissions', label: 'Submissions' },
+];
+
+const MOBILE_PANES: ReadonlyArray<{ id: MobilePane; label: string }> = [
+  { id: 'problem', label: 'Problem' },
+  { id: 'code', label: 'Code' },
+  { id: 'output', label: 'Output' },
+];
+
+const CONSOLE_TABS: ReadonlyArray<{ id: ConsoleTab; label: string }> = [
+  { id: 'testcases', label: 'Testcases' },
+  { id: 'results', label: 'Results' },
+];
+
+const DIFFICULTY_PILL_CLASS: Record<CodingProblemDefinition['difficulty'], string> = {
+  Easy: 'border-emerald-200/80 bg-emerald-50 text-emerald-700',
+  Medium: 'border-amber-200/80 bg-amber-50 text-amber-700',
+  Hard: 'border-rose-200/80 bg-rose-50 text-rose-700',
+};
+
+function reconcileSubmitResult(
+  runnerResult: CodeRunResult,
+  outcome: Pick<SubmissionOutcome, 'passed' | 'checks'>,
+): CodeRunResult {
+  if (outcome.passed) {
+    if (runnerResult.status === 'accepted') return runnerResult;
+    const cases: TestCaseResult[] =
+      outcome.checks.length > 0
+        ? outcome.checks.map((check, index) => {
+            const source = runnerResult.cases[index];
+            return {
+              id: source?.id ?? `${index}-check`,
+              label: check.label,
+              passed: check.passed,
+              input: source?.input ?? `Check ${index + 1}`,
+              expected: source?.expected ?? 'Required structure detected',
+              actual: check.passed
+                ? 'Detected'
+                : (check.detail ?? 'Missing required structure'),
+              ...(check.passed
+                ? {}
+                : { error: check.detail ?? 'Check did not pass.' }),
+            };
+          })
+        : runnerResult.cases;
+    const passedCount = cases.filter((item) => item.passed).length;
+    return {
+      ...runnerResult,
+      status: 'accepted',
+      passedCount,
+      totalCount: cases.length,
+      cases,
+    };
+  }
+  if (runnerResult.status === 'accepted') {
+    return {
+      ...runnerResult,
+      status: 'wrong_answer',
+      passedCount: 0,
+      cases: runnerResult.cases.map((item) => ({
+        ...item,
+        passed: false,
+        actual: 'Rejected by submission validation',
+        error: item.error ?? 'Submission validation rejected this solution.',
+      })),
+    };
+  }
+  return runnerResult;
+}
+
+function describeRunResult(result: CodeRunResult): {
+  label: string;
+  toneClass: string;
+} {
+  switch (result.status) {
+    case 'accepted':
+      return {
+        label: `✓ Accepted · ${result.runtimeMs} ms · ${result.passedCount} / ${result.totalCount} passed`,
+        toneClass: 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200',
+      };
+    case 'time_limit_exceeded':
+      return {
+        label: `⏱ Time Limit Exceeded (${JS_WORKER_TIMEOUT_MS} ms)`,
+        toneClass: 'border-amber-400/30 bg-amber-500/15 text-amber-200',
+      };
+    case 'runtime_error':
+      return {
+        label: `✕ Runtime Error · ${result.passedCount} / ${result.totalCount} passed`,
+        toneClass: 'border-rose-400/30 bg-rose-500/15 text-rose-200',
+      };
+    case 'wrong_answer':
+    default:
+      return {
+        label: `✕ Wrong Answer · ${result.passedCount} / ${result.totalCount} passed`,
+        toneClass: 'border-rose-400/30 bg-rose-500/15 text-rose-200',
+      };
+  }
+}
+
+function formatAttemptTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(date);
+  } catch {
+    return iso;
+  }
+}
+
+export interface CodingWorkspaceProps {
+  challenge: CodingProblemDefinition;
+  solved: boolean;
+  onBack: () => void;
+  challenges?: ReadonlyArray<CodingProblemDefinition>;
+  onOpenChallenge?: (challengeId: string) => void;
+  focusMode?: boolean;
+  onFocusChange?: (focusMode: boolean) => void;
+}
+
+export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
+  challenge,
+  solved,
+  onBack,
+  challenges,
+  onOpenChallenge,
+  focusMode,
+  onFocusChange,
+}) => {
+  const { snapshot, submitChallenge } = useArena();
+  const guard = useSubmissionGuard();
+  const { submitting, coolingDown } = guard;
+
+  const [language, setLanguage] = useState<CodingLanguageId>(() =>
+    resolveInitialLanguage(challenge),
+  );
+  const [code, setCode] = useState<string>(() =>
+    resolveLanguageCode(challenge, resolveInitialLanguage(challenge)),
+  );
+  const [leftTab, setLeftTab] = useState<LeftTab>('description');
+  const [hintExpanded, setHintExpanded] = useState(false);
+  const [mobilePane, setMobilePane] = useState<MobilePane>('problem');
+  const [consoleTab, setConsoleTab] = useState<ConsoleTab>('testcases');
+  const [runResult, setRunResult] = useState<CodeRunResult | null>(null);
+  const [resultMode, setResultMode] = useState<'run' | 'submit' | null>(null);
+  const [selectedTestCase, setSelectedTestCase] = useState(0);
+  const [selectedResultCase, setSelectedResultCase] = useState(0);
+  const [xpOutcome, setXpOutcome] = useState<{
+    xpAwarded: number;
+    alreadyClaimed: boolean;
+  } | null>(null);
+  const [runStatus, setRunStatus] = useState<RunStatus>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [staticFallbackOutcome, setStaticFallbackOutcome] = useState<boolean>(false);
+  const [announcement, setAnnouncement] = useState('');
+  const [attempts, setAttempts] = useState<CodingAttemptRecord[]>(() =>
+    readAttempts(challenge.id),
+  );
+  const [draftSaving, setDraftSaving] = useState(false);
+  const [localFocusMode, setLocalFocusMode] = useState(false);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  const saveTimerRef = useRef<number | null>(null);
+  const pendingDraftRef = useRef<{
+    challengeId: string;
+    language: CodingLanguageId;
+    code: string;
+  } | null>(null);
+  const runRequestRef = useRef(0);
+
+  const isFocusMode = focusMode ?? localFocusMode;
+  const isStaticFallback = challenge.dataSource === 'static-fallback';
+
+  const cancelPendingDraft = useCallback(() => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    pendingDraftRef.current = null;
+    setDraftSaving(false);
+  }, []);
+
+  const flushPendingDraft = useCallback(() => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingDraftRef.current;
+    if (pending) {
+      writeDraft(pending.challengeId, pending.language, pending.code);
+      pendingDraftRef.current = null;
+    }
+  }, []);
+
+  const resetRunState = useCallback(() => {
+    runRequestRef.current += 1;
+    setRunResult(null);
+    setResultMode(null);
+    setSelectedTestCase(0);
+    setSelectedResultCase(0);
+    setXpOutcome(null);
+    setStaticFallbackOutcome(false);
+    setRunStatus('idle');
+    setError(null);
+    setConsoleTab('testcases');
+  }, []);
+
+  useEffect(
+    () => () => {
+      flushPendingDraft();
+    },
+    [flushPendingDraft],
+  );
+
+  const handleFocusToggle = useCallback(() => {
+    if (onFocusChange) {
+      requestFocusToggle(isFocusMode, onFocusChange);
+      return;
+    }
+    const next = requestFocusToggle(isFocusMode);
+    setLocalFocusMode(next);
+  }, [isFocusMode, onFocusChange]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        event.key.toLowerCase() === 'f'
+      ) {
+        event.preventDefault();
+        handleFocusToggle();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleFocusToggle]);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const intervalId = window.setInterval(() => {
+      setElapsedSeconds((seconds) => seconds + 1);
+    }, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [timerRunning]);
+
+  const toggleTimer = () => setTimerRunning((running) => !running);
+  const resetTimer = () => {
+    setTimerRunning(false);
+    setElapsedSeconds(0);
+  };
+  const formattedTime = `${String(Math.floor(elapsedSeconds / 60)).padStart(2, '0')}:${String(
+    elapsedSeconds % 60,
+  ).padStart(2, '0')}`;
+
+  const handleCodeChange = useCallback(
+    (nextCode: string) => {
+      setCode(nextCode);
+      pendingDraftRef.current = {
+        challengeId: challenge.id,
+        language,
+        code: nextCode,
+      };
+      if (typeof window === 'undefined') {
+        writeDraft(challenge.id, language, nextCode);
+        return;
+      }
+      setDraftSaving(true);
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+      saveTimerRef.current = window.setTimeout(() => {
+        saveTimerRef.current = null;
+        const pending = pendingDraftRef.current;
+        if (pending) {
+          writeDraft(pending.challengeId, pending.language, pending.code);
+          pendingDraftRef.current = null;
+        }
+        setDraftSaving(false);
+      }, DRAFT_SAVE_DEBOUNCE_MS);
+    },
+    [challenge.id, language],
+  );
+
+  const handleBlockedInput = useCallback((message: string) => {
+    setAnnouncement(message);
+  }, []);
+
+  const handleLanguageChange = useCallback(
+    (nextLanguage: CodingLanguageId) => {
+      if (nextLanguage === language) return;
+      cancelPendingDraft();
+      resetRunState();
+      const next = switchWorkspaceLanguage(
+        { language, code },
+        nextLanguage,
+        challenge,
+      );
+      setLanguage(next.language);
+      setCode(next.code);
+      setAnnouncement(`Switched to ${getCodingLanguage(next.language).label}.`);
+    },
+    [cancelPendingDraft, challenge, code, language, resetRunState],
+  );
+
+  const handleResetStarter = useCallback(() => {
+    cancelPendingDraft();
+    resetRunState();
+    const next = resetWorkspaceStarter(challenge, language);
+    setCode(next.code);
+    setAnnouncement(`Starter code restored for ${getCodingLanguage(language).label}.`);
+  }, [cancelPendingDraft, challenge, language, resetRunState]);
+
+  const appendAttempt = useCallback(
+    (
+      attemptPassed: boolean,
+      passedCount: number,
+      totalCount: number,
+      runtimeMs: number,
+      kind: 'run' | 'submit',
+    ) => {
+      const attempt: CodingAttemptRecord = {
+        id: `${challenge.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        challengeId: challenge.id,
+        language,
+        passed: attemptPassed,
+        passedCount,
+        totalCount,
+        runtimeMs: Math.max(1, Math.round(runtimeMs)),
+        submittedAt: new Date().toISOString(),
+        kind,
+      };
+      setAttempts(recordAttempt(attempt));
+    },
+    [challenge.id, language],
+  );
+
+  const runChecks = useCallback(async () => {
+    if (submitting || coolingDown || runStatus === 'running') return;
+    const requestId = runRequestRef.current + 1;
+    runRequestRef.current = requestId;
+    setRunStatus('running');
+    setError(null);
+    setXpOutcome(null);
+    setSelectedResultCase(0);
+    setConsoleTab('results');
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobilePane('output');
+    }
+
+    try {
+      const result = await hybridCodeRunner.run({
+        challenge,
+        language,
+        code,
+        mode: 'run',
+      });
+      if (runRequestRef.current !== requestId) return;
+      setRunResult(result);
+      setResultMode('run');
+      const accepted = result.status === 'accepted';
+      setRunStatus(accepted ? 'passed' : 'failed');
+      appendAttempt(
+        accepted,
+        result.passedCount,
+        result.totalCount,
+        result.runtimeMs,
+        'run',
+      );
+      setAnnouncement(
+        accepted
+          ? `All ${result.totalCount} test cases passed.`
+          : result.status === 'time_limit_exceeded'
+            ? JS_WORKER_TIMEOUT_MESSAGE
+            : `${result.passedCount} of ${result.totalCount} test cases passed.`,
+      );
+    } catch (runError) {
+      if (runRequestRef.current !== requestId) return;
+      setRunStatus('failed');
+      const message =
+        runError instanceof Error ? runError.message : 'Unable to run code.';
+      setError(message);
+      setAnnouncement('Run failed. Check the results console for details.');
+    }
+  }, [appendAttempt, challenge, code, coolingDown, language, runStatus, submitting]);
+
+  const submit = async () => {
+    const started = guard.begin();
+    if (!started.allowed) {
+      setError(started.message);
+      setAnnouncement(started.message);
+      setConsoleTab('results');
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setMobilePane('output');
+      }
+      return;
+    }
+    setError(null);
+    const requestId = runRequestRef.current + 1;
+    runRequestRef.current = requestId;
+    setRunStatus('running');
+    setXpOutcome(null);
+    setStaticFallbackOutcome(false);
+    setSelectedResultCase(0);
+    setConsoleTab('results');
+    try {
+      const runnerResult = await hybridCodeRunner.run({
+        challenge,
+        language,
+        code,
+        mode: 'submit',
+      });
+      if (isStaticFallback) {
+        // Curated fallback problems have no Supabase row: run local checks
+        // only and never claim server persistence or XP.
+        if (runRequestRef.current !== requestId) return;
+        const localPassed = runnerResult.status === 'accepted';
+        const outcome = {
+          passed: localPassed,
+          xpAwarded: 0,
+          alreadyClaimed: false,
+          checks: [] as Array<{ label: string; passed: boolean; detail?: string }>,
+          snapshot: snapshot as NonNullable<typeof snapshot>,
+        };
+        const result = reconcileSubmitResult(runnerResult, outcome);
+        setRunResult(result);
+        setResultMode('submit');
+        setRunStatus(localPassed ? 'passed' : 'failed');
+        setXpOutcome({ xpAwarded: 0, alreadyClaimed: false });
+        setStaticFallbackOutcome(true);
+        if (localPassed) guard.succeed();
+        else guard.fail();
+        appendAttempt(
+          localPassed,
+          result.passedCount,
+          result.totalCount,
+          result.runtimeMs,
+          'submit',
+        );
+        setAnnouncement(
+          localPassed
+            ? 'Local checks passed. Static fallback problems are not saved to Supabase.'
+            : 'Local checks need attention. Static fallback problems are not saved to Supabase.',
+        );
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+          setMobilePane('output');
+        }
+        return;
+      }
+      const outcome = await submitChallenge({
+        challengeId: challenge.id,
+        code,
+        language,
+      });
+      if (runRequestRef.current !== requestId) return;
+      const result = reconcileSubmitResult(runnerResult, outcome);
+      setRunResult(result);
+      setResultMode('submit');
+      setRunStatus(outcome.passed ? 'passed' : 'failed');
+      setXpOutcome({
+        xpAwarded: outcome.xpAwarded,
+        alreadyClaimed: outcome.alreadyClaimed,
+      });
+      if (outcome.warning) setError(outcome.warning);
+      if (outcome.passed) guard.succeed();
+      else guard.fail();
+      appendAttempt(
+        outcome.passed,
+        result.passedCount,
+        result.totalCount,
+        result.runtimeMs,
+        'submit',
+      );
+      setAnnouncement(
+        outcome.warning
+          ? outcome.warning
+          : outcome.passed
+            ? `Submission recorded. All checks passed.${
+                outcome.xpAwarded > 0
+                  ? ` +${outcome.xpAwarded} XP awarded.`
+                  : outcome.alreadyClaimed
+                    ? ' This challenge was already rewarded.'
+                    : ' No XP awarded.'
+              }`
+            : 'Submission recorded. Checks need attention.',
+      );
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setMobilePane('output');
+      }
+    } catch {
+      if (runRequestRef.current !== requestId) return;
+      guard.fail();
+      setRunStatus('failed');
+      setError('The submission could not be saved on this device.');
+      setAnnouncement('The submission could not be saved. You can try again.');
+      setConsoleTab('results');
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setMobilePane('output');
+      }
+    }
+  };
+
+  const examples =
+    challenge.sampleTestCases.length > 0
+      ? challenge.sampleTestCases
+      : challenge.testCases;
+  const mentorHint = challenge.mentorHint || challenge.hint;
+
+  const navigationList = challenges ?? [];
+  const currentIndex = navigationList.findIndex((item) => item.id === challenge.id);
+  const previousChallenge = currentIndex > 0 ? navigationList[currentIndex - 1] : null;
+  const nextChallenge =
+    currentIndex >= 0 && currentIndex < navigationList.length - 1
+      ? navigationList[currentIndex + 1]
+      : null;
+
+  const snapshotSubmissions = snapshot?.submissions ?? [];
+  const fallbackAttempts = useMemo<CodingAttemptRecord[]>(() => {
+    const seen = new Set<string>();
+    const entries: CodingAttemptRecord[] = [];
+    for (const submission of snapshotSubmissions) {
+      if (submission.challengeId !== challenge.id || seen.has(submission.id)) continue;
+      seen.add(submission.id);
+      entries.push({
+        id: submission.id,
+        challengeId: submission.challengeId,
+        language: resolveInitialLanguage(challenge),
+        passed: submission.passed,
+        passedCount: submission.passed ? 1 : 0,
+        totalCount: 1,
+        runtimeMs: 0,
+        submittedAt: submission.submittedAt,
+        kind: 'submit',
+      });
+    }
+    return entries;
+  }, [challenge, snapshotSubmissions]);
+  const historyAttempts = attempts.length > 0 ? attempts : fallbackAttempts;
+
+  const languageMeta = getCodingLanguage(language);
+  const selectedExample = examples[selectedTestCase] ?? examples[0] ?? null;
+  const resultStatusMeta = runResult ? describeRunResult(runResult) : null;
+  const selectedResultCaseData = runResult
+    ? (runResult.cases[selectedResultCase] ?? runResult.cases[0] ?? null)
+    : null;
+  const isSubmitAccepted =
+    resultMode === 'submit' &&
+    runStatus === 'passed' &&
+    runResult?.status === 'accepted' &&
+    xpOutcome !== null;
+
+  return (
+    <div
+      className="coding-workspace flex min-w-0 flex-col gap-4"
+      data-coding-workspace="true"
+      data-focus-mode={isFocusMode ? 'true' : 'false'}
+    >
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </p>
+
+      <section
+        aria-label="Coding workspace controls"
+        className="coding-workspace__toolbar rounded-2xl border border-[#E5E7EB] bg-white/95 px-3 py-2.5 shadow-[0_1px_2px_rgba(17,19,23,0.04)] backdrop-blur supports-[backdrop-filter]:bg-white/90 sm:px-4 lg:sticky lg:top-2 lg:z-30"
+      >
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onBack}
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 font-label-sm text-[#111317] transition-colors duration-150 hover:bg-slate-50 motion-reduce:transition-none ${FOCUS_RING}`}
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              All Problems
+            </button>
+
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h1 className="min-w-0 break-words font-title-md text-[#111317]">
+                {`${formatProblemNumber(challenge.number)} ${challenge.title}`}
+              </h1>
+              <span
+                className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 font-label-sm ${
+                  DIFFICULTY_PILL_CLASS[challenge.difficulty]
+                }`}
+              >
+                {challenge.difficulty}
+              </span>
+              <span className="inline-flex items-center whitespace-nowrap rounded-full border border-[#E5E7EB] bg-[#F8F9FB] px-2.5 py-0.5 font-label-sm text-slate-600">
+                {challenge.topic}
+              </span>
+              {solved ? (
+                <span className="inline-flex items-center whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-label-sm text-emerald-700">
+                  ✓ Solved
+                </span>
+              ) : isStaticFallback ? (
+                <span className="inline-flex items-center whitespace-nowrap rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 font-label-sm text-amber-700">
+                  Local checks only · Seeded reward: {`+${challenge.xpReward} XP on first solve`}
+                </span>
+              ) : (
+                <span className="inline-flex items-center whitespace-nowrap rounded-full border border-violet-200/80 bg-violet-50 px-2.5 py-0.5 font-label-sm tabular-nums text-violet-700">
+                  {`+${challenge.xpReward} XP on first solve`}
+                </span>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  if (previousChallenge) onOpenChallenge?.(previousChallenge.id);
+                }}
+                disabled={!previousChallenge || !onOpenChallenge}
+                aria-label={
+                  previousChallenge
+                    ? `Previous problem: ${previousChallenge.title}`
+                    : 'Previous problem'
+                }
+                title={previousChallenge ? previousChallenge.title : 'No previous problem'}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111317] transition-colors duration-150 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white motion-reduce:transition-none ${FOCUS_RING}`}
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (nextChallenge) onOpenChallenge?.(nextChallenge.id);
+                }}
+                disabled={!nextChallenge || !onOpenChallenge}
+                aria-label={
+                  nextChallenge ? `Next problem: ${nextChallenge.title}` : 'Next problem'
+                }
+                title={nextChallenge ? nextChallenge.title : 'No next problem'}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111317] transition-colors duration-150 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white motion-reduce:transition-none ${FOCUS_RING}`}
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleFocusToggle}
+              aria-pressed={isFocusMode}
+              aria-keyshortcuts="Alt+F"
+              title={isFocusMode ? 'Exit focus mode (Alt+F)' : 'Enter focus mode (Alt+F)'}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 font-label-sm transition-colors duration-150 motion-reduce:transition-none ${
+                isFocusMode
+                  ? 'border-[#111317] bg-[#111317] text-white'
+                  : 'border-[#E5E7EB] bg-white text-[#111317] hover:bg-slate-50'
+              } ${FOCUS_RING}`}
+            >
+              {isFocusMode ? (
+                <Minimize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              )}
+              Focus
+              <kbd
+                className={`hidden rounded-md border px-1.5 py-0.5 font-code text-[10px] leading-none sm:inline ${
+                  isFocusMode
+                    ? 'border-white/20 bg-white/10 text-white/80'
+                    : 'border-[#E5E7EB] bg-[#F8F9FB] text-slate-500'
+                }`}
+              >
+                Alt+F
+              </kbd>
+            </button>
+
+            <div className="inline-flex h-9 items-center rounded-full border border-[#E5E7EB] bg-white pl-1 pr-0.5 text-[#111317]">
+              <button
+                type="button"
+                onClick={toggleTimer}
+                onDoubleClick={resetTimer}
+                aria-label={`Practice timer ${formattedTime}, ${
+                  timerRunning ? 'running' : 'paused'
+                }. Click to start or pause, double-click to reset.`}
+                title="Click to start or pause · Double-click to reset"
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-2 font-code text-xs tabular-nums text-[#111317] transition-colors duration-150 hover:bg-slate-50 motion-reduce:transition-none ${FOCUS_RING}`}
+              >
+                {timerRunning ? (
+                  <Pause className="h-3.5 w-3.5 text-[#111317]" aria-hidden="true" />
+                ) : (
+                  <Play className="h-3.5 w-3.5 text-[#111317]" aria-hidden="true" />
+                )}
+                {formattedTime}
+              </button>
+              <button
+                type="button"
+                onClick={resetTimer}
+                aria-label="Reset practice timer"
+                title="Reset timer"
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition-colors duration-150 hover:bg-slate-50 hover:text-[#111317] motion-reduce:transition-none ${FOCUS_RING}`}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={runChecks}
+              disabled={submitting || coolingDown || runStatus === 'running'}
+              aria-keyshortcuts="Control+Enter Meta+Enter"
+              title="Run checks (Ctrl+Enter)"
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3.5 font-label-sm text-[#111317] transition-colors duration-150 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-white motion-reduce:transition-none ${FOCUS_RING}`}
+            >
+              <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Run
+              <kbd className="hidden rounded-md border border-[#E5E7EB] bg-[#F8F9FB] px-1.5 py-0.5 font-code text-[10px] leading-none text-slate-500 md:inline">
+                Ctrl+Enter
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                void submit();
+              }}
+              disabled={submitting || coolingDown}
+              aria-busy={submitting}
+              aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
+              title="Submit solution (Ctrl+Shift+Enter)"
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full bg-[#111317] px-4 font-label-sm text-white transition-colors duration-150 hover:bg-[#1c1f24] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#111317] motion-reduce:transition-none ${FOCUS_RING}`}
+            >
+              {submitting ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              ) : (
+                <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              )}
+              {submitting ? 'Submitting…' : coolingDown ? 'Please wait…' : 'Submit'}
+              <kbd className="hidden rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 font-code text-[10px] leading-none text-white/75 md:inline">
+                Ctrl+Shift+Enter
+              </kbd>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {isStaticFallback && (
+        <p
+          role="status"
+          data-coding-fallback="true"
+          className="break-words rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2.5 font-body-sm text-amber-800"
+        >
+          Static fallback · {challenge.fallbackReason ?? 'This curated problem has no matching Supabase challenge row yet.'} Local checks run in your browser and submissions or XP are not saved to Supabase.
+        </p>
+      )}
+
+      <div className="lg:hidden" role="tablist" aria-label="Workspace view">
+        <div className="grid grid-cols-3 gap-1 rounded-full border border-[#E5E7EB] bg-white p-1">
+          {MOBILE_PANES.map((pane) => {
+            const active = mobilePane === pane.id;
+            return (
+              <button
+                key={pane.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setMobilePane(pane.id)}
+                className={`inline-flex h-8 items-center justify-center rounded-full font-label-sm transition-colors duration-150 motion-reduce:transition-none ${
+                  active
+                    ? 'bg-[#111317] text-white shadow-xs'
+                    : 'text-slate-500 hover:text-[#111317]'
+                } ${FOCUS_RING}`}
+              >
+                {pane.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid lg:grid-cols-12">
+        <section
+          aria-label="Problem details"
+          className={`${
+            mobilePane === 'problem' ? 'flex' : 'hidden'
+          } min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_1px_2px_rgba(17,19,23,0.04)] lg:col-span-5 lg:flex lg:max-h-[calc(100dvh-9.5rem)]`}
+        >
+          <div
+            role="tablist"
+            aria-label="Problem views"
+            className="flex shrink-0 items-center gap-1 border-b border-[#E5E7EB] px-3 pt-1.5 sm:px-4"
+          >
+            {LEFT_TABS.map((tab) => {
+              const active = leftTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`coding-tab-${tab.id}`}
+                  aria-selected={active}
+                  aria-controls={`coding-panel-${tab.id}`}
+                  onClick={() => setLeftTab(tab.id)}
+                  className={`-mb-px inline-flex h-10 items-center border-b-2 px-2.5 font-label-sm transition-colors duration-150 motion-reduce:transition-none ${
+                    active
+                      ? 'border-[#111317] text-[#111317]'
+                      : 'border-transparent text-slate-500 hover:text-[#111317]'
+                  } ${FOCUS_RING}`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+            {leftTab === 'description' && (
+              <div
+                role="tabpanel"
+                id="coding-panel-description"
+                aria-labelledby="coding-tab-description"
+                className="flex flex-col gap-5"
+              >
+                <div className="min-w-0">
+                  <h2 className="break-words font-headline-md text-[#111317]">
+                    {challenge.title}
+                  </h2>
+                  <p className="mt-1 break-words font-body-sm text-slate-500">
+                    {challenge.description}
+                  </p>
+                </div>
+
+                <p className="break-words whitespace-pre-wrap font-body-md leading-relaxed text-[#111317]">
+                  {challenge.promptDetails}
+                </p>
+
+                <section aria-label="Examples" className="flex flex-col gap-2.5">
+                  <h3 className="font-title-md text-[#111317]">Examples</h3>
+                  {examples.map((example, index) => (
+                    <div
+                      key={`${example.label}-${index}`}
+                      className="flex min-w-0 flex-col gap-2 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] p-3.5 font-code text-xs"
+                    >
+                      <span className="break-words font-medium text-[#111317]">
+                        {example.label}
+                      </span>
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+                        <dt className="font-label-sm uppercase tracking-wide text-slate-400">
+                          Input
+                        </dt>
+                        <dd className="min-w-0 break-words whitespace-pre-wrap text-[#111317]">
+                          {example.input}
+                        </dd>
+                        <dt className="font-label-sm uppercase tracking-wide text-slate-400">
+                          Expected
+                        </dt>
+                        <dd className="min-w-0 break-words whitespace-pre-wrap text-[#111317]">
+                          {example.expected}
+                        </dd>
+                        {example.explanation && (
+                          <>
+                            <dt className="font-label-sm uppercase tracking-wide text-slate-400">
+                              Explanation
+                            </dt>
+                            <dd className="min-w-0 break-words whitespace-pre-wrap text-slate-600">
+                              {example.explanation}
+                            </dd>
+                          </>
+                        )}
+                      </dl>
+                    </div>
+                  ))}
+                </section>
+
+                <section aria-label="Constraints" className="flex flex-col gap-2">
+                  <h3 className="font-title-md text-[#111317]">Constraints</h3>
+                  <ul className="flex flex-col gap-1.5">
+                    {challenge.constraints.map((constraint) => (
+                      <li
+                        key={constraint}
+                        className="flex items-start gap-2 break-words font-code text-xs leading-relaxed text-slate-600"
+                      >
+                        <span
+                          className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300"
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0">{constraint}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FB]">
+                  <button
+                    type="button"
+                    onClick={() => setHintExpanded((value) => !value)}
+                    aria-expanded={hintExpanded}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-3 text-left font-label-sm text-[#111317] transition-colors duration-150 hover:bg-slate-100/70 motion-reduce:transition-none ${FOCUS_RING}`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Lightbulb className="h-4 w-4 shrink-0 text-violet-600" aria-hidden="true" />
+                      {hintExpanded ? 'Hide mentor hint' : 'Show mentor hint'}
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 motion-reduce:transition-none ${
+                        hintExpanded ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {hintExpanded && (
+                    <p className="break-words border-t border-[#E5E7EB] px-3.5 py-3 font-body-sm leading-relaxed text-slate-600">
+                      {mentorHint}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {leftTab === 'hints' && (
+              <div
+                role="tabpanel"
+                id="coding-panel-hints"
+                aria-labelledby="coding-tab-hints"
+                className="flex flex-col gap-3"
+              >
+                <div className="rounded-2xl border border-violet-200/80 bg-violet-50/70 p-4">
+                  <h2 className="inline-flex items-center gap-2 font-title-md text-violet-950">
+                    <Lightbulb className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    Mentor hint
+                  </h2>
+                  <p className="mt-2 break-words font-body-md leading-relaxed text-violet-950/80">
+                    {mentorHint}
+                  </p>
+                </div>
+                <p className="break-words font-body-sm text-slate-500">
+                  Use the hint to unblock your approach, then return to the code pane and
+                  implement it yourself.
+                </p>
+              </div>
+            )}
+
+            {leftTab === 'submissions' && (
+              <div
+                role="tabpanel"
+                id="coding-panel-submissions"
+                aria-labelledby="coding-tab-submissions"
+                className="flex flex-col gap-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-title-md text-[#111317]">Local attempts</h2>
+                  {historyAttempts.length > 0 && (
+                    <span className="font-label-sm text-slate-400">
+                      {`${historyAttempts.length} recorded`}
+                    </span>
+                  )}
+                </div>
+                {historyAttempts.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#E5E7EB] bg-[#F8F9FB] px-4 py-8 text-center">
+                    <History className="h-5 w-5 text-slate-400" aria-hidden="true" />
+                    <p className="font-title-md text-[#111317]">No submissions yet</p>
+                    <p className="max-w-xs break-words font-body-sm text-slate-500">
+                      Run or submit your solution to start a local attempt history for this
+                      problem.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {historyAttempts.map((attempt) => {
+                      const attemptLanguage = getCodingLanguage(attempt.language);
+                      return (
+                        <li
+                          key={attempt.id}
+                          className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2.5"
+                        >
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-label-sm ${
+                                attempt.passed
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : 'border-rose-200 bg-rose-50 text-rose-700'
+                              }`}
+                            >
+                              {attempt.passed ? (
+                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                              ) : (
+                                <XCircle className="h-3 w-3" aria-hidden="true" />
+                              )}
+                              {attempt.passed ? 'Passed' : 'Failed'}
+                            </span>
+                            <span className="rounded-full border border-[#E5E7EB] bg-white px-2 py-0.5 font-label-sm text-slate-600">
+                              {attemptLanguage.label}
+                            </span>
+                            <span className="font-label-sm tabular-nums text-slate-500">
+                              {`${attempt.passedCount}/${attempt.totalCount} passed`}
+                            </span>
+                            <span className="font-code text-[11px] tabular-nums text-slate-400">
+                              {attempt.runtimeMs > 0 ? `${attempt.runtimeMs} ms` : '— ms'}
+                            </span>
+                          </div>
+                          <time
+                            dateTime={attempt.submittedAt}
+                            className="font-label-sm tabular-nums text-slate-400"
+                          >
+                            {formatAttemptTime(attempt.submittedAt)}
+                          </time>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section
+          aria-label="Code editor and test console"
+          data-coding-editor-pane="true"
+          data-status={runStatus}
+          className={`${
+            mobilePane === 'problem' ? 'hidden' : 'flex'
+          } coding-workspace__editor-pane relative min-w-0 flex-col overflow-hidden rounded-2xl bg-[#111317] text-white shadow-[0_1px_2px_rgba(17,19,23,0.06)] lg:col-span-7 lg:flex`}
+        >
+          <div className="coding-status-strip" data-status={runStatus} aria-hidden="true" />
+
+          <div
+            className={`${
+              mobilePane === 'output' ? 'hidden' : 'flex'
+            } min-w-0 flex-col lg:flex`}
+          >
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2.5 sm:px-4">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <label className="relative inline-flex min-w-0 items-center">
+                  <span className="sr-only">Language</span>
+                  <Code2
+                    className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-white/50"
+                    aria-hidden="true"
+                  />
+                  <select
+                    aria-label="Programming language"
+                    value={language}
+                    disabled={submitting}
+                    onChange={(event) =>
+                      handleLanguageChange(event.target.value as CodingLanguageId)
+                    }
+                    className={`h-9 max-w-full appearance-none rounded-lg border border-white/10 bg-[#1A1D23] pl-8 pr-8 font-label-sm text-white transition-colors duration-150 hover:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none`}
+                  >
+                    {CODING_LANGUAGES.map((option) => (
+                      <option
+                        key={option.id}
+                        value={option.id}
+                        className="bg-[#111317] text-white"
+                      >
+                        {`${option.label} · ${option.fileName}`}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-white/50"
+                    aria-hidden="true"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={handleResetStarter}
+                  disabled={submitting}
+                  title="Reset starter code for the active language"
+                  aria-label={`Reset ${languageMeta.label} starter code`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 font-label-sm text-white/70 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Reset starter
+                </button>
+              </div>
+
+              <span
+                className="coding-draft-indicator inline-flex items-center font-label-sm text-white/45"
+                data-draft-saving={draftSaving ? 'true' : 'false'}
+              >
+                {draftSaving ? '• Saving draft…' : '• Draft saved'}
+              </span>
+            </div>
+
+            <LazyCodeEditor
+              value={code}
+              language={language}
+              onChange={handleCodeChange}
+              onRunShortcut={runChecks}
+              onSubmitShortcut={() => {
+                void submit();
+              }}
+              readOnly={submitting}
+              ariaLabel={`${languageMeta.label} code editor for ${challenge.title}`}
+              onBlocked={handleBlockedInput}
+            />
+          </div>
+
+          <div
+            className={`${
+              mobilePane === 'output' ? 'flex' : 'hidden'
+            } min-h-0 flex-1 flex-col border-t border-white/10 bg-[#0D0F12] lg:flex`}
+          >
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 pt-2 sm:px-4">
+              <div role="tablist" aria-label="Console views" className="flex items-center gap-4">
+                {CONSOLE_TABS.map((tab) => {
+                  const active = consoleTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setConsoleTab(tab.id)}
+                      className={`-mb-px inline-flex h-9 items-center border-b-2 font-label-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender motion-reduce:transition-none ${
+                        active
+                          ? 'border-white text-white'
+                          : 'border-transparent text-white/45 hover:text-white/80'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="min-h-[190px] max-h-[340px] overflow-y-auto px-3 py-3 sm:px-4">
+              {consoleTab === 'testcases' ? (
+                <div
+                  role="tabpanel"
+                  aria-label="Testcases"
+                  className="flex flex-col gap-2.5"
+                >
+                  <div
+                    role="group"
+                    aria-label="Sample test cases"
+                    className="flex flex-wrap gap-1.5"
+                  >
+                    {examples.map((testCase, index) => {
+                      const active = selectedTestCase === index;
+                      return (
+                        <button
+                          key={`${testCase.label}-${index}`}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setSelectedTestCase(index)}
+                          className={`inline-flex h-8 items-center rounded-full border px-3 font-label-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender motion-reduce:transition-none ${
+                            active
+                              ? 'border-white bg-white text-[#111317]'
+                              : 'border-white/10 bg-white/[0.04] text-white/70 hover:border-white/20 hover:text-white'
+                          }`}
+                        >
+                          {`Case ${index + 1}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedExample && (
+                    <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 font-code text-xs">
+                      <span className="break-words font-medium text-white/80">
+                        {selectedExample.label}
+                      </span>
+                      <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+                        <dt className="font-label-sm uppercase tracking-wide text-white/40">
+                          Input
+                        </dt>
+                        <dd className="min-w-0 break-words whitespace-pre-wrap text-white/85">
+                          {selectedExample.input}
+                        </dd>
+                        <dt className="font-label-sm uppercase tracking-wide text-white/40">
+                          Expected Output
+                        </dt>
+                        <dd className="min-w-0 break-words whitespace-pre-wrap text-emerald-300/90">
+                          {selectedExample.expected}
+                        </dd>
+                      </dl>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div role="tabpanel" aria-label="Results" className="flex flex-col gap-3">
+                  {error && (
+                    <p
+                      role="alert"
+                      className="flex items-start gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 font-body-sm text-rose-200"
+                    >
+                      <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="min-w-0 break-words">{error}</span>
+                    </p>
+                  )}
+
+                  {runResult && resultStatusMeta ? (
+                    <>
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        data-result-status={runResult.status}
+                        data-execution-mode={runResult.executionMode}
+                        className={`coding-result-status flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 font-label-sm ${resultStatusMeta.toneClass}`}
+                      >
+                        <span className="min-w-0 break-words tabular-nums">
+                          {resultStatusMeta.label}
+                        </span>
+                        <span className="shrink-0 rounded-full border border-white/10 bg-black/20 px-2 py-0.5 font-code text-[10px] uppercase tracking-wide text-white/60">
+                          {runResult.executionMode === 'web-worker'
+                            ? 'Web Worker'
+                            : runResult.executionMode === 'remote-judge0'
+                              ? 'Judge0'
+                              : 'Static check'}
+                        </span>
+                      </div>
+                      <p className="break-words font-code text-[11px] leading-relaxed text-white/45">
+                        {runResult.summaryNote}
+                      </p>
+
+                      <div
+                        role="group"
+                        aria-label="Case results"
+                        className="flex flex-wrap gap-1.5"
+                      >
+                        {runResult.cases.map((item, index) => {
+                          const active = selectedResultCaseData?.id === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setSelectedResultCase(index)}
+                              style={{ animationDelay: `${Math.min(index, 10) * 45}ms` }}
+                              className={`coding-result-case-pill inline-flex h-8 items-center rounded-full border px-3 font-label-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender motion-reduce:transition-none ${
+                                item.passed
+                                  ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
+                                  : 'border-rose-400/30 bg-rose-500/10 text-rose-200'
+                              } ${active ? 'ring-1 ring-white/50' : 'hover:border-white/25'}`}
+                            >
+                              {`Case ${index + 1}: ${item.passed ? 'Passed ✓' : 'Failed ✕'}`}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {selectedResultCaseData && (
+                        <dl
+                          aria-label={`Details for ${selectedResultCaseData.label}`}
+                          className="coding-result-detail grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-xl border border-white/10 bg-[#0A0C0F] p-3 font-code text-xs"
+                        >
+                          <dt className="font-label-sm uppercase tracking-wide text-white/40">
+                            Input
+                          </dt>
+                          <dd className="min-w-0 break-words whitespace-pre-wrap text-white/80">
+                            {selectedResultCaseData.input}
+                          </dd>
+                          <dt className="font-label-sm uppercase tracking-wide text-white/40">
+                            Expected
+                          </dt>
+                          <dd className="min-w-0 break-words whitespace-pre-wrap text-emerald-300/85">
+                            {selectedResultCaseData.expected}
+                          </dd>
+                          <dt className="font-label-sm uppercase tracking-wide text-white/40">
+                            Actual
+                          </dt>
+                          <dd
+                            className={`min-w-0 break-words whitespace-pre-wrap ${
+                              selectedResultCaseData.passed
+                                ? 'text-white/80'
+                                : 'text-rose-200'
+                            }`}
+                          >
+                            {selectedResultCaseData.actual}
+                          </dd>
+                          <dt className="font-label-sm uppercase tracking-wide text-white/40">
+                            Status
+                          </dt>
+                          <dd
+                            className={
+                              selectedResultCaseData.passed
+                                ? 'text-emerald-300'
+                                : 'text-rose-300'
+                            }
+                          >
+                            {selectedResultCaseData.passed
+                              ? 'Passed'
+                              : selectedResultCaseData.error
+                                ? `Failed — ${selectedResultCaseData.error}`
+                                : 'Failed'}
+                          </dd>
+                        </dl>
+                      )}
+                    </>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-8 text-center">
+                      <p className="font-title-md text-white/80">No results yet</p>
+                      <p className="max-w-xs break-words font-body-sm text-white/45">
+                        Run your code to see check results, or submit when you are ready.
+                      </p>
+                    </div>
+                  )}
+
+                  {isSubmitAccepted && xpOutcome && (
+                    <div className="coding-result-footer flex flex-col gap-2 border-t border-white/10 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="min-w-0 break-words font-label-sm text-emerald-200">
+                        {staticFallbackOutcome
+                          ? 'Static fallback · Local checks passed · Not saved to Supabase'
+                          : xpOutcome.xpAwarded > 0
+                            ? `Challenge Accepted · +${xpOutcome.xpAwarded} XP earned`
+                            : xpOutcome.alreadyClaimed
+                              ? 'Challenge Accepted · Already solved'
+                              : 'Challenge Accepted'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (nextChallenge) onOpenChallenge?.(nextChallenge.id);
+                        }}
+                        disabled={!nextChallenge || !onOpenChallenge}
+                        className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-4 font-label-sm text-[#111317] transition-colors duration-150 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-white motion-reduce:transition-none ${FOCUS_RING}`}
+                      >
+                        Next Challenge
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+};

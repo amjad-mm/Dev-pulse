@@ -568,7 +568,10 @@ export const TypingResultCard: React.FC<TypingResultCardProps> = ({
 };
 
 export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const { snapshot, finishTyping } = useArena();
+  const arena = useArena();
+  const { snapshot, finishTyping } = arena;
+  const loading = arena.loading === true;
+  const loadError = arena.loadError ?? null;
 
   const [phase, setPhase] = useState<Phase>('running');
   const phaseRef = useRef<Phase>('running');
@@ -1193,6 +1196,45 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       </div>
 
       <div className="flex w-full flex-col items-center gap-2">
+        {!snapshot && loading && (
+          <p
+            role="status"
+            aria-live="polite"
+            data-typing-loading="true"
+            className="w-full break-words rounded-xl border border-border bg-light-surface-subtle px-3.5 py-2 font-body-sm text-secondary-text"
+          >
+            Loading your typing progress and sprint scores…
+          </p>
+        )}
+        {!snapshot && !loading && (
+          <div
+            role="alert"
+            data-typing-error="true"
+            className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 font-body-sm text-rose-800"
+          >
+            <p className="min-w-0 break-words">
+              Typing progress could not load
+              {loadError ? `: ${loadError}` : '.'} The stage still works with local
+              passages, but finished attempts may not save until you retry.
+            </p>
+            <button
+              type="button"
+              onClick={() => void arena.reload?.()}
+              className={`shrink-0 rounded-full border border-rose-300 bg-white px-3 py-1 font-label-sm text-rose-800 ${FOCUS_RING}`}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+        <p
+          role="status"
+          data-typing-fallback="true"
+          className="w-full break-words rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2 font-body-sm text-amber-800"
+        >
+          Static fallback · Typing passages are bundled client-side because Supabase has
+          no passage table yet. Completed attempts are still saved to the live typing
+          scores table.
+        </p>
         <TypingConfigBar
           activeMode={activeMode}
           setup={setup}

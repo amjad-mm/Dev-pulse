@@ -264,13 +264,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
 
     const apply = () => {
-      const { theme, cursorGlow, reduceMotion, density } = settings.appearance;
+      const { theme, cursorGlow, reduceMotion, density, textSize } =
+        settings.appearance;
       const isDark = theme === 'dark' || (theme === 'system' && media.matches);
       root.classList.toggle('dark', isDark);
       root.dataset.theme = isDark ? 'dark' : 'light';
       root.dataset.cursorGlow = cursorGlow ? 'on' : 'off';
       root.dataset.reduceMotion = reduceMotion ? 'true' : 'false';
       root.dataset.density = density;
+      root.dataset.textSize = textSize;
     };
 
     apply();

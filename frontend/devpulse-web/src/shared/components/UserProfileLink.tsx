@@ -1,5 +1,5 @@
 import type { MouseEventHandler, ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useInRouterContext } from 'react-router-dom';
 
 export interface UserProfileLinkProps {
   userId?: string | null;
@@ -33,7 +33,22 @@ export function UserProfileLink({
   ariaLabel,
   onClick,
 }: UserProfileLinkProps) {
+  const inRouter = useInRouterContext();
   const normalizedId = userId?.trim();
+  if (normalizedId && !inRouter) {
+    return (
+      <a
+        href={userProfilePath(normalizedId)}
+        className={className}
+        title={title}
+        aria-label={ariaLabel}
+        onClick={onClick}
+      >
+        {content}
+      </a>
+    );
+  }
+
   if (!normalizedId) {
     return (
       <span className={className} title={title}>
