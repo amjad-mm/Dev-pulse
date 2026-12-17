@@ -7,6 +7,7 @@ import {
   BOT_AVATARS,
   getBotAvatar,
   getBotIdFromAvatarUrl,
+  getBotLevelLabel,
   getBotProgressToNext,
   getEquippedBotId,
   getNextBotUnlock,
@@ -50,7 +51,7 @@ export function CompanionVaultCard({
 
   return (
     <>
-      <InteractiveBentoCard index={index} className="h-full p-5">
+      <InteractiveBentoCard index={index} className="h-full p-5 sm:p-6">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
@@ -75,6 +76,7 @@ export function CompanionVaultCard({
                     botId={equippedBot.id}
                     size="lg"
                     alt=""
+                    priority
                   />
                 </span>
                 <div className="min-w-0">
@@ -82,8 +84,8 @@ export function CompanionVaultCard({
                     {equippedBot.name}
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="dp-violet-chip inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold">
-                      {equippedBot.badge}
+                    <span className="dp-violet-chip inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold tabular-nums">
+                      {getBotLevelLabel(equippedBot)}
                     </span>
                   </div>
                   <p className="mt-1 text-[11.5px] tabular-nums text-secondary-text">
@@ -161,7 +163,7 @@ export function CompanionVaultCard({
                         {nextUnlock.requiredXp.toLocaleString()} XP
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span>{nextUnlock.badge}</span>
+                      <span>{getBotLevelLabel(nextUnlock)}</span>
                     </p>
                   </div>
                 </div>

@@ -123,17 +123,12 @@ export function AchievementsCard({
   ).length;
 
   return (
-    <InteractiveBentoCard index={index} className="p-5">
+    <InteractiveBentoCard index={index} className="p-5 sm:p-6">
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-primary-text">
-              Achievements
-            </h2>
-            <p className="mt-0.5 text-[12.5px] text-secondary-text">
-              Milestones that light up as you grow with your companion
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-primary-text">
+            Achievements
+          </h2>
           <span className="dp-violet-chip inline-flex items-center rounded-full px-3 py-1 text-[11.5px] font-semibold tabular-nums">
             {unlockedCount} / {ACHIEVEMENTS.length} Unlocked
           </span>

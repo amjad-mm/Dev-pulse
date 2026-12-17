@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { ProfileSetupOnboarding } from '@/features/onboarding';
 import { useAuth } from '../context/AuthContext';
@@ -7,16 +7,13 @@ import type { UserProfile } from '../types';
 /**
  * Guard predicate for the mandatory post-auth onboarding gate.
  *
- * - `onboarding_completed === true` always proceeds.
- * - `onboarding_completed === false` always gates.
- * - A missing flag only proceeds for legacy rows that already have both a
- *   `full_name` and a `username`; otherwise the gate is shown.
+ * The gate is strictly driven by `profiles.onboarding_completed === true`.
+ * Every other state (missing row, null flag, false flag, legacy profile with a
+ * name and username only) resolves to "not completed" so that Google, GitHub,
+ * Email+Password and Email OTP members all finish Profile Setup Step 1.
  */
 export function hasCompletedOnboarding(profile: UserProfile | null): boolean {
-  if (!profile) return false;
-  if (profile.onboarding_completed === true) return true;
-  if (profile.onboarding_completed === false) return false;
-  return Boolean(profile.full_name.trim() && profile.username?.trim());
+  return Boolean(profile && profile.onboarding_completed === true);
 }
 
 /**
@@ -26,11 +23,23 @@ export function hasCompletedOnboarding(profile: UserProfile | null): boolean {
  * the onboarding gate never flashes for returning accounts. Gated users only
  * see the mandatory setup flow (no shell, no close/escape); once Step 1 and
  * Step 2 (finish or skip) complete, they land on `/dashboard`.
+ *
+ * The gate latches once a user is admitted to onboarding and only releases via
+ * `onFinished`, so background profile refreshes (e.g. after the auth password
+ * update on Step 1) cannot eject the member while they are on Step 2.
  */
 export function OnboardingGate() {
   const { user, profile, profileReady } = useAuth();
   const navigate = useNavigate();
   const [completedUserId, setCompletedUserId] = useState<string | null>(null);
+  const [gatedUserId, setGatedUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user || !profileReady) return;
+    if (!hasCompletedOnboarding(profile)) {
+      setGatedUserId(user.id);
+    }
+  }, [user, profileReady, profile]);
 
   const handleFinished = useCallback(() => {
     if (user) setCompletedUserId(user.id);
@@ -58,7 +67,8 @@ export function OnboardingGate() {
   }
 
   const releasedLocally = completedUserId === user.id;
-  if (!releasedLocally && !hasCompletedOnboarding(profile)) {
+  const gated = gatedUserId === user.id;
+  if (!releasedLocally && (gated || !hasCompletedOnboarding(profile))) {
     return <ProfileSetupOnboarding onFinished={handleFinished} />;
   }
 

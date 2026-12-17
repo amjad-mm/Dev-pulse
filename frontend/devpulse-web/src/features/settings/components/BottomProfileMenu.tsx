@@ -133,12 +133,15 @@ export function BottomProfileMenu({
         >
           <div className="flex items-center gap-2.5 border-b border-white/10 px-3.5 py-3">
             <CompanionBot botId={bot.id} size="sm" alt="" />
-            <div className="min-w-0">
-              <p className="truncate text-[12.5px] font-semibold text-white">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[12.5px] font-semibold leading-tight text-white">
                 {displayName}
               </p>
-              <p className="truncate text-[10.5px] text-[#8E93A2]">
-                @{username} · {levelLabel}
+              <p className="truncate text-[10.5px] leading-tight text-[#8E93A2]">
+                {username}
+              </p>
+              <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-semibold leading-tight text-[#A9ADBB]">
+                {levelLabel}
               </p>
             </div>
             <ChevronRight
@@ -195,7 +198,7 @@ export function BottomProfileMenu({
         </div>
       )}
 
-      <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-[#14151C] p-1.5">
+      <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-[#14151C] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
@@ -203,13 +206,16 @@ export function BottomProfileMenu({
           aria-expanded={open}
           className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1.5 py-1.5 text-left transition-colors hover:bg-white/[0.05] focus-visible:bg-white/[0.05] focus-visible:outline-none"
         >
-          <CompanionBot botId={bot.id} size="sm" alt="" />
-          <span className="min-w-0">
-            <span className="block truncate text-[12.5px] font-semibold text-white">
+          <CompanionBot botId={bot.id} size="sm" alt="" priority />
+          <span className="flex min-w-0 flex-1 flex-col items-start leading-tight">
+            <span className="block max-w-full truncate text-[12.5px] font-semibold text-white">
               {displayName}
             </span>
-            <span className="block truncate text-[10.5px] text-[#8E93A2]">
-              @{username} · {levelLabel}
+            <span className="block max-w-full truncate text-[10.5px] text-[#8E93A2]">
+              {username}
+            </span>
+            <span className="mt-0.5 block whitespace-nowrap text-[10.5px] font-semibold text-[#A9ADBB]">
+              {levelLabel}
             </span>
           </span>
         </button>

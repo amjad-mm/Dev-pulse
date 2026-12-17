@@ -9,6 +9,7 @@ import {
   BATTLE_INTRO_MS,
   countdownLabel,
 } from '../../lib/live-battle/engine';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
   ConfirmDialog,
   FOCUS_RING_DARK,
@@ -248,6 +249,7 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
 
         <div className="lb-lobby-stage relative z-10 grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1.5 sm:gap-4">
           <LobbyDuelist
+            userId={me.id}
             name={me.name}
             seed={me.id}
             roleLabel="You"
@@ -272,6 +274,7 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
             </span>
           </div>
           <LobbyDuelist
+            userId={other?.id}
             name={otherName}
             seed={other?.id ?? entry.id}
             roleLabel={other ? 'Opponent' : 'Open slot'}
@@ -437,7 +440,19 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
                 hourglass_top
               </span>
             </span>
-            <p className="font-title-md text-white">Waiting for {otherName} to accept</p>
+            <p className="font-title-md text-white">
+              Waiting for{' '}
+              <UserProfileLink
+                userId={other?.id}
+                content={
+                  <span className="transition-colors hover:text-white/80">
+                    {otherName}
+                  </span>
+                }
+                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              />{' '}
+              to accept
+            </p>
             <p className="max-w-md font-body-sm text-white/60">
               Your direct invite is on its way. Once they accept, you will both enter the VS
               lobby to ready up.
@@ -462,7 +477,16 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
               Direct challenge
             </span>
             <p className="font-title-md text-white">
-              {entry.challenger.name} challenged you to a live battle
+              <UserProfileLink
+                userId={entry.challenger.id}
+                content={
+                  <span className="transition-colors hover:text-white/80">
+                    {entry.challenger.name}
+                  </span>
+                }
+                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              />{' '}
+              challenged you to a live battle
             </p>
             <p className="max-w-md font-body-sm text-white/65">
               Accept to enter the VS lobby and ready up. Accepting does not start the timer —
@@ -738,6 +762,7 @@ function bothReadyLabel(myReady: boolean, opponentReady: boolean): string {
 }
 
 const LobbyDuelist: React.FC<{
+  userId?: string | null;
   name: string;
   seed: string;
   roleLabel: string;
@@ -750,6 +775,7 @@ const LobbyDuelist: React.FC<{
   arrival?: boolean;
   typeOut?: boolean;
 }> = ({
+  userId,
   name,
   seed,
   roleLabel,
@@ -806,12 +832,19 @@ const LobbyDuelist: React.FC<{
         ) : (
           <>
             <span className="lb-duelist-avatar__ring" aria-hidden="true" />
-            <PlayerAvatar
-              name={name}
-              initials={initialsForName(name)}
-              seed={seed}
-              size="lg"
-              className="lb-duelist-avatar__face relative"
+            <UserProfileLink
+              userId={userId}
+              ariaLabel={`View ${name}'s profile`}
+              className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              content={
+                <PlayerAvatar
+                  name={name}
+                  initials={initialsForName(name)}
+                  seed={seed}
+                  size="lg"
+                  className="lb-duelist-avatar__face relative"
+                />
+              }
             />
             <span
               className="lb-duelist-online"
@@ -824,20 +857,35 @@ const LobbyDuelist: React.FC<{
       <div className="min-w-0 max-w-full">
         <p className="truncate font-title-md text-white" title={name}>
           {typeOut ? (
-            <>
-              {name.split('').map((char, index) => (
-                <span
-                  key={index}
-                  className="lb-type-char"
-                  style={{ animationDelay: `${index * 42}ms` }}
-                >
-                  {char}
-                </span>
-              ))}
-              <span className="lb-type-caret" aria-hidden="true" />
-            </>
+            <UserProfileLink
+              userId={userId}
+              ariaLabel={`View ${name}'s profile`}
+              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              content={
+                <>
+                  {name.split('').map((char, index) => (
+                    <span
+                      key={index}
+                      className="lb-type-char"
+                      style={{ animationDelay: `${index * 42}ms` }}
+                    >
+                      {char}
+                    </span>
+                  ))}
+                  <span className="lb-type-caret" aria-hidden="true" />
+                </>
+              }
+            />
           ) : (
-            name
+            <UserProfileLink
+              userId={userId}
+              content={
+                <span className="transition-colors hover:text-white/80">
+                  {name}
+                </span>
+              }
+              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            />
           )}
         </p>
         <p className="font-label-sm uppercase tracking-[0.14em] text-white/45">

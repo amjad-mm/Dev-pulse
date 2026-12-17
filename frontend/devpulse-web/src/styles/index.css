@@ -1700,8 +1700,12 @@ html[data-text-size="large"] .dp-safe-logout {
 
 /* ============================================================================
    COMPANION BOT — 10-BOT EVOLUTION VAULT
-   GPU-wrapped breathing float (4.6s) + 6s micro-tilt glance, hover scale 1.05,
-   theme-aware drop-shadow. Motion is paused by [data-reduce-motion="true"].
+   GPU-wrapped breathing float (4.6s) + 6s micro-tilt glance, theme-aware
+   drop-shadow. Collection bots use pointer-driven GPU 3D perspective tilt and
+   a subtle specular glint on hover (no zoom). Interactive bots (OTP and
+   onboarding) add a pixel-aligned glossy SVG eye layer with cursor tracking
+   and a ~4.5s natural blink. Motion pauses for [data-reduce-motion="true"],
+   prefers-reduced-motion and hidden tabs ([data-document-hidden="true"]).
    ============================================================================ */
 
 .companion-bot {
@@ -1713,21 +1717,106 @@ html[data-text-size="large"] .dp-safe-logout {
 }
 
 .companion-bot-float {
+  position: relative;
   transform-origin: 50% 82%;
   animation: botGlance 6s ease-in-out infinite;
   will-change: transform;
 }
 
+.companion-bot-tilt {
+  position: relative;
+  display: inline-flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 50% 80%;
+  transform: perspective(620px) rotateX(var(--bot-tilt-x, 0deg))
+    rotateY(var(--bot-tilt-y, 0deg)) translateZ(0);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
 .companion-bot-image {
   display: block;
+  width: 100%;
+  height: 100%;
   transform-origin: 50% 82%;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
   user-select: none;
   -webkit-user-drag: none;
 }
 
-.companion-bot:hover .companion-bot-image {
-  transform: scale(1.05);
+.companion-bot-glint {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 44%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at var(--bot-glint-x, 50%) var(--bot-glint-y, 36%),
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 255, 255, 0.4) 18%,
+    rgba(255, 255, 255, 0) 46%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 44% 48% at 50% 51%,
+    #000 58%,
+    transparent 82%
+  );
+  mask-image: radial-gradient(
+    ellipse 44% 48% at 50% 51%,
+    #000 58%,
+    transparent 82%
+  );
+  mix-blend-mode: screen;
+  transition: opacity 260ms ease;
+  will-change: opacity;
+}
+
+.companion-bot:not(.companion-bot--interactive):hover .companion-bot-glint {
+  opacity: 0.85;
+}
+
+.companion-bot--interactive .companion-bot-float {
+  animation: none;
+}
+
+.companion-bot--interactive .companion-bot-tilt {
+  transition: none;
+}
+
+.companion-bot--interactive .companion-bot-glint {
+  display: none;
+}
+
+.companion-bot-eyes {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.companion-bot-pupil {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.companion-bot-eyelid {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  transform: scaleY(0.05);
+  animation: companionBlink 4.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.companion-bot-eyelid--right {
+  animation-delay: 0.02s;
 }
 
 [data-theme="dark"] .companion-bot {
@@ -1759,6 +1848,28 @@ html[data-text-size="large"] .dp-safe-logout {
   }
   95% {
     transform: rotate(0deg);
+  }
+}
+
+@keyframes companionBlink {
+  0%,
+  90.5%,
+  100% {
+    opacity: 0;
+    transform: scaleY(0.05);
+  }
+  91.8% {
+    opacity: 1;
+    transform: scaleY(0.5);
+  }
+  93.6%,
+  95% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  96.6% {
+    opacity: 0;
+    transform: scaleY(0.08);
   }
 }
 
@@ -2532,7 +2643,9 @@ html[data-text-size="large"] .dp-safe-logout {
 
 [data-reduce-motion="true"] .companion-bot,
 [data-reduce-motion="true"] .companion-bot-float,
+[data-reduce-motion="true"] .companion-bot-tilt,
 [data-reduce-motion="true"] .companion-bot-image,
+[data-reduce-motion="true"] .companion-bot-eyelid,
 [data-reduce-motion="true"] .dp-popover-rise,
 [data-reduce-motion="true"] .dp-settings-overlay,
 [data-reduce-motion="true"] .dp-settings-modal {
@@ -2540,6 +2653,8 @@ html[data-text-size="large"] .dp-safe-logout {
 }
 
 [data-reduce-motion="true"] .dp-settings-tab-pill,
+[data-reduce-motion="true"] .companion-bot-tilt,
+[data-reduce-motion="true"] .companion-bot-glint,
 [data-reduce-motion="true"] .companion-bot-image,
 [data-reduce-motion="true"] .dp-heat-cell,
 [data-reduce-motion="true"] .dp-vault-progress,
@@ -2547,16 +2662,35 @@ html[data-text-size="large"] .dp-safe-logout {
   transition: none !important;
 }
 
-[data-reduce-motion="true"] .companion-bot:hover .companion-bot-image,
+[data-reduce-motion="true"] .companion-bot-tilt,
+[data-reduce-motion="true"] .companion-bot-image,
+[data-reduce-motion="true"] .companion-bot-pupil,
+[data-reduce-motion="true"] .companion-bot-eyelid,
+[data-reduce-motion="true"] .companion-bot:not(.companion-bot--interactive):hover .companion-bot-tilt,
 [data-reduce-motion="true"] .dp-heat-cell:not([data-future="true"]):hover,
 [data-reduce-motion="true"] .dp-achievement-sticker[data-unlocked="true"]:hover {
   transform: none !important;
 }
 
+[data-reduce-motion="true"] .companion-bot-glint,
+[data-reduce-motion="true"] .companion-bot-eyelid {
+  opacity: 0 !important;
+}
+
+/* Hidden tab — pause every companion animation without losing phase. */
+[data-document-hidden="true"] .companion-bot,
+[data-document-hidden="true"] .companion-bot-float,
+[data-document-hidden="true"] .companion-bot-tilt,
+[data-document-hidden="true"] .companion-bot-eyelid {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .companion-bot,
   .companion-bot-float,
+  .companion-bot-tilt,
   .companion-bot-image,
+  .companion-bot-eyelid,
   .dp-popover-rise,
   .dp-settings-overlay,
   .dp-settings-modal {
@@ -2564,6 +2698,8 @@ html[data-text-size="large"] .dp-safe-logout {
   }
 
   .dp-settings-tab-pill,
+  .companion-bot-tilt,
+  .companion-bot-glint,
   .companion-bot-image,
   .dp-heat-cell,
   .dp-vault-progress,
@@ -2571,10 +2707,184 @@ html[data-text-size="large"] .dp-safe-logout {
     transition: none !important;
   }
 
-  .companion-bot:hover .companion-bot-image,
+  .companion-bot-tilt,
+  .companion-bot-image,
+  .companion-bot-pupil,
+  .companion-bot-eyelid,
+  .companion-bot:not(.companion-bot--interactive):hover .companion-bot-tilt,
   .dp-heat-cell:not([data-future="true"]):hover,
   .dp-achievement-sticker[data-unlocked="true"]:hover {
     transform: none !important;
   }
+
+  .companion-bot-glint,
+  .companion-bot-eyelid {
+    opacity: 0 !important;
+  }
+}
+
+/* ============================================================================
+   PROFILE + DASHBOARD — MACOS FROSTED CARD POLISH
+   Scoped strictly to /profile and /dashboard surfaces. Crisp 1px frosted
+   borders, soft ambient depth and a subtle hover lift/glow; settings cards
+   and other modules keep their existing surfaces untouched.
+   ============================================================================ */
+
+.dp-profile .dp-interactive-card,
+.dp-profile > section,
+.dp-dashboard .dp-interactive-card,
+.dp-dashboard section,
+.dp-dashboard .dp-dash-kpi {
+  --dp-frost-border: rgba(17, 18, 22, 0.09);
+  --dp-frost-bg: rgba(255, 255, 255, 0.76);
+  --dp-frost-highlight: rgba(255, 255, 255, 0.72);
+  --dp-frost-shadow:
+    0 1px 2px rgba(17, 24, 39, 0.04),
+    0 14px 34px -26px rgba(17, 24, 39, 0.28);
+  --dp-frost-hover-border: rgba(17, 18, 22, 0.16);
+  --dp-frost-hover-shadow:
+    0 2px 4px rgba(17, 24, 39, 0.05),
+    0 22px 46px -26px rgba(17, 24, 39, 0.3),
+    0 0 26px -12px rgba(124, 58, 237, 0.18);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--dp-frost-border);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: inset 0 1px 0 var(--dp-frost-highlight), var(--dp-frost-shadow);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms ease;
+}
+
+.dp-profile .dp-interactive-card,
+.dp-profile > section,
+.dp-dashboard .dp-interactive-card,
+.dp-dashboard section {
+  background-color: var(--dp-frost-bg);
+}
+
+/* Dashboard KPI cards keep their pastel tints under a frosted sheen. */
+.dp-dashboard .dp-dash-kpi {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.58) 0%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+}
+
+/* Profile analytics cards keep their soft lavender wash. */
+.dp-profile .dp-interactive-card.dp-analytics-card,
+.dp-dashboard .dp-interactive-card.dp-analytics-card {
+  background-color: var(--dp-frost-bg);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.7) 0%,
+    rgba(246, 242, 255, 0.55) 100%
+  );
+}
+
+[data-theme="dark"] .dp-profile .dp-interactive-card,
+[data-theme="dark"] .dp-profile > section,
+[data-theme="dark"] .dp-dashboard .dp-interactive-card,
+[data-theme="dark"] .dp-dashboard section,
+[data-theme="dark"] .dp-dashboard .dp-dash-kpi {
+  --dp-frost-border: rgba(255, 255, 255, 0.09);
+  --dp-frost-bg: rgba(22, 23, 30, 0.78);
+  --dp-frost-highlight: rgba(255, 255, 255, 0.05);
+  --dp-frost-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.03) inset,
+    0 18px 40px -32px rgba(0, 0, 0, 0.9);
+  --dp-frost-hover-border: rgba(255, 255, 255, 0.16);
+  --dp-frost-hover-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.05) inset,
+    0 24px 48px -28px rgba(0, 0, 0, 0.95),
+    0 0 26px -12px rgba(139, 92, 246, 0.28);
+}
+
+[data-theme="dark"] .dp-dashboard .dp-dash-kpi {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+}
+
+[data-theme="dark"] .dp-profile .dp-interactive-card.dp-analytics-card,
+[data-theme="dark"] .dp-dashboard .dp-interactive-card.dp-analytics-card {
+  background-color: var(--dp-frost-bg);
+  background-image: linear-gradient(
+    180deg,
+    rgba(27, 28, 36, 0.82) 0%,
+    rgba(22, 23, 32, 0.7) 100%
+  );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dp-profile .dp-interactive-card:hover,
+  .dp-profile > section:hover,
+  .dp-dashboard .dp-interactive-card:hover,
+  .dp-dashboard section:hover,
+  .dp-dashboard .dp-dash-kpi:hover {
+    transform: translateY(-2px);
+    border-color: var(--dp-frost-hover-border);
+    box-shadow:
+      inset 0 1px 0 var(--dp-frost-highlight),
+      var(--dp-frost-hover-shadow);
+  }
+}
+
+.dp-profile .dp-interactive-card:active,
+.dp-dashboard .dp-interactive-card:active {
+  transform: translateY(0) scale(0.985);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dp-profile .dp-interactive-card,
+  .dp-profile > section,
+  .dp-dashboard .dp-interactive-card,
+  .dp-dashboard section {
+    background-color: var(--color-light-surface);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-profile .dp-interactive-card,
+  .dp-profile > section,
+  .dp-dashboard .dp-interactive-card,
+  .dp-dashboard section,
+  .dp-dashboard .dp-dash-kpi {
+    transition: none !important;
+  }
+
+  .dp-profile .dp-interactive-card:hover,
+  .dp-profile .dp-interactive-card:active,
+  .dp-profile > section:hover,
+  .dp-dashboard .dp-interactive-card:hover,
+  .dp-dashboard .dp-interactive-card:active,
+  .dp-dashboard section:hover,
+  .dp-dashboard .dp-dash-kpi:hover {
+    transform: none !important;
+  }
+}
+
+[data-reduce-motion="true"] .dp-profile .dp-interactive-card,
+[data-reduce-motion="true"] .dp-profile > section,
+[data-reduce-motion="true"] .dp-dashboard .dp-interactive-card,
+[data-reduce-motion="true"] .dp-dashboard section,
+[data-reduce-motion="true"] .dp-dashboard .dp-dash-kpi {
+  transition: none !important;
+}
+
+[data-reduce-motion="true"] .dp-profile .dp-interactive-card:hover,
+[data-reduce-motion="true"] .dp-profile .dp-interactive-card:active,
+[data-reduce-motion="true"] .dp-profile > section:hover,
+[data-reduce-motion="true"] .dp-dashboard .dp-interactive-card:hover,
+[data-reduce-motion="true"] .dp-dashboard .dp-interactive-card:active,
+[data-reduce-motion="true"] .dp-dashboard section:hover,
+[data-reduce-motion="true"] .dp-dashboard .dp-dash-kpi:hover {
+  transform: none !important;
 }
 

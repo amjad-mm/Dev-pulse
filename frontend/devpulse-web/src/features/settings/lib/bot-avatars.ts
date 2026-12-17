@@ -58,7 +58,7 @@ export function getBotsForModule(module: 1 | 2): BotAvatar[] {
 
 /**
  * Accepts the canonical storage value `bot:<id>` as well as legacy
- * `/avatars/bot-mX-lvY.png` paths and bare ids.
+ * `/avatars/bot-mX-lvY.png` / `.webp` paths and bare ids.
  */
 export function getBotIdFromAvatarUrl(avatarUrl?: string | null): string | null {
   if (!avatarUrl) return null;
@@ -71,7 +71,7 @@ export function getBotIdFromAvatarUrl(avatarUrl?: string | null): string | null 
     return BOT_BY_ID.has(candidate) ? candidate : null;
   }
 
-  const match = trimmed.match(/bot-m(\d+)-lv(\d+)(?:\.png)?/i);
+  const match = trimmed.match(/bot-m(\d+)-lv(\d+)(?:\.(?:png|webp))?/i);
   if (!match) return null;
   const candidate = `bot-m${match[1]}-lv${match[2]}`;
   return BOT_BY_ID.has(candidate) ? candidate : null;
@@ -147,5 +147,5 @@ export function getUnlockedBotCount(totalXp: number): number {
 }
 
 export function getBotLevelLabel(bot: BotAvatar): string {
-  return bot.badge;
+  return `Lv.${bot.level}`;
 }

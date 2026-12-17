@@ -10,9 +10,10 @@ import {
   OAuthButtons,
   PasswordInput,
 } from '../components/AuthControls';
-import { OtpInput } from '../components/OtpInput';
+import { EmailOtpScreen } from '../components/EmailOtpScreen';
 import { useAuth } from '../context/AuthContext';
 import { friendlyAuthError } from '../lib/auth-errors';
+import { markAuthMethod } from '../lib/auth-method';
 
 interface RedirectState {
   from?: { pathname?: string };
@@ -68,7 +69,6 @@ export function SignupPage() {
   const [password, setPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSentTo, setOtpSentTo] = useState<string | null>(null);
-  const [otpNotice, setOtpNotice] = useState<string | null>(null);
   const [otpResetKey, setOtpResetKey] = useState(0);
   const [sendingOtp, setSendingOtp] = useState(false);
   const [resendIn, setResendIn] = useState(0);
@@ -81,7 +81,6 @@ export function SignupPage() {
 
   useEffect(() => {
     setOtpSentTo(null);
-    setOtpNotice(null);
     setOtpCode('');
     setResendIn(0);
     setOtpResetKey((key) => key + 1);
@@ -140,9 +139,6 @@ export function SignupPage() {
       setResendIn(RESEND_SECONDS);
       setHasResent(true);
       emailTypeRetryRef.current = false;
-      setOtpNotice(
-        `6-digit code sent to ${cleanEmail}. Check your inbox or spam folder.`,
-      );
     } catch (resendError) {
       setError(
         isRateLimitError(resendError)
@@ -182,57 +178,72 @@ export function SignupPage() {
 
     setSubmitting(true);
     try {
-      const codeSent = otpSentTo === cleanEmail;
+      const { data, error: signUpError } = await client.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          data: { full_name: cleanName, signup_method: 'password' },
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
 
-      if (!codeSent) {
-        setOtpNotice(null);
-        const { data, error: signUpError } = await client.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: {
-            data: { full_name: cleanName },
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
-          },
-        });
-
-        if (signUpError) {
-          setError(friendlyAuthError(signUpError));
-          return;
-        }
-
-        if (
-          data.user &&
-          Array.isArray(data.user.identities) &&
-          data.user.identities.length === 0
-        ) {
-          setError(DUPLICATE_ACCOUNT_ERROR);
-          setOtpSentTo(null);
-          setOtpNotice(null);
-          return;
-        }
-
-        if (data.session) {
-          navigate('/', { replace: true });
-          return;
-        }
-
-        setOtpSentTo(cleanEmail);
-        setOtpCode('');
-        setOtpResetKey((key) => key + 1);
-        setResendIn(RESEND_SECONDS);
-        setHasResent(false);
-        emailTypeRetryRef.current = false;
-        setOtpNotice(
-          `6-digit code sent to ${cleanEmail}. Check your inbox or spam folder.`,
-        );
+      if (signUpError) {
+        setError(friendlyAuthError(signUpError));
         return;
       }
 
-      if (otpCode.length !== OTP_LENGTH) {
-        setError('Enter the 6-digit verification code sent to your email.');
+      if (
+        data.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
+      ) {
+        setError(DUPLICATE_ACCOUNT_ERROR);
+        setOtpSentTo(null);
         return;
       }
 
+      markAuthMethod(cleanEmail, 'password');
+
+      if (data.session) {
+        navigate('/', { replace: true });
+        return;
+      }
+
+      setOtpSentTo(cleanEmail);
+      setOtpCode('');
+      setOtpResetKey((key) => key + 1);
+      setResendIn(RESEND_SECONDS);
+      setHasResent(false);
+      emailTypeRetryRef.current = false;
+    } catch (submitError) {
+      setError(friendlyAuthError(submitError));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (submitting) return;
+    setError(null);
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (otpSentTo !== cleanEmail) {
+      setError('Send a 6-digit verification code to your email first.');
+      return;
+    }
+    if (otpCode.replace(/\D/g, '').length !== OTP_LENGTH) {
+      setError('Enter the 6-digit verification code sent to your email.');
+      return;
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      setError('Authentication is not configured yet. Please try again later.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
       let { error: verifyError } = await client.auth.verifyOtp({
         email: cleanEmail,
         token: otpCode,
@@ -259,18 +270,53 @@ export function SignupPage() {
         return;
       }
 
+      markAuthMethod(cleanEmail, 'password');
       navigate('/', { replace: true });
-    } catch (submitError) {
-      setError(friendlyAuthError(submitError));
+    } catch (verifyError) {
+      setError(friendlyAuthError(verifyError));
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleChangeEmail = () => {
+    setOtpSentTo(null);
+    setOtpCode('');
+    setError(null);
+    setResendIn(0);
+    setOtpResetKey((key) => key + 1);
+    setHasResent(false);
+    emailTypeRetryRef.current = false;
+  };
+
   const codeSent = otpSentTo === normalizedEmail;
 
+  if (codeSent) {
+    return (
+      <EmailOtpScreen
+        email={normalizedEmail}
+        code={otpCode}
+        onCodeChange={(code) => {
+          setOtpCode(code);
+          setError(null);
+        }}
+        onVerify={() => void handleVerifyOtp()}
+        onResend={() => void handleResend()}
+        onBack={handleChangeEmail}
+        resendIn={resendIn}
+        resending={sendingOtp}
+        verifying={submitting}
+        error={error}
+        resetKey={otpResetKey}
+        idPrefix="signup-otp"
+        title="Confirm your email"
+        backLabel="Change email"
+      />
+    );
+  }
+
   return (
-    <section className="rounded-3xl border border-border bg-light-surface p-6 shadow-xl shadow-slate-900/5 sm:p-8">
+    <section className="auth-login-card rounded-3xl p-6 sm:p-8">
       <h1 className="mb-6 font-headline-lg text-primary-text">
         Create your account
       </h1>
@@ -334,45 +380,6 @@ export function SignupPage() {
           />
         </label>
 
-        {codeSent && (
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                className="font-label-sm text-secondary-text"
-                htmlFor="signup-otp-code"
-              >
-                One-time password (OTP)
-              </label>
-              <button
-                type="button"
-                onClick={() => void handleResend()}
-                disabled={submitting || sendingOtp || resendIn > 0}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3 font-label-sm font-semibold text-primary-text transition-colors hover:bg-light-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {sendingOtp && (
-                  <span
-                    className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-text/25 border-t-primary-text"
-                    aria-hidden="true"
-                  />
-                )}
-                {resendIn > 0 ? `Resend in ${resendIn}s` : 'Resend code'}
-              </button>
-            </div>
-            <OtpInput
-              value={otpCode}
-              onChange={setOtpCode}
-              disabled={submitting}
-              idPrefix="signup-otp"
-              resetKey={otpResetKey}
-            />
-            {otpNotice && (
-              <p className="font-label-sm text-secondary-text" role="status">
-                {otpNotice}
-              </p>
-            )}
-          </div>
-        )}
-
         {error && <AuthNotice tone="error">{error}</AuthNotice>}
 
         <button
@@ -382,11 +389,12 @@ export function SignupPage() {
         >
           {submitting ? (
             <>
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
-              {codeSent ? 'Verifying…' : 'Creating account…'}
+              <span
+                className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+                aria-hidden="true"
+              />
+              Creating account…
             </>
-          ) : codeSent ? (
-            'Verify & create account'
           ) : (
             'Create account'
           )}

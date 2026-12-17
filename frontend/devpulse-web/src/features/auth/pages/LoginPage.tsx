@@ -10,9 +10,11 @@ import {
   OAuthButtons,
   PasswordInput,
 } from '../components/AuthControls';
-import { OtpInput } from '../components/OtpInput';
+import { EmailOtpScreen } from '../components/EmailOtpScreen';
 import { useAuth } from '../context/AuthContext';
 import { friendlyAuthError } from '../lib/auth-errors';
+import { markAuthMethod, rememberOtpSignin } from '../lib/auth-method';
+import '../auth-otp.css';
 
 interface RedirectState {
   from?: { pathname?: string };
@@ -57,7 +59,6 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSentTo, setOtpSentTo] = useState<string | null>(null);
-  const [otpNotice, setOtpNotice] = useState<string | null>(null);
   const [otpResetKey, setOtpResetKey] = useState(0);
   const [sendingOtp, setSendingOtp] = useState(false);
   const [resendIn, setResendIn] = useState(0);
@@ -76,7 +77,6 @@ export function LoginPage() {
   // Changing the email invalidates any code requested for the previous inbox.
   useEffect(() => {
     setOtpSentTo(null);
-    setOtpNotice(null);
     setOtpCode('');
     setResendIn(0);
     setOtpResetKey((key) => key + 1);
@@ -138,9 +138,6 @@ export function LoginPage() {
       setOtpCode('');
       setOtpResetKey((key) => key + 1);
       setResendIn(RESEND_SECONDS);
-      setOtpNotice(
-        `6-digit code sent to ${cleanEmail}. Check your inbox or spam folder.`,
-      );
     } catch (sendError) {
       setError(
         isRateLimitError(sendError)
@@ -152,54 +149,23 @@ export function LoginPage() {
     }
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleVerifyOtp = async () => {
     if (submitting) return;
     setError(null);
 
     const cleanEmail = email.trim().toLowerCase();
-    if (!EMAIL_PATTERN.test(cleanEmail)) {
-      setError('Enter a valid email address to continue.');
+    if (otpSentTo !== cleanEmail) {
+      setError('Send a 6-digit verification code to your email first.');
+      return;
+    }
+    if (otpCode.replace(/\D/g, '').length !== OTP_LENGTH) {
+      setError('Enter the 6-digit verification code sent to your email.');
       return;
     }
 
     const client = getSupabaseClient();
     if (!client) {
       setError('Authentication is not configured yet. Please try again later.');
-      return;
-    }
-
-    if (mode === 'password') {
-      if (!password) {
-        setError('Enter your password to continue.');
-        return;
-      }
-
-      setSubmitting(true);
-      try {
-        const { error: signInError } = await client.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
-        });
-        if (signInError) {
-          setError(friendlyAuthError(signInError));
-          return;
-        }
-        navigate(resolveRedirectTarget(), { replace: true });
-      } catch (signInError) {
-        setError(friendlyAuthError(signInError));
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
-    if (otpSentTo !== cleanEmail) {
-      setError('Send a 6-digit verification code to your email first.');
-      return;
-    }
-    if (otpCode.length !== OTP_LENGTH) {
-      setError('Enter the 6-digit verification code sent to your email.');
       return;
     }
 
@@ -214,6 +180,7 @@ export function LoginPage() {
         setError(friendlyAuthError(verifyError));
         return;
       }
+      rememberOtpSignin(cleanEmail);
       navigate(resolveRedirectTarget(), { replace: true });
     } catch (verifyError) {
       setError(friendlyAuthError(verifyError));
@@ -222,10 +189,87 @@ export function LoginPage() {
     }
   };
 
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+    setError(null);
+
+    if (mode === 'otp') {
+      await handleSendOtp();
+      return;
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(cleanEmail)) {
+      setError('Enter a valid email address to continue.');
+      return;
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      setError('Authentication is not configured yet. Please try again later.');
+      return;
+    }
+
+    if (!password) {
+      setError('Enter your password to continue.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const { error: signInError } = await client.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
+      if (signInError) {
+        setError(friendlyAuthError(signInError));
+        return;
+      }
+      markAuthMethod(cleanEmail, 'password');
+      navigate(resolveRedirectTarget(), { replace: true });
+    } catch (signInError) {
+      setError(friendlyAuthError(signInError));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleBackToLogin = () => {
+    setOtpSentTo(null);
+    setOtpCode('');
+    setError(null);
+    setResendIn(0);
+    setOtpResetKey((key) => key + 1);
+  };
+
   const codeSent = otpSentTo === normalizedEmail;
 
+  if (mode === 'otp' && codeSent) {
+    return (
+      <EmailOtpScreen
+        email={normalizedEmail}
+        code={otpCode}
+        onCodeChange={(code) => {
+          setOtpCode(code);
+          setError(null);
+        }}
+        onVerify={() => void handleVerifyOtp()}
+        onResend={() => void handleSendOtp()}
+        onBack={handleBackToLogin}
+        resendIn={resendIn}
+        resending={sendingOtp}
+        verifying={submitting}
+        error={error}
+        resetKey={otpResetKey}
+        idPrefix="login-otp"
+        backLabel="Back to sign in"
+      />
+    );
+  }
+
   return (
-    <section className="rounded-3xl border border-border bg-light-surface p-6 shadow-xl shadow-slate-900/5 sm:p-8">
+    <section className="auth-login-card rounded-3xl p-6 sm:p-8">
       <h1 className="mb-6 font-headline-lg text-primary-text">Sign in</h1>
 
       {!configured && (
@@ -325,12 +369,9 @@ export function LoginPage() {
         ) : (
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <label
-                className="font-label-sm text-secondary-text"
-                htmlFor="login-otp-code"
-              >
+              <span className="font-label-sm text-secondary-text">
                 One-time password (OTP)
-              </label>
+              </span>
               <button
                 type="button"
                 onClick={() => void handleSendOtp()}
@@ -350,22 +391,9 @@ export function LoginPage() {
                     : 'Send code'}
               </button>
             </div>
-            {codeSent && (
-              <>
-                <OtpInput
-                  value={otpCode}
-                  onChange={setOtpCode}
-                  disabled={submitting}
-                  idPrefix="login-otp"
-                  resetKey={otpResetKey}
-                />
-                {otpNotice && (
-                  <p className="font-label-sm text-secondary-text" role="status">
-                    {otpNotice}
-                  </p>
-                )}
-              </>
-            )}
+            <p className="font-label-sm text-secondary-text">
+              We&apos;ll email you a single-use 6-digit verification code.
+            </p>
           </div>
         )}
 
@@ -373,18 +401,33 @@ export function LoginPage() {
 
         <button
           type="submit"
-          disabled={submitting || !configured}
+          disabled={
+            submitting ||
+            (mode === 'otp' && sendingOtp) ||
+            !configured
+          }
           className="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-dark-card px-6 font-body-sm font-semibold text-white transition-colors hover:bg-[#202124] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? (
             <>
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
-              {mode === 'password' ? 'Signing in…' : 'Verifying…'}
+              <span
+                className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+                aria-hidden="true"
+              />
+              Signing in…
             </>
           ) : mode === 'password' ? (
             'Sign in'
+          ) : sendingOtp ? (
+            <>
+              <span
+                className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+                aria-hidden="true"
+              />
+              Sending code…
+            </>
           ) : (
-            'Verify code & sign in'
+            'Send code'
           )}
         </button>
       </form>

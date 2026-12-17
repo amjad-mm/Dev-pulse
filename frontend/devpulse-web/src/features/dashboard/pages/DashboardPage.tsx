@@ -16,6 +16,7 @@ import {
   getHighestUnlockedBotId,
 } from '@/features/settings/lib/bot-avatars';
 import type { DashboardLeaderboardRow } from '../api/dashboard.api';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
   useDashboardActivity,
   useDashboardChallenges,
@@ -187,8 +188,8 @@ export const DashboardView: React.FC = () => {
         </span>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="dp-dash-kpi rounded-2xl border border-border bg-lavender/40 p-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-lavender/40 p-4 sm:p-5">
           <span className="font-label-sm text-secondary-text">Total XP</span>
           <p className="font-stat-lg text-primary-text tabular-nums mt-1">
             {totalXp.toLocaleString()}
@@ -203,7 +204,7 @@ export const DashboardView: React.FC = () => {
                   : 'Not ranked yet'}
           </span>
         </div>
-        <div className="dp-dash-kpi rounded-2xl border border-border bg-yellow/50 p-4">
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-yellow/50 p-4 sm:p-5">
           <span className="font-label-sm text-secondary-text">Current Streak</span>
           <p className="font-stat-lg text-primary-text tabular-nums mt-1">
             {streakDays}d
@@ -214,7 +215,7 @@ export const DashboardView: React.FC = () => {
               : 'No activity logged yet'}
           </span>
         </div>
-        <div className="dp-dash-kpi rounded-2xl border border-border bg-mint/50 p-4">
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-mint/50 p-4 sm:p-5">
           <span className="font-label-sm text-secondary-text">XP This Week</span>
           <p className="font-stat-lg text-primary-text tabular-nums mt-1">
             {activityQuery.isPending ? '—' : `+${weeklyXp}`}
@@ -225,7 +226,7 @@ export const DashboardView: React.FC = () => {
               : 'Activity unavailable'}
           </span>
         </div>
-        <div className="dp-dash-kpi rounded-2xl border border-border bg-soft-blue/50 p-4">
+        <div className="dp-dash-kpi rounded-2xl border border-border bg-soft-blue/50 p-4 sm:p-5">
           <span className="font-label-sm text-secondary-text">Challenges Solved</span>
           <p className="font-stat-lg text-primary-text tabular-nums mt-1">
             {activityQuery.isPending ? '—' : challengesSolved}
@@ -265,7 +266,7 @@ export const DashboardView: React.FC = () => {
       </div>
 
       {/* Recent Activity */}
-      <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-3">
+      <section className="rounded-2xl border border-border bg-light-surface p-5 sm:p-6 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-headline-md text-primary-text">Recent Activity</h2>
@@ -327,7 +328,7 @@ export const DashboardView: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <div className="xl:col-span-8 flex flex-col gap-5">
           {/* Arena Challenges */}
-          <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-4">
+          <section className="rounded-2xl border border-border bg-light-surface p-5 sm:p-6 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-headline-md text-primary-text">Arena Challenges</h2>
@@ -427,7 +428,7 @@ export const DashboardView: React.FC = () => {
           </section>
 
           {/* Community Posts */}
-          <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-3">
+          <section className="rounded-2xl border border-border bg-light-surface p-5 sm:p-6 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-headline-md text-primary-text">Community Posts</h2>
@@ -479,27 +480,43 @@ export const DashboardView: React.FC = () => {
               <ul className="flex flex-col gap-2">
                 {posts.map((post) => (
                   <li key={post.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRoute('community');
-                        setCommunityTab('feed');
-                      }}
-                      className="w-full rounded-xl border border-border bg-light-surface-subtle px-3.5 py-3 flex items-start justify-between gap-3 text-left hover:border-primary-text/30 transition-colors"
-                    >
+                    <div className="w-full rounded-xl border border-border bg-light-surface-subtle px-3.5 py-3 flex items-start justify-between gap-3">
                       <div className="flex items-start gap-2.5 min-w-0">
-                        <UserAvatar
-                          avatarUrl={post.author_avatar_url}
-                          name={post.author_name}
-                          size="sm"
-                          className="border border-border"
+                        <UserProfileLink
+                          userId={post.author_id}
+                          ariaLabel={`View ${post.author_name}'s profile`}
+                          className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                          content={
+                            <UserAvatar
+                              avatarUrl={post.author_avatar_url}
+                              name={post.author_name}
+                              size="sm"
+                              className="border border-border"
+                            />
+                          }
                         />
                         <div className="min-w-0">
-                          <p className="font-body-sm font-medium text-primary-text truncate">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRoute('community');
+                              setCommunityTab('feed');
+                            }}
+                            className="block w-full rounded-sm text-left font-body-sm font-medium text-primary-text truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                          >
                             {post.title}
-                          </p>
+                          </button>
                           <p className="font-label-sm text-secondary-text truncate">
-                            {post.author_name} • {timeAgo(post.created_at)}
+                            <UserProfileLink
+                              userId={post.author_id}
+                              content={
+                                <span className="transition-colors hover:text-primary-text">
+                                  {post.author_name}
+                                </span>
+                              }
+                              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                            />{' '}
+                            · {timeAgo(post.created_at)}
                           </p>
                           <div className="mt-1.5 flex items-center gap-3 font-label-sm text-secondary-text tabular-nums">
                             <span className="inline-flex items-center gap-1">
@@ -520,7 +537,7 @@ export const DashboardView: React.FC = () => {
                       <span className="font-label-sm shrink-0 rounded-full bg-mint text-on-mint px-2.5 py-0.5">
                         {post.tag}
                       </span>
-                    </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -530,7 +547,7 @@ export const DashboardView: React.FC = () => {
 
         {/* Right Column: Leaderboard + Project Teams */}
         <aside className="xl:col-span-4 flex flex-col gap-5">
-          <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-3.5">
+          <section className="rounded-2xl border border-border bg-light-surface p-5 sm:p-6 flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-headline-md text-primary-text">Leaderboard</h2>
@@ -582,14 +599,29 @@ export const DashboardView: React.FC = () => {
                       <span className="w-6 shrink-0 text-center font-label-sm font-semibold text-secondary-text tabular-nums">
                         #{row.rank}
                       </span>
-                      <CompanionBot
-                        botId={botId}
-                        size="sm"
-                        alt={`${row.full_name} companion`}
+                      <UserProfileLink
+                        userId={row.id}
+                        ariaLabel={`View ${row.full_name}'s profile`}
+                        className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                        content={
+                          <CompanionBot
+                            botId={botId}
+                            size="sm"
+                            alt={`${row.full_name} companion`}
+                          />
+                        }
                       />
                       <div className="min-w-0 flex-1">
                         <p className="font-body-sm font-medium text-primary-text truncate">
-                          {row.full_name}
+                          <UserProfileLink
+                            userId={row.id}
+                            content={
+                              <span className="transition-colors hover:text-primary-text/80">
+                                {row.full_name}
+                              </span>
+                            }
+                            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                          />
                           {isMe ? ' (You)' : ''}
                         </p>
                         <p className="font-label-sm text-secondary-text truncate">
@@ -606,7 +638,7 @@ export const DashboardView: React.FC = () => {
             )}
           </section>
 
-          <section className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-3.5">
+          <section className="rounded-2xl border border-border bg-light-surface p-5 sm:p-6 flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-headline-md text-primary-text">Project Teams</h2>
@@ -660,17 +692,28 @@ export const DashboardView: React.FC = () => {
               <ul className="flex flex-col gap-2">
                 {projectTeams.map((team) => (
                   <li key={team.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRoute('community');
-                        setCommunityTab('opportunities');
-                      }}
-                      className="w-full rounded-xl border border-border bg-light-surface-subtle p-3.5 text-left hover:border-primary-text/30 transition-colors"
-                    >
-                      <p className="font-title-md text-primary-text">{team.title}</p>
+                    <div className="w-full rounded-xl border border-border bg-light-surface-subtle p-3.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRoute('community');
+                          setCommunityTab('opportunities');
+                        }}
+                        className="block w-full rounded-sm text-left font-title-md text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                      >
+                        {team.title}
+                      </button>
                       <p className="mt-0.5 font-label-sm text-secondary-text">
-                        by {team.owner_name}
+                        by{' '}
+                        <UserProfileLink
+                          userId={team.owner_id}
+                          content={
+                            <span className="transition-colors hover:text-primary-text">
+                              {team.owner_name}
+                            </span>
+                          }
+                          className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                        />
                       </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {team.tech_stack.slice(0, 3).map((tech) => (
@@ -690,7 +733,7 @@ export const DashboardView: React.FC = () => {
                           </span>
                         ))}
                       </div>
-                    </button>
+                    </div>
                   </li>
                 ))}
               </ul>

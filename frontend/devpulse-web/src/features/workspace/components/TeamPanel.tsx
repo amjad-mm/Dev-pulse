@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ProjectAvatar } from '@/features/projects/components/ProjectAvatar';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import { formatRelativeTime, roleLabel } from '@/features/projects/utils/format';
 import type { ProjectTeam, ProjectTeamMember } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -83,7 +84,15 @@ export function TeamPanel({
                   />
                   <div className="min-w-0">
                     <p className="font-body-sm text-primary-text truncate">
-                      {member.user.fullName}
+                      <UserProfileLink
+                        userId={member.user.id}
+                        content={
+                          <span className="transition-colors hover:text-primary-text/80">
+                            {member.user.fullName}
+                          </span>
+                        }
+                        className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                      />
                       {isSelf ? ' (you)' : ''}
                     </p>
                     <p className="font-label-sm text-secondary-text truncate">
@@ -151,7 +160,15 @@ export function TeamPanel({
               <div key={member.id} className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-label-sm text-primary-text truncate">
-                    {member.user.fullName}
+                    <UserProfileLink
+                      userId={member.user.id}
+                      content={
+                        <span className="transition-colors hover:text-primary-text/80">
+                          {member.user.fullName}
+                        </span>
+                      }
+                      className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                    />
                   </span>
                   <span className="font-label-sm text-secondary-text tabular-nums">
                     {member.completedTasks}/{member.assignedTasks}

@@ -4,119 +4,119 @@
     "module": 1,
     "moduleName": "Origin Series",
     "level": 1,
-    "badge": "Origin \u00b7 Lv.1",
+    "badge": "Lv.1",
     "name": "Minimal Base Pod",
-    "rankTitle": "Origin I",
+    "rankTitle": "Lv.1",
     "requiredXp": 0,
-    "src": "/avatars/bot-m1-lv1.png",
-    "filename": "bot-m1-lv1.png"
+    "src": "/avatars/bot-m1-lv1.webp",
+    "filename": "bot-m1-lv1.webp"
   },
   {
     "id": "bot-m1-lv2",
     "module": 1,
     "moduleName": "Origin Series",
     "level": 2,
-    "badge": "Origin \u00b7 Lv.2",
+    "badge": "Lv.2",
     "name": "Studio Audio",
-    "rankTitle": "Origin II",
+    "rankTitle": "Lv.2",
     "requiredXp": 200,
-    "src": "/avatars/bot-m1-lv2.png",
-    "filename": "bot-m1-lv2.png"
+    "src": "/avatars/bot-m1-lv2.webp",
+    "filename": "bot-m1-lv2.webp"
   },
   {
     "id": "bot-m1-lv3",
     "module": 1,
     "moduleName": "Origin Series",
     "level": 3,
-    "badge": "Origin \u00b7 Lv.3",
+    "badge": "Lv.3",
     "name": "Tinted Visor Pro",
-    "rankTitle": "Origin III",
+    "rankTitle": "Lv.3",
     "requiredXp": 500,
-    "src": "/avatars/bot-m1-lv3.png",
-    "filename": "bot-m1-lv3.png"
+    "src": "/avatars/bot-m1-lv3.webp",
+    "filename": "bot-m1-lv3.webp"
   },
   {
     "id": "bot-m1-lv4",
     "module": 1,
     "moduleName": "Origin Series",
     "level": 4,
-    "badge": "Origin \u00b7 Lv.4",
+    "badge": "Lv.4",
     "name": "Hardware Halo",
-    "rankTitle": "Origin IV",
+    "rankTitle": "Lv.4",
     "requiredXp": 950,
-    "src": "/avatars/bot-m1-lv4.png",
-    "filename": "bot-m1-lv4.png"
+    "src": "/avatars/bot-m1-lv4.webp",
+    "filename": "bot-m1-lv4.webp"
   },
   {
     "id": "bot-m1-lv5",
     "module": 1,
     "moduleName": "Origin Series",
     "level": 5,
-    "badge": "Origin \u00b7 Lv.5",
+    "badge": "Lv.5",
     "name": "Obsidian Apex Crown",
-    "rankTitle": "Origin Apex",
+    "rankTitle": "Lv.5",
     "requiredXp": 1500,
-    "src": "/avatars/bot-m1-lv5.png",
-    "filename": "bot-m1-lv5.png"
+    "src": "/avatars/bot-m1-lv5.webp",
+    "filename": "bot-m1-lv5.webp"
   },
   {
     "id": "bot-m2-lv1",
     "module": 2,
     "moduleName": "Prestige Series",
     "level": 1,
-    "badge": "Prestige \u00b7 Lv.1",
+    "badge": "Lv.1",
     "name": "Obsidian Base",
-    "rankTitle": "Prestige I",
+    "rankTitle": "Lv.1",
     "requiredXp": 2200,
-    "src": "/avatars/bot-m2-lv1.png",
-    "filename": "bot-m2-lv1.png"
+    "src": "/avatars/bot-m2-lv1.webp",
+    "filename": "bot-m2-lv1.webp"
   },
   {
     "id": "bot-m2-lv2",
     "module": 2,
     "moduleName": "Prestige Series",
     "level": 2,
-    "badge": "Prestige \u00b7 Lv.2",
+    "badge": "Lv.2",
     "name": "Carbon Audio",
-    "rankTitle": "Prestige II",
+    "rankTitle": "Lv.2",
     "requiredXp": 3400,
-    "src": "/avatars/bot-m2-lv2.png",
-    "filename": "bot-m2-lv2.png"
+    "src": "/avatars/bot-m2-lv2.webp",
+    "filename": "bot-m2-lv2.webp"
   },
   {
     "id": "bot-m2-lv3",
     "module": 2,
     "moduleName": "Prestige Series",
     "level": 3,
-    "badge": "Prestige \u00b7 Lv.3",
+    "badge": "Lv.3",
     "name": "Stealth Visor Pro",
-    "rankTitle": "Prestige III",
+    "rankTitle": "Lv.3",
     "requiredXp": 5000,
-    "src": "/avatars/bot-m2-lv3.png",
-    "filename": "bot-m2-lv3.png"
+    "src": "/avatars/bot-m2-lv3.webp",
+    "filename": "bot-m2-lv3.webp"
   },
   {
     "id": "bot-m2-lv4",
     "module": 2,
     "moduleName": "Prestige Series",
     "level": 4,
-    "badge": "Prestige \u00b7 Lv.4",
+    "badge": "Lv.4",
     "name": "Eclipse Halo",
-    "rankTitle": "Prestige IV",
+    "rankTitle": "Lv.4",
     "requiredXp": 6800,
-    "src": "/avatars/bot-m2-lv4.png",
-    "filename": "bot-m2-lv4.png"
+    "src": "/avatars/bot-m2-lv4.webp",
+    "filename": "bot-m2-lv4.webp"
   },
   {
     "id": "bot-m2-lv5",
     "module": 2,
     "moduleName": "Prestige Series",
     "level": 5,
-    "badge": "Prestige \u00b7 Lv.5",
+    "badge": "Lv.5",
     "name": "Sovereign Platinum",
-    "rankTitle": "Sovereign Apex",
+    "rankTitle": "Lv.5",
     "requiredXp": 9000,
-    "src": "/avatars/bot-m2-lv5.png",
-    "filename": "bot-m2-lv5.png"
+    "src": "/avatars/bot-m2-lv5.webp",
+    "filename": "bot-m2-lv5.webp"
   }
 ]

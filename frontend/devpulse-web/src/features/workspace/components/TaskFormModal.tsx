@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ProjectAvatar } from '@/features/projects/components/ProjectAvatar';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import type { ProjectMilestone, ProjectTask, ProjectTeam } from '../types';
 import {
   TASK_PRIORITIES,
@@ -228,7 +229,16 @@ export function TaskFormModal({
               className="h-7 w-7 text-[10px]"
             />
             <p className="font-label-sm text-secondary-text">
-              Currently assigned to {task.assignee.fullName}
+              Currently assigned to{' '}
+              <UserProfileLink
+                userId={task.assignee.id}
+                content={
+                  <span className="font-medium text-primary-text transition-colors hover:text-primary-text/80">
+                    {task.assignee.fullName}
+                  </span>
+                }
+                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+              />
             </p>
           </div>
         )}

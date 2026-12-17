@@ -14,6 +14,7 @@ import type {
 import { BATTLE_REACTION_EMOJIS } from '../../lib/live-battle/realtime';
 import { BATTLE_OPPONENT_GRACE_MS } from '../../lib/live-battle/engine';
 import { runBattleCode } from '../../lib/live-battle/questions';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import { LazyCodeEditor } from '../coding/LazyCodeEditor';
 import {
   ConfirmDialog,
@@ -405,6 +406,7 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
         <div className="lb-room-stage">
           <HudDuelist
             participant={me}
+            profileUserId={me.id}
             isSelf
             status={myStatus}
             solved={entry.mySolvedCount}
@@ -452,6 +454,7 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
                 batch: '',
               }
             }
+            profileUserId={other?.id ?? null}
             isSelf={false}
             status={opponentStatus}
             solved={entry.opponentSolvedCount}
@@ -526,8 +529,20 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
               <span className="material-symbols-outlined text-[18px]">wifi_off</span>
             </span>
             <span className="min-w-0 break-words">
-              {other?.name ?? 'Your opponent'} has been disconnected for 30+ seconds. You
-              can claim the victory now.
+              {other ? (
+                <UserProfileLink
+                  userId={other.id}
+                  content={
+                    <span className="transition-colors hover:text-on-yellow/80">
+                      {other.name}
+                    </span>
+                  }
+                  className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-yellow/40"
+                />
+              ) : (
+                'Your opponent'
+              )}{' '}
+              has been disconnected for 30+ seconds. You can claim the victory now.
             </span>
           </p>
           <PrimaryButton
@@ -870,6 +885,7 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
 
 const HudDuelist: React.FC<{
   participant: LiveBattleParticipant;
+  profileUserId?: string | null;
   isSelf: boolean;
   status: LiveBattleLiveStatus;
   solved: number;
@@ -882,6 +898,7 @@ const HudDuelist: React.FC<{
   showHeartbeat?: boolean;
 }> = ({
   participant,
+  profileUserId,
   isSelf,
   status,
   solved,
@@ -917,18 +934,33 @@ const HudDuelist: React.FC<{
       <div className="lb-hud-player__identity">
         <span className="lb-hud-avatar">
           <span className="lb-hud-avatar__ring" aria-hidden="true" />
-          <PlayerAvatar
-            name={name}
-            initials={initialsForName(name)}
-            seed={participant.id}
-            size="md"
-            className="lb-hud-avatar__face relative"
+          <UserProfileLink
+            userId={profileUserId}
+            ariaLabel={`View ${name}'s profile`}
+            className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            content={
+              <PlayerAvatar
+                name={name}
+                initials={initialsForName(name)}
+                seed={participant.id}
+                size="md"
+                className="lb-hud-avatar__face relative"
+              />
+            }
           />
           <span className="lb-hud-avatar__online" aria-hidden="true" />
         </span>
         <div className="lb-hud-player__meta">
           <p className="truncate font-title-md text-white" title={name}>
-            {name}
+            <UserProfileLink
+              userId={profileUserId}
+              content={
+                <span className="transition-colors hover:text-white/80">
+                  {name}
+                </span>
+              }
+              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            />
           </p>
           <p className="lb-hud-player__presence">
             <span className="lb-hud-player__dot" aria-hidden="true" />

@@ -545,6 +545,7 @@ export class SupabaseArenaRepository implements ArenaRepository {
 
     const leaderboardRows = (leaderboardResult.data ?? []) as unknown as LeaderboardViewRow[];
     const leaderboard: ArenaLeaderboardRow[] = leaderboardRows.map((row, index) => ({
+      id: asString(row.id),
       rank: Math.max(1, Math.round(asNumber(row.rank, index + 1))),
       name: asString(row.full_name) || 'DevPulse Member',
       batch: asString(row.batch_code),

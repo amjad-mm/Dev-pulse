@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import '../../styles/live-battle.css';
 import type { LiveBattleEntry } from '../../types/live-battle';
 import { FOCUS_RING_DARK, PrimaryButton, SecondaryButton } from '../ui';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
   PlayerAvatar,
   completionReasonLabel,
@@ -271,6 +272,7 @@ export const LiveBattleResultsModal: React.FC<LiveBattleResultsModalProps> = ({
         <div className="lb-results__body">
           <div className="lb-results__duelists">
             <ResultDuelistCard
+              userId={me.id}
               name={me.name}
               seed={me.id}
               roleLabel="You"
@@ -287,6 +289,7 @@ export const LiveBattleResultsModal: React.FC<LiveBattleResultsModalProps> = ({
               }
             />
             <ResultDuelistCard
+              userId={other?.id}
               name={other?.name ?? 'Opponent'}
               seed={other?.id ?? entry.id}
               roleLabel="Opponent"
@@ -462,13 +465,14 @@ export const LiveBattleResultsModal: React.FC<LiveBattleResultsModalProps> = ({
 };
 
 const ResultDuelistCard: React.FC<{
+  userId?: string | null;
   name: string;
   seed: string;
   roleLabel: string;
   solved: number;
   total: number;
   tone: 'default' | 'winner' | 'respect' | 'draw';
-}> = ({ name, seed, roleLabel, solved, total, tone }) => {
+}> = ({ userId, name, seed, roleLabel, solved, total, tone }) => {
   const badge =
     tone === 'winner'
       ? 'Winner'
@@ -479,18 +483,35 @@ const ResultDuelistCard: React.FC<{
           : null;
   return (
     <div className="lb-results__duelist" data-tone={tone}>
-      <PlayerAvatar
-        name={name}
-        initials={initialsForName(name)}
-        seed={seed}
-        size="lg"
-        className={`lb-results__duelist-avatar ${
-          tone === 'winner' ? 'ring-2 ring-mint/60' : ''
-        }`}
+      <UserProfileLink
+        userId={userId}
+        ariaLabel={`View ${name}'s profile`}
+        className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        content={
+          <PlayerAvatar
+            name={name}
+            initials={initialsForName(name)}
+            seed={seed}
+            size="lg"
+            className={`lb-results__duelist-avatar ${
+              tone === 'winner' ? 'ring-2 ring-mint/60' : ''
+            }`}
+          />
+        }
       />
       <div className="min-w-0">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <p className="lb-results__duelist-name">{name}</p>
+          <p className="lb-results__duelist-name">
+            <UserProfileLink
+              userId={userId}
+              content={
+                <span className="transition-colors hover:text-white/80">
+                  {name}
+                </span>
+              }
+              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            />
+          </p>
           {badge && (
             <span
               className="lb-results__mini-badge"

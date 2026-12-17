@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import type { CommunityPost } from '../types';
 import { formatRelativeTime, roleLabel, tagClass } from '../utils/format';
 import { AuthorAvatar } from './AuthorAvatar';
@@ -28,9 +29,15 @@ export function PostCard({
         <div className="flex items-center gap-2.5 min-w-0">
           <AuthorAvatar author={post.author} />
           <div className="min-w-0">
-            <p className="font-title-md text-primary-text truncate">
-              {post.author.fullName}
-            </p>
+            <UserProfileLink
+              userId={post.author.id}
+              content={
+                <span className="block font-title-md text-primary-text truncate transition-colors hover:text-primary-text/80">
+                  {post.author.fullName}
+                </span>
+              }
+              className="block max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+            />
             <p className="font-label-sm text-secondary-text truncate">
               {roleLabel(post.author.role)} • {formatRelativeTime(post.createdAt)}
             </p>

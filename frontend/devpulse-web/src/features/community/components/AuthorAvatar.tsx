@@ -1,4 +1,5 @@
 import { SmartImage } from '@/shared/components/SmartImage';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import { cn } from '@/utils/cn';
 import type { CommunityAuthor } from '../types';
 
@@ -20,10 +21,17 @@ export function AuthorAvatar({ author, className }: AuthorAvatarProps) {
 
   if (author.avatarUrl) {
     return (
-      <SmartImage
-        src={author.avatarUrl}
-        alt={author.fullName}
-        className={cn(sizeClass, 'rounded-full object-cover border border-border')}
+      <UserProfileLink
+        userId={author.id}
+        ariaLabel={`View ${author.fullName}'s profile`}
+        className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+        content={
+          <SmartImage
+            src={author.avatarUrl}
+            alt={author.fullName}
+            className={cn(sizeClass, 'rounded-full object-cover border border-border')}
+          />
+        }
       />
     );
   }
@@ -40,15 +48,22 @@ export function AuthorAvatar({ author, className }: AuthorAvatarProps) {
     AVATAR_TONES.length;
 
   return (
-    <span
-      className={cn(
-        'inline-flex items-center justify-center rounded-full font-semibold',
-        sizeClass,
-        AVATAR_TONES[toneIndex],
-      )}
-      aria-label={author.fullName}
-    >
-      {initials || 'DP'}
-    </span>
+    <UserProfileLink
+      userId={author.id}
+      ariaLabel={`View ${author.fullName}'s profile`}
+      className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+      content={
+        <span
+          className={cn(
+            'inline-flex items-center justify-center rounded-full font-semibold',
+            sizeClass,
+            AVATAR_TONES[toneIndex],
+          )}
+          aria-label={author.fullName}
+        >
+          {initials || 'DP'}
+        </span>
+      }
+    />
   );
 }
