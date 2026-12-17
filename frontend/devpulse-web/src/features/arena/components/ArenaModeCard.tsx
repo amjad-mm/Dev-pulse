@@ -2,21 +2,11 @@ import React, { useRef } from 'react';
 import type { ArenaMode } from '../hooks/useArenaNavigation';
 import type { CategoryProgress } from '../lib/arena-progress';
 import type { ArenaCategory } from '../types/arena';
-import {
-  ArenaModeAtmosphere,
-  type ArenaAtmosphereMode,
-} from './ArenaModeAtmosphere';
+import { ArenaModeIllustration } from './ArenaModeIllustration';
 
 export type ArenaAccent = 'sky' | 'violet' | 'rose' | 'emerald' | 'indigo' | 'amber';
 
 export type ArenaPlayableMode = Extract<ArenaMode, 'typing' | 'coding' | 'logic' | 'live'>;
-
-const ATMOSPHERE_BY_MODE: Record<ArenaPlayableMode, ArenaAtmosphereMode> = {
-  typing: 'typing',
-  coding: 'coding',
-  logic: 'reasoning',
-  live: 'battle',
-};
 
 /**
  * Writes the pointer position straight to the card's CSS custom properties.
@@ -117,94 +107,48 @@ export interface ArenaModeCardModel {
 }
 
 interface ModeCardTheme {
-  surface: string;
-  header: string;
-  headerBorder: string;
-  headerText: string;
-  icon: string;
+  iconTile: string;
   eyebrowPill: string;
   badgePill: string;
-  title: string;
-  copy: string;
-  meta: string;
-  track: string;
-  fill: string;
-  cta: string;
-  focusRing: string;
+  progressFill: string;
 }
 
 const MODE_THEME: Record<ArenaPlayableMode, ModeCardTheme> = {
   typing: {
-    surface: 'border-yellow/80 bg-pink/45 text-primary-text',
-    header: 'bg-yellow',
-    headerBorder: 'border-black/5',
-    headerText: 'text-on-yellow',
-    icon: 'border-white/50 bg-white/60 text-on-yellow',
-    eyebrowPill: 'bg-white/55 text-on-yellow',
-    badgePill: 'bg-white/75 text-on-yellow',
-    title: 'text-primary-text',
-    copy: 'text-primary-text/70',
-    meta: 'text-primary-text/65',
-    track: 'bg-white/60',
-    fill: 'bg-on-yellow',
-    cta: 'arena-card__cta',
-    focusRing: 'focus-visible:ring-white/80',
+    iconTile:
+      'border-amber-300/30 bg-gradient-to-br from-amber-400/25 via-orange-500/15 to-red-500/20 text-amber-200 shadow-[0_0_22px_-8px_rgba(245,158,11,0.8)]',
+    eyebrowPill: 'border-amber-300/25 bg-amber-400/10 text-amber-200',
+    badgePill: 'border-amber-200/30 bg-amber-300/15 text-amber-100',
+    progressFill: 'bg-gradient-to-r from-amber-300 via-amber-400 to-red-500',
   },
   coding: {
-    surface: 'border-white/10 bg-dark-card text-white',
-    header: 'bg-[#1b1e26]',
-    headerBorder: 'border-white/10',
-    headerText: 'text-white',
-    icon: 'border-white/10 bg-soft-blue/10 text-soft-blue',
-    eyebrowPill: 'bg-soft-blue/15 text-soft-blue',
-    badgePill: 'bg-mint/15 text-mint',
-    title: 'text-white',
-    copy: 'text-white/60',
-    meta: 'text-white/55',
-    track: 'bg-white/10',
-    fill: 'bg-mint',
-    cta: 'arena-card__cta arena-card__cta--inverse bg-white text-primary-text',
-    focusRing: 'focus-visible:ring-primary-text/60',
+    iconTile:
+      'border-blue-300/30 bg-gradient-to-br from-blue-500/25 via-indigo-500/20 to-cyan-400/20 text-blue-200 shadow-[0_0_22px_-8px_rgba(59,130,246,0.85)]',
+    eyebrowPill: 'border-blue-400/30 bg-blue-500/10 text-blue-200',
+    badgePill: 'border-cyan-300/30 bg-cyan-400/10 text-cyan-100',
+    progressFill: 'bg-gradient-to-r from-blue-500 via-sky-400 to-cyan-300',
   },
   logic: {
-    surface: 'border-mint/80 bg-lavender/45 text-primary-text',
-    header: 'bg-mint',
-    headerBorder: 'border-black/5',
-    headerText: 'text-on-mint',
-    icon: 'border-white/50 bg-white/60 text-on-mint',
-    eyebrowPill: 'bg-white/55 text-on-mint',
-    badgePill: 'bg-white/75 text-on-mint',
-    title: 'text-primary-text',
-    copy: 'text-primary-text/70',
-    meta: 'text-primary-text/65',
-    track: 'bg-white/60',
-    fill: 'bg-on-mint',
-    cta: 'arena-card__cta',
-    focusRing: 'focus-visible:ring-white/80',
+    iconTile:
+      'border-emerald-300/30 bg-gradient-to-br from-emerald-500/25 via-teal-500/20 to-emerald-300/15 text-emerald-200 shadow-[0_0_22px_-8px_rgba(16,185,129,0.85)]',
+    eyebrowPill: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200',
+    badgePill: 'border-teal-300/30 bg-teal-400/10 text-teal-100',
+    progressFill: 'bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-300',
   },
   live: {
-    surface: 'border-soft-blue/70 bg-yellow/35 text-primary-text',
-    header: 'bg-soft-blue',
-    headerBorder: 'border-black/5',
-    headerText: 'text-on-soft-blue',
-    icon: 'border-white/60 bg-white/65 text-on-soft-blue',
-    eyebrowPill: 'bg-white/60 text-on-soft-blue',
-    badgePill: 'bg-white/75 text-on-soft-blue',
-    title: 'text-primary-text',
-    copy: 'text-primary-text/70',
-    meta: 'text-primary-text/65',
-    track: 'bg-white/60',
-    fill: 'bg-on-soft-blue',
-    cta: 'arena-card__cta',
-    focusRing: 'focus-visible:ring-white/80',
+    iconTile:
+      'border-fuchsia-300/30 bg-gradient-to-br from-violet-500/30 via-fuchsia-500/20 to-red-500/20 text-fuchsia-200 shadow-[0_0_22px_-8px_rgba(236,72,153,0.85)]',
+    eyebrowPill: 'border-violet-400/30 bg-violet-500/10 text-violet-200',
+    badgePill: 'border-pink-400/30 bg-pink-500/10 text-pink-100',
+    progressFill: 'bg-gradient-to-r from-violet-500 via-fuchsia-400 to-red-400',
   },
 };
 
 /**
- * Shared mode-card chrome for the Arena dashboard. Each mode gets a compact
- * two-tone colour-block header, a short scannable body, live progress metadata,
- * and one clear entry action. The button's stretched hit area keeps the whole
- * card clickable without adding nested interactive elements.
+ * Shared mode-card chrome for the Arena dashboard. Each mode gets a dark glass
+ * shell, a large 3D-style illustration in the top-right corner, scannable live
+ * progress metadata, and one clear entry action. The button's stretched hit
+ * area keeps the whole card clickable without adding nested interactive elements.
  */
 export const ArenaModeCard: React.FC<{
   card: ArenaModeCardModel;
@@ -249,42 +193,21 @@ export const ArenaModeCard: React.FC<{
       data-arena-mode={card.mode}
       onPointerMove={handleCardPointerMove}
       onPointerLeave={handleCardPointerLeave}
-      className={`arena-card arena-mode-card group relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border ${theme.surface}`}
+      className="arena-card arena-mode-card group relative flex h-full min-h-[320px] min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/60 backdrop-blur-md transition-all duration-300 hover:border-slate-700/80 motion-reduce:transform-none motion-reduce:transition-none"
     >
+      <span
+        aria-hidden="true"
+        className="arena-mode-card__ambient pointer-events-none absolute inset-0"
+      />
+      <span
+        aria-hidden="true"
+        className="arena-mode-card__grid pointer-events-none absolute inset-0"
+      />
       <span
         aria-hidden="true"
         data-arena-sheen={card.mode}
         className="arena-card__sheen pointer-events-none absolute inset-0"
       />
-      <div
-        className={`relative h-24 shrink-0 overflow-hidden border-b ${theme.header} ${theme.headerBorder}`}
-      >
-        <ArenaModeAtmosphere mode={ATMOSPHERE_BY_MODE[card.mode]} />
-
-        <div className="relative z-10 flex h-full flex-col justify-between gap-2 p-3.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <span
-              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${theme.icon}`}
-              aria-hidden="true"
-            >
-              <span className="material-symbols-outlined text-[18px]">{card.icon}</span>
-            </span>
-            <span
-              className={`min-w-0 truncate rounded-full px-2.5 py-1 text-[10px] font-semibold leading-none ${theme.eyebrowPill}`}
-              title={card.eyebrow}
-            >
-              {card.eyebrow}
-            </span>
-          </div>
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span
-              className={`inline-flex min-w-0 items-center truncate rounded-full px-2.5 py-1 text-[10px] font-semibold leading-none tabular-nums ${theme.badgePill}`}
-            >
-              {badgeLabel}
-            </span>
-          </div>
-        </div>
-      </div>
 
       {isCoding && (
         <span
@@ -294,24 +217,57 @@ export const ArenaModeCard: React.FC<{
         />
       )}
 
-      <div className="z-10 flex flex-1 flex-col gap-3 p-4">
-        <div className="min-w-0">
-          <h3
-            className={`break-words font-display text-[17px] font-bold leading-[1.15] tracking-[-0.015em] ${theme.title}`}
-          >
+      {/* Top-right 3D illustration */}
+      <div
+        aria-hidden="true"
+        className="arena-mode-card__art pointer-events-none absolute -right-3 -top-4 z-0 w-[56%] max-w-[215px] sm:-right-5 sm:-top-5 sm:w-[50%] sm:max-w-[300px]"
+      >
+        <div className="arena-mode-card__art-float transition-all duration-300 group-hover:-translate-y-1.5 motion-reduce:transform-none motion-reduce:transition-none">
+          <ArenaModeIllustration mode={card.mode} />
+        </div>
+      </div>
+
+      <div className="z-10 flex flex-1 flex-col gap-3.5 p-5 sm:gap-4 sm:p-6">
+        <div className="flex min-w-0 flex-col gap-2.5 pr-[34%] sm:max-w-[56%] sm:pr-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${theme.iconTile}`}
+              aria-hidden="true"
+            >
+              <span className="material-symbols-outlined text-[19px]">{card.icon}</span>
+            </span>
+            <span
+              className={`min-w-0 truncate rounded-full border px-2.5 py-1 text-[10px] font-semibold leading-none tracking-[0.02em] ${theme.eyebrowPill}`}
+              title={card.eyebrow}
+            >
+              {card.eyebrow}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span
+              className={`inline-flex min-w-0 items-center gap-1.5 truncate rounded-full border px-2.5 py-1 text-[10px] font-semibold leading-none tabular-nums ${theme.badgePill}`}
+            >
+              {card.mode === 'live' && (
+                <span className="arena-mode-live-dot" aria-hidden="true" />
+              )}
+              {badgeLabel}
+            </span>
+          </div>
+        </div>
+
+        <div className="max-w-[74%] sm:max-w-[54%]">
+          <h3 className="break-words font-display text-[21px] font-extrabold leading-[1.1] tracking-[-0.025em] text-white sm:text-[23px]">
             {card.title}
           </h3>
-          <p className={`mt-1.5 line-clamp-2 break-words text-[12px] leading-[1.5] ${theme.copy}`}>
+          <p className="mt-2 line-clamp-3 break-words text-[12.5px] leading-[1.55] text-slate-300/85 sm:line-clamp-2 sm:text-[13px]">
             {card.description}
           </p>
         </div>
 
-        <div className="mt-auto flex flex-col gap-2.5">
+        <div className="mt-auto flex w-full flex-col gap-3 sm:max-w-[54%]">
           {card.progress ? (
             <div className="flex min-w-0 flex-col gap-1.5">
-              <div
-                className={`flex items-center justify-between gap-2 text-[10.5px] font-medium ${theme.meta}`}
-              >
+              <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-slate-400">
                 <span className="inline-flex min-w-0 items-center gap-1">
                   <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
                     task_alt
@@ -320,7 +276,9 @@ export const ArenaModeCard: React.FC<{
                     {card.progress.solved} of {card.progress.total} solved
                   </span>
                 </span>
-                <span className="shrink-0 tabular-nums">{card.progress.percent}%</span>
+                <span className="shrink-0 tabular-nums text-slate-300">
+                  {card.progress.percent}%
+                </span>
               </div>
               <div
                 role="progressbar"
@@ -328,20 +286,23 @@ export const ArenaModeCard: React.FC<{
                 aria-valuemin={0}
                 aria-valuemax={card.progress.total}
                 aria-valuenow={card.progress.solved}
-                className={`h-1.5 w-full overflow-hidden rounded-full ${theme.track}`}
+                className="h-1.5 w-full overflow-hidden rounded-full bg-white/10 ring-1 ring-white/5"
               >
                 <div
-                  className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${theme.fill}`}
+                  className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${theme.progressFill}`}
                   style={{ width: `${card.progress.percent}%` }}
                 />
               </div>
             </div>
           ) : card.detailLine ? (
-            <p
-              className={`flex min-w-0 items-center gap-1.5 text-[10.5px] font-medium leading-snug ${theme.meta}`}
-            >
-              <span className="material-symbols-outlined shrink-0 text-[13px]" aria-hidden="true">
-                {card.mode === 'typing' ? 'local_fire_department' : 'schedule'}
+            <p className="flex min-w-0 items-start gap-1.5 text-[11px] font-medium leading-snug text-slate-400">
+              <span
+                className={`material-symbols-outlined mt-px shrink-0 text-[13px] ${
+                  card.mode === 'typing' ? 'text-amber-300' : 'text-pink-300'
+                }`}
+                aria-hidden="true"
+              >
+                {card.mode === 'typing' ? 'local_fire_department' : 'sports_esports'}
               </span>
               <span className="min-w-0 break-words">{card.detailLine}</span>
             </p>
@@ -354,12 +315,12 @@ export const ArenaModeCard: React.FC<{
             onPointerMove={handleCtaPointerMove}
             onPointerLeave={handleCtaPointerLeave}
             aria-label={`${card.ctaLabel}: ${card.title}`}
-            className={`inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition-colors after:absolute after:inset-0 after:z-10 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset ${theme.cta} ${theme.focusRing}`}
+            className="arena-card__cta arena-mode-cta inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-[13px] font-bold tracking-[-0.01em] after:absolute after:inset-0 after:z-10 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/85 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
           >
-            <span className="arena-card__cta-inner pointer-events-none relative flex h-full w-full items-center justify-center gap-1.5 overflow-hidden rounded-full">
+            <span className="arena-card__cta-inner pointer-events-none relative flex h-full w-full items-center justify-center gap-2 overflow-hidden rounded-xl">
               <span className="relative z-10">{card.ctaLabel}</span>
               <span
-                className="arena-card__cta-arrow material-symbols-outlined relative z-10 text-[16px]"
+                className="arena-card__cta-arrow material-symbols-outlined relative z-10 text-[17px]"
                 aria-hidden="true"
               >
                 arrow_forward

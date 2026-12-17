@@ -1,4 +1,5 @@
 import { ProjectAvatar } from '@/features/projects/components/ProjectAvatar';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import type { ProjectTask, TaskStatus } from '../types';
 import { TASK_STATUSES } from '../types';
 import { formatDate } from '../utils/format';
@@ -70,7 +71,15 @@ export function TaskCard({
                 className="h-6 w-6 text-[9px]"
               />
               <span className="font-label-sm text-secondary-text truncate">
-                {task.assignee.fullName}
+                <UserProfileLink
+                  userId={task.assignee.id}
+                  content={
+                    <span className="transition-colors hover:text-primary-text">
+                      {task.assignee.fullName}
+                    </span>
+                  }
+                  className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                />
               </span>
             </>
           ) : (

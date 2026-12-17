@@ -1374,7 +1374,7 @@ export const ProfileView: React.FC = () => {
 
   const handleCopyProfileLink = async () => {
     if (typeof window === 'undefined') return;
-    const url = `${window.location.origin}/profile`;
+    const url = `${window.location.origin}/profile/${profile.id}`;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);

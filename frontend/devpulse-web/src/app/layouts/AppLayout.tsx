@@ -6,6 +6,7 @@ import { BottomProfileMenu } from '@/features/settings/components/BottomProfileM
 import { SafeLogoutModal } from '@/features/settings/components/SafeLogoutModal';
 import type { SettingsBackgroundLocation } from '@/features/settings/types';
 import { GlobalPlatformBanner } from '@/features/super-admin/components/GlobalPlatformBanner';
+import { UserSearchDropdown } from '@/features/user-search';
 import { cn } from '@/utils/cn';
 import { env } from '@/utils/env';
 
@@ -20,6 +21,8 @@ const NAV_ITEMS = [
 function pageTitleFor(pathname: string): string {
   if (pathname.startsWith('/settings')) return 'Settings';
   if (pathname.startsWith('/projects')) return 'Workspace';
+  if (pathname.startsWith('/search')) return 'Search';
+  if (pathname.startsWith('/profile/')) return 'Profile';
   const match = NAV_ITEMS.find((item) => pathname.startsWith(item.to));
   if (match) return match.label;
   switch (pathname) {
@@ -123,9 +126,12 @@ export function AppLayout() {
       {/* Main Column — only <main> scrolls. */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-light-surface px-4 sm:px-5">
-          <h1 className="truncate text-[14px] font-semibold tracking-tight text-primary-text">
-            {pageTitle}
-          </h1>
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <h1 className="truncate text-[14px] font-semibold tracking-tight text-primary-text">
+              {pageTitle}
+            </h1>
+            <UserSearchDropdown />
+          </div>
 
           <button
             type="button"

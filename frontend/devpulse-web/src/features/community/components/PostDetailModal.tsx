@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
   useCommunityComments,
   useCommunityPost,
@@ -181,9 +182,15 @@ export function PostDetailModal({
               <div className="flex items-center gap-2.5 min-w-0">
                 <AuthorAvatar author={post.author} />
                 <div className="min-w-0">
-                  <p className="font-title-md text-primary-text truncate">
-                    {post.author.fullName}
-                  </p>
+                  <UserProfileLink
+                    userId={post.author.id}
+                    content={
+                      <span className="block font-title-md text-primary-text truncate transition-colors hover:text-primary-text/80">
+                        {post.author.fullName}
+                      </span>
+                    }
+                    className="block max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                  />
                   <p
                     className="font-label-sm text-secondary-text truncate"
                     title={formatDateTime(post.createdAt)}
@@ -324,7 +331,15 @@ export function PostDetailModal({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-label-sm text-primary-text font-semibold">
-                          {comment.author.fullName}{' '}
+                          <UserProfileLink
+                            userId={comment.author.id}
+                            content={
+                              <span className="transition-colors hover:text-primary-text/80">
+                                {comment.author.fullName}
+                              </span>
+                            }
+                            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                          />{' '}
                           <span className="font-normal text-secondary-text">
                             • {formatRelativeTime(comment.createdAt)}
                           </span>

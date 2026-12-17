@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 
 type AvatarSize = 'sm' | 'md';
 
 interface AuthorAvatarProps {
   name: string;
   avatarUrl?: string | null;
+  userId?: string | null;
   size?: AvatarSize;
   className?: string;
 }
@@ -38,6 +40,7 @@ export function getAuthorInitials(name: string): string {
 export function AuthorAvatar({
   name,
   avatarUrl,
+  userId,
   size = 'md',
   className = '',
 }: AuthorAvatarProps) {
@@ -48,11 +51,18 @@ export function AuthorAvatar({
 
   if (showImage) {
     return (
-      <img
-        src={trimmedUrl}
-        alt=""
-        onError={() => setFailedUrl(trimmedUrl)}
-        className={`${sizing} shrink-0 rounded-full border border-[#e6e7f1] object-cover ${className}`}
+      <UserProfileLink
+        userId={userId}
+        ariaLabel={`View ${name}'s profile`}
+        className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6d4aff]/40"
+        content={
+          <img
+            src={trimmedUrl}
+            alt=""
+            onError={() => setFailedUrl(trimmedUrl)}
+            className={`${sizing} shrink-0 rounded-full border border-[#e6e7f1] object-cover ${className}`}
+          />
+        }
       />
     );
   }
@@ -66,11 +76,18 @@ export function AuthorAvatar({
     ) % FALLBACK_TONES.length;
 
   return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex ${sizing} shrink-0 select-none items-center justify-center rounded-full border border-[#e6e7f1] font-semibold leading-none ${FALLBACK_TONES[toneIndex]} ${className}`}
-    >
-      {initials}
-    </span>
+    <UserProfileLink
+      userId={userId}
+      ariaLabel={`View ${name}'s profile`}
+      className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6d4aff]/40"
+      content={
+        <span
+          aria-hidden="true"
+          className={`inline-flex ${sizing} shrink-0 select-none items-center justify-center rounded-full border border-[#e6e7f1] font-semibold leading-none ${FALLBACK_TONES[toneIndex]} ${className}`}
+        >
+          {initials}
+        </span>
+      }
+    />
   );
 }

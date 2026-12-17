@@ -5,6 +5,7 @@ import type {
   BattlePresence,
 } from '../../lib/live-battle/realtime';
 import { countdownLabel } from '../../lib/live-battle/engine';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
   ConfirmDialog,
   FOCUS_RING_DARK,
@@ -96,6 +97,7 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
 
         <div className="relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-5">
           <LobbyDuelist
+            userId={me.id}
             name={me.name}
             seed={me.id}
             roleLabel="You"
@@ -113,6 +115,7 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
             </span>
           </div>
           <LobbyDuelist
+            userId={other?.id}
             name={otherName}
             seed={other?.id ?? entry.id}
             roleLabel={other ? 'Opponent' : 'Open slot'}
@@ -185,7 +188,19 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
                 hourglass_top
               </span>
             </span>
-            <p className="font-title-md text-white">Waiting for {otherName} to accept</p>
+            <p className="font-title-md text-white">
+              Waiting for{' '}
+              <UserProfileLink
+                userId={other?.id}
+                content={
+                  <span className="transition-colors hover:text-white/80">
+                    {otherName}
+                  </span>
+                }
+                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              />{' '}
+              to accept
+            </p>
             <p className="max-w-md font-body-sm text-white/60">
               Your direct invite is on its way. Once they accept, you will both enter the VS
               lobby to ready up.
@@ -207,7 +222,16 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
         {isIncomingInvite && (
           <div className="relative flex min-w-0 flex-col items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-5 text-center">
             <p className="font-title-md text-white">
-              {entry.challenger.name} challenged you to a live battle
+              <UserProfileLink
+                userId={entry.challenger.id}
+                content={
+                  <span className="transition-colors hover:text-white/80">
+                    {entry.challenger.name}
+                  </span>
+                }
+                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              />{' '}
+              challenged you to a live battle
             </p>
             <p className="max-w-md font-body-sm text-white/65">
               Accept to enter the VS lobby and ready up. Accepting does not start the timer —
@@ -342,6 +366,7 @@ function bothReadyLabel(myReady: boolean, opponentReady: boolean): string {
 }
 
 const LobbyDuelist: React.FC<{
+  userId?: string | null;
   name: string;
   seed: string;
   roleLabel: string;
@@ -351,6 +376,7 @@ const LobbyDuelist: React.FC<{
   statusText: string;
   align?: 'left' | 'right';
 }> = ({
+  userId,
   name,
   seed,
   roleLabel,
@@ -365,16 +391,31 @@ const LobbyDuelist: React.FC<{
       align === 'right' ? 'sm:items-end sm:text-right' : 'sm:items-start sm:text-left'
     }`}
   >
-    <PlayerAvatar
-      name={name}
-      initials={initialsForName(name)}
-      seed={seed}
-      size="lg"
-      className={ready ? 'ring-4 ring-mint/60' : 'ring-2 ring-white/10'}
+    <UserProfileLink
+      userId={userId}
+      ariaLabel={`View ${name}'s profile`}
+      className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+      content={
+        <PlayerAvatar
+          name={name}
+          initials={initialsForName(name)}
+          seed={seed}
+          size="lg"
+          className={ready ? 'ring-4 ring-mint/60' : 'ring-2 ring-white/10'}
+        />
+      }
     />
     <div className="min-w-0 max-w-full">
       <p className="truncate font-title-md text-white" title={name}>
-        {name}
+        <UserProfileLink
+          userId={userId}
+          content={
+            <span className="transition-colors hover:text-white/80">
+              {name}
+            </span>
+          }
+          className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        />
       </p>
       <p className="font-label-sm uppercase tracking-[0.14em] text-white/45">{roleLabel}</p>
     </div>

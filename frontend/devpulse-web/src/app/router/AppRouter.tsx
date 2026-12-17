@@ -18,9 +18,10 @@ import { DashboardPage } from '@/features/dashboard';
 import { HelpSupportPage } from '@/features/help-support';
 import { LearningHubPage } from '@/features/learning-hub';
 import { NotificationsPage } from '@/features/notifications';
-import { ProfilePage } from '@/features/profile';
+import { ProfilePage, PublicProfilePage } from '@/features/profile';
 import { SettingsPage } from '@/features/settings';
 import type { SettingsLocationState } from '@/features/settings/types';
+import { SearchResultsPage } from '@/features/user-search';
 import { ProjectWorkspacePage } from '@/features/workspace';
 
 export function AppRouter() {
@@ -60,6 +61,8 @@ export function AppRouter() {
               <Route path="/career-hub" element={<CareerHubPage />} />
               <Route path="/help-support" element={<HelpSupportPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/profile/:userId" element={<PublicProfilePage />} />
+              <Route path="/search" element={<SearchResultsPage />} />
               <Route
                 path="/settings"
                 element={<Navigate to="/settings/appearance" replace />}

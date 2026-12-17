@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import type { LiveBattleEntry } from '../../types/live-battle';
 import { FOCUS_RING, Pill, PrimaryButton, SecondaryButton } from '../ui';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
   PlayerAvatar,
   completionReasonLabel,
@@ -108,6 +109,7 @@ export const LiveBattleResultsModal: React.FC<LiveBattleResultsModalProps> = ({
 
         <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           <ResultDuelistCard
+            userId={me.id}
             name={me.name}
             seed={me.id}
             roleLabel="You"
@@ -117,6 +119,7 @@ export const LiveBattleResultsModal: React.FC<LiveBattleResultsModalProps> = ({
             isDraw={entry.status === 'completed' && entry.winnerId === null}
           />
           <ResultDuelistCard
+            userId={other?.id}
             name={other?.name ?? 'Opponent'}
             seed={other?.id ?? entry.id}
             roleLabel="Opponent"
@@ -202,6 +205,7 @@ export const LiveBattleResultsModal: React.FC<LiveBattleResultsModalProps> = ({
 };
 
 const ResultDuelistCard: React.FC<{
+  userId?: string | null;
   name: string;
   seed: string;
   roleLabel: string;
@@ -209,7 +213,7 @@ const ResultDuelistCard: React.FC<{
   total: number;
   isWinner: boolean;
   isDraw: boolean;
-}> = ({ name, seed, roleLabel, solved, total, isWinner, isDraw }) => (
+}> = ({ userId, name, seed, roleLabel, solved, total, isWinner, isDraw }) => (
   <div
     className={`flex min-w-0 items-center gap-3 rounded-xl border px-3.5 py-3 ${
       isWinner
@@ -217,16 +221,33 @@ const ResultDuelistCard: React.FC<{
         : 'border-border bg-light-surface'
     }`}
   >
-    <PlayerAvatar
-      name={name}
-      initials={initialsForName(name)}
-      seed={seed}
-      size="lg"
-      className={isWinner ? 'ring-2 ring-green/50' : ''}
+    <UserProfileLink
+      userId={userId}
+      ariaLabel={`View ${name}'s profile`}
+      className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+      content={
+        <PlayerAvatar
+          name={name}
+          initials={initialsForName(name)}
+          seed={seed}
+          size="lg"
+          className={isWinner ? 'ring-2 ring-green/50' : ''}
+        />
+      }
     />
     <div className="min-w-0">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <p className="min-w-0 break-words font-title-md text-primary-text">{name}</p>
+        <p className="min-w-0 break-words font-title-md text-primary-text">
+          <UserProfileLink
+            userId={userId}
+            content={
+              <span className="transition-colors hover:text-primary-text/80">
+                {name}
+              </span>
+            }
+            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+          />
+        </p>
         {isWinner && <Pill tone="mint">Winner</Pill>}
         {!isWinner && isDraw && <Pill tone="yellow">Draw</Pill>}
       </div>
