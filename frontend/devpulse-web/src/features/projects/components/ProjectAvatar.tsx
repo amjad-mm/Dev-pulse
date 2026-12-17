@@ -14,24 +14,36 @@ const AVATAR_TONES = [
 interface ProjectAvatarProps {
   user: ProjectUser;
   className?: string;
+  /** Set to false when the avatar sits inside another interactive control or modal. */
+  linkable?: boolean;
 }
 
-export function ProjectAvatar({ user, className }: ProjectAvatarProps) {
+export function ProjectAvatar({
+  user,
+  className,
+  linkable = true,
+}: ProjectAvatarProps) {
   const sizeClass = className ?? 'h-9 w-9';
 
   if (user.avatarUrl) {
+    const image = (
+      <SmartImage
+        src={user.avatarUrl}
+        alt={user.fullName}
+        className={cn(sizeClass, 'rounded-full object-cover border border-border')}
+      />
+    );
+
+    if (!linkable) {
+      return <span className="inline-flex shrink-0">{image}</span>;
+    }
+
     return (
       <UserProfileLink
         userId={user.id}
         ariaLabel={`View ${user.fullName}'s profile`}
         className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
-        content={
-          <SmartImage
-            src={user.avatarUrl}
-            alt={user.fullName}
-            className={cn(sizeClass, 'rounded-full object-cover border border-border')}
-          />
-        }
+        content={image}
       />
     );
   }
@@ -47,23 +59,29 @@ export function ProjectAvatar({ user, className }: ProjectAvatarProps) {
     user.fullName.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0) %
     AVATAR_TONES.length;
 
+  const initialsBadge = (
+    <span
+      className={cn(
+        'inline-flex items-center justify-center rounded-full font-semibold',
+        sizeClass,
+        AVATAR_TONES[toneIndex],
+      )}
+      aria-label={user.fullName}
+    >
+      {initials || 'DP'}
+    </span>
+  );
+
+  if (!linkable) {
+    return <span className="inline-flex shrink-0">{initialsBadge}</span>;
+  }
+
   return (
     <UserProfileLink
       userId={user.id}
       ariaLabel={`View ${user.fullName}'s profile`}
       className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
-      content={
-        <span
-          className={cn(
-            'inline-flex items-center justify-center rounded-full font-semibold',
-            sizeClass,
-            AVATAR_TONES[toneIndex],
-          )}
-          aria-label={user.fullName}
-        >
-          {initials || 'DP'}
-        </span>
-      }
+      content={initialsBadge}
     />
   );
 }

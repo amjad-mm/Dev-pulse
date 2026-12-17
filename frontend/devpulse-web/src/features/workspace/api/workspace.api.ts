@@ -13,6 +13,7 @@ import type {
   CreateMilestoneInput,
   CreateTaskInput,
   ProjectActivity,
+  ProjectMemberDetails,
   ProjectMilestone,
   ProjectStats,
   ProjectTask,
@@ -66,6 +67,18 @@ function asStringArray(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string')
     : [];
+}
+
+function asNullableString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0
+    ? value.trim()
+    : null;
+}
+
+function normalizeSkills(value: unknown): string[] {
+  return asStringArray(value)
+    .map((skill) => skill.trim())
+    .filter(Boolean);
 }
 
 function unwrapEmbed(value: unknown): Record<string, unknown> | null {
@@ -359,6 +372,131 @@ export const workspaceApi = {
       projectId: row.id,
       owner,
       members: buildTeamMembers(owner, row.created_at, members),
+    };
+  },
+
+  /**
+   * Private team-member details for the project owner (or super admin).
+   *
+   * The existing schema has no join-request snapshot/contact storage, so this
+   * reads the available profile fields (`full_name`, `email`, `batch_code`,
+   * `skills`, `avatar_url`) only after verifying ownership and accepted team
+   * membership. `phone` remains null because no compatible column exists.
+   */
+  getMemberDetails: async (
+    projectId: string,
+    memberId: string,
+  ): Promise<ProjectMemberDetails> => {
+    const client = requireSupabaseClient();
+    const viewerId = await fetchSignedInUserId(client);
+
+    const { data: projectData, error: projectError } = await client
+      .from('project_teams')
+      .select('id, owner_id, created_at')
+      .eq('id', projectId)
+      .maybeSingle();
+
+    if (projectError) {
+      throw mapError(projectError, 'Unable to load this project.');
+    }
+    if (!projectData) {
+      throw new WorkspaceAccessError(
+        'not_found',
+        'This project does not exist or was removed.',
+      );
+    }
+
+    const projectRecord = projectData as Record<string, unknown>;
+    const ownerId = String(projectRecord.owner_id ?? '');
+    let viewerCanViewDetails = viewerId === ownerId;
+
+    if (!viewerCanViewDetails) {
+      const { data: viewerProfile, error: viewerProfileError } = await client
+        .from('profiles')
+        .select('role')
+        .eq('id', viewerId)
+        .maybeSingle();
+
+      if (viewerProfileError) {
+        throw mapError(
+          viewerProfileError,
+          'Unable to verify your workspace access.',
+        );
+      }
+      viewerCanViewDetails =
+        (viewerProfile as Record<string, unknown> | null)?.role ===
+        'super_admin';
+    }
+
+    if (!viewerCanViewDetails) {
+      throw new WorkspaceAccessError(
+        'forbidden',
+        'Only the project owner or an administrator can view member contact details.',
+      );
+    }
+
+    const isOwner = memberId === ownerId;
+    let profile: Record<string, unknown> | null = null;
+    let roleRequested: string | null = null;
+    let joinedAt: string | null = null;
+
+    if (isOwner) {
+      const { data: ownerProfileData, error: ownerProfileError } =
+        await client
+          .from('profiles')
+          .select('id, full_name, email, batch_code, skills, avatar_url')
+          .eq('id', ownerId)
+          .maybeSingle();
+
+      if (ownerProfileError) {
+        throw mapError(ownerProfileError, 'Unable to load this member.');
+      }
+      profile = (ownerProfileData as Record<string, unknown> | null) ?? null;
+      roleRequested = 'Project owner';
+      joinedAt = asNullableString(projectRecord.created_at);
+    } else {
+      const { data: memberData, error: memberError } = await client
+        .from('project_members')
+        .select(
+          `
+          role_requested,
+          status,
+          created_at,
+          member:profiles!project_members_user_id_fkey (id, full_name, email, batch_code, skills, avatar_url)
+        `,
+        )
+        .eq('project_id', projectId)
+        .eq('user_id', memberId)
+        .eq('status', 'accepted')
+        .maybeSingle();
+
+      if (memberError) {
+        throw mapError(memberError, 'Unable to load this member.');
+      }
+      if (!memberData) {
+        throw new WorkspaceAccessError(
+          'not_found',
+          'This member is not part of the project team.',
+        );
+      }
+
+      const memberRecord = memberData as Record<string, unknown>;
+      profile = unwrapEmbed(memberRecord.member);
+      roleRequested = asNullableString(memberRecord.role_requested);
+      joinedAt = asNullableString(memberRecord.created_at);
+    }
+
+    return {
+      userId: memberId,
+      fullName: asNullableString(profile?.full_name),
+      email: asNullableString(profile?.email),
+      phone: null,
+      batch: asNullableString(profile?.batch_code),
+      skills: normalizeSkills(profile?.skills),
+      avatarUrl: asNullableString(profile?.avatar_url),
+      roleRequested,
+      joinedAt,
+      isOwner,
     };
   },
 

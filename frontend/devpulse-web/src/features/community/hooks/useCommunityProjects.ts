@@ -1,27 +1,73 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import {
+  applyToCommunityProject,
   createCommunityProject,
-  fetchCommunityProjects,
+  fetchCommunityProjectsPage,
+  fetchMyCommunityProjects,
+  fetchOpenCommunityProjectCount,
   fetchOwnerJoinRequests,
-  requestToJoinProject,
   reviewProjectJoinRequest,
+  setCommunityProjectClosed,
+  updateCommunityProject,
   withdrawProjectJoinRequest,
+  type ApplyToProjectInput,
   type CreateProjectInput,
+  type UpdateProjectInput,
 } from '../api/projects.api';
 
 export const communityProjectKeys = {
   all: ['community', 'projects'] as const,
   list: (userId: string) =>
     [...communityProjectKeys.all, 'list', userId] as const,
+  mine: (userId: string) =>
+    [...communityProjectKeys.all, 'mine', userId] as const,
+  openCount: (userId: string) =>
+    [...communityProjectKeys.all, 'open-count', userId] as const,
   ownerRequests: (userId: string) =>
     [...communityProjectKeys.all, 'requests', userId] as const,
 };
 
+function invalidateProjectData(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: communityProjectKeys.all });
+  queryClient.invalidateQueries({ queryKey: ['workspace'] });
+  queryClient.invalidateQueries({ queryKey: ['profile'] });
+  queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+}
+
+function useInvalidateProjects() {
+  const queryClient = useQueryClient();
+  return () => invalidateProjectData(queryClient);
+}
+
 export function useCommunityProjects(userId: string | null | undefined) {
+  return useInfiniteQuery({
+    queryKey: communityProjectKeys.list(userId ?? 'guest'),
+    queryFn: ({ pageParam }) =>
+      fetchCommunityProjectsPage(userId ?? null, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
+  });
+}
+
+export function useMyCommunityProjects(userId: string | null | undefined) {
   return useQuery({
-    queryKey: communityProjectKeys.list(userId ?? ''),
-    queryFn: () => fetchCommunityProjects(userId as string),
+    queryKey: communityProjectKeys.mine(userId ?? ''),
+    queryFn: () => fetchMyCommunityProjects(userId as string),
     enabled: Boolean(userId),
+  });
+}
+
+export function useOpenCommunityProjectCount(
+  userId: string | null | undefined,
+) {
+  return useQuery({
+    queryKey: communityProjectKeys.openCount(userId ?? 'guest'),
+    queryFn: fetchOpenCommunityProjectCount,
   });
 }
 
@@ -33,41 +79,64 @@ export function useOwnerJoinRequests(userId: string | null | undefined) {
   });
 }
 
-function useInvalidateProjects(_userId: string | null | undefined) {
-  const queryClient = useQueryClient();
-  return () =>
-    queryClient.invalidateQueries({
-      queryKey: communityProjectKeys.all,
-    });
-}
-
 export function useCreateProject(userId: string | null | undefined) {
-  const invalidate = useInvalidateProjects(userId);
+  const invalidate = useInvalidateProjects();
   return useMutation({
-    mutationFn: (input: CreateProjectInput & { ownerId: string }) =>
-      createCommunityProject(input.ownerId, input),
+    mutationFn: (input: CreateProjectInput) => {
+      if (!userId) throw new Error('Please sign in to publish a project.');
+      return createCommunityProject(userId, input);
+    },
     onSuccess: () => invalidate(),
   });
 }
 
-export function useRequestToJoin(userId: string | null | undefined) {
-  const invalidate = useInvalidateProjects(userId);
+export function useUpdateProject() {
+  const invalidate = useInvalidateProjects();
   return useMutation({
     mutationFn: ({
       projectId,
-      memberId,
-      roleRequested,
+      input,
     }: {
       projectId: string;
-      memberId: string;
-      roleRequested: string;
-    }) => requestToJoinProject(projectId, memberId, roleRequested),
+      input: UpdateProjectInput;
+    }) => updateCommunityProject(projectId, input),
     onSuccess: () => invalidate(),
   });
 }
 
-export function useReviewJoinRequest(userId: string | null | undefined) {
-  const invalidate = useInvalidateProjects(userId);
+export function useSetProjectClosed() {
+  const invalidate = useInvalidateProjects();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      closed,
+    }: {
+      projectId: string;
+      closed: boolean;
+    }) => setCommunityProjectClosed(projectId, closed),
+    onSuccess: () => invalidate(),
+  });
+}
+
+export function useApplyToProject(userId: string | null | undefined) {
+  const invalidate = useInvalidateProjects();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      input,
+    }: {
+      projectId: string;
+      input: ApplyToProjectInput;
+    }) => {
+      if (!userId) throw new Error('Please sign in to join a project.');
+      return applyToCommunityProject(projectId, userId, input);
+    },
+    onSuccess: () => invalidate(),
+  });
+}
+
+export function useReviewJoinRequest() {
+  const invalidate = useInvalidateProjects();
   return useMutation({
     mutationFn: ({
       projectId,
@@ -82,8 +151,8 @@ export function useReviewJoinRequest(userId: string | null | undefined) {
   });
 }
 
-export function useWithdrawJoinRequest(userId: string | null | undefined) {
-  const invalidate = useInvalidateProjects(userId);
+export function useWithdrawJoinRequest() {
+  const invalidate = useInvalidateProjects();
   return useMutation({
     mutationFn: ({
       projectId,

@@ -94,6 +94,23 @@ export interface ProjectTeam {
   members: ProjectTeamMember[];
 }
 
+export interface ProjectMemberDetails {
+  userId: string;
+  fullName: string | null;
+  email: string | null;
+  /**
+   * The existing `profiles` and `project_members` tables have no phone
+   * column, so this stays null until contact snapshot storage exists.
+   */
+  phone: string | null;
+  batch: string | null;
+  skills: string[];
+  avatarUrl: string | null;
+  roleRequested: string | null;
+  joinedAt: string | null;
+  isOwner: boolean;
+}
+
 export interface ProjectWorkspace {
   project: ProjectDetail;
   stats: ProjectStats;
