@@ -17,6 +17,7 @@ export interface LazyCodeEditorProps {
   readOnly?: boolean;
   ariaLabel?: string;
   onBlocked?: (message: string) => void;
+  theme?: 'dark' | 'light';
 }
 
 const SKELETON_LINE_WIDTHS = [
@@ -59,6 +60,7 @@ export const LazyCodeEditor: React.FC<LazyCodeEditorProps> = ({
   readOnly = false,
   ariaLabel,
   onBlocked,
+  theme = 'dark',
 }) => {
   const blockPaste = useCallback(
     (event: ClipboardEvent<HTMLDivElement>) => {
@@ -118,6 +120,7 @@ export const LazyCodeEditor: React.FC<LazyCodeEditorProps> = ({
     <div
       className="coding-codemirror flex min-w-0 flex-col bg-[#111317]"
       data-coding-editor="true"
+      data-coding-theme={theme}
       onKeyDownCapture={handleKeyDown}
       onPaste={blockPaste}
       onDrop={blockDrop}
@@ -129,7 +132,7 @@ export const LazyCodeEditor: React.FC<LazyCodeEditorProps> = ({
       onCopyCapture={blockCopy}
       onCutCapture={blockCut}
     >
-      <div className="relative h-[440px] min-h-[320px] w-full min-w-0 bg-[#111317]">
+      <div className="coding-codemirror__surface relative h-[440px] min-h-[320px] w-full min-w-0 bg-[#111317]">
         <Suspense fallback={<CodeEditorSkeleton />}>
           <CodeMirrorEditorInner
             value={value}
@@ -139,10 +142,11 @@ export const LazyCodeEditor: React.FC<LazyCodeEditorProps> = ({
             onSubmitShortcut={onSubmitShortcut}
             readOnly={readOnly}
             ariaLabel={ariaLabel}
+            theme={theme}
           />
         </Suspense>
       </div>
-      <p className="flex items-start gap-1.5 border-t border-white/10 bg-white/[0.03] px-3.5 py-2 font-label-sm text-white/50">
+      <p className="coding-codemirror__footer flex shrink-0 items-start gap-1.5 border-t border-white/10 bg-white/[0.03] px-3.5 py-2 font-label-sm text-white/50">
         <Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
         <span>{EDITOR_BLOCKED_INPUT_MESSAGE}</span>
       </p>

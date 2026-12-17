@@ -2912,22 +2912,18 @@
 @keyframes coding-focus-enter {
   from {
     opacity: 0.94;
-    transform: translateY(2px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 @keyframes coding-workspace-enter {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -3042,7 +3038,8 @@
 }
 
 .coding-codemirror .cm-theme,
-.coding-codemirror .cm-theme-dark {
+.coding-codemirror .cm-theme-dark,
+.coding-codemirror .cm-theme-light {
   height: 100%;
   background-color: #111317;
 }
@@ -3339,17 +3336,370 @@
     0 22px 44px -30px rgba(2, 6, 23, 0.9);
 }
 
+/* ------------------------------------------------------------------------- */
+/* LeetCode-style coding problemset                                          */
+/* ------------------------------------------------------------------------- */
+
+.coding-progress-ring__value {
+  transition: stroke-dashoffset 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Keep the zebra striping and hover/focus wash stable regardless of the
+ * order Tailwind emits its background utilities in. */
+.coding-ledger-row {
+  background-color: #ffffff;
+}
+
+.coding-ledger-row:nth-child(even) {
+  background-color: rgb(248 250 252 / 0.7);
+}
+
+.coding-ledger-row:hover,
+.coding-ledger-row:focus-visible {
+  background-color: rgb(248 250 252 / 0.8);
+}
+
+.coding-ledger-row:focus-visible {
+  outline: none;
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+
+.coding-topic-strip {
+  scrollbar-width: none;
+}
+
+.coding-topic-strip::-webkit-scrollbar {
+  display: none;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Coding Studio workspace: LeetCode-style split IDE                         */
+/* ------------------------------------------------------------------------- */
+
+.coding-prose {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1024px) {
+  .coding-workspace {
+    height: calc(100dvh - 16.5rem);
+    min-height: 540px;
+    overflow: hidden;
+  }
+
+  .coding-workspace[data-focus-mode='true'] {
+    height: calc(100dvh - 6.5rem);
+    min-height: 600px;
+  }
+}
+
+.coding-workspace[data-resizing='vertical'] {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.coding-workspace[data-resizing='horizontal'] {
+  cursor: row-resize;
+  user-select: none;
+}
+
+.coding-split__left {
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .coding-split__left {
+    flex: 0 0 var(--coding-left, 50%);
+    width: var(--coding-left, 50%);
+  }
+
+  .coding-editor-card {
+    height: var(--coding-editor, 58%);
+    flex: 0 0 auto;
+  }
+
+  .coding-right[data-console-collapsed='true'] .coding-editor-card,
+  .coding-right[data-editor-expanded='true'] .coding-editor-card {
+    height: auto;
+    flex: 1 1 0%;
+  }
+
+  .coding-right[data-editor-expanded='true'] .coding-console,
+  .coding-right[data-editor-expanded='true'] .coding-split__h-handle {
+    display: none;
+  }
+
+  .coding-console[data-collapsed='true'] {
+    flex: 0 0 auto;
+  }
+
+  .coding-console[data-collapsed='true'] .coding-console__body,
+  .coding-console[data-collapsed='true'] .coding-console__footer {
+    display: none;
+  }
+
+  .coding-workspace .coding-codemirror {
+    flex: 1 1 0%;
+    min-height: 0;
+  }
+
+  .coding-workspace .coding-codemirror__surface {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0%;
+    height: auto;
+    min-height: 0;
+  }
+
+  .coding-workspace .coding-codemirror-inner {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0%;
+    min-height: 0;
+  }
+
+  .coding-workspace .coding-codemirror-inner > div {
+    flex: 1 1 0%;
+    min-height: 0;
+  }
+}
+
+/* Vertical split handle (problem pane <-> editor pane) */
+.coding-split__v-handle {
+  display: none;
+  position: relative;
+  flex: 0 0 14px;
+  width: 14px;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.coding-split__v-handle::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background-color: transparent;
+  transition: background-color 150ms ease;
+}
+
+.coding-split__v-handle:hover::before,
+.coding-split__v-handle:focus-visible::before,
+.coding-split__v-handle[data-dragging='true']::before {
+  background-color: #cbd5e1;
+}
+
+.coding-split__v-handle:focus-visible::before {
+  background-color: #64748b;
+}
+
+.coding-split__v-handle[data-dragging='true']::before {
+  background-color: #475569;
+}
+
+.coding-split__grip {
+  position: relative;
+  z-index: 1;
+  width: 4px;
+  height: 32px;
+  border-radius: 9999px;
+  background-color: #e2e8f0;
+  transition: background-color 150ms ease;
+}
+
+.coding-split__v-handle:hover .coding-split__grip,
+.coding-split__v-handle:focus-visible .coding-split__grip,
+.coding-split__v-handle[data-dragging='true'] .coding-split__grip {
+  background-color: #94a3b8;
+}
+
+/* Horizontal split handle (editor pane <-> console pane) */
+.coding-split__h-handle {
+  display: none;
+  position: relative;
+  flex: 0 0 14px;
+  height: 14px;
+  align-items: center;
+  justify-content: center;
+  cursor: row-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.coding-split__h-handle::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background-color: transparent;
+  transition: background-color 150ms ease;
+}
+
+.coding-split__h-handle:hover::before,
+.coding-split__h-handle:focus-visible::before,
+.coding-split__h-handle[data-dragging='true']::before {
+  background-color: #cbd5e1;
+}
+
+.coding-split__h-handle:focus-visible::before {
+  background-color: #64748b;
+}
+
+.coding-split__h-handle[data-dragging='true']::before {
+  background-color: #475569;
+}
+
+.coding-split__grip--h {
+  width: 36px;
+  height: 4px;
+}
+
+.coding-split__h-handle:hover .coding-split__grip,
+.coding-split__h-handle:focus-visible .coding-split__grip,
+.coding-split__h-handle[data-dragging='true'] .coding-split__grip {
+  background-color: #94a3b8;
+}
+
+@media (min-width: 1024px) {
+  .coding-split__v-handle {
+    display: flex;
+  }
+
+  .coding-split__h-handle {
+    display: flex;
+  }
+}
+
+/* Light editor theme overrides for the CodeMirror surface */
+.coding-codemirror[data-coding-theme='light'] {
+  background-color: #ffffff;
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-theme-light {
+  background-color: #ffffff;
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-editor {
+  background-color: #ffffff !important;
+  color: #0f172a;
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-gutters {
+  background-color: #f8fafc !important;
+  border-right: 1px solid #e2e8f0;
+  color: #94a3b8;
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-activeLine {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-activeLineGutter {
+  background-color: rgba(15, 23, 42, 0.04);
+  color: #475569;
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-cursor,
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-dropCursor {
+  border-left-color: #0f172a;
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-selectionBackground,
+.coding-codemirror[data-coding-theme='light']
+  .cm-editor.cm-focused
+  > .cm-scroller
+  > .cm-selectionLayer
+  .cm-selectionBackground,
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-content ::selection {
+  background-color: rgba(37, 99, 235, 0.18) !important;
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-matchingBracket,
+.coding-codemirror[data-coding-theme='light'] .cm-editor.cm-focused .cm-matchingBracket {
+  background-color: rgba(37, 99, 235, 0.12);
+  outline: 1px solid rgba(37, 99, 235, 0.35);
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-placeholder {
+  color: #94a3b8;
+}
+
+.coding-codemirror[data-coding-theme='light'] .coding-codemirror__surface {
+  background-color: #ffffff;
+}
+
+.coding-codemirror[data-coding-theme='light'] .coding-codemirror__footer {
+  border-color: #e2e8f0;
+  background-color: #f8fafc;
+  color: #64748b;
+}
+
+/* Coding Studio problem-list slide-over drawer */
+@keyframes coding-drawer-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes coding-drawer-panel-in {
+  from {
+    opacity: 0.98;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.coding-drawer__backdrop {
+  animation: coding-drawer-backdrop-in 160ms ease-out both;
+}
+
+.coding-drawer__panel {
+  animation: coding-drawer-panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.coding-drawer__list {
+  scrollbar-width: thin;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .arena-coding-focus,
   .coding-workspace,
-  .coding-editor-skeleton {
+  .coding-editor-skeleton,
+  .coding-drawer__backdrop,
+  .coding-drawer__panel {
     animation: none;
   }
 
   .coding-workspace__toolbar,
   .coding-draft-indicator,
   .coding-status-strip,
-  .coding-result-status {
+  .coding-result-status,
+  .coding-drawer__row {
+    transition: none;
+  }
+
+  .coding-progress-ring__value,
+  .coding-ledger-row,
+  .coding-split__v-handle::before,
+  .coding-split__h-handle::before,
+  .coding-split__grip {
     transition: none;
   }
 
