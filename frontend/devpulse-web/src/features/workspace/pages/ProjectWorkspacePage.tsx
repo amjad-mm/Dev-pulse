@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import { ProjectAvatar } from '@/features/projects/components/ProjectAvatar';
 import { useDebouncedValue } from '@/features/projects/hooks/useDebouncedValue';
 import {
@@ -398,7 +399,16 @@ export function ProjectWorkspacePage() {
                 className="h-6 w-6 text-[9px]"
               />
               <span className="font-label-sm text-secondary-text">
-                {project.owner.fullName} • {roleLabel(project.owner.role)}
+                <UserProfileLink
+                  userId={project.owner.id}
+                  content={
+                    <span className="transition-colors hover:text-primary-text">
+                      {project.owner.fullName}
+                    </span>
+                  }
+                  className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                />{' '}
+                • {roleLabel(project.owner.role)}
               </span>
             </span>
             <span className="font-label-sm text-secondary-text">
@@ -675,7 +685,15 @@ export function ProjectWorkspacePage() {
                     />
                     <div className="min-w-0 flex-1">
                       <p className="font-body-sm text-primary-text truncate">
-                        {member.user.fullName}
+                        <UserProfileLink
+                          userId={member.user.id}
+                          content={
+                            <span className="transition-colors hover:text-primary-text/80">
+                              {member.user.fullName}
+                            </span>
+                          }
+                          className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                        />
                       </p>
                       <p className="font-label-sm text-secondary-text truncate">
                         {member.isOwner

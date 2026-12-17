@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { SmartImage } from '@/shared/components/SmartImage';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import type { CommunityProject } from '../api/projects.api';
 import {
   useCommunityProjects,
@@ -215,7 +216,16 @@ export function ProjectOpportunitiesView() {
                         {project.title}
                       </h3>
                       <p className="mt-0.5 font-label-sm text-secondary-text">
-                        by {project.ownerName}
+                        by{' '}
+                        <UserProfileLink
+                          userId={project.ownerId}
+                          content={
+                            <span className="transition-colors hover:text-primary-text">
+                              {project.ownerName}
+                            </span>
+                          }
+                          className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                        />
                         {project.ownerRole === 'mentor' ? ' • Mentor' : ''}
                       </p>
                     </div>
@@ -266,11 +276,18 @@ export function ProjectOpportunitiesView() {
 
                 <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
                   <div className="flex items-center gap-2 min-w-0">
-                    <SmartImage
-                      src={project.ownerAvatarUrl ?? undefined}
-                      alt={project.ownerName}
-                      className="h-7 w-7 rounded-full object-cover border border-border"
-                      fallbackIcon="person"
+                    <UserProfileLink
+                      userId={project.ownerId}
+                      ariaLabel={`View ${project.ownerName}'s profile`}
+                      className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                      content={
+                        <SmartImage
+                          src={project.ownerAvatarUrl ?? undefined}
+                          alt={project.ownerName}
+                          className="h-7 w-7 rounded-full object-cover border border-border"
+                          fallbackIcon="person"
+                        />
+                      }
                     />
                     <span className="font-label-sm text-secondary-text truncate">
                       {project.memberCount}{' '}

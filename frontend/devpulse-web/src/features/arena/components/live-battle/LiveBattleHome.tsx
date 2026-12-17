@@ -8,6 +8,7 @@ import type {
   LiveBattleSnapshot,
 } from '../../types/live-battle';
 import { CODING_CHALLENGE_CATALOG } from '../../lib/coding/catalog';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import { FOCUS_RING_DARK, Panel, Pill, PrimaryButton, SecondaryButton } from '../ui';
 import {
   CopyCodeButton,
@@ -473,6 +474,19 @@ export const LiveBattleHome: React.FC<LiveBattleHomeProps> = ({
   );
 };
 
+const InlineProfileName: React.FC<{
+  userId?: string | null;
+  name: string;
+}> = ({ userId, name }) => (
+  <UserProfileLink
+    userId={userId}
+    content={
+      <span className="transition-colors hover:text-primary-text">{name}</span>
+    }
+    className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+  />
+);
+
 const LiveRoomRow: React.FC<{
   entry: LiveBattleEntry;
   busy: boolean;
@@ -484,21 +498,57 @@ const LiveRoomRow: React.FC<{
   const isOpenRoom = entry.status === 'pending' && !entry.opponentId;
   const otherName = other?.name ?? (isOpenRoom ? 'Open room' : 'Opponent');
   const title = (() => {
-    if (entry.status === 'active') return `Live battle vs ${otherName}`;
-    if (entry.status === 'accepted') return `VS lobby with ${otherName}`;
-    if (entry.isOpponent) return `${entry.challenger.name} challenged you`;
+    if (entry.status === 'active') {
+      return (
+        <>
+          Live battle vs{' '}
+          <InlineProfileName userId={other?.id} name={otherName} />
+        </>
+      );
+    }
+    if (entry.status === 'accepted') {
+      return (
+        <>
+          VS lobby with{' '}
+          <InlineProfileName userId={other?.id} name={otherName} />
+        </>
+      );
+    }
+    if (entry.isOpponent) {
+      return (
+        <>
+          <InlineProfileName
+            userId={entry.challenger.id}
+            name={entry.challenger.name}
+          />{' '}
+          challenged you
+        </>
+      );
+    }
     if (isOpenRoom) return `Open room · code ${entry.roomCode}`;
-    return `Challenge sent to ${otherName}`;
+    return (
+      <>
+        Challenge sent to{' '}
+        <InlineProfileName userId={other?.id} name={otherName} />
+      </>
+    );
   })();
 
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-light-surface p-3.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-3">
         {other ? (
-          <PlayerAvatar
-            name={other.name}
-            initials={initialsForName(other.name)}
-            seed={other.id}
+          <UserProfileLink
+            userId={other.id}
+            ariaLabel={`View ${other.name}'s profile`}
+            className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+            content={
+              <PlayerAvatar
+                name={other.name}
+                initials={initialsForName(other.name)}
+                seed={other.id}
+              />
+            }
           />
         ) : (
           <span
@@ -576,10 +626,17 @@ const HistoryRow: React.FC<{
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-light-surface p-3.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-3">
-        <PlayerAvatar
-          name={otherName}
-          initials={initialsForName(otherName)}
-          seed={other?.id ?? entry.id}
+        <UserProfileLink
+          userId={other?.id}
+          ariaLabel={other ? `View ${other.name}'s profile` : undefined}
+          className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+          content={
+            <PlayerAvatar
+              name={otherName}
+              initials={initialsForName(otherName)}
+              seed={other?.id ?? entry.id}
+            />
+          }
         />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -594,7 +651,8 @@ const HistoryRow: React.FC<{
             )}
           </div>
           <p className="mt-0.5 break-words font-body-sm text-secondary-text">
-            {result.detail} · {matchConfigLabel(entry)} · vs {otherName}
+            {result.detail} · {matchConfigLabel(entry)} · vs{' '}
+            <InlineProfileName userId={other?.id} name={otherName} />
           </p>
           <p className="mt-0.5 font-label-sm text-secondary-text">
             {entry.questionCount > 1

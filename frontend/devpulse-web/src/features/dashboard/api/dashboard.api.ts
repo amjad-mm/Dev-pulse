@@ -36,6 +36,7 @@ export interface DashboardPost {
   title: string;
   tag: string;
   created_at: string;
+  author_id: string;
   author_name: string;
   author_role: string;
   author_avatar_url: string | null;
@@ -50,6 +51,7 @@ export interface DashboardProjectTeam {
   tech_stack: string[];
   is_open: boolean;
   created_at: string;
+  owner_id: string;
   owner_name: string;
 }
 
@@ -205,7 +207,8 @@ const DASHBOARD_POST_SELECT = `
   title,
   tag,
   created_at,
-  author:profiles!community_posts_author_id_fkey (full_name, role, avatar_url),
+  author_id,
+  author:profiles!community_posts_author_id_fkey (id, full_name, role, avatar_url),
   post_likes (count),
   post_comments (count)
 `;
@@ -231,6 +234,7 @@ export async function fetchDashboardPosts(): Promise<DashboardPost[]> {
       title: String(row.title ?? 'Untitled post'),
       tag: String(row.tag ?? 'Show & Tell'),
       created_at: String(row.created_at ?? ''),
+      author_id: String(author?.id ?? row.author_id ?? ''),
       author_name: String(author?.full_name ?? 'DevPulse Member'),
       author_role: String(author?.role ?? 'student'),
       author_avatar_url:
@@ -251,7 +255,7 @@ export async function fetchDashboardProjectTeams(): Promise<{
   const { data, error, count } = await client
     .from('project_teams')
     .select(
-      'id, title, roles_needed, tech_stack, is_open, created_at, owner:profiles!project_teams_owner_id_fkey (full_name)',
+      'id, title, roles_needed, tech_stack, is_open, created_at, owner_id, owner:profiles!project_teams_owner_id_fkey (id, full_name)',
       { count: 'exact' },
     )
     .eq('is_open', true)
@@ -273,6 +277,7 @@ export async function fetchDashboardProjectTeams(): Promise<{
       tech_stack: asStringArray(row.tech_stack),
       is_open: row.is_open !== false,
       created_at: String(row.created_at ?? ''),
+      owner_id: String(owner?.id ?? row.owner_id ?? ''),
       owner_name: String(owner?.full_name ?? 'DevPulse Member'),
     };
   });

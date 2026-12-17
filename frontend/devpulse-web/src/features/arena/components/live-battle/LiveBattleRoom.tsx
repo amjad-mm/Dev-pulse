@@ -11,6 +11,7 @@ import type {
 } from '../../lib/live-battle/realtime';
 import { BATTLE_OPPONENT_GRACE_MS } from '../../lib/live-battle/engine';
 import { runBattleCode } from '../../lib/live-battle/questions';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import { LazyCodeEditor } from '../coding/LazyCodeEditor';
 import {
   CheckList,
@@ -290,6 +291,7 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
         <div className="relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
           <HudDuelist
             participant={me}
+            profileUserId={me.id}
             isSelf
             status={myStatus}
             solved={entry.mySolvedCount}
@@ -327,6 +329,7 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
                 batch: '',
               }
             }
+            profileUserId={other?.id ?? null}
             isSelf={false}
             status={opponentStatus}
             solved={entry.opponentSolvedCount}
@@ -368,8 +371,20 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
             <span className="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">
               wifi_off
             </span>
-            {other?.name ?? 'Your opponent'} has been disconnected for 30+ seconds. You can
-            claim the victory now.
+            {other ? (
+              <UserProfileLink
+                userId={other.id}
+                content={
+                  <span className="transition-colors hover:text-on-yellow/80">
+                    {other.name}
+                  </span>
+                }
+                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-yellow/40"
+              />
+            ) : (
+              'Your opponent'
+            )}{' '}
+            has been disconnected for 30+ seconds. You can claim the victory now.
           </p>
           <PrimaryButton tone="mint" onClick={onClaimForfeit} disabled={busy}>
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -627,6 +642,7 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
 
 const HudDuelist: React.FC<{
   participant: LiveBattleParticipant;
+  profileUserId?: string | null;
   isSelf: boolean;
   status: LiveBattleLiveStatus;
   solved: number;
@@ -636,6 +652,7 @@ const HudDuelist: React.FC<{
   align?: 'left' | 'right';
 }> = ({
   participant,
+  profileUserId,
   isSelf,
   status,
   solved,
@@ -658,16 +675,31 @@ const HudDuelist: React.FC<{
           align === 'right' ? 'flex-row-reverse' : ''
         }`}
       >
-        <PlayerAvatar
-          name={name}
-          initials={initialsForName(name)}
-          seed={participant.id}
-          size="md"
-          className={isSelf ? 'ring-2 ring-mint/60' : 'ring-2 ring-white/10'}
+        <UserProfileLink
+          userId={profileUserId}
+          ariaLabel={`View ${name}'s profile`}
+          className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          content={
+            <PlayerAvatar
+              name={name}
+              initials={initialsForName(name)}
+              seed={participant.id}
+              size="md"
+              className={isSelf ? 'ring-2 ring-mint/60' : 'ring-2 ring-white/10'}
+            />
+          }
         />
         <div className="min-w-0">
           <p className="truncate font-title-md text-white" title={name}>
-            {name}
+            <UserProfileLink
+              userId={profileUserId}
+              content={
+                <span className="transition-colors hover:text-white/80">
+                  {name}
+                </span>
+              }
+              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            />
           </p>
           <p className="flex items-center gap-1.5 font-label-sm text-white/50">
             <span

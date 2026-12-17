@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
   ArrowLeft,
   ArrowUp,
@@ -224,14 +225,21 @@ export function QuestionDetail({
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#eeeff6] pb-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <AuthorAvatar
+              userId={question.authorId}
               name={question.author}
               avatarUrl={question.authorAvatar}
               size="md"
             />
             <span className="min-w-0">
-              <span className="block truncate text-[13px] font-semibold text-[#18191d]">
-                {question.author}
-              </span>
+              <UserProfileLink
+                userId={question.authorId}
+                content={
+                  <span className="block truncate text-[13px] font-semibold text-[#18191d] transition-colors hover:text-[#3b2082]">
+                    {question.author}
+                  </span>
+                }
+                className={`block max-w-full rounded-sm ${FOCUS_RING}`}
+              />
               <span className="mt-0.5 block truncate text-[12px] text-secondary-text">
                 {question.authorMeta}
               </span>
@@ -371,15 +379,22 @@ export function QuestionDetail({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <AuthorAvatar
+                        userId={answer.authorId}
                         name={answer.author}
                         avatarUrl={answer.authorAvatar}
                         size="md"
                       />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <p className="text-[13px] font-semibold text-[#18191d]">
-                            {answer.author}
-                          </p>
+                          <UserProfileLink
+                            userId={answer.authorId}
+                            content={
+                              <span className="block truncate text-[13px] font-semibold text-[#18191d] transition-colors hover:text-[#3b2082]">
+                                {answer.author}
+                              </span>
+                            }
+                            className={`block max-w-full rounded-sm ${FOCUS_RING}`}
+                          />
                           {answer.accepted && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#d1fae5] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">
                               <CheckCircle2

@@ -304,6 +304,7 @@ export interface ArenaRepository {
 }
 
 export interface ArenaLeaderboardRow {
+  id: string;
   rank: number;
   name: string;
   batch: string;
