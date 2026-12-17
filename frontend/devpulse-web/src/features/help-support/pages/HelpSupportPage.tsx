@@ -93,13 +93,6 @@ interface ClientContext {
   viewport: string;
 }
 
-interface CategoryStyle {
-  icon: LucideIcon;
-  accentClass: string;
-  iconClass: string;
-  ringClass: string;
-}
-
 const TAB_OPTIONS: ReadonlyArray<{ id: HelpTab; label: string }> = [
   { id: 'help', label: 'Help Center' },
   { id: 'report', label: 'Report an Issue' },
@@ -135,52 +128,28 @@ const STATUS_META: Record<
   open: {
     label: 'Open',
     badgeClass:
-      'border-sky-200 bg-sky-50 text-sky-700 [.dark_&]:border-sky-500/30 [.dark_&]:bg-sky-500/10 [.dark_&]:text-sky-300',
-    dotClass: 'bg-sky-500',
+      'border-[var(--dp-accent-border)] bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]',
+    dotClass: 'bg-[var(--dp-accent)]',
   },
   in_review: {
     label: 'In Review',
     badgeClass:
       'border-amber-200 bg-amber-50 text-amber-700 [.dark_&]:border-amber-500/30 [.dark_&]:bg-amber-500/10 [.dark_&]:text-amber-300',
-    dotClass: 'bg-amber-500',
+    dotClass: 'bg-[var(--dp-warning)]',
   },
   resolved: {
     label: 'Resolved',
     badgeClass:
       'border-emerald-200 bg-emerald-50 text-emerald-700 [.dark_&]:border-emerald-500/30 [.dark_&]:bg-emerald-500/10 [.dark_&]:text-emerald-300',
-    dotClass: 'bg-emerald-500',
+    dotClass: 'bg-[var(--dp-success)]',
   },
 };
 
-const CATEGORY_STYLES: Record<FaqCategoryId, CategoryStyle> = {
-  career_map: {
-    icon: Compass,
-    accentClass: 'border-l-blue-500',
-    iconClass:
-      'bg-blue-50 text-blue-600 [.dark_&]:bg-blue-500/10 [.dark_&]:text-blue-400',
-    ringClass: 'ring-blue-500/30',
-  },
-  arena_streaks: {
-    icon: Terminal,
-    accentClass: 'border-l-amber-500',
-    iconClass:
-      'bg-amber-50 text-amber-600 [.dark_&]:bg-amber-500/10 [.dark_&]:text-amber-400',
-    ringClass: 'ring-amber-500/30',
-  },
-  account_privacy: {
-    icon: ShieldCheck,
-    accentClass: 'border-l-emerald-500',
-    iconClass:
-      'bg-emerald-50 text-emerald-600 [.dark_&]:bg-emerald-500/10 [.dark_&]:text-emerald-400',
-    ringClass: 'ring-emerald-500/30',
-  },
-  learning_community: {
-    icon: BookOpen,
-    accentClass: 'border-l-purple-500',
-    iconClass:
-      'bg-purple-50 text-purple-600 [.dark_&]:bg-purple-500/10 [.dark_&]:text-purple-400',
-    ringClass: 'ring-purple-500/30',
-  },
+const CATEGORY_ICONS: Record<FaqCategoryId, LucideIcon> = {
+  career_map: Compass,
+  arena_streaks: Terminal,
+  account_privacy: ShieldCheck,
+  learning_community: BookOpen,
 };
 
 const FAQ_CATEGORY_MODULE_MAP: Record<FaqCategoryId, FormModule> = {
@@ -189,6 +158,12 @@ const FAQ_CATEGORY_MODULE_MAP: Record<FaqCategoryId, FormModule> = {
   account_privacy: 'settings',
   learning_community: 'community',
 };
+
+const FOCUS_OUTLINE =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dp-accent)]';
+
+const CHIP_INACTIVE =
+  'rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-input-bg)] font-medium text-[var(--dp-text-secondary)] hover:border-[var(--dp-accent-border)] hover:text-[var(--dp-text)]';
 
 function parseTab(value: string | null): HelpTab {
   return value === 'report' || value === 'tickets' ? value : 'help';
@@ -742,27 +717,36 @@ export function HelpSupportPage() {
   const showTabCount = !ticketsLoading && !ticketsError;
 
   return (
-    <div className="help-support-root -m-5 min-h-full bg-[#F8FAFC] p-5 [.dark_&]:bg-[#0b0c10] md:-m-6 md:p-6">
+    <div className="dp-canvas -m-5 min-h-full p-5 md:-m-6 md:p-6">
       <div className="mx-auto max-w-6xl space-y-5">
-        {/* Deep Indigo Hero */}
+        {/* Obsidian Hero */}
         <section
           aria-labelledby="help-support-title"
-          className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1E1B4B] via-[#3730A3] to-[#4F46E5] p-5 shadow-sm sm:p-7"
+          className="dp-card-obsidian relative overflow-hidden p-5 sm:p-7"
         >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(232,99,43,0.28)_0%,transparent_70%)]"
+          />
           <div className="relative">
-            <h1
-              id="help-support-title"
-              className="text-2xl font-bold tracking-tight text-white sm:text-3xl"
-            >
-              Help &amp; Support
-            </h1>
-            <p className="mt-1 text-sm text-indigo-100/90">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--dp-obsidian-border)] bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]">
+                <LifeBuoy className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h1
+                id="help-support-title"
+                className="text-2xl font-bold tracking-tight text-[var(--dp-obsidian-text)] sm:text-3xl"
+              >
+                Help &amp; Support
+              </h1>
+            </div>
+            <p className="mt-1.5 text-sm text-[var(--dp-obsidian-muted)]">
               Quick answers, bug reports, and live ticket tracking
             </p>
 
             <div className="relative mt-5">
               <Search
-                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dp-text-muted)]"
                 aria-hidden="true"
               />
               <input
@@ -770,10 +754,10 @@ export function HelpSupportPage() {
                 inputMode="search"
                 value={faqQuery}
                 onChange={(event) => setFaqQuery(event.target.value)}
-                placeholder="Search FAQs, map issues, streaks, or account help..."
+                placeholder="Search FAQs: map, streaks, account, community..."
                 aria-label="Search frequently asked questions"
                 autoComplete="off"
-                className="h-12 w-full rounded-xl border border-white/10 bg-white px-4 py-3 pl-11 pr-11 text-sm text-slate-900 shadow-sm outline-none transition-shadow placeholder:text-slate-400 focus:ring-2 focus:ring-white/40 [.dark_&]:bg-slate-900/95 [.dark_&]:text-slate-100 [.dark_&]:placeholder:text-slate-500"
+                className="dp-input h-12 w-full pl-11 pr-11 text-sm placeholder:text-[var(--dp-text-muted)]"
               />
               {faqQuery.length > 0 && (
                 <button
@@ -783,7 +767,10 @@ export function HelpSupportPage() {
                     setOpenFaqId(null);
                   }}
                   aria-label="Clear search"
-                  className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 [.dark_&]:hover:bg-slate-800 [.dark_&]:hover:text-slate-200 cursor-pointer"
+                  className={cn(
+                    'absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[var(--dp-text-muted)] transition-colors hover:bg-[var(--dp-accent-soft)] hover:text-[var(--dp-text)] cursor-pointer',
+                    FOCUS_OUTLINE,
+                  )}
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -792,12 +779,12 @@ export function HelpSupportPage() {
           </div>
         </section>
 
-        {/* Pill Navigation */}
+        {/* Tab Rail */}
         <div className="w-full overflow-x-auto pb-1 no-scrollbar">
           <div
             role="tablist"
             aria-label="Help and support sections"
-            className="inline-flex min-w-full items-center gap-1.5 rounded-full border border-slate-200/80 bg-white p-1.5 shadow-xs sm:min-w-0 [.dark_&]:border-slate-800 [.dark_&]:bg-slate-900"
+            className="dp-inset inline-flex min-w-full items-center gap-1.5 rounded-full p-1.5 sm:min-w-0"
           >
             {TAB_OPTIONS.map((tab) => {
               const isActive = activeTab === tab.id;
@@ -811,10 +798,11 @@ export function HelpSupportPage() {
                   aria-controls={`help-panel-${tab.id}`}
                   onClick={() => handleTabChange(tab.id)}
                   className={cn(
-                    'inline-flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 sm:flex-none sm:px-4 sm:text-sm cursor-pointer',
+                    'inline-flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-xs font-semibold transition-colors sm:flex-none sm:px-4 sm:text-sm cursor-pointer',
+                    FOCUS_OUTLINE,
                     isActive
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 [.dark_&]:text-slate-300 [.dark_&]:hover:bg-slate-800 [.dark_&]:hover:text-white',
+                      ? 'dp-btn-primary'
+                      : 'rounded-full text-[var(--dp-text-secondary)] hover:bg-[var(--dp-accent-soft)] hover:text-[var(--dp-text)]',
                   )}
                 >
                   <span>{tab.label}</span>
@@ -823,8 +811,8 @@ export function HelpSupportPage() {
                       className={cn(
                         'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold',
                         isActive
-                          ? 'bg-white/20 text-white'
-                          : 'bg-slate-100 text-slate-700 [.dark_&]:bg-slate-800 [.dark_&]:text-slate-200',
+                          ? 'bg-[rgba(255,255,255,0.22)] text-white'
+                          : 'bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]',
                       )}
                     >
                       {tickets.length}
@@ -849,7 +837,7 @@ export function HelpSupportPage() {
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <h2
                     id="browse-topics-title"
-                    className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 [.dark_&]:text-slate-500"
+                    className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--dp-text-muted)]"
                   >
                     Browse topics
                   </h2>
@@ -857,18 +845,20 @@ export function HelpSupportPage() {
                     <button
                       type="button"
                       onClick={handleClearFaqCategory}
-                      className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 [.dark_&]:border-slate-700 [.dark_&]:bg-slate-900 [.dark_&]:text-slate-300 [.dark_&]:hover:border-slate-600 [.dark_&]:hover:text-white cursor-pointer"
+                      className={cn(
+                        'inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--dp-text-secondary)] transition-colors hover:text-[var(--dp-accent)] cursor-pointer',
+                        FOCUS_OUTLINE,
+                      )}
                     >
                       <X className="h-3 w-3" aria-hidden="true" />
-                      <span>Show all</span>
+                      <span>Show all topics</span>
                     </button>
                   )}
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {FAQ_CATEGORIES.map((categoryMeta) => {
-                    const style = CATEGORY_STYLES[categoryMeta.id];
-                    const Icon = style.icon;
+                    const Icon = CATEGORY_ICONS[categoryMeta.id];
                     const isActive =
                       selectedFaqCategory === categoryMeta.id;
                     return (
@@ -877,29 +867,35 @@ export function HelpSupportPage() {
                         type="button"
                         aria-pressed={isActive}
                         onClick={() => handleToggleFaqCategory(categoryMeta.id)}
+                        style={
+                          isActive
+                            ? {
+                                borderColor: 'var(--dp-accent)',
+                                boxShadow:
+                                  '0 0 0 2px var(--dp-accent-border), var(--dp-shadow-card)',
+                              }
+                            : undefined
+                        }
                         className={cn(
-                          'group flex flex-col items-start gap-4 rounded-2xl border-y border-r border-slate-200/80 border-l-4 bg-white p-5 text-left shadow-xs transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 [.dark_&]:border-y-slate-800 [.dark_&]:border-r-slate-800 [.dark_&]:bg-slate-900 cursor-pointer',
-                          style.accentClass,
-                          isActive &&
-                            cn(
-                              'ring-2 ring-offset-2 ring-offset-[#F8FAFC] [.dark_&]:ring-offset-[#0b0c10]',
-                              style.ringClass,
-                            ),
+                          'dp-card dp-card-interactive group flex flex-col items-start gap-4 p-5 text-left cursor-pointer',
+                          FOCUS_OUTLINE,
                         )}
                       >
                         <span
                           className={cn(
                             'flex h-10 w-10 items-center justify-center rounded-xl transition-transform group-hover:scale-105',
-                            style.iconClass,
+                            isActive
+                              ? 'bg-[var(--dp-accent)] text-white'
+                              : 'bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]',
                           )}
                         >
                           <Icon className="h-5 w-5" aria-hidden="true" />
                         </span>
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold text-slate-900 [.dark_&]:text-white">
+                          <span className="block text-sm font-semibold text-[var(--dp-text)]">
                             {categoryMeta.label}
                           </span>
-                          <span className="mt-1 block text-xs leading-relaxed text-slate-500 [.dark_&]:text-slate-400">
+                          <span className="mt-1 block text-xs leading-relaxed text-[var(--dp-text-secondary)]">
                             {categoryMeta.description}
                           </span>
                         </span>
@@ -911,17 +907,17 @@ export function HelpSupportPage() {
 
               <section
                 aria-labelledby="top-questions-title"
-                className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs [.dark_&]:border-slate-800 [.dark_&]:bg-slate-900"
+                className="dp-card p-6"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2
                       id="top-questions-title"
-                      className="text-base font-semibold text-slate-900 [.dark_&]:text-white"
+                      className="text-base font-semibold text-[var(--dp-text)]"
                     >
                       Top Questions
                     </h2>
-                    <p className="mt-0.5 text-xs text-slate-500 [.dark_&]:text-slate-400">
+                    <p className="mt-0.5 text-xs text-[var(--dp-text-muted)]">
                       {filteredFaqs.length} of {FAQS.length} answers
                       {selectedCategoryMeta
                         ? ` · ${selectedCategoryMeta.label}`
@@ -930,47 +926,45 @@ export function HelpSupportPage() {
                     </p>
                   </div>
                   {hasFaqFilters && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {selectedCategoryMeta && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 [.dark_&]:border-indigo-500/30 [.dark_&]:bg-indigo-500/10 [.dark_&]:text-indigo-300">
-                          {selectedCategoryMeta.label}
-                        </span>
+                    <button
+                      type="button"
+                      onClick={handleClearFaqFilters}
+                      className={cn(
+                        'text-xs font-semibold text-[var(--dp-text-secondary)] underline-offset-2 transition-colors hover:text-[var(--dp-accent)] hover:underline cursor-pointer',
+                        FOCUS_OUTLINE,
                       )}
-                      <button
-                        type="button"
-                        onClick={handleClearFaqFilters}
-                        className="text-xs font-semibold text-slate-500 underline-offset-2 transition-colors hover:text-slate-900 hover:underline [.dark_&]:text-slate-400 [.dark_&]:hover:text-white cursor-pointer"
-                      >
-                        Clear filter
-                      </button>
-                    </div>
+                    >
+                      Clear filter
+                    </button>
                   )}
                 </div>
 
                 <div className="mt-4">
                   {filteredFaqs.length === 0 ? (
                     <div className="flex flex-col items-center px-2 py-10 text-center">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 [.dark_&]:bg-slate-800 [.dark_&]:text-slate-300">
+                      <div className="dp-inset flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--dp-text-secondary)]">
                         <Search className="h-5 w-5" aria-hidden="true" />
                       </div>
-                      <h3 className="mt-3 text-sm font-semibold text-slate-900 [.dark_&]:text-white">
+                      <h3 className="mt-3 text-sm font-semibold text-[var(--dp-text)]">
                         No matching answers found
                       </h3>
-                      <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500 [.dark_&]:text-slate-400">
-                        Try a different keyword, or send the search text
-                        straight to the DevPulse team as a support request.
+                      <p className="mt-1 max-w-sm text-xs text-[var(--dp-text-secondary)]">
+                        Try another keyword, or send this search to our team.
                       </p>
                       <button
                         type="button"
                         onClick={handleReportFromSearch}
-                        className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-indigo-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 [.dark_&]:hover:bg-indigo-500 cursor-pointer"
+                        className={cn(
+                          'dp-btn-primary mt-4 inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold cursor-pointer',
+                          FOCUS_OUTLINE,
+                        )}
                       >
                         <span>Report this as an issue</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   ) : (
-                    <div className="divide-y divide-slate-100 [.dark_&]:divide-slate-800">
+                    <div className="divide-y divide-[var(--dp-inset-border)]">
                       {filteredFaqs.map((faq) => {
                         const isOpen = openFaqId === faq.id;
                         const action = faq.action;
@@ -988,16 +982,19 @@ export function HelpSupportPage() {
                                   previous === faq.id ? null : faq.id,
                                 )
                               }
-                              className="flex w-full items-start justify-between gap-4 rounded-lg py-3.5 text-left transition-colors hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 [.dark_&]:hover:text-indigo-300 cursor-pointer"
+                              className={cn(
+                                'group flex w-full items-start justify-between gap-4 rounded-lg py-3.5 text-left cursor-pointer',
+                                FOCUS_OUTLINE,
+                              )}
                             >
-                              <span className="text-sm font-medium text-slate-900 [.dark_&]:text-slate-100">
+                              <span className="text-sm font-medium text-[var(--dp-text)] transition-colors group-hover:text-[var(--dp-accent)]">
                                 {faq.question}
                               </span>
                               <ChevronDown
                                 className={cn(
-                                  'mt-0.5 h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200',
+                                  'mt-0.5 h-4 w-4 shrink-0 text-[var(--dp-text-muted)] transition-transform duration-200',
                                   isOpen &&
-                                    'rotate-180 text-indigo-600 [.dark_&]:text-indigo-300',
+                                    'rotate-180 text-[var(--dp-accent)]',
                                 )}
                                 aria-hidden="true"
                               />
@@ -1014,7 +1011,12 @@ export function HelpSupportPage() {
                             >
                               <div className="overflow-hidden">
                                 <div className="pb-4 pr-2">
-                                  <div className="rounded-r-xl border-l-[3px] border-indigo-500 bg-indigo-50/50 py-3 pl-4 pr-4 text-sm leading-relaxed text-slate-600 [.dark_&]:bg-indigo-950/30 [.dark_&]:text-slate-300">
+                                  <div
+                                    className="dp-inset rounded-r-xl py-3 pl-4 pr-4 text-sm leading-relaxed text-[var(--dp-text-secondary)]"
+                                    style={{
+                                      borderLeft: '3px solid var(--dp-accent)',
+                                    }}
+                                  >
                                     <p className="whitespace-pre-line">
                                       {faq.answer}
                                     </p>
@@ -1023,7 +1025,10 @@ export function HelpSupportPage() {
                                         type="button"
                                         tabIndex={isOpen ? 0 : -1}
                                         onClick={() => handleFaqAction(action)}
-                                        className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 [.dark_&]:hover:bg-indigo-500 cursor-pointer"
+                                        className={cn(
+                                          'dp-btn-primary mt-3 inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold cursor-pointer',
+                                          FOCUS_OUTLINE,
+                                        )}
                                       >
                                         <span>{action.label}</span>
                                         <ArrowRight
@@ -1048,25 +1053,27 @@ export function HelpSupportPage() {
             <aside className="space-y-6 lg:col-span-4">
               <section
                 aria-labelledby="direct-help-title"
-                className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs [.dark_&]:border-slate-800 [.dark_&]:bg-slate-900"
+                className="dp-card p-6"
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 [.dark_&]:bg-indigo-500/10 [.dark_&]:text-indigo-300">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]">
                   <LifeBuoy className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <h2
                   id="direct-help-title"
-                  className="mt-4 text-base font-semibold text-slate-900 [.dark_&]:text-white"
+                  className="mt-4 text-base font-semibold text-[var(--dp-text)]"
                 >
                   Need Direct Help?
                 </h2>
-                <p className="mt-1 text-sm leading-relaxed text-slate-500 [.dark_&]:text-slate-400">
-                  Can&apos;t find what you need? Report a bug, broken listing,
-                  or account issue directly to the team.
+                <p className="mt-1 text-sm text-[var(--dp-text-secondary)]">
+                  Can&apos;t find an answer? Report it directly to the team.
                 </p>
                 <button
                   type="button"
                   onClick={() => handleTabChange('report')}
-                  className="mt-4 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 [.dark_&]:hover:bg-indigo-500 cursor-pointer"
+                  className={cn(
+                    'dp-btn-primary mt-4 inline-flex h-10 w-full items-center justify-center gap-1.5 px-4 text-sm font-semibold cursor-pointer',
+                    FOCUS_OUTLINE,
+                  )}
                 >
                   <span>Report an Issue</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -1075,12 +1082,12 @@ export function HelpSupportPage() {
 
               <section
                 aria-labelledby="recent-tickets-title"
-                className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs [.dark_&]:border-slate-800 [.dark_&]:bg-slate-900"
+                className="dp-card p-6"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h2
                     id="recent-tickets-title"
-                    className="text-base font-semibold text-slate-900 [.dark_&]:text-white"
+                    className="text-base font-semibold text-[var(--dp-text)]"
                   >
                     Recent Tickets
                   </h2>
@@ -1088,7 +1095,10 @@ export function HelpSupportPage() {
                     <button
                       type="button"
                       onClick={() => handleTabChange('tickets')}
-                      className="text-[11px] font-semibold text-indigo-600 transition-colors hover:text-indigo-800 [.dark_&]:text-indigo-300 [.dark_&]:hover:text-indigo-200 cursor-pointer"
+                      className={cn(
+                        'text-[11px] font-semibold text-[var(--dp-accent)] transition-colors hover:text-[var(--dp-accent-hover)] cursor-pointer',
+                        FOCUS_OUTLINE,
+                      )}
                     >
                       View all
                     </button>
@@ -1096,7 +1106,7 @@ export function HelpSupportPage() {
                 </div>
 
                 {ticketsError && tickets.length === 0 ? (
-                  <div className="mt-4 rounded-xl border border-dashed border-amber-200 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-800 [.dark_&]:border-amber-500/30 [.dark_&]:bg-amber-500/10 [.dark_&]:text-amber-200">
+                  <div className="mt-4 rounded-xl border border-dashed border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-800 [.dark_&]:border-amber-500/30 [.dark_&]:bg-amber-500/10 [.dark_&]:text-amber-200">
                     <p>{ticketsError}</p>
                     <button
                       type="button"
@@ -1114,19 +1124,18 @@ export function HelpSupportPage() {
                     {[0, 1, 2].map((key) => (
                       <div
                         key={key}
-                        className="h-16 animate-pulse rounded-xl bg-slate-100 [.dark_&]:bg-slate-800"
+                        className="dp-inset h-16 animate-pulse rounded-xl"
                       />
                     ))}
                   </div>
                 ) : tickets.length === 0 ? (
-                  <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center [.dark_&]:border-slate-700 [.dark_&]:bg-slate-950/30">
+                  <div className="mt-4 rounded-xl border border-dashed border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] p-4 text-center">
                     <Inbox
-                      className="mx-auto h-5 w-5 text-slate-400"
+                      className="mx-auto h-5 w-5 text-[var(--dp-text-muted)]"
                       aria-hidden="true"
                     />
-                    <p className="mt-2 text-xs leading-relaxed text-slate-500 [.dark_&]:text-slate-400">
-                      No tickets yet. Submitted reports will appear here with
-                      live status updates.
+                    <p className="mt-2 text-xs text-[var(--dp-text-secondary)]">
+                      No tickets yet — submitted reports appear here.
                     </p>
                   </div>
                 ) : (
@@ -1139,10 +1148,13 @@ export function HelpSupportPage() {
                           key={ticket.id}
                           type="button"
                           onClick={() => handleOpenRecentTicket(ticket)}
-                          className="group w-full rounded-xl border border-slate-100 bg-slate-50/60 p-3 text-left transition-colors hover:border-indigo-200 hover:bg-indigo-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 [.dark_&]:border-slate-800 [.dark_&]:bg-slate-950/40 [.dark_&]:hover:border-indigo-500/30 [.dark_&]:hover:bg-indigo-500/10 cursor-pointer"
+                          className={cn(
+                            'group w-full rounded-xl border border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] p-3 text-left transition-colors hover:border-[var(--dp-accent-border)] hover:bg-[var(--dp-accent-soft)] cursor-pointer',
+                            FOCUS_OUTLINE,
+                          )}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[11px] font-semibold text-slate-500 [.dark_&]:text-slate-400">
+                            <span className="font-mono text-[11px] font-semibold text-[var(--dp-text-secondary)]">
                               #{ticket.ticket_code}
                             </span>
                             <span
@@ -1161,13 +1173,13 @@ export function HelpSupportPage() {
                               {statusMeta.label}
                             </span>
                           </div>
-                          <p className="mt-1.5 line-clamp-2 text-xs font-semibold leading-snug text-slate-800 [.dark_&]:text-slate-200">
+                          <p className="mt-1.5 line-clamp-2 text-xs font-semibold leading-snug text-[var(--dp-text)]">
                             {ticket.subject}
                           </p>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400 [.dark_&]:text-slate-500">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--dp-text-muted)]">
                             <span>{formatRelativeTime(ticket.created_at)}</span>
                             {ticket.admin_reply && (
-                              <span className="inline-flex items-center gap-1 font-semibold text-indigo-600 [.dark_&]:text-indigo-300">
+                              <span className="inline-flex items-center gap-1 font-semibold text-[var(--dp-accent)]">
                                 <MessageSquare
                                   className="h-3 w-3"
                                   aria-hidden="true"
@@ -1210,22 +1222,21 @@ export function HelpSupportPage() {
                     <h2 className="text-base font-semibold text-emerald-950 [.dark_&]:text-emerald-100">
                       Ticket submitted
                     </h2>
-                    <p className="mt-1 text-sm leading-relaxed text-emerald-800 [.dark_&]:text-emerald-200">
-                      Your request was saved to DevPulse Support with code{' '}
+                    <p className="mt-1 text-sm text-emerald-800 [.dark_&]:text-emerald-200">
+                      Saved as{' '}
                       <span className="font-mono font-bold">
                         #{submittedTicket.ticket_code}
-                      </span>
-                      .
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-emerald-700/80 [.dark_&]:text-emerald-300/80">
-                      Track status and read the DevPulse Team reply under My
-                      Tickets.
+                      </span>{' '}
+                      — track status and replies in My Tickets.
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={handleViewSubmittedTicket}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 [.dark_&]:hover:bg-emerald-500 cursor-pointer"
+                        className={cn(
+                          'dp-btn-primary inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold cursor-pointer',
+                          FOCUS_OUTLINE,
+                        )}
                       >
                         <span>View in My Tickets</span>
                         <ArrowRight
@@ -1236,7 +1247,7 @@ export function HelpSupportPage() {
                       <button
                         type="button"
                         onClick={() => setSubmittedTicket(null)}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-4 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 [.dark_&]:border-emerald-500/30 [.dark_&]:bg-transparent [.dark_&]:text-emerald-200 [.dark_&]:hover:bg-emerald-500/15 cursor-pointer"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-emerald-300 bg-[var(--dp-card-bg-solid)] px-4 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 [.dark_&]:border-emerald-500/30 [.dark_&]:bg-transparent [.dark_&]:text-emerald-200 [.dark_&]:hover:bg-emerald-500/15 cursor-pointer"
                       >
                         Submit another request
                       </button>
@@ -1250,18 +1261,19 @@ export function HelpSupportPage() {
               ref={formRef}
               onSubmit={handleSubmitReport}
               noValidate
-              className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs [.dark_&]:border-slate-800 [.dark_&]:bg-slate-900 sm:p-7"
+              className="dp-card p-5 sm:p-7"
             >
               <div className="mb-6 flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 [.dark_&]:bg-indigo-500/10 [.dark_&]:text-indigo-300">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]">
                   <Flag className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="text-lg font-semibold tracking-tight text-slate-900 [.dark_&]:text-white">
+                  <h2 className="text-lg font-semibold tracking-tight text-[var(--dp-text)]">
                     Report an Issue
                   </h2>
-                  <p className="mt-0.5 text-sm text-slate-500 [.dark_&]:text-slate-400">
-                    Tell us what happened and track our reply under My Tickets.
+                  <p className="mt-0.5 text-sm text-[var(--dp-text-secondary)]">
+                    Report a bug or problem and track the reply under My
+                    Tickets.
                   </p>
                 </div>
               </div>
@@ -1269,31 +1281,32 @@ export function HelpSupportPage() {
               {supportSubmissionsPaused && (
                 <div
                   role="status"
-                  className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[13px] leading-relaxed text-amber-800 [.dark_&]:border-amber-500/30 [.dark_&]:bg-amber-500/10 [.dark_&]:text-amber-200"
+                  className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[13px] text-amber-800 [.dark_&]:border-amber-500/30 [.dark_&]:bg-amber-500/10 [.dark_&]:text-amber-200"
                 >
                   <Info
                     className="mt-0.5 h-4 w-4 shrink-0"
                     aria-hidden="true"
                   />
                   <span>
-                    New support submissions are temporarily paused by a Super
-                    Admin. Your existing tickets are still available under My
-                    Tickets.
+                    Submissions are paused by a Super Admin — existing tickets
+                    remain under My Tickets.
                   </span>
                 </div>
               )}
 
               {(entityLabel || entityId) && (
-                <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/80 px-3.5 py-3 [.dark_&]:border-indigo-500/30 [.dark_&]:bg-indigo-500/10">
+                <div className="dp-inset mb-5 flex items-start justify-between gap-3 rounded-xl px-3.5 py-3">
                   <div className="min-w-0">
-                    <p className="text-[13px] font-medium text-indigo-950 [.dark_&]:text-indigo-100">
-                      Reporting item:{' '}
+                    <p className="text-[13px] font-medium text-[var(--dp-text)]">
+                      <span className="text-[var(--dp-accent)]">
+                        Reporting item:
+                      </span>{' '}
                       <span className="break-words">
                         {entityLabel || entityId}
                       </span>
                     </p>
                     {entityLabel && entityId && (
-                      <p className="mt-0.5 truncate font-mono text-[11px] text-indigo-500/80 [.dark_&]:text-indigo-300/80">
+                      <p className="mt-0.5 truncate font-mono text-[11px] text-[var(--dp-text-muted)]">
                         ID: {entityId}
                       </p>
                     )}
@@ -1302,7 +1315,10 @@ export function HelpSupportPage() {
                     type="button"
                     onClick={handleClearEntity}
                     aria-label="Clear reported item"
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-indigo-500 transition-colors hover:bg-indigo-100 hover:text-indigo-900 [.dark_&]:text-indigo-300 [.dark_&]:hover:bg-indigo-500/20 [.dark_&]:hover:text-indigo-100 cursor-pointer"
+                    className={cn(
+                      'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--dp-text-muted)] transition-colors hover:bg-[var(--dp-accent-soft)] hover:text-[var(--dp-accent)] cursor-pointer',
+                      FOCUS_OUTLINE,
+                    )}
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -1325,7 +1341,10 @@ export function HelpSupportPage() {
                     type="button"
                     onClick={() => formRef.current?.requestSubmit()}
                     disabled={submitting}
-                    className="inline-flex shrink-0 items-center gap-1 self-start rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-60 [.dark_&]:border-rose-500/30 [.dark_&]:bg-transparent [.dark_&]:text-rose-200 [.dark_&]:hover:bg-rose-500/15 cursor-pointer"
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1 self-start rounded-lg border border-rose-300 bg-transparent px-2.5 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-60 [.dark_&]:border-rose-500/30 [.dark_&]:text-rose-200 [.dark_&]:hover:bg-rose-500/15 cursor-pointer',
+                      FOCUS_OUTLINE,
+                    )}
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Retry</span>
@@ -1334,7 +1353,7 @@ export function HelpSupportPage() {
               )}
 
               <fieldset className="mb-5">
-                <legend className="mb-2 text-xs font-semibold text-slate-700 [.dark_&]:text-slate-300">
+                <legend className="mb-2 text-xs font-semibold text-[var(--dp-text-secondary)]">
                   Category
                 </legend>
                 <div className="flex flex-wrap gap-2">
@@ -1347,10 +1366,9 @@ export function HelpSupportPage() {
                         aria-pressed={isActive}
                         onClick={() => setCategory(option.id)}
                         className={cn(
-                          'rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 cursor-pointer',
-                          isActive
-                            ? 'border-transparent bg-indigo-600 text-white shadow-sm'
-                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 [.dark_&]:border-slate-700 [.dark_&]:bg-slate-900 [.dark_&]:text-slate-300 [.dark_&]:hover:border-slate-600 [.dark_&]:hover:text-white',
+                          'px-3.5 py-1.5 text-xs transition-colors cursor-pointer',
+                          FOCUS_OUTLINE,
+                          isActive ? 'dp-pill-xp' : CHIP_INACTIVE,
                         )}
                       >
                         {option.label}
@@ -1363,7 +1381,7 @@ export function HelpSupportPage() {
               <div className="mb-5">
                 <label
                   htmlFor="support-module"
-                  className="mb-2 block text-xs font-semibold text-slate-700 [.dark_&]:text-slate-300"
+                  className="mb-2 block text-xs font-semibold text-[var(--dp-text-secondary)]"
                 >
                   Related Module
                 </label>
@@ -1374,7 +1392,7 @@ export function HelpSupportPage() {
                     onChange={(event) =>
                       setModuleValue(event.target.value as FormModule)
                     }
-                    className="hs-input h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 [.dark_&]:border-slate-700 [.dark_&]:bg-slate-900 [.dark_&]:text-slate-100 cursor-pointer"
+                    className="dp-input h-11 w-full appearance-none pl-3.5 pr-10 text-sm cursor-pointer [&_option]:bg-[var(--dp-card-bg-solid)] [&_option]:text-[var(--dp-text)]"
                   >
                     {MODULE_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -1383,25 +1401,25 @@ export function HelpSupportPage() {
                     ))}
                   </select>
                   <ChevronDown
-                    className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--dp-text-muted)]"
                     aria-hidden="true"
                   />
                 </div>
               </div>
 
               {cloudSignedIn === true && (
-                <div className="mb-5 flex items-start gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 px-4 py-3 [.dark_&]:border-slate-800 [.dark_&]:bg-slate-950/40">
+                <div className="dp-inset mb-5 flex items-start gap-3 rounded-xl px-4 py-3">
                   <ShieldCheck
-                    className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500 [.dark_&]:text-indigo-400"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--dp-accent)]"
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-800 [.dark_&]:text-slate-200">
+                    <p className="text-xs font-semibold text-[var(--dp-text)]">
                       Reporting as {savedProfileName || 'your DevPulse account'}
                     </p>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-500 [.dark_&]:text-slate-400">
-                      {savedProfileEmail || 'Signed-in account'} · user ID and
-                      safe route diagnostics attach automatically.
+                    <p className="mt-0.5 truncate text-[11px] text-[var(--dp-text-secondary)]">
+                      {savedProfileEmail || 'Signed-in account'} · ID and
+                      diagnostics attach automatically.
                     </p>
                   </div>
                 </div>
@@ -1412,7 +1430,7 @@ export function HelpSupportPage() {
                   <div>
                     <label
                       htmlFor="support-reporter-name"
-                      className="mb-2 block text-xs font-semibold text-slate-700 [.dark_&]:text-slate-300"
+                      className="mb-2 block text-xs font-semibold text-[var(--dp-text-secondary)]"
                     >
                       Your Name (optional)
                     </label>
@@ -1428,13 +1446,13 @@ export function HelpSupportPage() {
                         setReporterName(event.target.value);
                       }}
                       placeholder="Name for follow-up"
-                      className="hs-input h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 [.dark_&]:border-slate-700 [.dark_&]:bg-slate-900 [.dark_&]:text-slate-100"
+                      className="dp-input h-11 w-full px-3.5 text-sm placeholder:text-[var(--dp-text-muted)]"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="support-reporter-email"
-                      className="mb-2 block text-xs font-semibold text-slate-700 [.dark_&]:text-slate-300"
+                      className="mb-2 block text-xs font-semibold text-[var(--dp-text-secondary)]"
                     >
                       Contact Email (optional)
                     </label>
@@ -1451,12 +1469,11 @@ export function HelpSupportPage() {
                         setReporterEmail(event.target.value);
                       }}
                       placeholder="you@example.com"
-                      className="hs-input h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 [.dark_&]:border-slate-700 [.dark_&]:bg-slate-900 [.dark_&]:text-slate-100"
+                      className="dp-input h-11 w-full px-3.5 text-sm placeholder:text-[var(--dp-text-muted)]"
                     />
                   </div>
-                  <p className="text-[11px] leading-relaxed text-slate-400 [.dark_&]:text-slate-500 sm:col-span-2">
-                    Pre-filled from Settings so the DevPulse Team can follow up
-                    on this ticket.
+                  <p className="text-[11px] text-[var(--dp-text-muted)] sm:col-span-2">
+                    Pre-filled from Settings for follow-up.
                   </p>
                 </div>
               )}
@@ -1465,11 +1482,11 @@ export function HelpSupportPage() {
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <label
                     htmlFor="support-subject"
-                    className="text-xs font-semibold text-slate-700 [.dark_&]:text-slate-300"
+                    className="text-xs font-semibold text-[var(--dp-text-secondary)]"
                   >
                     Subject
                   </label>
-                  <span className="text-[11px] text-slate-400 [.dark_&]:text-slate-500">
+                  <span className="text-[11px] text-[var(--dp-text-muted)]">
                     {subject.length}/{SUPPORT_SUBJECT_MAX}
                   </span>
                 </div>
@@ -1493,12 +1510,12 @@ export function HelpSupportPage() {
                   aria-describedby={
                     fieldErrors.subject ? 'support-subject-error' : undefined
                   }
-                  className={cn(
-                    'hs-input h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 [.dark_&]:bg-slate-900 [.dark_&]:text-slate-100',
+                  style={
                     fieldErrors.subject
-                      ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-500/10 [.dark_&]:border-rose-500/40'
-                      : 'border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/15 [.dark_&]:border-slate-700',
-                  )}
+                      ? { borderColor: 'var(--dp-danger)' }
+                      : undefined
+                  }
+                  className="dp-input h-11 w-full px-3.5 text-sm placeholder:text-[var(--dp-text-muted)]"
                 />
                 {fieldErrors.subject ? (
                   <p
@@ -1509,7 +1526,7 @@ export function HelpSupportPage() {
                     {fieldErrors.subject}
                   </p>
                 ) : (
-                  <p className="mt-1.5 text-[11px] text-slate-400 [.dark_&]:text-slate-500">
+                  <p className="mt-1.5 text-[11px] text-[var(--dp-text-muted)]">
                     {SUPPORT_SUBJECT_MIN}–{SUPPORT_SUBJECT_MAX} characters.
                   </p>
                 )}
@@ -1519,11 +1536,11 @@ export function HelpSupportPage() {
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <label
                     htmlFor="support-description"
-                    className="text-xs font-semibold text-slate-700 [.dark_&]:text-slate-300"
+                    className="text-xs font-semibold text-[var(--dp-text-secondary)]"
                   >
                     Details
                   </label>
-                  <span className="text-[11px] text-slate-400 [.dark_&]:text-slate-500">
+                  <span className="text-[11px] text-[var(--dp-text-muted)]">
                     {description.length}/{SUPPORT_DESCRIPTION_MAX}
                   </span>
                 </div>
@@ -1542,19 +1559,19 @@ export function HelpSupportPage() {
                       }));
                     }
                   }}
-                  placeholder="What happened? Include steps, error messages, or the listing details..."
+                  placeholder="What happened? Add steps or error messages..."
                   aria-invalid={Boolean(fieldErrors.description)}
                   aria-describedby={
                     fieldErrors.description
                       ? 'support-description-error'
                       : undefined
                   }
-                  className={cn(
-                    'hs-input min-h-[120px] w-full resize-y rounded-xl border bg-white p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 [.dark_&]:bg-slate-900 [.dark_&]:text-slate-100',
+                  style={
                     fieldErrors.description
-                      ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-500/10 [.dark_&]:border-rose-500/40'
-                      : 'border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/15 [.dark_&]:border-slate-700',
-                  )}
+                      ? { borderColor: 'var(--dp-danger)' }
+                      : undefined
+                  }
+                  className="dp-input min-h-[120px] w-full resize-y p-3.5 text-sm leading-relaxed placeholder:text-[var(--dp-text-muted)]"
                 />
                 {fieldErrors.description ? (
                   <p
@@ -1565,7 +1582,7 @@ export function HelpSupportPage() {
                     {fieldErrors.description}
                   </p>
                 ) : (
-                  <p className="mt-1.5 text-[11px] text-slate-400 [.dark_&]:text-slate-500">
+                  <p className="mt-1.5 text-[11px] text-[var(--dp-text-muted)]">
                     {SUPPORT_DESCRIPTION_MIN}–{SUPPORT_DESCRIPTION_MAX}{' '}
                     characters.
                   </p>
@@ -1573,16 +1590,16 @@ export function HelpSupportPage() {
               </div>
 
               {/* Opt-In Auto-Attached Context Bar */}
-              <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4 [.dark_&]:border-slate-800 [.dark_&]:bg-slate-950/40">
+              <div className="dp-inset mb-6 rounded-xl p-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-xs font-semibold text-slate-800 [.dark_&]:text-slate-200">
+                    <p className="text-xs font-semibold text-[var(--dp-text)]">
                       Auto-attached context
                     </p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500 [.dark_&]:text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-[var(--dp-text-secondary)]">
                       {attachDiagnostics
-                        ? 'Shared with this request to help us reproduce the issue.'
-                        : 'Context will not be attached to this request.'}
+                        ? 'Shared to help reproduce the issue.'
+                        : 'Not attached to this request.'}
                     </p>
                   </div>
                   <button
@@ -1592,15 +1609,16 @@ export function HelpSupportPage() {
                     aria-label="Attach diagnostics"
                     onClick={() => setAttachDiagnostics((previous) => !previous)}
                     className={cn(
-                      'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 cursor-pointer',
+                      'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer',
+                      FOCUS_OUTLINE,
                       attachDiagnostics
-                        ? 'bg-indigo-600'
-                        : 'bg-slate-300 [.dark_&]:bg-slate-700',
+                        ? 'bg-[var(--dp-accent)]'
+                        : 'bg-[color-mix(in_srgb,var(--dp-text-muted)_45%,transparent)]',
                     )}
                   >
                     <span
                       className={cn(
-                        'hs-toggle-knob inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform',
+                        'inline-block h-3.5 w-3.5 rounded-full bg-[#ffffff] shadow-xs transition-transform',
                         attachDiagnostics
                           ? 'translate-x-[18px]'
                           : 'translate-x-[3px]',
@@ -1610,37 +1628,37 @@ export function HelpSupportPage() {
                 </div>
                 <dl
                   className={cn(
-                    'mt-3 grid grid-cols-1 gap-2 border-t border-slate-200/80 pt-3 text-[11px] [.dark_&]:border-slate-800 sm:grid-cols-3',
+                    'mt-3 grid grid-cols-1 gap-2 border-t border-[var(--dp-inset-border)] pt-3 text-[11px] sm:grid-cols-3',
                     !attachDiagnostics && 'opacity-50',
                   )}
                 >
                   <div className="min-w-0">
-                    <dt className="font-medium text-slate-500 [.dark_&]:text-slate-400">
+                    <dt className="font-medium text-[var(--dp-text-secondary)]">
                       Route
                     </dt>
                     <dd
-                      className="mt-0.5 truncate font-mono text-slate-700 [.dark_&]:text-slate-300"
+                      className="mt-0.5 truncate font-mono text-[var(--dp-text)]"
                       title={clientContext.route}
                     >
                       {clientContext.route}
                     </dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="font-medium text-slate-500 [.dark_&]:text-slate-400">
+                    <dt className="font-medium text-[var(--dp-text-secondary)]">
                       Browser
                     </dt>
                     <dd
-                      className="mt-0.5 truncate text-slate-700 [.dark_&]:text-slate-300"
+                      className="mt-0.5 truncate text-[var(--dp-text)]"
                       title={clientContext.browser}
                     >
                       {clientContext.browser}
                     </dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="font-medium text-slate-500 [.dark_&]:text-slate-400">
+                    <dt className="font-medium text-[var(--dp-text-secondary)]">
                       Viewport
                     </dt>
-                    <dd className="mt-0.5 truncate text-slate-700 [.dark_&]:text-slate-300">
+                    <dd className="mt-0.5 truncate text-[var(--dp-text)]">
                       {clientContext.viewport}
                     </dd>
                   </div>
@@ -1652,7 +1670,10 @@ export function HelpSupportPage() {
                   type="button"
                   onClick={handleClearForm}
                   disabled={submitting}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 [.dark_&]:border-slate-700 [.dark_&]:bg-slate-900 [.dark_&]:text-slate-300 [.dark_&]:hover:bg-slate-800 [.dark_&]:hover:text-white cursor-pointer"
+                  className={cn(
+                    'dp-btn-dark inline-flex h-11 items-center justify-center gap-2 px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer',
+                    FOCUS_OUTLINE,
+                  )}
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   <span>Clear Form</span>
@@ -1660,7 +1681,10 @@ export function HelpSupportPage() {
                 <button
                   type="submit"
                   disabled={submitting || supportSubmissionsPaused}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 [.dark_&]:hover:bg-indigo-500 cursor-pointer"
+                  className={cn(
+                    'dp-btn-primary inline-flex h-11 items-center justify-center gap-2 px-6 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer',
+                    FOCUS_OUTLINE,
+                  )}
                 >
                   {submitting ? (
                     <>
@@ -1697,14 +1721,14 @@ export function HelpSupportPage() {
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 [.dark_&]:bg-indigo-500/10 [.dark_&]:text-indigo-300">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]">
                   <Ticket className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="text-lg font-semibold tracking-tight text-slate-900 [.dark_&]:text-white">
+                  <h2 className="text-lg font-semibold tracking-tight text-[var(--dp-text)]">
                     My Tickets
                   </h2>
-                  <p className="mt-0.5 text-sm text-slate-500 [.dark_&]:text-slate-400">
+                  <p className="mt-0.5 text-sm text-[var(--dp-text-secondary)]">
                     Live status and replies from the DevPulse Team.
                   </p>
                 </div>
@@ -1714,7 +1738,10 @@ export function HelpSupportPage() {
                   type="button"
                   onClick={() => void loadTickets()}
                   disabled={ticketsLoading}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 [.dark_&]:border-slate-700 [.dark_&]:bg-slate-900 [.dark_&]:text-slate-300 [.dark_&]:hover:border-slate-600 [.dark_&]:hover:text-white cursor-pointer"
+                  className={cn(
+                    'dp-btn-dark inline-flex h-9 items-center justify-center gap-1.5 px-3.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer',
+                    FOCUS_OUTLINE,
+                  )}
                 >
                   <RefreshCw
                     className={cn('h-3.5 w-3.5', ticketsLoading && 'animate-spin')}
@@ -1725,7 +1752,10 @@ export function HelpSupportPage() {
                 <button
                   type="button"
                   onClick={handleNewRequest}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 [.dark_&]:hover:bg-indigo-500 cursor-pointer"
+                  className={cn(
+                    'dp-btn-primary inline-flex h-9 items-center justify-center gap-1.5 px-3.5 text-xs font-semibold cursor-pointer',
+                    FOCUS_OUTLINE,
+                  )}
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>New Request</span>
@@ -1748,10 +1778,9 @@ export function HelpSupportPage() {
                       aria-pressed={isActive}
                       onClick={() => setTicketFilter(filter.value)}
                       className={cn(
-                        'rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 cursor-pointer',
-                        isActive
-                          ? 'border-transparent bg-indigo-600 text-white shadow-sm'
-                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 [.dark_&]:border-slate-700 [.dark_&]:bg-slate-900 [.dark_&]:text-slate-300 [.dark_&]:hover:border-slate-600 [.dark_&]:hover:text-white',
+                        'px-3.5 py-1.5 text-xs transition-colors cursor-pointer',
+                        FOCUS_OUTLINE,
+                        isActive ? 'dp-pill-xp' : CHIP_INACTIVE,
                       )}
                     >
                       {filter.label}
@@ -1760,21 +1789,21 @@ export function HelpSupportPage() {
                 })}
               </div>
               {!ticketsLoading && tickets.length > 0 && (
-                <p className="text-[11px] text-slate-400 [.dark_&]:text-slate-500">
+                <p className="text-[11px] text-[var(--dp-text-muted)]">
                   Showing {filteredTickets.length} of {tickets.length} tickets
                 </p>
               )}
             </div>
 
             {cloudSignedIn === false && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-indigo-100 bg-indigo-50/80 px-3.5 py-3 text-xs text-indigo-900 [.dark_&]:border-indigo-500/30 [.dark_&]:bg-indigo-500/10 [.dark_&]:text-indigo-200">
+              <div className="dp-inset flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-xs text-[var(--dp-text-secondary)]">
                 <Info
-                  className="mt-0.5 h-4 w-4 shrink-0"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--dp-accent)]"
                   aria-hidden="true"
                 />
-                <p className="leading-relaxed">
-                  You are viewing tickets saved on this device. Sign in to sync
-                  your support tickets and team replies across devices.
+                <p>
+                  Showing tickets saved on this device. Sign in to sync across
+                  devices.
                 </p>
               </div>
             )}
@@ -1803,47 +1832,52 @@ export function HelpSupportPage() {
                 {[0, 1].map((key) => (
                   <div
                     key={key}
-                    className="h-32 animate-pulse rounded-2xl border border-slate-200 bg-white [.dark_&]:border-slate-800 [.dark_&]:bg-slate-900"
+                    className="dp-inset h-32 animate-pulse rounded-2xl"
                   />
                 ))}
               </div>
             ) : tickets.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-12 text-center shadow-xs [.dark_&]:border-slate-800 [.dark_&]:bg-slate-900">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 [.dark_&]:bg-slate-800 [.dark_&]:text-slate-300">
+              <div className="dp-card px-6 py-12 text-center">
+                <div className="dp-inset mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-[var(--dp-text-secondary)]">
                   <Inbox className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <h2 className="mt-4 text-base font-semibold text-slate-900 [.dark_&]:text-white">
+                <h2 className="mt-4 text-base font-semibold text-[var(--dp-text)]">
                   No support tickets yet
                 </h2>
-                <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-slate-500 [.dark_&]:text-slate-400">
-                  Report a bug, broken job link, or account issue and your
-                  tickets will show up here with live status updates.
+                <p className="mx-auto mt-1 max-w-sm text-sm text-[var(--dp-text-secondary)]">
+                  Report an issue and track status and replies here.
                 </p>
                 <button
                   type="button"
                   onClick={handleNewRequest}
-                  className="mt-5 inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-indigo-600 px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 [.dark_&]:hover:bg-indigo-500 cursor-pointer"
+                  className={cn(
+                    'dp-btn-primary mt-5 inline-flex h-10 items-center justify-center gap-1.5 px-5 text-sm font-semibold cursor-pointer',
+                    FOCUS_OUTLINE,
+                  )}
                 >
                   <Flag className="h-4 w-4" aria-hidden="true" />
                   <span>Report an Issue</span>
                 </button>
               </div>
             ) : filteredTickets.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-10 text-center shadow-xs [.dark_&]:border-slate-800 [.dark_&]:bg-slate-900">
-                <p className="text-sm font-medium text-slate-900 [.dark_&]:text-white">
+              <div className="dp-card px-6 py-10 text-center">
+                <p className="text-sm font-medium text-[var(--dp-text)]">
                   No{' '}
                   {ticketFilter === 'all'
                     ? 'matching'
                     : STATUS_META[ticketFilter].label.toLowerCase()}{' '}
                   tickets
                 </p>
-                <p className="mt-1 text-xs text-slate-500 [.dark_&]:text-slate-400">
+                <p className="mt-1 text-xs text-[var(--dp-text-secondary)]">
                   Try another status filter to see your other requests.
                 </p>
                 <button
                   type="button"
                   onClick={() => setTicketFilter('all')}
-                  className="mt-4 text-xs font-semibold text-indigo-600 underline underline-offset-2 transition-colors hover:text-indigo-800 [.dark_&]:text-indigo-300 [.dark_&]:hover:text-indigo-200 cursor-pointer"
+                  className={cn(
+                    'mt-4 text-xs font-semibold text-[var(--dp-accent)] underline underline-offset-2 transition-colors hover:text-[var(--dp-accent-hover)] cursor-pointer',
+                    FOCUS_OUTLINE,
+                  )}
                 >
                   Show all tickets
                 </button>
@@ -1863,22 +1897,24 @@ export function HelpSupportPage() {
                     <article
                       key={ticket.id}
                       id={`ticket-${ticket.id}`}
-                      className={cn(
-                        'scroll-mt-6 rounded-2xl border bg-white p-5 shadow-xs transition-shadow [.dark_&]:bg-slate-900',
+                      style={
                         isHighlighted
-                          ? 'border-indigo-300 ring-2 ring-indigo-500/25 [.dark_&]:border-indigo-500/50'
-                          : 'border-slate-200/80 [.dark_&]:border-slate-800',
-                      )}
+                          ? {
+                              borderColor: 'var(--dp-accent)',
+                              boxShadow:
+                                '0 0 0 2px var(--dp-accent-border), var(--dp-shadow-card)',
+                            }
+                          : undefined
+                      }
+                      className="dp-card scroll-mt-6 p-5"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                          <span className="font-mono text-xs font-semibold text-indigo-600 [.dark_&]:text-indigo-300">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-mono text-xs font-semibold text-[var(--dp-accent)]">
                             #{ticket.ticket_code}
                           </span>
-                          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 [.dark_&]:border-slate-700 [.dark_&]:bg-slate-800 [.dark_&]:text-slate-300">
-                            {getSupportCategoryLabel(ticket.category)}
-                          </span>
-                          <span className="rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 [.dark_&]:border-indigo-500/30 [.dark_&]:bg-indigo-500/10 [.dark_&]:text-indigo-300">
+                          <span className="text-[11px] text-[var(--dp-text-muted)]">
+                            {getSupportCategoryLabel(ticket.category)} ·{' '}
                             {getSupportModuleLabel(ticket.module)}
                           </span>
                         </div>
@@ -1899,25 +1935,25 @@ export function HelpSupportPage() {
                         </span>
                       </div>
 
-                      <h3 className="mt-3 text-sm font-semibold text-slate-900 [.dark_&]:text-white">
+                      <h3 className="mt-3 text-sm font-semibold text-[var(--dp-text)]">
                         {ticket.subject}
                       </h3>
 
-                      <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-slate-600 [.dark_&]:text-slate-300">
+                      <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-[var(--dp-text-secondary)]">
                         {ticket.description ||
                           'No additional details were provided.'}
                       </p>
 
                       {ticket.entity_label && (
-                        <p className="mt-2 break-words text-[11px] text-slate-400 [.dark_&]:text-slate-500">
+                        <p className="mt-2 break-words text-[11px] text-[var(--dp-text-muted)]">
                           Linked item:{' '}
-                          <span className="font-medium text-slate-600 [.dark_&]:text-slate-300">
+                          <span className="font-medium text-[var(--dp-text-secondary)]">
                             {ticket.entity_label}
                           </span>
                         </p>
                       )}
 
-                      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400 [.dark_&]:text-slate-500">
+                      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--dp-text-muted)]">
                         <span className="inline-flex items-center gap-1.5">
                           <Clock
                             className="h-3.5 w-3.5"
@@ -1936,31 +1972,36 @@ export function HelpSupportPage() {
                       </div>
 
                       {ticket.admin_reply ? (
-                        <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 [.dark_&]:border-indigo-500/30 [.dark_&]:bg-indigo-500/10">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-indigo-900 [.dark_&]:text-indigo-200">
+                        <div
+                          className="dp-inset mt-4 rounded-xl p-4"
+                          style={{
+                            borderLeft: '3px solid var(--dp-accent)',
+                          }}
+                        >
+                          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--dp-text)]">
                             <MessageSquare
-                              className="h-3.5 w-3.5"
+                              className="h-3.5 w-3.5 text-[var(--dp-accent)]"
                               aria-hidden="true"
                             />
                             <span>Official Reply from DevPulse Team</span>
                           </div>
-                          <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-indigo-950 [.dark_&]:text-indigo-100">
+                          <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-[var(--dp-text)]">
                             {ticket.admin_reply}
                           </p>
                         </div>
                       ) : (
-                        <p className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-500 [.dark_&]:border-slate-700 [.dark_&]:bg-slate-950/30 [.dark_&]:text-slate-400">
+                        <p className="mt-4 rounded-xl border border-dashed border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-3.5 py-3 text-xs text-[var(--dp-text-secondary)]">
                           {status === 'open'
-                            ? 'Waiting for team review — replies from the DevPulse Team will appear here.'
+                            ? 'Awaiting team review — replies appear here.'
                             : status === 'in_review'
-                              ? 'The DevPulse Team is reviewing this ticket.'
-                              : 'This ticket was marked resolved by the DevPulse Team.'}
+                              ? 'The team is reviewing this ticket.'
+                              : 'Marked resolved by the team.'}
                         </p>
                       )}
 
                       {hasDiagnostics && (
-                        <details className="group mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 [.dark_&]:border-slate-700 [.dark_&]:bg-slate-950/30">
-                          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-slate-700 [.dark_&]:text-slate-300 [&::-webkit-details-marker]:hidden">
+                        <details className="group mt-4 rounded-xl border border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-3.5 py-3">
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-[var(--dp-text-secondary)] [&::-webkit-details-marker]:hidden">
                             <span className="inline-flex items-center gap-1.5">
                               <Code2
                                 className="h-3.5 w-3.5"
@@ -1973,28 +2014,28 @@ export function HelpSupportPage() {
                               aria-hidden="true"
                             />
                           </summary>
-                          <dl className="mt-2 grid grid-cols-1 gap-2 border-t border-slate-200/80 pt-2 text-[11px] [.dark_&]:border-slate-800 sm:grid-cols-3">
+                          <dl className="mt-2 grid grid-cols-1 gap-2 border-t border-[var(--dp-inset-border)] pt-2 text-[11px] sm:grid-cols-3">
                             <div className="min-w-0">
-                              <dt className="font-medium text-slate-500 [.dark_&]:text-slate-400">
+                              <dt className="font-medium text-[var(--dp-text-secondary)]">
                                 Route
                               </dt>
-                              <dd className="mt-0.5 break-all font-mono text-slate-700 [.dark_&]:text-slate-300">
+                              <dd className="mt-0.5 break-all font-mono text-[var(--dp-text)]">
                                 {ticket.diagnostics.route ?? '—'}
                               </dd>
                             </div>
                             <div className="min-w-0">
-                              <dt className="font-medium text-slate-500 [.dark_&]:text-slate-400">
+                              <dt className="font-medium text-[var(--dp-text-secondary)]">
                                 Browser
                               </dt>
-                              <dd className="mt-0.5 break-words text-slate-700 [.dark_&]:text-slate-300">
+                              <dd className="mt-0.5 break-words text-[var(--dp-text)]">
                                 {ticket.diagnostics.browser ?? '—'}
                               </dd>
                             </div>
                             <div className="min-w-0">
-                              <dt className="font-medium text-slate-500 [.dark_&]:text-slate-400">
+                              <dt className="font-medium text-[var(--dp-text-secondary)]">
                                 Viewport
                               </dt>
-                              <dd className="mt-0.5 text-slate-700 [.dark_&]:text-slate-300">
+                              <dd className="mt-0.5 text-[var(--dp-text)]">
                                 {ticket.diagnostics.viewport ?? '—'}
                               </dd>
                             </div>
@@ -2014,7 +2055,7 @@ export function HelpSupportPage() {
         <div
           role="status"
           aria-live="polite"
-          className="hs-toast fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white shadow-lg [.dark_&]:bg-slate-800 [.dark_&]:ring-1 [.dark_&]:ring-slate-700"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full border border-[var(--dp-obsidian-border)] bg-[var(--dp-obsidian)] px-4 py-2.5 text-sm font-medium text-[var(--dp-obsidian-text)] shadow-lg"
         >
           <CheckCircle2
             className="h-4 w-4 text-emerald-400"
