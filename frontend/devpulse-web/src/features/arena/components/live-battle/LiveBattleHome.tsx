@@ -1,0 +1,604 @@
+import React, { useMemo, useState } from 'react';
+import type {
+  LiveBattleCreateInput,
+  LiveBattleCreateRoomInput,
+  LiveBattleDifficulty,
+  LiveBattleEntry,
+  LiveBattleQuestionCount,
+  LiveBattleSnapshot,
+} from '../../types/live-battle';
+import { CODING_CHALLENGE_CATALOG } from '../../lib/coding/catalog';
+import { FOCUS_RING_DARK, Panel, Pill, PrimaryButton, SecondaryButton } from '../ui';
+import {
+  CopyCodeButton,
+  PlayerAvatar,
+  StatusPill,
+  describeBattleResult,
+  formatLocalTime,
+  initialsForName,
+  matchConfigLabel,
+  otherParticipant,
+} from './battle-ui';
+
+const FIELD_CLASS = `h-10 w-full min-w-0 rounded-xl border border-border bg-light-surface px-3 font-body-sm text-primary-text focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING_DARK}`;
+
+const DIFFICULTIES: LiveBattleDifficulty[] = ['Easy', 'Medium', 'Hard'];
+const QUESTION_COUNTS: LiveBattleQuestionCount[] = [1, 2];
+const ROOM_DURATION_MINS = 10;
+const MAX_ROOM_CODE_LENGTH = 6;
+
+function sanitizeRoomCode(value: string): string {
+  return value.replace(/\D/g, '').slice(0, MAX_ROOM_CODE_LENGTH);
+}
+
+export interface LiveBattleHomeProps {
+  snapshot: LiveBattleSnapshot;
+  busy: boolean;
+  onCreateRoom: (input: LiveBattleCreateRoomInput) => void | Promise<void>;
+  onDirectInvite: (input: LiveBattleCreateInput & { opponentId: string }) => void | Promise<void>;
+  onJoinRoom: (roomCode: string) => void | Promise<void>;
+  onOpenBattle: (battleId: string) => void;
+  onRespond: (battleId: string, accept: boolean) => void | Promise<void>;
+  onCancel: (battleId: string) => void | Promise<void>;
+}
+
+export const LiveBattleHome: React.FC<LiveBattleHomeProps> = ({
+  snapshot,
+  busy,
+  onCreateRoom,
+  onDirectInvite,
+  onJoinRoom,
+  onOpenBattle,
+  onRespond,
+  onCancel,
+}) => {
+  const [difficulty, setDifficulty] = useState<LiveBattleDifficulty>('Medium');
+  const [questionCount, setQuestionCount] = useState<LiveBattleQuestionCount>(1);
+  const [opponentId, setOpponentId] = useState('');
+  const [roomCodeInput, setRoomCodeInput] = useState('');
+
+  const opponents = snapshot.opponents;
+  const selectedOpponentId = opponents.some((entry) => entry.id === opponentId)
+    ? opponentId
+    : '';
+
+  const poolTitles = useMemo(
+    () =>
+      CODING_CHALLENGE_CATALOG.filter(
+        (challenge) => challenge.difficulty === difficulty,
+      ).map((challenge) => challenge.title),
+    [difficulty],
+  );
+
+  const sortedBattles = useMemo(
+    () =>
+      [...snapshot.battles].sort(
+        (left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt),
+      ),
+    [snapshot.battles],
+  );
+  const liveBattles = sortedBattles.filter(
+    (entry) =>
+      entry.status === 'pending' ||
+      entry.status === 'accepted' ||
+      entry.status === 'active',
+  );
+  const historyBattles = sortedBattles.filter(
+    (entry) =>
+      entry.status === 'completed' ||
+      entry.status === 'declined' ||
+      entry.status === 'cancelled',
+  );
+
+  const completedCount = snapshot.battles.filter(
+    (entry) => entry.status === 'completed',
+  ).length;
+  const winCount = snapshot.battles.filter(
+    (entry) => entry.status === 'completed' && entry.viewerWon,
+  ).length;
+  const battleXp = snapshot.battles
+    .filter((entry) => entry.status === 'completed')
+    .reduce((total, entry) => total + entry.xpAwarded, 0);
+
+  const canCreate = !busy;
+  const canJoin = !busy && roomCodeInput.length === MAX_ROOM_CODE_LENGTH;
+
+  const handleCreate = () => {
+    if (!canCreate) return;
+    if (selectedOpponentId) {
+      void onDirectInvite({
+        opponentId: selectedOpponentId,
+        difficulty,
+        questionCount,
+        durationMins: ROOM_DURATION_MINS,
+      });
+      return;
+    }
+    void onCreateRoom({
+      difficulty,
+      questionCount,
+      durationMins: ROOM_DURATION_MINS,
+    });
+  };
+
+  const handleJoin = () => {
+    if (!canJoin) return;
+    void onJoinRoom(roomCodeInput);
+  };
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2 font-label-sm uppercase tracking-[0.16em] text-secondary-text">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-light-surface px-2.5 py-0.5 normal-case tracking-normal">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              Realtime 1v1
+            </span>
+            Live Battle Arena
+          </p>
+          <h1 className="mt-2 font-headline-lg text-primary-text">Live Battle</h1>
+          <p className="mt-1 max-w-3xl font-body-sm text-secondary-text">
+            Spin up a 6-digit room, face another developer in real time, and race a shared
+            timer across one or two curated coding questions. Both duelists see live
+            progress, ready states, and the countdown before the clock starts.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Pill tone="lavender" className="tabular-nums">
+            {winCount}W · {completedCount} played
+          </Pill>
+          <Pill tone="yellow" className="tabular-nums">
+            +{battleXp} battle XP
+          </Pill>
+        </div>
+      </div>
+
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <Panel className="flex min-w-0 flex-col gap-4 bg-dark-card text-white">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-label-sm uppercase tracking-[0.16em] text-lavender">
+                Host a duel
+              </p>
+              <h2 className="mt-1 font-headline-md text-white">Create a Battle Room</h2>
+              <p className="mt-1 max-w-xl font-body-sm text-white/65">
+                Pick the difficulty and question count. We&apos;ll mint a unique 6-digit
+                room code you can share, or send a direct invite to a member.
+              </p>
+            </div>
+            <span
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"
+              aria-hidden="true"
+            >
+              <span className="material-symbols-outlined text-[20px]">swords</span>
+            </span>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="min-w-0">
+              <span className="font-label-sm text-white/60" id="lb-difficulty-label">
+                Difficulty
+              </span>
+              <div
+                className="mt-1.5 grid min-w-0 grid-cols-3 gap-2"
+                role="group"
+                aria-labelledby="lb-difficulty-label"
+              >
+                {DIFFICULTIES.map((option) => {
+                  const active = option === difficulty;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={active}
+                      disabled={busy}
+                      onClick={() => setDifficulty(option)}
+                      className={`h-10 min-w-0 rounded-xl border px-2 font-label-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING_DARK} ${
+                        active
+                          ? 'border-white bg-white text-[#111216]'
+                          : 'border-white/15 bg-white/5 text-white/75 hover:bg-white/10'
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="min-w-0">
+                <span className="font-label-sm text-white/60" id="lb-count-label">
+                  Questions
+                </span>
+                <div
+                  className="mt-1.5 grid min-w-0 grid-cols-2 gap-2"
+                  role="group"
+                  aria-labelledby="lb-count-label"
+                >
+                  {QUESTION_COUNTS.map((count) => {
+                    const active = count === questionCount;
+                    return (
+                      <button
+                        key={count}
+                        type="button"
+                        aria-pressed={active}
+                        disabled={busy}
+                        onClick={() => setQuestionCount(count)}
+                        className={`h-10 min-w-0 rounded-xl border px-2 font-label-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING_DARK} ${
+                          active
+                            ? 'border-lavender bg-lavender text-on-lavender'
+                            : 'border-white/15 bg-white/5 text-white/75 hover:bg-white/10'
+                        }`}
+                      >
+                        {count} {count === 1 ? 'question' : 'questions'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="font-label-sm text-white/60">Shared timer</span>
+                <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2">
+                  <span
+                    className="material-symbols-outlined shrink-0 text-[18px] text-lavender"
+                    aria-hidden="true"
+                  >
+                    timer
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-code text-base leading-tight text-white tabular-nums">
+                      10:00
+                    </p>
+                    <p className="font-label-sm text-white/50">Fixed 10-minute battle</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <label className="flex min-w-0 flex-col gap-1.5 font-label-sm text-white/60">
+              Opponent
+              <select
+                className={FIELD_CLASS}
+                value={selectedOpponentId}
+                disabled={busy}
+                onChange={(event) => setOpponentId(event.target.value)}
+              >
+                <option value="">Open room — share the 6-digit code</option>
+                {opponents.map((opponent) => (
+                  <option key={opponent.id} value={opponent.id}>
+                    {opponent.name}
+                    {opponent.batch ? ` · ${opponent.batch}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+              <span className="font-label-sm uppercase tracking-wide text-white/50">
+                {difficulty} question pool
+              </span>
+              <p className="break-words font-body-sm text-white/75">
+                {poolTitles.length > 0
+                  ? poolTitles.join(' · ')
+                  : 'Questions are drawn from the live challenge catalog.'}
+              </p>
+              <p className="font-label-sm text-white/50">
+                Question 2 (when enabled) is drawn from the same difficulty pool.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <PrimaryButton
+              tone="inverse"
+              onClick={handleCreate}
+              disabled={!canCreate}
+              aria-busy={busy}
+              className="w-full sm:w-auto"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                {selectedOpponentId ? 'send' : 'add_circle'}
+              </span>
+              {selectedOpponentId ? 'Send direct invite' : 'Create Room & Get Code'}
+            </PrimaryButton>
+            <p className="font-label-sm text-white/50">
+              {selectedOpponentId
+                ? 'Your opponent gets an invite in their Rooms list.'
+                : 'A unique 6-digit room code is generated for every room.'}
+            </p>
+          </div>
+        </Panel>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <Panel className="flex min-w-0 flex-col gap-4">
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="font-label-sm uppercase tracking-[0.16em] text-secondary-text">
+                Have a code?
+              </p>
+              <h2 className="font-headline-md text-primary-text">Join a Battle Room</h2>
+              <p className="font-body-sm text-secondary-text">
+                Enter the 6-digit code from your opponent to jump straight into their VS
+                lobby.
+              </p>
+            </div>
+
+            <label className="flex min-w-0 flex-col gap-1.5 font-label-sm text-secondary-text">
+              6-digit room code
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={MAX_ROOM_CODE_LENGTH}
+                value={roomCodeInput}
+                onChange={(event) => setRoomCodeInput(sanitizeRoomCode(event.target.value))}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') handleJoin();
+                }}
+                placeholder="000000"
+                aria-label="6-digit room code"
+                className={`h-12 w-full min-w-0 rounded-xl border border-border bg-light-surface px-3 text-center font-code text-xl tracking-[0.45em] text-primary-text focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender ${FOCUS_RING_DARK}`}
+              />
+            </label>
+
+            <PrimaryButton
+              onClick={handleJoin}
+              disabled={!canJoin}
+              aria-busy={busy}
+              className="w-full"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                login
+              </span>
+              Join Battle Room
+            </PrimaryButton>
+
+            <p className="font-label-sm text-secondary-text">
+              Room codes are 6 digits. You can also accept direct invites from the Rooms
+              list below.
+            </p>
+          </Panel>
+
+          <Panel className="flex min-w-0 flex-col gap-3 bg-light-surface-subtle">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-title-md text-primary-text">Battle XP split</h2>
+              <Pill tone="mint">Fair-play scoring</Pill>
+            </div>
+            <ul className="flex min-w-0 flex-col gap-2 font-body-sm text-secondary-text">
+              <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
+                <span>Winner</span>
+                <strong className="shrink-0 font-label-sm text-primary-text">+5 XP</strong>
+              </li>
+              <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
+                <span>Runner-up</span>
+                <strong className="shrink-0 font-label-sm text-primary-text">+2 XP</strong>
+              </li>
+              <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
+                <span>Runner-up who finishes every question before timeout</span>
+                <strong className="shrink-0 font-label-sm text-primary-text">+3 XP</strong>
+              </li>
+              <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
+                <span>Cancel before start / forfeit</span>
+                <strong className="shrink-0 font-label-sm text-primary-text">0 XP</strong>
+              </li>
+            </ul>
+          </Panel>
+        </div>
+      </div>
+
+      <Panel className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="font-headline-md text-primary-text">Rooms &amp; Challenges</h2>
+            <p className="font-body-sm text-secondary-text">
+              Open rooms, incoming direct invites, ready lobbies, and live battles.
+            </p>
+          </div>
+          <Pill tone="neutral" className="tabular-nums">
+            {liveBattles.length} active
+          </Pill>
+        </div>
+
+        {liveBattles.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-8 text-center">
+            <span
+              className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-light-surface-subtle text-secondary-text"
+              aria-hidden="true"
+            >
+              <span className="material-symbols-outlined text-[24px]">meeting_room</span>
+            </span>
+            <p className="font-title-md text-primary-text">No live rooms yet</p>
+            <p className="max-w-md font-body-sm text-secondary-text">
+              Create a room above to generate a 6-digit code, or join a friend&apos;s room
+              to start a duel.
+            </p>
+          </div>
+        ) : (
+          <ul className="flex min-w-0 flex-col gap-3">
+            {liveBattles.map((entry) => (
+              <li key={entry.id} className="min-w-0">
+                <LiveRoomRow
+                  entry={entry}
+                  busy={busy}
+                  onOpen={() => onOpenBattle(entry.id)}
+                  onRespond={(accept) => void onRespond(entry.id, accept)}
+                  onCancel={() => void onCancel(entry.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="font-headline-md text-primary-text">Battle History</h2>
+            <p className="font-body-sm text-secondary-text">
+              Completed battles, declined invites, and cancelled rooms.
+            </p>
+          </div>
+          <Pill tone="neutral" className="tabular-nums">
+            {historyBattles.length} recorded
+          </Pill>
+        </div>
+
+        {historyBattles.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center font-body-sm text-secondary-text">
+            Finished battles will land here with their XP outcome.
+          </p>
+        ) : (
+          <ul className="flex min-w-0 flex-col gap-3">
+            {historyBattles.map((entry) => (
+              <li key={entry.id} className="min-w-0">
+                <HistoryRow entry={entry} onOpen={() => onOpenBattle(entry.id)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </div>
+  );
+};
+
+const LiveRoomRow: React.FC<{
+  entry: LiveBattleEntry;
+  busy: boolean;
+  onOpen: () => void;
+  onRespond: (accept: boolean) => void;
+  onCancel: () => void;
+}> = ({ entry, busy, onOpen, onRespond, onCancel }) => {
+  const other = otherParticipant(entry);
+  const isOpenRoom = entry.status === 'pending' && !entry.opponentId;
+  const otherName = other?.name ?? (isOpenRoom ? 'Open room' : 'Opponent');
+  const title = (() => {
+    if (entry.status === 'active') return `Live battle vs ${otherName}`;
+    if (entry.status === 'accepted') return `VS lobby with ${otherName}`;
+    if (entry.isOpponent) return `${entry.challenger.name} challenged you`;
+    if (isOpenRoom) return `Open room · code ${entry.roomCode}`;
+    return `Challenge sent to ${otherName}`;
+  })();
+
+  return (
+    <article className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-light-surface p-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3">
+        {other ? (
+          <PlayerAvatar
+            name={other.name}
+            initials={initialsForName(other.name)}
+            seed={other.id}
+          />
+        ) : (
+          <span
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-dashed border-border bg-light-surface-subtle text-secondary-text"
+            aria-hidden="true"
+          >
+            <span className="material-symbols-outlined text-[18px]">group_add</span>
+          </span>
+        )}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="break-words font-title-md text-primary-text">{title}</p>
+            <StatusPill status={entry.status} />
+          </div>
+          <p className="mt-0.5 break-words font-body-sm text-secondary-text">
+            {matchConfigLabel(entry)} · {entry.challenge.title}
+            {entry.questionCount > 1 ? ` + ${entry.questionCount - 1} more` : ''}
+          </p>
+          <p className="mt-0.5 break-words font-label-sm text-secondary-text">
+            {isOpenRoom && entry.roomCode
+              ? `Room code ${entry.roomCode}`
+              : entry.opponentId
+                ? 'Direct invite'
+                : 'Open room'}{' '}
+            · Updated {formatLocalTime(entry.updatedAt)}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex shrink-0 flex-wrap gap-2">
+        {entry.status === 'pending' && entry.isOpponent && (
+          <>
+            <PrimaryButton tone="mint" disabled={busy} onClick={() => onRespond(true)}>
+              Accept
+            </PrimaryButton>
+            <SecondaryButton disabled={busy} onClick={() => onRespond(false)}>
+              Decline
+            </SecondaryButton>
+          </>
+        )}
+        {(entry.status === 'pending' || entry.status === 'accepted') && (
+          <SecondaryButton onClick={onOpen}>
+            {entry.status === 'pending' && entry.isOpponent ? 'Open invite' : 'Enter Lobby'}
+          </SecondaryButton>
+        )}
+        {isOpenRoom && entry.isChallenger && entry.roomCode && (
+          <CopyCodeButton code={entry.roomCode} />
+        )}
+        {entry.status === 'pending' && entry.isChallenger && (
+          <SecondaryButton disabled={busy} onClick={onCancel}>
+            Cancel
+          </SecondaryButton>
+        )}
+        {entry.status === 'active' && (
+          <PrimaryButton tone="mint" onClick={onOpen}>
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              sword
+            </span>
+            Enter Battle
+          </PrimaryButton>
+        )}
+      </div>
+    </article>
+  );
+};
+
+const HistoryRow: React.FC<{
+  entry: LiveBattleEntry;
+  onOpen: () => void;
+}> = ({ entry, onOpen }) => {
+  const other = otherParticipant(entry);
+  const otherName = other?.name ?? 'Opponent';
+  const result = describeBattleResult(entry);
+
+  return (
+    <article className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-light-surface p-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3">
+        <PlayerAvatar
+          name={otherName}
+          initials={initialsForName(otherName)}
+          seed={other?.id ?? entry.id}
+        />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="break-words font-title-md text-primary-text">
+              {result.headline}
+            </p>
+            <StatusPill status={entry.status} />
+            {entry.status === 'completed' && (
+              <Pill tone={result.won ? 'mint' : result.draw ? 'yellow' : 'neutral'}>
+                +{entry.xpAwarded} XP
+              </Pill>
+            )}
+          </div>
+          <p className="mt-0.5 break-words font-body-sm text-secondary-text">
+            {result.detail} · {matchConfigLabel(entry)} · vs {otherName}
+          </p>
+          <p className="mt-0.5 font-label-sm text-secondary-text">
+            {entry.questionCount > 1
+              ? `${entry.mySolvedCount}/${entry.questionCount} solved · `
+              : ''}
+            Updated {formatLocalTime(entry.updatedAt)}
+          </p>
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-2">
+        <SecondaryButton onClick={onOpen}>
+          {entry.status === 'completed' ? 'View Results' : 'View Details'}
+        </SecondaryButton>
+      </div>
+    </article>
+  );
+};

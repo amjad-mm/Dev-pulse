@@ -1,18 +1,58 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { friendlySupabaseError } from '@/features/auth/lib/auth-errors';
 import { requireSupabaseClient } from '@/shared/lib/supabase';
-import type { ArenaChallengeDefinition } from '../types/arena';
 import type {
+  ArenaChallengeDefinition,
+  CodingProblemDefinition,
+} from '../types/arena';
+import type {
+  LiveBattleAnswerView,
   LiveBattleChallengeView,
+  LiveBattleCompletionReason,
+  LiveBattleConfig,
   LiveBattleCreateInput,
+  LiveBattleCreateRoomInput,
+  LiveBattleDifficulty,
   LiveBattleEntry,
+  LiveBattleJoinInput,
   LiveBattleParticipant,
+  LiveBattleQuestionCount,
+  LiveBattleQuestionView,
   LiveBattleRepository,
   LiveBattleSnapshot,
   LiveBattleStatus,
+  LiveBattleSubmitOutcome,
   LiveBattleSubmitResult,
 } from '../types/live-battle';
 import { evaluateCodingChallenge } from '../lib/challenge-checks';
+import { CODING_CHALLENGE_CATALOG } from '../lib/coding/catalog';
+import {
+  clampBattleDuration,
+  createAnswerEnvelope,
+  isSixDigitRoomCode,
+  normalizeRoomCode,
+  parseBattleCodeColumn,
+  readBattleConfig,
+  serializeAnswerEnvelope,
+  serializeBattleConfig,
+  type StoredBattleAnswerEnvelope,
+} from '../lib/live-battle/codec';
+import {
+  calculateBattleXp,
+  computeAnswerStats,
+  generateRoomCode,
+  isFinishedBeforeTimeout,
+  resolveBattleOutcome,
+  selectBattleQuestions,
+  type BattleOutcome,
+} from '../lib/live-battle/engine';
+import {
+  findCuratedChallenge,
+  normalizeBattleDifficulty,
+  toLiveBattleChallengeView,
+  toLiveBattleQuestionView,
+  verifyBattleCode,
+} from '../lib/live-battle/questions';
 import {
   CHALLENGE_COLUMNS,
   mapChallengeRow,
@@ -26,6 +66,30 @@ const SIGN_IN_REQUIRED = 'Please sign in to use Live Battle.';
 const BATTLE_COLUMNS =
   'id,challenger_id,opponent_id,challenge_id,status,duration_mins,started_at,ends_at,challenger_code,opponent_code,challenger_submitted_at,opponent_submitted_at,winner_id,created_at,updated_at';
 const PROFILE_COLUMNS = 'id,full_name,avatar_url,batch_code';
+
+const OWN_ERROR_MESSAGES = [
+  SIGN_IN_REQUIRED,
+  'This battle is no longer available.',
+  'This battle is not active.',
+  'This battle has already finished.',
+  'Only the challenged player can respond to this battle.',
+  'This challenge has already been answered or cancelled.',
+  'Only the challenger can cancel this challenge.',
+  'Only pending challenges can be cancelled.',
+  'Only pending or lobby battles can be cancelled.',
+  'Only accepted battles can be started.',
+  'This challenge is no longer available.',
+  'Live Battle challenges must be coding challenges.',
+  'Choose an opponent from the list.',
+  'Enter the 6-digit room code.',
+  'No open battle room matches that code.',
+  'That battle room is no longer available.',
+  'You cannot join your own battle room.',
+  'No coding challenges are available for Live Battle yet.',
+  'Rematch needs both players in the battle.',
+  'Could not allocate a unique room code. Please try again.',
+  'This battle is not accepting responses right now.',
+];
 
 type Dict = Record<string, unknown>;
 
@@ -54,6 +118,20 @@ interface ProfileRow {
   batch_code: string | null;
 }
 
+interface ResolvedBattleRow {
+  config: LiveBattleConfig;
+  questions: LiveBattleQuestionView[];
+  legacyChallenge: ArenaChallengeDefinition | null;
+}
+
+interface AnalyzedBattleRow extends ResolvedBattleRow {
+  status: LiveBattleStatus;
+  challengerEnvelope: StoredBattleAnswerEnvelope;
+  opponentEnvelope: StoredBattleAnswerEnvelope;
+  forfeitedBy: string | null;
+  outcome: BattleOutcome;
+}
+
 const VALID_STATUSES: LiveBattleStatus[] = [
   'pending',
   'accepted',
@@ -76,10 +154,20 @@ function asNumber(value: unknown, fallback = 0): number {
   return fallback;
 }
 
+function asIsoOrNull(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 function mapStatus(value: unknown): LiveBattleStatus {
   return typeof value === 'string' && (VALID_STATUSES as string[]).includes(value)
     ? (value as LiveBattleStatus)
     : 'cancelled';
+}
+
+function normalizeTitle(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 function mapParticipant(row: ProfileRow): LiveBattleParticipant {
@@ -91,72 +179,374 @@ function mapParticipant(row: ProfileRow): LiveBattleParticipant {
   };
 }
 
-function toChallengeView(challenge: ArenaChallengeDefinition): LiveBattleChallengeView {
-  const parsedDuration = parseInt(challenge.duration, 10);
-  return {
-    id: challenge.id,
-    title: challenge.title,
-    category: challenge.category,
-    difficulty: challenge.difficulty,
-    prompt: challenge.promptDetails,
-    starterCode: challenge.starterCode,
-    durationMins: Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 15,
-    xpReward: challenge.xp,
-  };
-}
-
 function toError(error: unknown, fallback: string): Error {
-  if (error instanceof Error && error.message && !error.message.includes('fetch')) {
-    const ownMessages = [
-      SIGN_IN_REQUIRED,
-      'This battle is no longer available.',
-      'Only the challenged player can respond to this battle.',
-      'This challenge has already been answered or cancelled.',
-      'Only the challenger can cancel this challenge.',
-      'Only pending challenges can be cancelled.',
-      'Only accepted battles can be started.',
-      'This battle is not active.',
-      'This battle has already finished.',
-      'This challenge is no longer available.',
-      'Live Battle challenges must be coding challenges.',
-      'Choose an opponent from the list.',
-    ];
-    if (ownMessages.includes(error.message)) return error;
+  if (error instanceof Error && error.message) {
+    if (OWN_ERROR_MESSAGES.includes(error.message)) return error;
+    if (error.message.includes('fetch')) {
+      return new Error(friendlySupabaseError(error, fallback));
+    }
   }
   return new Error(friendlySupabaseError(error, fallback));
 }
 
-function evaluatePassed(
-  challenge: ArenaChallengeDefinition,
-  code: string,
-): boolean {
-  if (!code || code.trim().length === 0) return false;
-  return evaluateCodingChallenge(challenge, code).passed;
+function pickDbChallengeForCurated(
+  curated: CodingProblemDefinition,
+  dbCoding: readonly ArenaChallengeDefinition[],
+): ArenaChallengeDefinition {
+  const title = normalizeTitle(curated.title);
+  const matched =
+    dbCoding.find(
+      (challenge) =>
+        challenge.id === curated.id ||
+        curated.aliases?.includes(challenge.id) === true ||
+        normalizeTitle(challenge.title) === title,
+    ) ?? null;
+  const fallback = matched ?? dbCoding[0];
+  if (!fallback) {
+    throw new Error('No coding challenges are available for Live Battle yet.');
+  }
+  return fallback;
 }
 
-function determineWinnerFromCodes(
-  row: BattleRow,
-  challenge: ArenaChallengeDefinition,
-): string | null {
-  const challengerPassed = evaluatePassed(challenge, asString(row.challenger_code));
-  const opponentPassed = evaluatePassed(challenge, asString(row.opponent_code));
-  if (challengerPassed && !opponentPassed) return row.challenger_id;
-  if (opponentPassed && !challengerPassed) return row.opponent_id;
-  if (challengerPassed && opponentPassed) {
-    const challengerAt = Date.parse(asString(row.challenger_submitted_at));
-    const opponentAt = Date.parse(asString(row.opponent_submitted_at));
-    if (Number.isFinite(challengerAt) && Number.isFinite(opponentAt)) {
-      if (challengerAt <= opponentAt) return row.challenger_id;
-      return row.opponent_id;
-    }
-    if (Number.isFinite(challengerAt)) return row.challenger_id;
-    if (Number.isFinite(opponentAt)) return row.opponent_id;
+interface PlannedQuestionSet {
+  questionIds: string[];
+  difficulty: LiveBattleDifficulty;
+  questionCount: LiveBattleQuestionCount;
+  mainDbChallenge: ArenaChallengeDefinition;
+}
+
+function planBattleQuestionSet(
+  catalog: readonly ArenaChallengeDefinition[],
+  options: {
+    difficulty?: LiveBattleDifficulty;
+    questionCount?: LiveBattleQuestionCount;
+    seed: string;
+    requestedChallengeId?: string;
+  },
+): PlannedQuestionSet {
+  const dbCoding = catalog.filter((challenge) => challenge.category === 'coding');
+  if (dbCoding.length === 0) {
+    throw new Error('No coding challenges are available for Live Battle yet.');
   }
-  return null;
+  const count: LiveBattleQuestionCount = options.questionCount === 2 ? 2 : 1;
+  const plans: Array<{
+    questionId: string;
+    curated: CodingProblemDefinition | null;
+    dbChallenge: ArenaChallengeDefinition;
+  }> = [];
+
+  let requestedDb: ArenaChallengeDefinition | null = null;
+  let requestedCurated: CodingProblemDefinition | null = null;
+  if (options.requestedChallengeId) {
+    const requested = options.requestedChallengeId;
+    requestedDb = dbCoding.find((challenge) => challenge.id === requested) ?? null;
+    requestedCurated =
+      CODING_CHALLENGE_CATALOG.find(
+        (challenge) =>
+          challenge.id === requested || challenge.aliases?.includes(requested) === true,
+      ) ??
+      (requestedDb ? findCuratedChallenge(requestedDb) : null);
+    if (!requestedDb && !requestedCurated) {
+      throw new Error('This challenge is no longer available.');
+    }
+  }
+
+  let difficulty: LiveBattleDifficulty;
+  if (options.difficulty) {
+    difficulty = normalizeBattleDifficulty(options.difficulty);
+  } else if (requestedCurated) {
+    difficulty = requestedCurated.difficulty;
+  } else if (requestedDb) {
+    difficulty = normalizeBattleDifficulty(requestedDb.difficulty);
+  } else {
+    difficulty = 'Medium';
+  }
+
+  if (requestedCurated) {
+    plans.push({
+      questionId: requestedCurated.id,
+      curated: requestedCurated,
+      dbChallenge:
+        requestedDb ?? pickDbChallengeForCurated(requestedCurated, dbCoding),
+    });
+  } else if (requestedDb) {
+    plans.push({
+      questionId: requestedDb.id,
+      curated: null,
+      dbChallenge: requestedDb,
+    });
+  }
+
+  // Ask for two candidates so a requested challenge that overlaps the seeded
+  // selection still leaves enough unique questions for a 2-question battle.
+  const candidates = selectBattleQuestions(
+    CODING_CHALLENGE_CATALOG,
+    difficulty,
+    2,
+    options.seed,
+  );
+  for (const curated of candidates) {
+    if (plans.length >= count) break;
+    if (
+      plans.some(
+        (plan) =>
+          plan.questionId === curated.id ||
+          (plan.curated && plan.curated.id === curated.id),
+      )
+    ) {
+      continue;
+    }
+    plans.push({
+      questionId: curated.id,
+      curated,
+      dbChallenge: pickDbChallengeForCurated(curated, dbCoding),
+    });
+  }
+
+  if (plans.length === 0) {
+    const fallback = CODING_CHALLENGE_CATALOG[0];
+    if (!fallback) {
+      throw new Error('No coding challenges are available for Live Battle yet.');
+    }
+    plans.push({
+      questionId: fallback.id,
+      curated: fallback,
+      dbChallenge: pickDbChallengeForCurated(fallback, dbCoding),
+    });
+  }
+
+  const selected = plans.slice(0, count);
+  return {
+    questionIds: selected.map((plan) => plan.questionId),
+    difficulty,
+    questionCount: selected.length === 2 ? 2 : 1,
+    mainDbChallenge: selected[0].dbChallenge,
+  };
+}
+
+function buildQuestionViews(
+  questionIds: readonly string[],
+  challengeById: Map<string, ArenaChallengeDefinition>,
+): LiveBattleQuestionView[] {
+  const views: LiveBattleQuestionView[] = [];
+  for (const id of questionIds) {
+    const curated = CODING_CHALLENGE_CATALOG.find(
+      (challenge) => challenge.id === id || challenge.aliases?.includes(id) === true,
+    );
+    if (curated) {
+      views.push(toLiveBattleQuestionView(curated, views.length));
+      continue;
+    }
+    const dbChallenge = challengeById.get(id);
+    if (dbChallenge) {
+      views.push(toLiveBattleQuestionView(dbChallenge, views.length));
+    }
+  }
+  return views;
+}
+
+function resolveQuestionsForRow(
+  row: BattleRow,
+  challengeById: Map<string, ArenaChallengeDefinition>,
+): ResolvedBattleRow | null {
+  const dbChallenge = challengeById.get(row.challenge_id) ?? null;
+  let config = readBattleConfig(row.challenger_code, row.opponent_code);
+
+  if (!config) {
+    const parsedChallenger = parseBattleCodeColumn(row.challenger_code);
+    const status = mapStatus(row.status);
+    const legacyRoomCode =
+      parsedChallenger.kind === 'legacy-room-code' &&
+      (status === 'pending' || status === 'accepted')
+        ? parsedChallenger.code
+        : '';
+    const curated =
+      (dbChallenge ? findCuratedChallenge(dbChallenge) : null) ??
+      CODING_CHALLENGE_CATALOG.find(
+        (challenge) =>
+          challenge.id === row.challenge_id ||
+          challenge.aliases?.includes(row.challenge_id) === true,
+      ) ??
+      null;
+    const questionId = curated?.id ?? dbChallenge?.id ?? row.challenge_id;
+    if (!questionId) return null;
+    config = {
+      roomCode: legacyRoomCode,
+      difficulty: curated?.difficulty ?? normalizeBattleDifficulty(dbChallenge?.difficulty),
+      questionCount: 1,
+      questionIds: [questionId],
+      durationMins: clampBattleDuration(row.duration_mins, 15),
+    };
+  }
+
+  const wanted: LiveBattleQuestionCount = config.questionCount === 2 ? 2 : 1;
+  let questions = buildQuestionViews(config.questionIds, challengeById).slice(0, wanted);
+  if (questions.length === 0 && dbChallenge) {
+    questions = [toLiveBattleQuestionView(dbChallenge, 0)];
+  }
+  if (questions.length === 0) return null;
+
+  const questionCount: LiveBattleQuestionCount = questions.length >= 2 ? 2 : 1;
+  const effectiveConfig: LiveBattleConfig = {
+    ...config,
+    questionCount,
+    questionIds: questions.map((question) => question.coding.id),
+  };
+  return {
+    config: effectiveConfig,
+    questions,
+    legacyChallenge: dbChallenge ?? findCuratedChallengeForId(row.challenge_id),
+  };
+}
+
+function findCuratedChallengeForId(
+  challengeId: string,
+): CodingProblemDefinition | null {
+  return (
+    CODING_CHALLENGE_CATALOG.find(
+      (challenge) =>
+        challenge.id === challengeId || challenge.aliases?.includes(challengeId) === true,
+    ) ?? null
+  );
+}
+
+function readPlayerEnvelope(
+  raw: unknown,
+  config: LiveBattleConfig,
+  legacyChallenge: ArenaChallengeDefinition | null,
+  legacy: { submittedAt: string | null; allowRoomCodeAsCode: boolean },
+): StoredBattleAnswerEnvelope {
+  const parsed = parseBattleCodeColumn(raw);
+  if (parsed.kind === 'answers') {
+    const answers: LiveBattleAnswerView[] = [];
+    for (let index = 0; index < config.questionCount; index += 1) {
+      const existing = parsed.envelope.answers[index];
+      answers.push(
+        existing
+          ? { ...existing, index }
+          : { index, code: '', submittedAt: null, passed: false },
+      );
+    }
+    return {
+      ...parsed.envelope,
+      config,
+      answers,
+    };
+  }
+
+  const envelope = createAnswerEnvelope(config);
+  const legacyCode =
+    parsed.kind === 'legacy-code'
+      ? parsed.code
+      : parsed.kind === 'legacy-room-code' && legacy.allowRoomCodeAsCode
+        ? parsed.code
+        : '';
+  if (legacyCode.trim().length > 0) {
+    const passed = legacyChallenge
+      ? evaluateCodingChallenge(legacyChallenge, legacyCode).passed
+      : false;
+    envelope.answers[0] = {
+      index: 0,
+      code: legacyCode,
+      submittedAt: legacy.submittedAt,
+      passed,
+    };
+  }
+  return envelope;
+}
+
+function analyzeBattleRow(
+  row: BattleRow,
+  challengeById: Map<string, ArenaChallengeDefinition>,
+  nowMs: number,
+): AnalyzedBattleRow | null {
+  const resolved = resolveQuestionsForRow(row, challengeById);
+  if (!resolved) return null;
+  const { config, questions, legacyChallenge } = resolved;
+  const status = mapStatus(row.status);
+  const allowRoomCodeAsCode = status === 'active' || status === 'completed';
+  const challengerEnvelope = readPlayerEnvelope(
+    row.challenger_code,
+    config,
+    legacyChallenge,
+    {
+      submittedAt: asIsoOrNull(row.challenger_submitted_at),
+      allowRoomCodeAsCode,
+    },
+  );
+  const opponentEnvelope = readPlayerEnvelope(
+    row.opponent_code,
+    config,
+    legacyChallenge,
+    {
+      submittedAt: asIsoOrNull(row.opponent_submitted_at),
+      allowRoomCodeAsCode,
+    },
+  );
+  const forfeitedBy = challengerEnvelope.forfeited
+    ? row.challenger_id
+    : opponentEnvelope.forfeited
+      ? row.opponent_id
+      : null;
+  const outcome = resolveBattleOutcome({
+    challengerId: row.challenger_id,
+    opponentId: row.opponent_id,
+    challengerAnswers: challengerEnvelope.answers,
+    opponentAnswers: opponentEnvelope.answers,
+    startedAt: row.started_at,
+    endsAt: row.ends_at,
+    nowMs,
+    forfeitedBy,
+  });
+  return {
+    config,
+    questions,
+    legacyChallenge,
+    status,
+    challengerEnvelope,
+    opponentEnvelope,
+    forfeitedBy,
+    outcome,
+  };
+}
+
+function latestSubmittedAt(answers: readonly LiveBattleAnswerView[]): string | null {
+  let latest: string | null = null;
+  for (const answer of answers) {
+    if (answer.submittedAt && (!latest || answer.submittedAt > latest)) {
+      latest = answer.submittedAt;
+    }
+  }
+  return latest;
+}
+
+function latestCode(answers: readonly LiveBattleAnswerView[]): string {
+  let code = '';
+  for (const answer of answers) {
+    if (answer.code.trim().length > 0) code = answer.code;
+  }
+  return code;
+}
+
+function extractRoomCode(row: BattleRow): string {
+  const parsed = parseBattleCodeColumn(row.challenger_code);
+  if (parsed.kind === 'config') return parsed.config.roomCode;
+  if (parsed.kind === 'legacy-room-code') return parsed.code;
+  const config = readBattleConfig(row.challenger_code, row.opponent_code);
+  return config?.roomCode ?? '';
 }
 
 export class SupabaseLiveBattleRepository implements LiveBattleRepository {
   private tail: Promise<unknown> = Promise.resolve();
+  private readonly resolveClient: () => SupabaseClient;
+
+  /**
+   * `resolveClient` defaults to the shared browser Supabase singleton; tests
+   * can inject a scoped client to simulate two players sharing one database.
+   */
+  constructor(resolveClient: () => SupabaseClient = requireSupabaseClient) {
+    this.resolveClient = resolveClient;
+  }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const run = this.tail.then(() => task());
@@ -176,6 +566,47 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
     const email = typeof data.user.email === 'string' ? data.user.email : '';
     const fallbackName = email.split('@')[0]?.trim() || 'DevPulse Member';
     return { id: data.user.id, fallbackName };
+  }
+
+  private async loadChallengeCatalog(
+    supabase: SupabaseClient,
+  ): Promise<ArenaChallengeDefinition[]> {
+    const { data, error } = await supabase
+      .from('challenges')
+      .select(CHALLENGE_COLUMNS)
+      .eq('is_active', true)
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return ((data ?? []) as unknown as ChallengeRow[])
+      .map(mapChallengeRow)
+      .filter((challenge): challenge is ArenaChallengeDefinition => challenge !== null);
+  }
+
+  private async listOpenBattleRows(
+    supabase: SupabaseClient,
+  ): Promise<BattleRow[]> {
+    const { data, error } = await supabase
+      .from('arena_battles')
+      .select(BATTLE_COLUMNS)
+      .eq('status', 'pending')
+      .is('opponent_id', null)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return ((data ?? []) as unknown as BattleRow[]).map((row) => ({ ...row }));
+  }
+
+  private async fetchBattleRow(
+    supabase: SupabaseClient,
+    battleId: string,
+  ): Promise<BattleRow | null> {
+    const { data, error } = await supabase
+      .from('arena_battles')
+      .select(BATTLE_COLUMNS)
+      .eq('id', battleId)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? ({ ...(data as unknown as BattleRow) } as BattleRow) : null;
   }
 
   private async loadSnapshotFor(
@@ -236,34 +667,46 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
 
-    // Expire active battles whose time window has ended.
+    // Finalize active battles that have naturally completed or timed out.
     for (const row of battleRows) {
       if (row.status !== 'active') continue;
-      const endsMs = Date.parse(asString(row.ends_at));
-      if (!Number.isFinite(endsMs) || endsMs > nowMs) continue;
-      const challenge = challengeById.get(row.challenge_id);
-      const winnerId = challenge ? determineWinnerFromCodes(row, challenge) : null;
+      const analysis = analyzeBattleRow(row, challengeById, nowMs);
+      if (!analysis || !analysis.outcome.complete) continue;
       const { error: expireError } = await supabase
         .from('arena_battles')
-        .update({ status: 'completed', winner_id: winnerId, updated_at: nowIso })
+        .update({
+          status: 'completed',
+          winner_id: analysis.outcome.winnerId,
+          updated_at: nowIso,
+        })
         .eq('id', row.id)
-        .eq('status', 'active');
+        .eq('status', 'active')
+        .select('id');
       if (expireError) {
         throw new Error(friendlySupabaseError(expireError, LOAD_FALLBACK));
       }
       row.status = 'completed';
-      row.winner_id = winnerId;
+      row.winner_id = analysis.outcome.winnerId;
       row.updated_at = nowIso;
     }
 
     const battles: LiveBattleEntry[] = [];
     for (const row of battleRows) {
-      const challenge = challengeById.get(row.challenge_id);
-      if (!challenge) continue;
-      const status = mapStatus(row.status);
       const isChallenger = row.challenger_id === uid;
       const isOpponent = row.opponent_id === uid;
       if (!isChallenger && !isOpponent) continue;
+
+      const analysis = analyzeBattleRow(row, challengeById, nowMs);
+      if (!analysis) continue;
+      const { config, questions, challengerEnvelope, opponentEnvelope, forfeitedBy } =
+        analysis;
+      const status = mapStatus(row.status);
+      const myEnvelope = isChallenger ? challengerEnvelope : opponentEnvelope;
+      const otherEnvelope = isChallenger ? opponentEnvelope : challengerEnvelope;
+      const myAnswers = myEnvelope.answers;
+      const opponentAnswers = otherEnvelope.answers;
+      const myStats = computeAnswerStats(myAnswers, row.started_at);
+      const otherStats = computeAnswerStats(opponentAnswers, row.started_at);
 
       const challenger =
         participants.get(row.challenger_id) ?? {
@@ -280,7 +723,67 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
             batch: '',
           }
         : null;
-      const winnerId = row.winner_id ?? null;
+
+      const resolvedWinnerId =
+        status === 'completed' ? row.winner_id ?? analysis.outcome.winnerId : null;
+      const viewerWon = resolvedWinnerId === uid;
+
+      let completionReason: LiveBattleCompletionReason | null = null;
+      if (status === 'cancelled' || status === 'declined') {
+        completionReason = 'cancelled';
+      } else if (status === 'completed') {
+        completionReason = forfeitedBy
+          ? 'forfeit'
+          : analysis.outcome.complete
+            ? analysis.outcome.reason
+            : resolvedWinnerId
+              ? 'timeout'
+              : 'draw';
+      }
+
+      const finishedBeforeTimeout = isFinishedBeforeTimeout(
+        myStats.finishedAt,
+        row.ends_at,
+      );
+      const xpAwarded =
+        status === 'completed'
+          ? calculateBattleXp({
+              viewerId: uid,
+              winnerId: resolvedWinnerId,
+              allSolved: myStats.allSolved,
+              finishedBeforeTimeout,
+              forfeitedBy,
+            })
+          : 0;
+
+      const mySubmittedAt =
+        latestSubmittedAt(myAnswers) ??
+        (isChallenger
+          ? asIsoOrNull(row.challenger_submitted_at)
+          : asIsoOrNull(row.opponent_submitted_at));
+      const opponentSubmitted =
+        opponentAnswers.some(
+          (answer) => answer.submittedAt !== null || answer.passed,
+        ) ||
+        Boolean(
+          isChallenger ? row.opponent_submitted_at : row.challenger_submitted_at,
+        );
+
+      const primaryQuestion = questions[0];
+      const challengeView: LiveBattleChallengeView = {
+        id: primaryQuestion.id,
+        title: primaryQuestion.title,
+        category: primaryQuestion.category,
+        difficulty: primaryQuestion.difficulty,
+        prompt: primaryQuestion.prompt,
+        starterCode: primaryQuestion.starterCode,
+        durationMins: config.durationMins,
+        xpReward: primaryQuestion.xpReward,
+        ...(primaryQuestion.expectedKeywords
+          ? { expectedKeywords: primaryQuestion.expectedKeywords }
+          : {}),
+        ...(primaryQuestion.topic ? { topic: primaryQuestion.topic } : {}),
+      };
 
       battles.push({
         id: row.id,
@@ -288,86 +791,183 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
         opponentId: row.opponent_id,
         challengeId: row.challenge_id,
         status,
-        durationMins: Math.max(5, Math.min(60, Math.round(asNumber(row.duration_mins, 15)))),
+        durationMins: clampBattleDuration(row.duration_mins, config.durationMins),
         startedAt: row.started_at ?? null,
         endsAt: row.ends_at ?? null,
-        winnerId,
+        winnerId: resolvedWinnerId,
         createdAt: asString(row.created_at),
         updatedAt: asString(row.updated_at) || asString(row.created_at),
         challenger,
         opponent,
-        challenge: toChallengeView(challenge),
+        challenge: challengeView,
         isChallenger,
         isOpponent,
-        myCode: isChallenger
-          ? asString(row.challenger_code)
-          : asString(row.opponent_code),
-        mySubmittedAt: isChallenger
-          ? row.challenger_submitted_at ?? null
-          : row.opponent_submitted_at ?? null,
-        opponentSubmitted: isChallenger
-          ? Boolean(row.opponent_submitted_at)
-          : Boolean(row.challenger_submitted_at),
-        viewerWon: winnerId === uid,
+        myCode: latestCode(myAnswers),
+        mySubmittedAt,
+        opponentSubmitted,
+        viewerWon,
+        roomCode: config.roomCode,
+        difficulty: config.difficulty,
+        questionCount: config.questionCount,
+        questions,
+        myAnswers,
+        opponentAnswers,
+        mySolvedCount: myStats.solvedCount,
+        opponentSolvedCount: otherStats.solvedCount,
+        myFinishedAt:
+          myStats.finishedAt ?? (myEnvelope.forfeited ? myEnvelope.finishedAt : null),
+        opponentFinishedAt:
+          otherStats.finishedAt ??
+          (otherEnvelope.forfeited ? otherEnvelope.finishedAt : null),
+        completionReason,
+        xpAwarded,
+        xpServerAwarded: 0,
+        forfeitedBy,
+        canRematch:
+          (status === 'completed' || status === 'cancelled' || status === 'declined') &&
+          Boolean(row.opponent_id),
       });
     }
 
-    // Ensure completed battles grant their idempotent XP rewards to the viewer.
-    const completedBattles = battles.filter(
-      (entry) =>
-        entry.status === 'completed' &&
-        (entry.mySubmittedAt !== null || entry.viewerWon),
-    );
-    if (completedBattles.length > 0) {
-      const { data: logData, error: logError } = await supabase
-        .from('activity_logs')
-        .select('action_type,reference_id')
-        .eq('user_id', uid)
-        .in('action_type', ['battle_completed', 'battle_won'])
-        .limit(500);
-      if (logError) {
-        throw new Error(friendlySupabaseError(logError, LOAD_FALLBACK));
-      }
-      const logged = new Set(
-        ((logData ?? []) as unknown as Array<{ action_type?: string; reference_id?: string }>).map(
-          (entry) => `${asString(entry.action_type)}:${asString(entry.reference_id)}`,
-        ),
-      );
-      for (const entry of completedBattles) {
-        const rewardActions: Array<'battle_completed' | 'battle_won'> = [
-          'battle_completed',
-        ];
-        if (entry.viewerWon) rewardActions.push('battle_won');
-        for (const action of rewardActions) {
-          const key = `${action}:${entry.id}`;
-          if (logged.has(key)) continue;
-          try {
-            const { error } = await supabase.rpc('award_activity_xp', {
-              p_action_type: action,
-              p_reference_id: entry.id,
-            });
-            if (!error) logged.add(key);
-          } catch {
-            // Reward reconciliation is best-effort; loading battle history must not fail.
-          }
-        }
-      }
-    }
+    await this.reconcileBattleXp(supabase, uid, battles);
 
     return {
       viewer,
       opponents,
       challenges: catalog
         .filter((challenge) => challenge.category === 'coding')
-        .map(toChallengeView),
+        .map(toLiveBattleChallengeView),
       battles,
     };
+  }
+
+  /**
+   * Persists battle XP through the existing `award_activity_xp` RPC.
+   *
+   * The deployed schema only exposes fixed action rewards (`battle_won` /
+   * `battle_completed`), so the product XP amounts (+5 / +2 / +3) are computed
+   * in `calculateBattleXp` for the UI while the server ledger records the
+   * canonical battle actions so dashboard and leaderboard totals update.
+   */
+  private async reconcileBattleXp(
+    supabase: SupabaseClient,
+    uid: string,
+    battles: LiveBattleEntry[],
+  ): Promise<void> {
+    const candidates = battles.filter(
+      (entry) => entry.status === 'completed' && entry.xpAwarded > 0,
+    );
+    if (candidates.length === 0) return;
+
+    const logged = new Map<string, number>();
+    try {
+      const { data, error } = await supabase
+        .from('activity_logs')
+        .select('action_type,reference_id,points')
+        .eq('user_id', uid)
+        .in('action_type', ['battle_completed', 'battle_won'])
+        .limit(500);
+      if (!error) {
+        for (const row of (data ?? []) as unknown as Array<{
+          action_type?: unknown;
+          reference_id?: unknown;
+          points?: unknown;
+        }>) {
+          const key = `${asString(row.action_type)}:${asString(row.reference_id)}`;
+          logged.set(key, Math.max(0, Math.round(asNumber(row.points, 0))));
+        }
+      }
+    } catch {
+      // Reconciliation is best-effort; never fail loading the battle list.
+    }
+
+    for (const entry of candidates) {
+      const action = entry.winnerId === uid ? 'battle_won' : 'battle_completed';
+      const key = `${action}:${entry.id}`;
+      if (logged.has(key)) {
+        entry.xpServerAwarded = logged.get(key) ?? 0;
+        continue;
+      }
+      try {
+        const { data, error } = await supabase.rpc('award_activity_xp', {
+          p_action_type: action,
+          p_reference_id: entry.id,
+        });
+        if (error) continue;
+        const points = Math.max(0, Math.round(asNumber(data, 0)));
+        entry.xpServerAwarded = points;
+        logged.set(key, points);
+      } catch {
+        // Reward reconciliation is best-effort; loading battle history must not fail.
+      }
+    }
+  }
+
+  private async createBattleRecord(
+    supabase: SupabaseClient,
+    user: { id: string; fallbackName: string },
+    options: {
+      opponentId: string | null;
+      durationMins: number;
+      difficulty?: LiveBattleDifficulty;
+      questionCount?: LiveBattleQuestionCount;
+      challengeId?: string;
+    },
+  ): Promise<LiveBattleSnapshot> {
+    const durationMins = clampBattleDuration(options.durationMins, 15);
+
+    if (options.opponentId) {
+      if (options.opponentId === user.id) {
+        throw new Error('Choose an opponent from the list.');
+      }
+      const { data: opponentData, error: opponentError } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('id', options.opponentId)
+        .maybeSingle();
+      if (opponentError) throw opponentError;
+      if (!opponentData) throw new Error('Choose an opponent from the list.');
+    }
+
+    const catalog = await this.loadChallengeCatalog(supabase);
+    const openCodes = options.opponentId
+      ? []
+      : (await this.listOpenBattleRows(supabase))
+          .map(extractRoomCode)
+          .filter((code) => isSixDigitRoomCode(code));
+    const roomCode = generateRoomCode(openCodes);
+    const plan = planBattleQuestionSet(catalog, {
+      difficulty: options.difficulty,
+      questionCount: options.questionCount ?? 1,
+      seed: `${roomCode}:${options.difficulty ?? ''}`,
+      requestedChallengeId: options.challengeId,
+    });
+    const config: LiveBattleConfig = {
+      roomCode,
+      difficulty: plan.difficulty,
+      questionCount: plan.questionCount,
+      questionIds: plan.questionIds,
+      durationMins,
+    };
+
+    const { error: insertError } = await supabase.from('arena_battles').insert({
+      challenger_id: user.id,
+      opponent_id: options.opponentId,
+      challenge_id: plan.mainDbChallenge.id,
+      status: 'pending',
+      duration_mins: durationMins,
+      challenger_code: serializeBattleConfig(config),
+      updated_at: new Date().toISOString(),
+    });
+    if (insertError) throw insertError;
+
+    return this.loadSnapshotFor(supabase, user.id, user.fallbackName);
   }
 
   async load(): Promise<LiveBattleSnapshot> {
     return this.enqueue(async () => {
       try {
-        const supabase = requireSupabaseClient();
+        const supabase = this.resolveClient();
         const user = await this.resolveUser(supabase);
         return await this.loadSnapshotFor(supabase, user.id, user.fallbackName);
       } catch (error) {
@@ -376,52 +976,69 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
     });
   }
 
-  async createBattle(input: LiveBattleCreateInput): Promise<LiveBattleSnapshot> {
+  async createRoom(input: LiveBattleCreateRoomInput): Promise<LiveBattleSnapshot> {
     return this.enqueue(async () => {
       try {
-        const supabase = requireSupabaseClient();
+        const supabase = this.resolveClient();
         const user = await this.resolveUser(supabase);
-        const opponentId = typeof input.opponentId === 'string' ? input.opponentId : '';
-        if (!opponentId || opponentId === user.id) {
-          throw new Error('Choose an opponent from the list.');
-        }
-        const durationMins = Math.max(
-          5,
-          Math.min(60, Math.round(asNumber(input.durationMins, 15))),
-        );
-
-        const { data: opponentData, error: opponentError } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('id', opponentId)
-          .maybeSingle();
-        if (opponentError) throw opponentError;
-        if (!opponentData) throw new Error('Choose an opponent from the list.');
-
-        const { data: challengeData, error: challengeError } = await supabase
-          .from('challenges')
-          .select(CHALLENGE_COLUMNS)
-          .eq('id', input.challengeId)
-          .eq('is_active', true)
-          .maybeSingle();
-        if (challengeError) throw challengeError;
-        const challenge = challengeData
-          ? mapChallengeRow(challengeData as unknown as ChallengeRow)
-          : null;
-        if (!challenge) throw new Error('This challenge is no longer available.');
-        if (challenge.category !== 'coding') {
-          throw new Error('Live Battle challenges must be coding challenges.');
-        }
-
-        const { error: insertError } = await supabase.from('arena_battles').insert({
-          challenger_id: user.id,
-          opponent_id: opponentId,
-          challenge_id: challenge.id,
-          status: 'pending',
-          duration_mins: durationMins,
+        return await this.createBattleRecord(supabase, user, {
+          opponentId: null,
+          durationMins: input.durationMins,
+          difficulty: normalizeBattleDifficulty(input.difficulty),
+          questionCount: input.questionCount === 2 ? 2 : 1,
         });
-        if (insertError) throw insertError;
+      } catch (error) {
+        throw toError(error, SAVE_FALLBACK);
+      }
+    });
+  }
 
+  async joinRoom(input: LiveBattleJoinInput): Promise<LiveBattleSnapshot> {
+    return this.enqueue(async () => {
+      try {
+        const supabase = this.resolveClient();
+        const user = await this.resolveUser(supabase);
+        const roomCode = normalizeRoomCode(input.roomCode);
+        if (!isSixDigitRoomCode(roomCode)) {
+          throw new Error('Enter the 6-digit room code.');
+        }
+        const openRows = await this.listOpenBattleRows(supabase);
+        const row = openRows.find((entry) => extractRoomCode(entry) === roomCode);
+        if (!row) {
+          const snapshot = await this.loadSnapshotFor(
+            supabase,
+            user.id,
+            user.fallbackName,
+          );
+          const existing = snapshot.battles.find(
+            (entry) =>
+              entry.roomCode === roomCode &&
+              entry.status !== 'cancelled' &&
+              entry.status !== 'declined' &&
+              (entry.isChallenger || entry.isOpponent),
+          );
+          if (existing) return snapshot;
+          throw new Error('No open battle room matches that code.');
+        }
+        if (row.challenger_id === user.id) {
+          throw new Error('You cannot join your own battle room.');
+        }
+        const nowIso = new Date().toISOString();
+        const { data: updatedRows, error: updateError } = await supabase
+          .from('arena_battles')
+          .update({
+            opponent_id: user.id,
+            status: 'accepted',
+            updated_at: nowIso,
+          })
+          .eq('id', row.id)
+          .eq('status', 'pending')
+          .is('opponent_id', null)
+          .select('id');
+        if (updateError) throw updateError;
+        if (((updatedRows ?? []) as unknown[]).length === 0) {
+          throw new Error('That battle room is no longer available.');
+        }
         return await this.loadSnapshotFor(supabase, user.id, user.fallbackName);
       } catch (error) {
         throw toError(error, SAVE_FALLBACK);
@@ -429,10 +1046,35 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
     });
   }
 
-  async respondBattle(battleId: string, accept: boolean): Promise<LiveBattleSnapshot> {
+  async createBattle(input: LiveBattleCreateInput): Promise<LiveBattleSnapshot> {
     return this.enqueue(async () => {
       try {
-        const supabase = requireSupabaseClient();
+        const supabase = this.resolveClient();
+        const user = await this.resolveUser(supabase);
+        const opponentId = typeof input.opponentId === 'string' ? input.opponentId : '';
+        if (!opponentId || opponentId === user.id) {
+          throw new Error('Choose an opponent from the list.');
+        }
+        return await this.createBattleRecord(supabase, user, {
+          opponentId,
+          durationMins: input.durationMins,
+          ...(input.difficulty ? { difficulty: input.difficulty } : {}),
+          ...(input.questionCount ? { questionCount: input.questionCount } : {}),
+          ...(input.challengeId ? { challengeId: input.challengeId } : {}),
+        });
+      } catch (error) {
+        throw toError(error, SAVE_FALLBACK);
+      }
+    });
+  }
+
+  async respondBattle(
+    battleId: string,
+    accept: boolean,
+  ): Promise<LiveBattleSnapshot> {
+    return this.enqueue(async () => {
+      try {
+        const supabase = this.resolveClient();
         const user = await this.resolveUser(supabase);
         const { data: battleData, error: battleError } = await supabase
           .from('arena_battles')
@@ -467,27 +1109,34 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
   async cancelBattle(battleId: string): Promise<LiveBattleSnapshot> {
     return this.enqueue(async () => {
       try {
-        const supabase = requireSupabaseClient();
+        const supabase = this.resolveClient();
         const user = await this.resolveUser(supabase);
         const { data: battleData, error: battleError } = await supabase
           .from('arena_battles')
-          .select('id,challenger_id,status')
+          .select('id,challenger_id,opponent_id,status')
           .eq('id', battleId)
           .maybeSingle();
         if (battleError) throw battleError;
         const battle = battleData as Dict | null;
         if (!battle) throw new Error('This battle is no longer available.');
-        if (asString(battle.challenger_id) !== user.id) {
+        const status = asString(battle.status);
+        const isChallenger = asString(battle.challenger_id) === user.id;
+        const isParticipant =
+          isChallenger || asString(battle.opponent_id) === user.id;
+        if (!isParticipant) {
+          throw new Error('This battle is no longer available.');
+        }
+        if (status === 'pending' && !isChallenger) {
           throw new Error('Only the challenger can cancel this challenge.');
         }
-        if (asString(battle.status) !== 'pending') {
-          throw new Error('Only pending challenges can be cancelled.');
+        if (status !== 'pending' && status !== 'accepted') {
+          throw new Error('Only pending or lobby battles can be cancelled.');
         }
         const { error: updateError } = await supabase
           .from('arena_battles')
           .update({ status: 'cancelled', updated_at: new Date().toISOString() })
           .eq('id', battleId)
-          .eq('status', 'pending');
+          .eq('status', status);
         if (updateError) throw updateError;
         return await this.loadSnapshotFor(supabase, user.id, user.fallbackName);
       } catch (error) {
@@ -499,36 +1148,44 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
   async startBattle(battleId: string): Promise<LiveBattleSnapshot> {
     return this.enqueue(async () => {
       try {
-        const supabase = requireSupabaseClient();
+        const supabase = this.resolveClient();
         const user = await this.resolveUser(supabase);
-        const { data: battleData, error: battleError } = await supabase
-          .from('arena_battles')
-          .select('id,challenger_id,opponent_id,status,duration_mins')
-          .eq('id', battleId)
-          .maybeSingle();
-        if (battleError) throw battleError;
-        const battle = battleData as Dict | null;
-        if (!battle) throw new Error('This battle is no longer available.');
+        const row = await this.fetchBattleRow(supabase, battleId);
+        if (!row) throw new Error('This battle is no longer available.');
         const isParticipant =
-          asString(battle.challenger_id) === user.id ||
-          asString(battle.opponent_id) === user.id;
+          row.challenger_id === user.id || row.opponent_id === user.id;
         if (!isParticipant) throw new Error('This battle is no longer available.');
-        if (asString(battle.status) !== 'accepted') {
+        if (row.status === 'active') {
+          return await this.loadSnapshotFor(supabase, user.id, user.fallbackName);
+        }
+        if (row.status === 'completed') {
+          throw new Error('This battle has already finished.');
+        }
+        if (row.status !== 'accepted' || !row.opponent_id) {
           throw new Error('Only accepted battles can be started.');
         }
+        const catalog = await this.loadChallengeCatalog(supabase);
+        const challengeById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+        const resolved = resolveQuestionsForRow(row, challengeById);
+        if (!resolved) throw new Error('This challenge is no longer available.');
+
         const now = new Date();
-        const durationMins = Math.max(
-          5,
-          Math.min(60, Math.round(asNumber(battle.duration_mins, 15))),
+        const durationMins = clampBattleDuration(
+          row.duration_mins,
+          resolved.config.durationMins,
         );
+        const config = { ...resolved.config, durationMins };
         const endsAt = new Date(now.getTime() + durationMins * 60_000);
+        const nowIso = now.toISOString();
         const { error: updateError } = await supabase
           .from('arena_battles')
           .update({
             status: 'active',
-            started_at: now.toISOString(),
+            started_at: nowIso,
             ends_at: endsAt.toISOString(),
-            updated_at: now.toISOString(),
+            challenger_code: serializeAnswerEnvelope(createAnswerEnvelope(config)),
+            opponent_code: serializeAnswerEnvelope(createAnswerEnvelope(config)),
+            updated_at: nowIso,
           })
           .eq('id', battleId)
           .eq('status', 'accepted');
@@ -540,54 +1197,236 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
     });
   }
 
-  async submitCode(battleId: string, code: string): Promise<LiveBattleSubmitResult> {
+  async forfeitBattle(battleId: string): Promise<LiveBattleSnapshot> {
     return this.enqueue(async () => {
       try {
-        const supabase = requireSupabaseClient();
+        const supabase = this.resolveClient();
         const user = await this.resolveUser(supabase);
-        const { data: battleData, error: battleError } = await supabase
-          .from('arena_battles')
-          .select(BATTLE_COLUMNS)
-          .eq('id', battleId)
-          .maybeSingle();
-        if (battleError) throw battleError;
-        const battle = battleData as unknown as BattleRow | null;
-        if (!battle) throw new Error('This battle is no longer available.');
-        const isChallenger = battle.challenger_id === user.id;
-        const isOpponent = battle.opponent_id === user.id;
+        const row = await this.fetchBattleRow(supabase, battleId);
+        if (!row) throw new Error('This battle is no longer available.');
+        const isChallenger = row.challenger_id === user.id;
+        const isOpponent = row.opponent_id === user.id;
         if (!isChallenger && !isOpponent) {
           throw new Error('This battle is no longer available.');
         }
-        if (battle.status === 'completed') {
+        if (row.status === 'completed') {
+          return await this.loadSnapshotFor(supabase, user.id, user.fallbackName);
+        }
+        if (row.status !== 'active' || !row.opponent_id) {
+          throw new Error('This battle is not active.');
+        }
+        const catalog = await this.loadChallengeCatalog(supabase);
+        const challengeById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+        const resolved = resolveQuestionsForRow(row, challengeById);
+        if (!resolved) throw new Error('This challenge is no longer available.');
+        const { config, legacyChallenge } = resolved;
+        const challengerEnvelope = readPlayerEnvelope(
+          row.challenger_code,
+          config,
+          legacyChallenge,
+          { submittedAt: asIsoOrNull(row.challenger_submitted_at), allowRoomCodeAsCode: true },
+        );
+        const opponentEnvelope = readPlayerEnvelope(
+          row.opponent_code,
+          config,
+          legacyChallenge,
+          { submittedAt: asIsoOrNull(row.opponent_submitted_at), allowRoomCodeAsCode: true },
+        );
+        const nowIso = new Date().toISOString();
+        const myEnvelope = isChallenger ? challengerEnvelope : opponentEnvelope;
+        myEnvelope.forfeited = true;
+        myEnvelope.finishedAt = nowIso;
+        const codeField = isChallenger ? 'challenger_code' : 'opponent_code';
+        const winnerId = isChallenger ? row.opponent_id : row.challenger_id;
+        const { error: updateError } = await supabase
+          .from('arena_battles')
+          .update({
+            [codeField]: serializeAnswerEnvelope(myEnvelope),
+            status: 'completed',
+            winner_id: winnerId,
+            updated_at: nowIso,
+          })
+          .eq('id', battleId)
+          .eq('status', 'active');
+        if (updateError) throw updateError;
+        return await this.loadSnapshotFor(supabase, user.id, user.fallbackName);
+      } catch (error) {
+        throw toError(error, SAVE_FALLBACK);
+      }
+    });
+  }
+
+  async claimForfeit(battleId: string): Promise<LiveBattleSnapshot> {
+    return this.enqueue(async () => {
+      try {
+        const supabase = this.resolveClient();
+        const user = await this.resolveUser(supabase);
+        const row = await this.fetchBattleRow(supabase, battleId);
+        if (!row) throw new Error('This battle is no longer available.');
+        const isChallenger = row.challenger_id === user.id;
+        const isOpponent = row.opponent_id === user.id;
+        if (!isChallenger && !isOpponent) {
+          throw new Error('This battle is no longer available.');
+        }
+        if (row.status === 'completed') {
+          return await this.loadSnapshotFor(supabase, user.id, user.fallbackName);
+        }
+        if (row.status !== 'active' || !row.opponent_id) {
+          throw new Error('This battle is not active.');
+        }
+        const catalog = await this.loadChallengeCatalog(supabase);
+        const challengeById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+        const resolved = resolveQuestionsForRow(row, challengeById);
+        if (!resolved) throw new Error('This challenge is no longer available.');
+        const { config, legacyChallenge } = resolved;
+        const challengerEnvelope = readPlayerEnvelope(
+          row.challenger_code,
+          config,
+          legacyChallenge,
+          { submittedAt: asIsoOrNull(row.challenger_submitted_at), allowRoomCodeAsCode: true },
+        );
+        const opponentEnvelope = readPlayerEnvelope(
+          row.opponent_code,
+          config,
+          legacyChallenge,
+          { submittedAt: asIsoOrNull(row.opponent_submitted_at), allowRoomCodeAsCode: true },
+        );
+        const nowIso = new Date().toISOString();
+        // The caller stays; the other player is treated as disconnected/forfeited.
+        const otherIsChallenger = !isChallenger;
+        const otherEnvelope = otherIsChallenger ? challengerEnvelope : opponentEnvelope;
+        otherEnvelope.forfeited = true;
+        otherEnvelope.finishedAt = nowIso;
+        const otherCodeField = otherIsChallenger ? 'challenger_code' : 'opponent_code';
+        const { error: updateError } = await supabase
+          .from('arena_battles')
+          .update({
+            [otherCodeField]: serializeAnswerEnvelope(otherEnvelope),
+            status: 'completed',
+            winner_id: user.id,
+            updated_at: nowIso,
+          })
+          .eq('id', battleId)
+          .eq('status', 'active');
+        if (updateError) throw updateError;
+        return await this.loadSnapshotFor(supabase, user.id, user.fallbackName);
+      } catch (error) {
+        throw toError(error, SAVE_FALLBACK);
+      }
+    });
+  }
+
+  async rematchBattle(battleId: string): Promise<LiveBattleSnapshot> {
+    return this.enqueue(async () => {
+      try {
+        const supabase = this.resolveClient();
+        const user = await this.resolveUser(supabase);
+        const row = await this.fetchBattleRow(supabase, battleId);
+        if (!row) throw new Error('This battle is no longer available.');
+        const isParticipant =
+          row.challenger_id === user.id || row.opponent_id === user.id;
+        if (!isParticipant) throw new Error('This battle is no longer available.');
+        if (!row.opponent_id) {
+          throw new Error('Rematch needs both players in the battle.');
+        }
+        const catalog = await this.loadChallengeCatalog(supabase);
+        const challengeById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+        const resolved = resolveQuestionsForRow(row, challengeById);
+        const otherParticipantId =
+          row.challenger_id === user.id ? row.opponent_id : row.challenger_id;
+        const difficulty = resolved?.config.difficulty ?? 'Medium';
+        const questionCount = resolved?.config.questionCount ?? 1;
+        const durationMins = clampBattleDuration(
+          row.duration_mins,
+          resolved?.config.durationMins ?? 15,
+        );
+        return await this.createBattleRecord(supabase, user, {
+          opponentId: otherParticipantId,
+          durationMins,
+          difficulty,
+          questionCount,
+        });
+      } catch (error) {
+        throw toError(error, SAVE_FALLBACK);
+      }
+    });
+  }
+
+  async submitCode(
+    battleId: string,
+    code: string,
+    questionIndex?: number,
+  ): Promise<LiveBattleSubmitResult> {
+    return this.enqueue(async () => {
+      try {
+        const supabase = this.resolveClient();
+        const user = await this.resolveUser(supabase);
+        const row = await this.fetchBattleRow(supabase, battleId);
+        if (!row) throw new Error('This battle is no longer available.');
+        const isChallenger = row.challenger_id === user.id;
+        const isOpponent = row.opponent_id === user.id;
+        if (!isChallenger && !isOpponent) {
+          throw new Error('This battle is no longer available.');
+        }
+        if (row.status === 'completed') {
           throw new Error('This battle has already finished.');
         }
-        if (battle.status !== 'active') {
+        if (row.status !== 'active') {
           throw new Error('This battle is not active.');
         }
 
-        const { data: challengeData, error: challengeError } = await supabase
-          .from('challenges')
-          .select(CHALLENGE_COLUMNS)
-          .eq('id', battle.challenge_id)
-          .maybeSingle();
-        if (challengeError) throw challengeError;
-        const challenge = challengeData
-          ? mapChallengeRow(challengeData as unknown as ChallengeRow)
-          : null;
-        if (!challenge) throw new Error('This challenge is no longer available.');
-
-        const safeCode = typeof code === 'string' ? code : '';
+        const catalog = await this.loadChallengeCatalog(supabase);
+        const challengeById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+        const resolved = resolveQuestionsForRow(row, challengeById);
+        if (!resolved) throw new Error('This challenge is no longer available.');
+        const { config, questions, legacyChallenge } = resolved;
         const now = new Date();
         const nowIso = now.toISOString();
 
-        const endsMs = Date.parse(asString(battle.ends_at));
+        const challengerEnvelope = readPlayerEnvelope(
+          row.challenger_code,
+          config,
+          legacyChallenge,
+          { submittedAt: asIsoOrNull(row.challenger_submitted_at), allowRoomCodeAsCode: true },
+        );
+        const opponentEnvelope = readPlayerEnvelope(
+          row.opponent_code,
+          config,
+          legacyChallenge,
+          { submittedAt: asIsoOrNull(row.opponent_submitted_at), allowRoomCodeAsCode: true },
+        );
+        const myEnvelope = isChallenger ? challengerEnvelope : opponentEnvelope;
+        const targetIndex = (() => {
+          if (typeof questionIndex === 'number' && Number.isFinite(questionIndex)) {
+            return Math.max(0, Math.min(questions.length - 1, Math.round(questionIndex)));
+          }
+          const firstUnsolved = myEnvelope.answers.findIndex((answer) => !answer.passed);
+          return firstUnsolved >= 0 ? firstUnsolved : 0;
+        })();
+        const question = questions[targetIndex] ?? questions[0];
+
+        const endsMs = Date.parse(asString(row.ends_at));
         if (Number.isFinite(endsMs) && now.getTime() >= endsMs) {
-          const winnerId = determineWinnerFromCodes(battle, challenge);
+          const outcome = resolveBattleOutcome({
+            challengerId: row.challenger_id,
+            opponentId: row.opponent_id,
+            challengerAnswers: challengerEnvelope.answers,
+            opponentAnswers: opponentEnvelope.answers,
+            startedAt: row.started_at,
+            endsAt: row.ends_at,
+            nowMs: now.getTime(),
+            timedOut: true,
+          });
           const { error: expireError } = await supabase
             .from('arena_battles')
-            .update({ status: 'completed', winner_id: winnerId, updated_at: nowIso })
+            .update({
+              status: 'completed',
+              winner_id: outcome.winnerId,
+              updated_at: nowIso,
+            })
             .eq('id', battleId)
-            .eq('status', 'active');
+            .eq('status', 'active')
+            .select('id');
           if (expireError) throw expireError;
           const snapshot = await this.loadSnapshotFor(
             supabase,
@@ -601,7 +1440,7 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
               passed: false,
               completed: true,
               won: refreshed?.viewerWon ?? false,
-              xpAwarded: 0,
+              xpAwarded: refreshed?.xpAwarded ?? 0,
               checks: [
                 {
                   label: 'Battle time window ended',
@@ -609,76 +1448,83 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
                   detail: 'The deadline for this battle has passed.',
                 },
               ],
+              questionIndex: targetIndex,
+              solvedCount: refreshed?.mySolvedCount ?? 0,
+              totalQuestions: questions.length,
+              finished: Boolean(refreshed?.myFinishedAt),
+              completionReason: refreshed?.completionReason ?? 'timeout',
+              winnerId: refreshed?.winnerId ?? outcome.winnerId,
             },
           };
         }
 
-        const evaluation = evaluateCodingChallenge(challenge, safeCode);
+        if (!question) throw new Error('This challenge is no longer available.');
+        const safeCode = typeof code === 'string' ? code : '';
+        const verification = await verifyBattleCode(question, safeCode);
+        const existingAnswer = myEnvelope.answers[targetIndex] ?? {
+          index: targetIndex,
+          code: '',
+          submittedAt: null,
+          passed: false,
+        };
+        const wasPassed = existingAnswer.passed;
+        if (!wasPassed) {
+          myEnvelope.answers[targetIndex] = {
+            index: targetIndex,
+            code: safeCode,
+            submittedAt: nowIso,
+            passed: verification.passed,
+          };
+        } else if (verification.passed) {
+          // Keep the original solve timestamp; only refresh the stored code.
+          myEnvelope.answers[targetIndex] = {
+            ...existingAnswer,
+            code: safeCode,
+          };
+        }
+
         const codeField = isChallenger ? 'challenger_code' : 'opponent_code';
         const submittedField = isChallenger
           ? 'challenger_submitted_at'
           : 'opponent_submitted_at';
+        const { error: saveError } = await supabase
+          .from('arena_battles')
+          .update({
+            ...(wasPassed && !verification.passed
+              ? {}
+              : { [codeField]: serializeAnswerEnvelope(myEnvelope) }),
+            [submittedField]: nowIso,
+            updated_at: nowIso,
+          })
+          .eq('id', battleId)
+          .eq('status', 'active');
+        if (saveError) throw saveError;
 
-        if (evaluation.passed) {
-          const { data: updatedRows, error: completeError } = await supabase
+        const finalChallenger = isChallenger ? myEnvelope : challengerEnvelope;
+        const finalOpponent = isOpponent ? myEnvelope : opponentEnvelope;
+        const battleOutcome = resolveBattleOutcome({
+          challengerId: row.challenger_id,
+          opponentId: row.opponent_id,
+          challengerAnswers: finalChallenger.answers,
+          opponentAnswers: finalOpponent.answers,
+          startedAt: row.started_at,
+          endsAt: row.ends_at,
+          nowMs: now.getTime(),
+        });
+
+        if (battleOutcome.complete) {
+          const { error: completeError } = await supabase
             .from('arena_battles')
             .update({
-              [codeField]: safeCode,
-              [submittedField]: nowIso,
               status: 'completed',
-              winner_id: user.id,
+              winner_id: battleOutcome.winnerId,
               updated_at: nowIso,
             })
             .eq('id', battleId)
             .eq('status', 'active')
             .select('id');
           if (completeError) throw completeError;
-
-          const completedNow = (updatedRows ?? []).length > 0;
-          let xpAwarded = 0;
-          if (completedNow) {
-            const { data: completedXp, error: completedError } = await supabase.rpc(
-              'award_activity_xp',
-              { p_action_type: 'battle_completed', p_reference_id: battleId },
-            );
-            if (completedError) throw completedError;
-            xpAwarded += Math.max(0, Math.round(asNumber(completedXp, 0)));
-            const { data: wonXp, error: wonError } = await supabase.rpc(
-              'award_activity_xp',
-              { p_action_type: 'battle_won', p_reference_id: battleId },
-            );
-            if (wonError) throw wonError;
-            xpAwarded += Math.max(0, Math.round(asNumber(wonXp, 0)));
-          }
-
-          const snapshot = await this.loadSnapshotFor(
-            supabase,
-            user.id,
-            user.fallbackName,
-          );
-          const refreshed = snapshot.battles.find((entry) => entry.id === battleId);
-          return {
-            snapshot,
-            outcome: {
-              passed: true,
-              completed: true,
-              won: refreshed?.viewerWon ?? completedNow,
-              xpAwarded,
-              checks: evaluation.checks,
-            },
-          };
         }
-
-        const { error: failSaveError } = await supabase
-          .from('arena_battles')
-          .update({
-            [codeField]: safeCode,
-            [submittedField]: nowIso,
-            updated_at: nowIso,
-          })
-          .eq('id', battleId)
-          .eq('status', 'active');
-        if (failSaveError) throw failSaveError;
 
         const snapshot = await this.loadSnapshotFor(
           supabase,
@@ -686,16 +1532,25 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
           user.fallbackName,
         );
         const refreshed = snapshot.battles.find((entry) => entry.id === battleId);
-        return {
-          snapshot,
-          outcome: {
-            passed: false,
-            completed: refreshed?.status === 'completed',
-            won: refreshed?.viewerWon ?? false,
-            xpAwarded: 0,
-            checks: evaluation.checks,
-          },
+        const passed = existingAnswer.passed || verification.passed;
+        const completed = refreshed
+          ? refreshed.status === 'completed'
+          : battleOutcome.complete;
+        const won = refreshed ? refreshed.viewerWon : battleOutcome.winnerId === user.id;
+        const outcome: LiveBattleSubmitOutcome = {
+          passed,
+          completed,
+          won,
+          xpAwarded: refreshed?.xpAwarded ?? 0,
+          checks: verification.checks,
+          questionIndex: targetIndex,
+          solvedCount: refreshed?.mySolvedCount ?? 0,
+          totalQuestions: questions.length,
+          finished: Boolean(refreshed?.myFinishedAt),
+          completionReason: refreshed?.completionReason ?? null,
+          winnerId: refreshed?.winnerId ?? battleOutcome.winnerId ?? null,
         };
+        return { snapshot, outcome };
       } catch (error) {
         throw toError(error, SAVE_FALLBACK);
       }
