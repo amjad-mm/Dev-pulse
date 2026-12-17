@@ -9,6 +9,7 @@ export const BATTLE_XP_WINNER = 5;
 export const BATTLE_XP_RUNNER_UP = 2;
 export const BATTLE_XP_RUNNER_UP_FINISHED = 3;
 export const BATTLE_COUNTDOWN_SECONDS = 3;
+export const BATTLE_INTRO_MS = 1_500;
 export const BATTLE_OPPONENT_GRACE_MS = 30_000;
 export const BATTLE_FALLBACK_POLL_MS = 12_000;
 export const BATTLE_RECONNECT_BASE_MS = 900;

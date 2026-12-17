@@ -201,6 +201,7 @@ export const LiveBattleArena: React.FC<{ onBack: () => void }> = ({ onBack }) =>
           opponentPresence={battle.opponentPresence}
           canClaimForfeit={battle.canClaimForfeit}
           opponentOfflineSince={battle.opponentOfflineSince}
+          opponentReaction={battle.opponentReaction}
           onForfeit={() => battle.forfeitBattle(activeBattle.id)}
           onClaimForfeit={() => {
             void battle.claimForfeit(activeBattle.id);
@@ -210,6 +211,8 @@ export const LiveBattleArena: React.FC<{ onBack: () => void }> = ({ onBack }) =>
           }
           onLiveStatus={battle.setLiveStatus}
           onQuestionIndexChange={battle.setQuestionIndex}
+          onTestProgress={battle.setTestProgress}
+          onReaction={battle.sendReaction}
         />
       )}
 
