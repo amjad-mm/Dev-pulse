@@ -62,13 +62,16 @@ export const LiveBattleHome: React.FC<LiveBattleHomeProps> = ({
     ? opponentId
     : '';
 
-  const poolTitles = useMemo(
-    () =>
-      CODING_CHALLENGE_CATALOG.filter(
+  const dbPoolTitles = snapshot.challenges
+    .filter((challenge) => challenge.difficulty === difficulty)
+    .map((challenge) => challenge.title);
+  const usingStaticPoolFallback = dbPoolTitles.length === 0;
+  const staticFallbackTitles = usingStaticPoolFallback
+    ? CODING_CHALLENGE_CATALOG.filter(
         (challenge) => challenge.difficulty === difficulty,
-      ).map((challenge) => challenge.title),
-    [difficulty],
-  );
+      ).map((challenge) => challenge.title)
+    : [];
+  const poolTitles = dbPoolTitles.length > 0 ? dbPoolTitles : staticFallbackTitles;
 
   const sortedBattles = useMemo(
     () =>
@@ -283,10 +286,17 @@ export const LiveBattleHome: React.FC<LiveBattleHomeProps> = ({
               <p className="break-words font-body-sm text-white/75">
                 {poolTitles.length > 0
                   ? poolTitles.join(' · ')
-                  : 'Questions are drawn from the live challenge catalog.'}
+                  : snapshot.challenges.length > 0
+                    ? 'No live challenges loaded for this difficulty yet.'
+                    : 'Questions are drawn from the live challenge catalog.'}
               </p>
-              <p className="font-label-sm text-white/50">
-                Question 2 (when enabled) is drawn from the same difficulty pool.
+              <p
+                data-live-fallback={usingStaticPoolFallback ? 'true' : 'false'}
+                className="font-label-sm text-white/50"
+              >
+                {usingStaticPoolFallback
+                  ? 'Static fallback pool · Supabase returned no active coding challenges yet.'
+                  : 'Question 2 (when enabled) is drawn from the same difficulty pool.'}
               </p>
             </div>
           </div>

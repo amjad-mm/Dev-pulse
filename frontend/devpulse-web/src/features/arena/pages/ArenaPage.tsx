@@ -323,7 +323,13 @@ const ArenaScreen: React.FC = () => {
       )}
 
       {mode === 'dashboard' && (
-        <DashboardMode snapshot={snapshot} onOpenMode={go} />
+        <DashboardMode
+          snapshot={snapshot}
+          loading={loading}
+          loadError={loadError}
+          onRetry={() => void reload()}
+          onOpenMode={go}
+        />
       )}
       {mode === 'typing' && <TypingArena onBack={() => go('dashboard')} />}
       {mode === 'coding' && (
@@ -343,7 +349,13 @@ const ArenaScreen: React.FC = () => {
         />
       )}
       {mode === 'leaderboard' && (
-        <LeaderboardArena snapshot={snapshot} onBack={() => go('dashboard')} />
+        <LeaderboardArena
+          snapshot={snapshot}
+          loading={loading}
+          loadError={loadError}
+          onRetry={() => void reload()}
+          onBack={() => go('dashboard')}
+        />
       )}
       {mode === 'live' && <LiveBattleArena onBack={() => go('dashboard')} />}
     </div>

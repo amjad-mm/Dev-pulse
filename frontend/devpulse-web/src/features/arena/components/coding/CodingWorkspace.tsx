@@ -219,6 +219,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
   } | null>(null);
   const [runStatus, setRunStatus] = useState<RunStatus>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [staticFallbackOutcome, setStaticFallbackOutcome] = useState<boolean>(false);
   const [announcement, setAnnouncement] = useState('');
   const [attempts, setAttempts] = useState<CodingAttemptRecord[]>(() =>
     readAttempts(challenge.id),
@@ -237,6 +238,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
   const runRequestRef = useRef(0);
 
   const isFocusMode = focusMode ?? localFocusMode;
+  const isStaticFallback = challenge.dataSource === 'static-fallback';
 
   const cancelPendingDraft = useCallback(() => {
     if (saveTimerRef.current !== null) {
@@ -266,6 +268,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
     setSelectedTestCase(0);
     setSelectedResultCase(0);
     setXpOutcome(null);
+    setStaticFallbackOutcome(false);
     setRunStatus('idle');
     setError(null);
     setConsoleTab('testcases');
@@ -467,6 +470,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
     runRequestRef.current = requestId;
     setRunStatus('running');
     setXpOutcome(null);
+    setStaticFallbackOutcome(false);
     setSelectedResultCase(0);
     setConsoleTab('results');
     try {
@@ -476,6 +480,43 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
         code,
         mode: 'submit',
       });
+      if (isStaticFallback) {
+        // Curated fallback problems have no Supabase row: run local checks
+        // only and never claim server persistence or XP.
+        if (runRequestRef.current !== requestId) return;
+        const localPassed = runnerResult.status === 'accepted';
+        const outcome = {
+          passed: localPassed,
+          xpAwarded: 0,
+          alreadyClaimed: false,
+          checks: [] as Array<{ label: string; passed: boolean; detail?: string }>,
+          snapshot: snapshot as NonNullable<typeof snapshot>,
+        };
+        const result = reconcileSubmitResult(runnerResult, outcome);
+        setRunResult(result);
+        setResultMode('submit');
+        setRunStatus(localPassed ? 'passed' : 'failed');
+        setXpOutcome({ xpAwarded: 0, alreadyClaimed: false });
+        setStaticFallbackOutcome(true);
+        if (localPassed) guard.succeed();
+        else guard.fail();
+        appendAttempt(
+          localPassed,
+          result.passedCount,
+          result.totalCount,
+          result.runtimeMs,
+          'submit',
+        );
+        setAnnouncement(
+          localPassed
+            ? 'Local checks passed. Static fallback problems are not saved to Supabase.'
+            : 'Local checks need attention. Static fallback problems are not saved to Supabase.',
+        );
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+          setMobilePane('output');
+        }
+        return;
+      }
       const outcome = await submitChallenge({
         challengeId: challenge.id,
         code,
@@ -621,6 +662,10 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                 <span className="inline-flex items-center whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-label-sm text-emerald-700">
                   ✓ Solved
                 </span>
+              ) : isStaticFallback ? (
+                <span className="inline-flex items-center whitespace-nowrap rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 font-label-sm text-amber-700">
+                  Local checks only · Seeded reward: {`+${challenge.xpReward} XP on first solve`}
+                </span>
               ) : (
                 <span className="inline-flex items-center whitespace-nowrap rounded-full border border-violet-200/80 bg-violet-50 px-2.5 py-0.5 font-label-sm tabular-nums text-violet-700">
                   {`+${challenge.xpReward} XP on first solve`}
@@ -760,6 +805,16 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
           </div>
         </div>
       </section>
+
+      {isStaticFallback && (
+        <p
+          role="status"
+          data-coding-fallback="true"
+          className="break-words rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2.5 font-body-sm text-amber-800"
+        >
+          Static fallback · {challenge.fallbackReason ?? 'This curated problem has no matching Supabase challenge row yet.'} Local checks run in your browser and submissions or XP are not saved to Supabase.
+        </p>
+      )}
 
       <div className="lg:hidden" role="tablist" aria-label="Workspace view">
         <div className="grid grid-cols-3 gap-1 rounded-full border border-[#E5E7EB] bg-white p-1">
@@ -1308,11 +1363,13 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                   {isSubmitAccepted && xpOutcome && (
                     <div className="coding-result-footer flex flex-col gap-2 border-t border-white/10 pt-3 sm:flex-row sm:items-center sm:justify-between">
                       <p className="min-w-0 break-words font-label-sm text-emerald-200">
-                        {xpOutcome.xpAwarded > 0
-                          ? `Challenge Accepted · +${xpOutcome.xpAwarded} XP earned`
-                          : xpOutcome.alreadyClaimed
-                            ? 'Challenge Accepted · Already solved'
-                            : 'Challenge Accepted'}
+                        {staticFallbackOutcome
+                          ? 'Static fallback · Local checks passed · Not saved to Supabase'
+                          : xpOutcome.xpAwarded > 0
+                            ? `Challenge Accepted · +${xpOutcome.xpAwarded} XP earned`
+                            : xpOutcome.alreadyClaimed
+                              ? 'Challenge Accepted · Already solved'
+                              : 'Challenge Accepted'}
                       </p>
                       <button
                         type="button"
