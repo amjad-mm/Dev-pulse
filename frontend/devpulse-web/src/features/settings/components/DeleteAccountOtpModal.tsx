@@ -8,7 +8,7 @@ import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import {
   clearDeviceLocalCache,
-  submitAccountDeletionRequest,
+  executePermanentAccountDeletion,
 } from '../lib/settings-service';
 
 export interface DeleteAccountOtpModalProps {
@@ -114,41 +114,32 @@ export function DeleteAccountOtpModal({
   };
 
   const verifyAndDelete = async () => {
-    const token = digits.join('');
-    if (token.length !== OTP_LENGTH) {
+    const otp = digits.join('');
+    if (otp.length !== OTP_LENGTH) {
       setError('Enter all 6 digits from the email.');
-      return;
-    }
-    const client = getSupabaseClient();
-    if (!client) {
-      setError(
-        'Email verification needs an active session. Sign in again and try again.',
-      );
       return;
     }
     setVerifying(true);
     setError(null);
     try {
-      const { error: verifyError } = await client.auth.verifyOtp({
-        email,
-        token,
-        type: 'email',
-      });
-      if (verifyError) throw verifyError;
-      await submitAccountDeletionRequest(
-        'Requested via two-step email verification in Settings → Security',
-      );
+      // The 6-digit OTP is single-use. Send it straight to the delete-account
+      // Edge Function while the caller's session JWT is still active — never
+      // verify it in the browser first or the function will reject it.
+      const result = await executePermanentAccountDeletion(otp);
+      if (!result.ok) {
+        setError(result.error || 'Invalid or expired verification code.');
+        return;
+      }
       clearDeviceLocalCache();
-      await signOut();
-      pushToast('Account deletion requested — you are signed out');
+      try {
+        await signOut();
+      } catch {
+        // The account is already deleted server-side; ignore any 401 from the
+        // removed session. AuthContext still clears local auth state.
+      }
+      pushToast('Account permanently deleted.');
       onClose();
       navigate('/login', { replace: true });
-    } catch (err) {
-      setError(
-        err instanceof Error && err.message
-          ? friendlyAuthError(err)
-          : 'That code could not be verified. Request a new code and try again.',
-      );
     } finally {
       setVerifying(false);
     }
@@ -198,7 +189,8 @@ export function DeleteAccountOtpModal({
       }}
     >
       <div
-        className="settings-glass bento-enter flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-danger-border text-primary-text shadow-2xl sm:rounded-3xl"
+        className="dp-card bento-enter flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl text-primary-text shadow-2xl sm:rounded-3xl"
+        style={{ borderColor: 'var(--dp-danger)' }}
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
@@ -214,7 +206,7 @@ export function DeleteAccountOtpModal({
                 Delete account
               </h2>
               <p className="mt-0.5 text-xs text-secondary-text">
-                Step {step === 'request' ? '1' : '2'} of 2 · Permanent request
+                Step {step === 'request' ? '1' : '2'} of 2 · Permanent deletion
               </p>
             </div>
           </div>
@@ -234,11 +226,11 @@ export function DeleteAccountOtpModal({
           {step === 'request' ? (
             <div className="space-y-3">
               <p className="text-sm leading-relaxed text-secondary-text">
-                Deleting your account removes your saved resume, preferences,
-                tracked applications, and profile from DevPulse. This action
-                cannot be undone once the request is processed.
+                Deleting your account permanently removes your saved resume,
+                preferences, tracked applications, profile, and sign-in from
+                DevPulse. This action cannot be undone.
               </p>
-              <div className="rounded-xl border border-border bg-light-surface-subtle px-3.5 py-3">
+              <div className="dp-inset rounded-xl px-3.5 py-3">
                 <p className="flex items-center gap-2 text-[13px] font-semibold text-primary-text">
                   <Mail className="h-4 w-4 text-secondary-text" aria-hidden="true" />
                   {email || 'No account email found'}
@@ -252,7 +244,7 @@ export function DeleteAccountOtpModal({
                 type="button"
                 onClick={() => void requestCode()}
                 disabled={sending || resendIn > 0 || !email}
-                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-danger-strong px-4 text-sm font-semibold text-workspace transition-all duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--dp-danger)] px-4 text-sm font-semibold text-white transition-all duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {sending ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -271,7 +263,7 @@ export function DeleteAccountOtpModal({
                 <span className="font-semibold text-primary-text">
                   {maskEmail(email)}
                 </span>
-                . Verifying deletes your account request permanently.
+                . Verifying immediately and permanently deletes your account.
               </p>
               <div
                 className="flex items-center justify-between gap-1.5"
@@ -312,7 +304,7 @@ export function DeleteAccountOtpModal({
                     autoComplete="one-time-code"
                     maxLength={1}
                     aria-label={`Digit ${index + 1}`}
-                    className="h-12 w-full min-w-0 rounded-xl border border-border bg-light-surface text-center text-lg font-bold tabular-nums text-primary-text outline-none transition-colors focus:border-accent-border focus:ring-2 focus:ring-accent-soft"
+                    className="dp-input h-12 w-full min-w-0 text-center text-lg font-bold tabular-nums text-primary-text caret-[var(--dp-accent)]"
                   />
                 ))}
               </div>
@@ -340,14 +332,14 @@ export function DeleteAccountOtpModal({
                 type="button"
                 onClick={() => void verifyAndDelete()}
                 disabled={verifying || digits.join('').length !== OTP_LENGTH}
-                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-danger-strong px-4 text-sm font-semibold text-workspace transition-all duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--dp-danger)] px-4 text-sm font-semibold text-white transition-all duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {verifying ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 )}
-                {verifying ? 'Verifying…' : 'Verify & Delete Account'}
+                {verifying ? 'Deleting account…' : 'Verify & Delete Account'}
               </button>
             </div>
           )}
@@ -363,7 +355,7 @@ export function DeleteAccountOtpModal({
           {error && (
             <p
               role="alert"
-              className="mt-3 rounded-xl border border-danger-border bg-danger-surface px-3 py-2 text-xs leading-relaxed text-danger-text"
+              className="mt-3 rounded-xl border border-[color:var(--dp-danger)] bg-danger-surface px-3 py-2 text-xs leading-relaxed text-danger-text"
             >
               {error}
             </p>

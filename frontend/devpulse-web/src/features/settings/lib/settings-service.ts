@@ -751,3 +751,87 @@ export async function submitAccountDeletionRequest(
     throw new Error('Unable to submit the deletion request right now.');
   }
 }
+
+async function readEdgeFunctionErrorMessage(error: unknown): Promise<string> {
+  const fallback = 'Invalid or expired verification code.';
+  const candidate = error as
+    | { message?: unknown; context?: { json?: () => Promise<unknown> } }
+    | null
+    | undefined;
+  try {
+    const context = candidate?.context;
+    if (context && typeof context.json === 'function') {
+      const payload = await context.json();
+      if (isPlainObject(payload)) {
+        const raw = payload.error ?? payload.message;
+        if (typeof raw === 'string' && raw.trim()) return raw.trim();
+      }
+    }
+  } catch {
+    // Response body was not JSON or was already consumed.
+  }
+  if (typeof candidate?.message === 'string' && candidate.message.trim()) {
+    return candidate.message.trim();
+  }
+  return fallback;
+}
+
+/**
+ * Permanently deletes the signed-in user's account through the `delete-account`
+ * Edge Function. The single-use 6-digit OTP is verified inside the function
+ * (never in the browser first) and `auth.users` is hard-deleted, cascading all
+ * profile and feature tables cleanly. No row is written to
+ * `account_deletion_requests`.
+ */
+export async function executePermanentAccountDeletion(
+  otp: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const trimmed = otp.trim();
+  if (!/^\d{6}$/.test(trimmed)) {
+    return { ok: false, error: 'Enter the 6-digit verification code.' };
+  }
+
+  const client = getSupabaseBrowserClient();
+  if (!client) {
+    return {
+      ok: false,
+      error: 'Account deletion is unavailable right now. Please try again later.',
+    };
+  }
+
+  try {
+    const { data, error } = await client.functions.invoke('delete-account', {
+      body: { otp: trimmed },
+    });
+
+    if (error) {
+      return { ok: false, error: await readEdgeFunctionErrorMessage(error) };
+    }
+
+    if (isPlainObject(data)) {
+      if (data.ok === false) {
+        const raw = data.error;
+        return {
+          ok: false,
+          error:
+            typeof raw === 'string' && raw.trim()
+              ? raw.trim()
+              : 'Invalid or expired verification code.',
+        };
+      }
+      if (typeof data.error === 'string' && data.error.trim()) {
+        return { ok: false, error: data.error.trim() };
+      }
+    }
+
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to delete your account right now. Please try again.',
+    };
+  }
+}
