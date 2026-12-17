@@ -72,6 +72,13 @@ export function formatDateInput(value: string | null): string {
   return value.slice(0, 10);
 }
 
+export function formatMemberDetailValue(
+  value: string | null | undefined,
+): string {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  return trimmed.length > 0 ? trimmed : 'Not provided';
+}
+
 export function activityIcon(action: string): string {
   if (action.startsWith('task.created')) return 'add_task';
   if (action.startsWith('task.status_changed')) return 'swap_horiz';

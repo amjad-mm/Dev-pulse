@@ -4,6 +4,7 @@ export type {
   CreateTaskInput,
   MilestoneStatus,
   ProjectActivity,
+  ProjectMemberDetails,
   ProjectMilestone,
   ProjectStats,
   ProjectTask,
