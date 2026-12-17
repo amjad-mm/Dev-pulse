@@ -1,4 +1,4 @@
-import type { ArenaChallengeDefinition } from '../types/arena';
+﻿import type { ArenaChallengeDefinition } from '../types/arena';
 
 export interface CheckLine {
   label: string;
