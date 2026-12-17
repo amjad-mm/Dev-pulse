@@ -21,6 +21,8 @@ interface HexBeaconPillarProps {
   hasClosingSoon?: boolean;
   /** Multiplier for the base disc radius (e.g. 1.15 at All India national scale). */
   radiusScale?: number;
+  /** Switches neutral beacons between warm stone (light) and warm obsidian (dark). */
+  isDark?: boolean;
   /** Freezes the 3D halo pulse when the user asked for reduced motion. */
   reduceMotion?: boolean;
   onSelect: (cluster: HubCluster) => void;
@@ -39,32 +41,60 @@ interface BeaconPalette {
   discOpacity: number;
 }
 
-// Calm Slate-Indigo is the only default pin colour: a mixed hub must never
-// look like a "High Pay" hub just because it contains one high-paying role.
-const NEUTRAL_PALETTE: Record<
-  HubPriorityTier,
-  BeaconPalette
-> = {
-  high: {
-    disc: '#334155',
-    cap: '#64748b',
-    halo: '#64748b',
-    discOpacity: 0.16,
-  },
-  standard: {
-    disc: '#334155',
-    cap: '#64748b',
-    halo: '#64748b',
-    discOpacity: 0.12,
-  },
-};
+// Warm stone (light) / warm obsidian-stone (dark) is the only default pin
+// colour: a mixed hub must never look like a "High Pay" hub just because it
+// contains one high-paying role. Active/hover states use Burnt Terracotta.
+function getNeutralPalette(
+  tier: HubPriorityTier,
+  isDark: boolean,
+): BeaconPalette {
+  if (isDark) {
+    return {
+      disc: '#9c9286',
+      cap: '#e7dfd3',
+      halo: '#9c9286',
+      discOpacity: tier === 'high' ? 0.18 : 0.14,
+    };
+  }
+  return {
+    disc: '#3a3530',
+    cap: '#a79c8e',
+    halo: '#6f685f',
+    discOpacity: tier === 'high' ? 0.16 : 0.12,
+  };
+}
 
-const SELECTED_PALETTE: BeaconPalette = {
-  disc: '#10b981',
-  cap: '#6ee7b7',
-  halo: '#10b981',
-  discOpacity: 0.26,
-};
+function getSelectedPalette(isDark: boolean): BeaconPalette {
+  return isDark
+    ? {
+        disc: '#E8632B',
+        cap: '#F6B48C',
+        halo: '#E8632B',
+        discOpacity: 0.3,
+      }
+    : {
+        disc: '#D9531E',
+        cap: '#F6B48C',
+        halo: '#D9531E',
+        discOpacity: 0.26,
+      };
+}
+
+function getHoverPalette(isDark: boolean): BeaconPalette {
+  return isDark
+    ? {
+        disc: '#d6ccbe',
+        cap: '#E8632B',
+        halo: '#E8632B',
+        discOpacity: 0.26,
+      }
+    : {
+        disc: '#3a3530',
+        cap: '#D9531E',
+        halo: '#D9531E',
+        discOpacity: 0.24,
+      };
+}
 
 function getSignalPalette(
   signalColor: string | null | undefined,
@@ -81,9 +111,9 @@ function getSignalPalette(
 
 /**
  * Sleek priority-tiered beacon: a low-profile layered circular disc with a
- * gentle halo. Pins stay calm Slate-Indigo in the All view so mixed hubs never
+ * gentle halo. Pins stay neutral warm stone in the All view so mixed hubs never
  * falsely claim High Pay; a signal view paints every visible pin in that
- * signal's exact colour.
+ * signal's exact colour, and selection/hover use Burnt Terracotta Orange.
  */
 export const HexBeaconPillar = memo(function HexBeaconPillar({
   cluster,
@@ -98,6 +128,7 @@ export const HexBeaconPillar = memo(function HexBeaconPillar({
   signalColor = null,
   hasClosingSoon = false,
   radiusScale = 1,
+  isDark = false,
   reduceMotion = false,
   onSelect,
   onHoverChange,
@@ -119,7 +150,11 @@ export const HexBeaconPillar = memo(function HexBeaconPillar({
   const signalPalette = getSignalPalette(signalColor, isSelected);
   const palette =
     signalPalette ??
-    (isSelected ? SELECTED_PALETTE : NEUTRAL_PALETTE[cluster.priorityTier]);
+    (isSelected
+      ? getSelectedPalette(isDark)
+      : isHovered
+        ? getHoverPalette(isDark)
+        : getNeutralPalette(cluster.priorityTier, isDark));
   // Continuous 3D pulsing is reserved for interaction so the demand-mode canvas
   // can idle at ~0% CPU/GPU. Closing-soon pins still advertise via their DOM
   // pill's CSS ping and a stronger static halo ring.

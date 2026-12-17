@@ -38,21 +38,21 @@ export function DesktopJobDrawer({
   return (
     <aside
       aria-label="Job details"
-      className="absolute top-3 right-3 bottom-3 z-30 hidden w-[390px] flex-col overflow-hidden rounded-2xl border border-border bg-light-surface shadow-2xl lg:flex"
+      className="absolute right-3 top-3 bottom-3 z-30 hidden w-[390px] flex-col overflow-hidden rounded-2xl border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] text-[var(--dp-text)] shadow-2xl lg:flex"
     >
-      <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center justify-between border-b border-[var(--dp-inset-border)] px-5 py-3.5">
+        <div className="flex min-w-0 items-center gap-2">
           {hubCluster && (
             <button
               type="button"
               onClick={onBackToHub}
               aria-label={`Back to ${hubCluster.label} hub directory`}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border text-secondary-text hover:bg-workspace hover:text-primary-text cursor-pointer"
+              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--dp-inset-border)] text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
             </button>
           )}
-          <h2 className="truncate text-sm font-semibold text-primary-text">
+          <h2 className="truncate text-sm font-semibold text-[var(--dp-text)]">
             Job Details
           </h2>
         </div>
@@ -60,7 +60,7 @@ export function DesktopJobDrawer({
           type="button"
           onClick={onClose}
           aria-label="Close drawer"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-secondary-text hover:bg-light-surface-subtle cursor-pointer"
+          className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)]"
         >
           <X className="h-4 w-4" />
         </button>

@@ -117,8 +117,8 @@ const MAJOR_HUB_SEEDS: HubSeed[] = [
     id: "cluster-delhi-ncr",
     label: "Delhi NCR",
     hubName: "Delhi NCR · Cyber City",
-    lat: 28.4595,
-    lng: 77.0266,
+    lat: 28.6139,
+    lng: 77.209,
     radiusKm: 55,
   },
   {

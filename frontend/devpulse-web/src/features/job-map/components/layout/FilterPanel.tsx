@@ -146,6 +146,7 @@ export function FilterPanel({
     results: PhotonPlace[];
   }>({ query: '', results: [] });
   const [locationFocused, setLocationFocused] = useState(focusSearch);
+  const [showAllHubs, setShowAllHubs] = useState(false);
   const locationBoxRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -220,6 +221,18 @@ export function FilterPanel({
   const nearProfilePlace = profileCityLabel
     ? matchPlaceByQuery(profileCityLabel)
     : null;
+
+  const isQuickHubSelected = (place: IndiaPlace) => {
+    const display =
+      place.name === 'Thiruvananthapuram' ? 'Trivandrum' : place.name;
+    return filters.cityQuery.toLowerCase().includes(display.toLowerCase());
+  };
+  const QUICK_HUB_PREVIEW_LIMIT = 4;
+  const visibleQuickHubs = QUICK_HUB_CHIPS.filter(
+    (place, idx) =>
+      showAllHubs || idx < QUICK_HUB_PREVIEW_LIMIT || isQuickHubSelected(place),
+  );
+  const hasHiddenQuickHubs = QUICK_HUB_CHIPS.length > QUICK_HUB_PREVIEW_LIMIT;
 
   const handlePickPlace = (place: Pick<IndiaPlace, 'name' | 'lat' | 'lng'>) => {
     const display =
@@ -444,19 +457,17 @@ export function FilterPanel({
                     setLocationFocused(false);
                   }
                 }}
-                className="inline-flex items-center gap-1 rounded-full border border-success-border bg-success-surface px-3 py-1 text-xs font-semibold text-success-text hover:brightness-95 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-success-border bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-text hover:brightness-95 cursor-pointer"
                 title={`Use ${profileCityLabel} from your saved profile`}
               >
                 <MapPin className="h-3 w-3" aria-hidden="true" />
                 <span>Near {profileCityLabel}</span>
               </button>
             )}
-            {QUICK_HUB_CHIPS.map((place) => {
+            {visibleQuickHubs.map((place) => {
               const display =
                 place.name === 'Thiruvananthapuram' ? 'Trivandrum' : place.name;
-              const isSelected = filters.cityQuery
-                .toLowerCase()
-                .includes(display.toLowerCase());
+              const isSelected = isQuickHubSelected(place);
               return (
                 <button
                   key={place.name}
@@ -465,16 +476,26 @@ export function FilterPanel({
                     onSelectHub(display, place.lat, place.lng);
                     setLocationFocused(false);
                   }}
-                  className={`rounded-full px-3 py-1 text-xs font-medium border cursor-pointer ${
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
                     isSelected
-                      ? 'border-[var(--jm-accent)] bg-[var(--jm-accent)] text-white'
-                      : 'border-[var(--jm-border)] bg-[var(--jm-surface-muted)] text-[var(--jm-text-secondary)] hover:text-[var(--jm-text-primary)]'
+                      ? 'border-transparent bg-[var(--jm-accent)] text-white shadow-xs'
+                      : 'border-[var(--jm-border)] bg-[var(--jm-surface-muted)] text-[var(--jm-text-secondary)] hover:border-[var(--jm-border-strong)] hover:text-[var(--jm-text-primary)]'
                   }`}
                 >
                   {display}
                 </button>
               );
             })}
+            {hasHiddenQuickHubs && (
+              <button
+                type="button"
+                onClick={() => setShowAllHubs((prev) => !prev)}
+                aria-expanded={showAllHubs}
+                className="rounded-lg px-2 py-1 text-xs font-semibold text-[var(--jm-accent-text)] hover:underline cursor-pointer"
+              >
+                {showAllHubs ? 'Fewer' : `+${QUICK_HUB_CHIPS.length - QUICK_HUB_PREVIEW_LIMIT} more`}
+              </button>
+            )}
           </div>
         </div>
 
@@ -510,7 +531,7 @@ export function FilterPanel({
                 }`}
               >
                 <span
-                  className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                  className={`inline-block h-4 w-4 rounded-full bg-[var(--jm-on-accent)] shadow-xs transition-transform ${
                     filters.radiusEnabled
                       ? 'translate-x-4.5'
                       : 'translate-x-0.5'
@@ -574,10 +595,10 @@ export function FilterPanel({
                   type="button"
                   onClick={() => onSelectDomain(dom.id)}
                   aria-pressed={active}
-                  className={`rounded-full px-3 py-1 text-xs font-medium border cursor-pointer ${
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
                     active
-                      ? 'border-[var(--jm-accent)] bg-[var(--jm-accent)] text-white'
-                      : 'border-[var(--jm-border)] bg-[var(--jm-surface)] text-[var(--jm-text-secondary)] hover:bg-[var(--jm-surface-muted)] hover:text-[var(--jm-text-primary)]'
+                      ? 'border-transparent bg-[var(--jm-accent)] text-white shadow-xs font-semibold'
+                      : 'border-transparent bg-[var(--jm-surface-muted)] text-[var(--jm-text-secondary)] hover:text-[var(--jm-text-primary)]'
                   }`}
                 >
                   {dom.shortLabel}
@@ -592,7 +613,7 @@ export function FilterPanel({
           <span className="block text-xs font-semibold text-[var(--jm-text-primary)] mb-2.5">
             Tech Stack
           </span>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {TECH_STACK_OPTIONS.map((stack) => {
               const active = filters.techStacks.includes(stack);
               return (
@@ -601,10 +622,10 @@ export function FilterPanel({
                   type="button"
                   onClick={() => onToggleStack(stack)}
                   aria-pressed={active}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium border cursor-pointer ${
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
                     active
-                      ? 'border-[var(--jm-accent)] bg-[var(--jm-accent)] text-white'
-                      : 'border-[var(--jm-border)] bg-[var(--jm-surface)] text-[var(--jm-text-secondary)] hover:bg-[var(--jm-surface-muted)] hover:text-[var(--jm-text-primary)]'
+                      ? 'border-transparent bg-[var(--jm-accent)] text-white shadow-xs font-semibold'
+                      : 'border-transparent bg-[var(--jm-surface-muted)] text-[var(--jm-text-secondary)] hover:text-[var(--jm-text-primary)]'
                   }`}
                 >
                   {stack}
@@ -693,7 +714,7 @@ export function FilterPanel({
             }`}
           >
             <span
-              className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+              className={`inline-block h-4 w-4 rounded-full bg-[var(--jm-on-accent)] shadow-xs transition-transform ${
                 filters.recommendedOnly ? 'translate-x-4.5' : 'translate-x-0.5'
               }`}
             />
@@ -711,7 +732,7 @@ export function FilterPanel({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full bg-[var(--jm-accent)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--jm-accent-hover)] cursor-pointer"
+          className="rounded-full bg-[var(--jm-accent)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--jm-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] focus-visible:ring-offset-2 cursor-pointer"
         >
           Show {matchingRolesCount} {matchingRolesCount === 1 ? 'Role' : 'Roles'}
         </button>

@@ -24,6 +24,23 @@ export type Polygon2D = Point2D[];
 const EXCLUDED_ISLAND_NAME_RE =
   /andaman|nicobar|lakshadweep|maldives|sri\s*lanka/i;
 
+/**
+ * Rejects obvious offshore island coordinates (Andaman & Nicobar, Lakshadweep,
+ * Sri Lanka) that fall inside the broad mainland bounding box. Every valid
+ * mainland Indian city — Kerala, Tamil Nadu, Gujarat and the Northeast — stays
+ * clear of these boxes.
+ */
+export function isOffshoreIslandPoint(lat: number, lng: number): boolean {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return true;
+  // Andaman & Nicobar chain
+  if (lng > 91.5 && lat < 15.0) return true;
+  // Lakshadweep / south-west atolls
+  if (lng < 74.2 && lat < 12.6) return true;
+  // Sri Lanka
+  if (lat < 10.0 && lng > 79.3) return true;
+  return false;
+}
+
 /** Andaman/Nicobar, Lakshadweep, Maldives and Sri Lanka render nowhere on the map. */
 export function isExcludedIslandFeature(feature: GeoFeature): boolean {
   const label = [

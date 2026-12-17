@@ -523,12 +523,12 @@ function SceneContent({
 
   return (
     <>
-      <color attach="background" args={[isDark ? '#0F1117' : '#F1F5F9']} />
-      <ambientLight intensity={isDark ? 0.85 : 1.15} />
+      <color attach="background" args={[isDark ? '#121316' : '#F2ECE3']} />
+      <ambientLight intensity={isDark ? 0.9 : 1.15} />
       <hemisphereLight
         args={[
-          isDark ? '#94a3b8' : '#ffffff',
-          isDark ? '#0f172a' : '#cbd5e1',
+          isDark ? '#cfc6b8' : '#ffffff',
+          isDark ? '#0f1013' : '#d6ccbe',
           isDark ? 0.7 : 0.85,
         ]}
       />
@@ -585,6 +585,7 @@ function SceneContent({
             signalColor={signalColor}
             hasClosingSoon={closingSoonHubIds.has(cluster.id)}
             radiusScale={region.id === 'all-india' ? 1.15 : 1}
+            isDark={isDark}
             reduceMotion={reduceMotion}
             onSelect={onSelectCluster}
             onHoverChange={onHoverHubChange}
@@ -854,7 +855,11 @@ export const JobMapCanvas = memo(function JobMapCanvas({
       <div
         ref={viewportRef}
         className="relative h-full w-full overflow-hidden jm-map-viewport"
-        style={{ overscrollBehavior: 'contain', touchAction: 'none' }}
+        style={{
+          overscrollBehavior: 'contain',
+          touchAction: 'none',
+          backgroundColor: isDark ? '#121316' : '#F2ECE3',
+        }}
       >
         <Canvas
           shadows="percentage"
@@ -933,8 +938,8 @@ export const JobMapCanvas = memo(function JobMapCanvas({
               >
                 <div className="flex flex-col items-center gap-1.5">
                   {isHov && (
-                    <div className="pointer-events-none w-max max-w-[240px] rounded-xl border border-border bg-light-surface/95 px-3 py-2 text-left shadow-lg backdrop-blur-sm">
-                      <p className="text-[11px] font-bold leading-tight text-primary-text">
+                    <div className="pointer-events-none w-max max-w-[240px] rounded-xl border border-[var(--dp-card-stroke)] bg-[var(--dp-card-bg)] px-3 py-2 text-left shadow-lg backdrop-blur-sm">
+                      <p className="text-[11px] font-bold leading-tight text-[var(--dp-text)]">
                         {hub.label} · {roleLabel}
                       </p>
                       {hoveredHubBreakdown.length > 0 && (
@@ -942,7 +947,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
                           {hoveredHubBreakdown.map((item) => (
                             <span
                               key={item.key}
-                              className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold text-secondary-text"
+                              className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold text-[var(--dp-text-secondary)]"
                             >
                               <span
                                 className="inline-block h-1.5 w-1.5 rounded-full"
@@ -966,18 +971,26 @@ export const JobMapCanvas = memo(function JobMapCanvas({
                         ? ''
                         : `, ${activeSignalColor ? `${activeSignal} view` : ''}`
                     }`}
-                    className={`pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-all cursor-pointer select-none focus-visible:outline-none ${
+                    className={`pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-all cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] ring-offset-1 ${
                       isSel
-                        ? 'border-emerald-700 bg-emerald-700 text-white shadow-md scale-105'
-                        : 'border-border bg-light-surface/95 text-primary-text shadow-sm hover:border-accent-border'
+                        ? 'border-transparent text-white shadow-md scale-105'
+                        : 'border-[var(--dp-inset-border)] bg-[var(--dp-card-bg)] text-[var(--dp-text)] shadow-sm hover:border-[var(--dp-accent)]'
                     }`}
+                    style={
+                      isSel
+                        ? {
+                            backgroundColor: isDark ? '#C74A17' : '#B84214',
+                            borderColor: isDark ? '#C74A17' : '#B84214',
+                          }
+                        : undefined
+                    }
                   >
                     <span
                       className="relative inline-block h-1.5 w-1.5 rounded-full"
                       style={{
                         backgroundColor: isSel
                           ? '#ffffff'
-                          : activeSignalColor ?? '#334155',
+                          : activeSignalColor ?? (isDark ? '#B4ADA4' : '#3A3530'),
                       }}
                       aria-hidden="true"
                     >
@@ -992,14 +1005,14 @@ export const JobMapCanvas = memo(function JobMapCanvas({
                     </span>
                     <span>{hub.label}</span>
                     <span
-                      className={isSel ? 'text-emerald-50' : 'text-secondary-text'}
+                      className={isSel ? 'text-white/80' : 'text-[var(--dp-text-secondary)]'}
                       aria-hidden="true"
                     >
                       ·
                     </span>
                     <span
                       className={`tabular-nums ${
-                        isSel ? 'text-white' : 'text-secondary-text'
+                        isSel ? 'text-white' : 'text-[var(--dp-text-secondary)]'
                       }`}
                     >
                       {hub.totalRoles}
@@ -1013,7 +1026,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
           {radiusEnabled && activeCenter && (
             <div
               ref={registerDomRef('radius-rim-label')}
-              className="pointer-events-none absolute top-0 left-0 whitespace-nowrap rounded-full border border-success-border bg-light-surface/95 px-2.5 py-0.5 text-xs font-medium text-success-text shadow-xs"
+              className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-full border border-success-border bg-[var(--dp-card-bg)] px-2.5 py-0.5 text-xs font-medium text-success-text shadow-xs"
             >
               {radiusKm} km radius
             </div>

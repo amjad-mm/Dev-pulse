@@ -111,8 +111,15 @@ export function JobDetailContent({
     }
   };
 
+  const metaItems = [
+    MODE_LABEL[job.workMode],
+    EXP_LABEL[job.experienceLevel],
+    `Closes ${formatDeadline(job.applicationDeadline)}`,
+    ...(job.salaryRange ? [] : ['Salary not disclosed']),
+  ];
+
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex h-full flex-col bg-[var(--dp-card-bg-solid)] text-[var(--dp-text)]">
       <div className="jm-scroll-thin flex-1 overflow-y-auto px-5 py-4 space-y-5">
         {/* Company header */}
         <div className="flex items-start justify-between gap-3">
@@ -125,11 +132,11 @@ export function JobDetailContent({
               size="lg"
             />
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-semibold text-primary-text">
+              <h3 className="truncate text-sm font-semibold text-[var(--dp-text)]">
                 {pin.company.name}
               </h3>
-              <p className="mt-0.5 flex items-center gap-1 text-xs text-secondary-text">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-secondary-text" />
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-[var(--dp-text-secondary)]">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--dp-text-secondary)]" />
                 <span className="truncate">{pin.company.hubName}</span>
               </p>
             </div>
@@ -143,8 +150,8 @@ export function JobDetailContent({
             title={bookmarked ? 'Saved in Career Hub' : 'Save to Career Hub'}
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
               bookmarked
-                ? 'border-accent bg-accent text-accent-contrast'
-                : 'border-border bg-light-surface text-secondary-text hover:bg-workspace hover:text-primary-text'
+                ? 'border-transparent bg-[var(--dp-accent-deep)] text-white'
+                : 'border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)]'
             }`}
           >
             <Bookmark
@@ -157,7 +164,7 @@ export function JobDetailContent({
         {/* Role switcher when company has multiple open vacancies */}
         {pin.jobs.length > 1 && (
           <div>
-            <p className="text-xs font-medium text-secondary-text mb-1.5">
+            <p className="mb-1.5 text-xs font-medium text-[var(--dp-text-secondary)]">
               {pin.jobs.length} Open Roles at {pin.company.name}
             </p>
             <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -168,10 +175,10 @@ export function JobDetailContent({
                     key={item.id}
                     type="button"
                     onClick={() => onSelectJobIndex(idx)}
-                    className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer ${
+                    className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer ${
                       isCurrent
-                        ? 'border-accent bg-accent text-accent-contrast'
-                        : 'border-border bg-workspace text-secondary-text hover:text-primary-text'
+                        ? 'border-transparent bg-[var(--dp-accent-deep)] text-white'
+                        : 'border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]'
                     }`}
                   >
                     {item.title.split('(')[0].trim()}
@@ -182,39 +189,41 @@ export function JobDetailContent({
           </div>
         )}
 
-        {/* Role Title + Salary & Match Badges */}
+        {/* Role Title + high-signal Salary / Match pills + crisp metadata row */}
         <div>
-          <h4 className="text-lg font-semibold leading-snug tracking-tight text-primary-text">
+          <h4 className="text-lg font-semibold leading-snug tracking-tight text-[var(--dp-text)]">
             {job.title}
           </h4>
 
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {job.salaryRange ? (
-              <span className="rounded-full bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-text">
-                {job.salaryRange}
+          <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-medium text-[var(--dp-text-secondary)]">
+            {metaItems.map((item, idx) => (
+              <span key={item} className="inline-flex items-center gap-1.5">
+                {idx > 0 && (
+                  <span aria-hidden="true" className="text-[var(--dp-text-muted)]">
+                    ·
+                  </span>
+                )}
+                <span>{item}</span>
               </span>
-            ) : (
-              <span className="rounded-full border border-border bg-workspace px-2.5 py-1 text-xs font-medium text-secondary-text">
-                Salary: Not disclosed
-              </span>
-            )}
-            {matchPct !== null && matchPct > 0 && (
-              <span className="inline-flex items-center rounded-full bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-text">
-                {matchPct}% Stack Match
-              </span>
-            )}
-            <span className="rounded-full border border-border bg-workspace px-2.5 py-1 text-xs font-medium text-secondary-text">
-              {EXP_LABEL[job.experienceLevel]}
-            </span>
-            <span className="rounded-full border border-border bg-workspace px-2.5 py-1 text-xs font-medium text-secondary-text">
-              {MODE_LABEL[job.workMode]}
-            </span>
-            <span className="rounded-full border border-border bg-workspace px-2.5 py-1 text-xs font-medium text-secondary-text">
-              Closes {formatDeadline(job.applicationDeadline)}
-            </span>
-          </div>
+            ))}
+          </p>
 
-          {/* Tech stack pills */}
+          {(job.salaryRange || (matchPct !== null && matchPct > 0)) && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {job.salaryRange && (
+                <span className="rounded-full bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-text">
+                  {job.salaryRange}
+                </span>
+              )}
+              {matchPct !== null && matchPct > 0 && (
+                <span className="inline-flex items-center rounded-full bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-text">
+                  {matchPct}% Stack Match
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Tech stack chips */}
           {job.techStack.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {job.techStack.map((rawStack) => {
@@ -223,10 +232,10 @@ export function JobDetailContent({
                 return (
                   <span
                     key={rawStack}
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                    className={`rounded-lg px-2 py-0.5 text-[11px] font-medium ${
                       highlighted
-                        ? 'bg-accent text-accent-contrast'
-                        : 'border border-border bg-light-surface text-primary-text'
+                        ? 'bg-[var(--dp-accent-deep)] text-white'
+                        : 'border border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] text-[var(--dp-text-secondary)]'
                     }`}
                   >
                     {stack}
@@ -240,10 +249,10 @@ export function JobDetailContent({
         {/* Qualifications */}
         {job.qualifications.length > 0 && (
           <div>
-            <h5 className="text-xs font-semibold uppercase tracking-wide text-primary-text mb-2">
+            <h5 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--dp-text)]">
               Key Qualifications
             </h5>
-            <ul className="space-y-1.5 text-sm text-secondary-text list-disc pl-4">
+            <ul className="list-disc space-y-1.5 pl-4 text-sm text-[var(--dp-text-secondary)]">
               {job.qualifications.map((item, idx) => (
                 <li key={idx} className="leading-relaxed">
                   {item}
@@ -254,21 +263,22 @@ export function JobDetailContent({
         )}
 
         {/* How to Apply — steps plus every direct channel in one place */}
-        <div className="rounded-xl border border-border bg-light-surface overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border bg-workspace px-3.5 py-2.5">
-            <h5 className="text-xs font-semibold text-primary-text">
+        <div className="overflow-hidden rounded-2xl border border-[var(--dp-card-stroke)] bg-[var(--dp-card-bg-solid)]">
+          <div className="flex items-center justify-between border-b border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-3.5 py-2.5">
+            <h5 className="text-xs font-semibold text-[var(--dp-text)]">
               How to Apply
             </h5>
             {tracked && (
-              <span className="rounded-full border border-success-border bg-success-surface px-2.5 py-0.5 text-[11px] font-semibold text-success-text">
+              <span className="inline-flex items-center gap-1 rounded-full border border-success-border bg-success-surface px-2 py-0.5 text-[11px] font-semibold text-success-text">
+                <Check className="h-3 w-3" aria-hidden="true" />
                 Tracked
               </span>
             )}
           </div>
 
-          <div className="divide-y divide-border">
+          <div className="divide-y divide-[var(--dp-inset-border)]">
             {job.applicationSteps.length > 0 && (
-              <ol className="list-decimal space-y-1.5 py-3 pl-8 pr-3.5 text-sm leading-relaxed text-secondary-text">
+              <ol className="list-decimal space-y-1.5 py-3 pl-8 pr-3.5 text-sm leading-relaxed text-[var(--dp-text-secondary)]">
                 {job.applicationSteps.map((step, idx) => (
                   <li key={idx}>{step}</li>
                 ))}
@@ -278,9 +288,9 @@ export function JobDetailContent({
             {job.hrEmail && (
               <div className="space-y-2.5 px-3.5 py-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-primary-text">
+                  <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-[var(--dp-text)]">
                     <Mail
-                      className="h-3.5 w-3.5 shrink-0 text-secondary-text"
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--dp-text-secondary)]"
                       aria-hidden="true"
                     />
                     <span className="truncate">{job.hrEmail}</span>
@@ -289,7 +299,7 @@ export function JobDetailContent({
                     type="button"
                     onClick={() => handleCopy(job.hrEmail, 'email')}
                     aria-label="Copy HR email"
-                    className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium text-primary-text hover:bg-workspace cursor-pointer"
+                    className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-2.5 text-xs font-medium text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)] cursor-pointer"
                   >
                     {copiedField === 'email' ? (
                       <>
@@ -309,7 +319,7 @@ export function JobDetailContent({
                   <a
                     href={directApplyMailto}
                     onClick={() => onApplyClick?.(job)}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-xs font-semibold text-accent-contrast hover:opacity-90 transition-colors"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--dp-accent-deep)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:opacity-90"
                   >
                     <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>Apply via Email</span>
@@ -322,10 +332,10 @@ export function JobDetailContent({
               <div className="flex items-center justify-between gap-2 px-3.5 py-3">
                 <a
                   href={telHref}
-                  className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-primary-text underline-offset-2 hover:text-accent-border hover:underline"
+                  className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--dp-text)] underline-offset-2 hover:text-[var(--jm-accent-text)] hover:underline"
                 >
                   <Phone
-                    className="h-3.5 w-3.5 shrink-0 text-secondary-text"
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--dp-text-secondary)]"
                     aria-hidden="true"
                   />
                   <span className="truncate">Call HR · {hrPhone}</span>
@@ -334,7 +344,7 @@ export function JobDetailContent({
                   type="button"
                   onClick={() => handleCopy(hrPhone, 'phone')}
                   aria-label="Copy HR phone number"
-                  className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium text-primary-text hover:bg-workspace cursor-pointer"
+                  className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-2.5 text-xs font-medium text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)] cursor-pointer"
                 >
                   {copiedField === 'phone' ? (
                     <>
@@ -357,7 +367,7 @@ export function JobDetailContent({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => onApplyClick?.(job)}
-                className="flex w-full items-center justify-center gap-1.5 px-3.5 py-3 text-sm font-medium text-primary-text hover:bg-workspace"
+                className="flex w-full items-center justify-center gap-1.5 px-3.5 py-3 text-sm font-medium text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)]"
               >
                 <span>{officialPortal.label}</span>
               </a>
@@ -367,7 +377,7 @@ export function JobDetailContent({
               !hrPhone &&
               !officialPortal &&
               job.applicationSteps.length === 0 && (
-                <p className="px-3.5 py-3 text-xs text-secondary-text">
+                <p className="px-3.5 py-3 text-xs text-[var(--dp-text-secondary)]">
                   No direct contact channel listed for this role. Use Track
                   Application to log your application.
                 </p>
@@ -380,8 +390,8 @@ export function JobDetailContent({
                 onClick={() => onTrackApplication?.(job)}
                 className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
                   tracked
-                    ? 'border border-success-border bg-success-surface text-success-text cursor-default'
-                    : 'bg-accent text-accent-contrast hover:opacity-90 cursor-pointer'
+                    ? 'cursor-default border border-success-border bg-success-surface text-success-text'
+                    : 'cursor-pointer bg-[var(--dp-accent-deep)] text-white hover:opacity-90'
                 }`}
               >
                 {tracked ? (
@@ -406,7 +416,7 @@ export function JobDetailContent({
         {/* Silent Issue Reporting (Invisible to Public Users) */}
         <div className="flex flex-col gap-2 pt-1">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-secondary-text">
+            <span className="text-xs text-[var(--dp-text-secondary)]">
               {locationLabel}
             </span>
           </div>
@@ -419,12 +429,12 @@ export function JobDetailContent({
       </div>
 
       {/* Career Hub & External Apply Sticky Footer */}
-      <div className="border-t border-border bg-light-surface px-5 py-3.5 space-y-2">
+      <div className="space-y-2 border-t border-[var(--dp-card-stroke)] bg-[var(--dp-card-bg-solid)] px-5 py-3.5">
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => onAnalyzeResume?.(job)}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-success-border bg-success-surface px-3 text-xs font-semibold text-success-text hover:bg-success-surface transition-colors cursor-pointer"
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-success-border bg-success-surface px-3 text-xs font-semibold text-success-text transition-colors hover:bg-success-surface"
           >
             <FileSearch className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Analyze Resume</span>
@@ -436,14 +446,14 @@ export function JobDetailContent({
             onClick={() => onTrackApplication?.(job)}
             className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
               tracked
-                ? 'border border-success-border bg-success-surface text-success-text cursor-default'
-                : 'bg-accent text-accent-contrast hover:opacity-90 cursor-pointer'
+                ? 'cursor-default border border-success-border bg-success-surface text-success-text'
+                : 'cursor-pointer bg-[var(--dp-accent-deep)] text-white hover:opacity-90'
             }`}
           >
             {tracked ? (
               <>
                 <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Tracked ✓</span>
+                <span>Tracked</span>
               </>
             ) : (
               <>
@@ -460,7 +470,7 @@ export function JobDetailContent({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => onApplyClick?.(job)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full border border-border bg-light-surface px-4 py-2 text-xs font-medium text-primary-text hover:bg-workspace hover:text-primary-text transition-colors"
+            className="flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-4 py-2 text-xs font-medium text-[var(--dp-text)] transition-colors hover:bg-[var(--dp-inset-bg)]"
           >
             <span>{officialPortal.label}</span>
           </a>
@@ -468,7 +478,7 @@ export function JobDetailContent({
           <a
             href={directApplyMailto}
             onClick={() => onApplyClick?.(job)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-contrast hover:opacity-90 transition-colors"
+            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--dp-accent-deep)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:opacity-90"
           >
             <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Apply via Email</span>
@@ -476,7 +486,7 @@ export function JobDetailContent({
         ) : telHref ? (
           <a
             href={telHref}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full border border-border bg-light-surface px-4 py-2 text-xs font-medium text-primary-text hover:bg-workspace hover:text-primary-text transition-colors"
+            className="flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-4 py-2 text-xs font-medium text-[var(--dp-text)] transition-colors hover:bg-[var(--dp-inset-bg)]"
           >
             <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Call HR</span>
@@ -484,7 +494,7 @@ export function JobDetailContent({
         ) : (
           <span
             aria-disabled="true"
-            className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-border bg-workspace px-4 py-2 text-xs font-medium text-secondary-text"
+            className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-4 py-2 text-xs font-medium text-[var(--dp-text-secondary)]"
           >
             Direct Contact Unavailable — Report Issue
           </span>

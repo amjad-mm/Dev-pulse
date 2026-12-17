@@ -125,8 +125,8 @@ export function RegionSlabMesh({
     }
 
     if (geos.length > 0 && Number.isFinite(northY) && Number.isFinite(southY)) {
-      const northColor = new THREE.Color(isDark ? "#1e2433" : "#F8FAFC");
-      const southColor = new THREE.Color(isDark ? "#171d2b" : "#DBEAFE");
+      const northColor = new THREE.Color(isDark ? "#1C1D21" : "#FBF7F1");
+      const southColor = new THREE.Color(isDark ? "#121316" : "#E7DFD3");
       const vertexColor = new THREE.Color();
       const span = Math.max(1e-6, northY - southY);
 
@@ -163,7 +163,7 @@ export function RegionSlabMesh({
       new THREE.MeshStandardMaterial({
         color: "#ffffff",
         vertexColors: true,
-        emissive: isDark ? "#0b0c10" : "#f8fafc",
+        emissive: isDark ? "#0b0c10" : "#fbf7f1",
         emissiveIntensity: isDark ? 0.05 : 0.08,
         roughness: 0.92,
         metalness: 0.02,
@@ -174,7 +174,7 @@ export function RegionSlabMesh({
   const sideWallMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: isDark ? "#111827" : "#CBD5E1",
+        color: isDark ? "#0f1013" : "#D6CCBE",
         roughness: 0.9,
         metalness: 0.03,
       }),
@@ -189,9 +189,9 @@ export function RegionSlabMesh({
   const outlineMaterial = useMemo(
     () =>
       new THREE.LineBasicMaterial({
-        color: isDark ? "#334155" : "#94A3B8",
+        color: isDark ? "#7D7164" : "#8A7C6B",
         transparent: true,
-        opacity: isDark ? 0.9 : 0.5,
+        opacity: isDark ? 0.85 : 0.8,
       }),
     [isDark]
   );

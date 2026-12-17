@@ -6,6 +6,7 @@ import {
   matchesITDomainAndQuery,
 } from "../constants/it-domains";
 import { isWithinRegionBounds } from "../constants/regions";
+import { isOffshoreIslandPoint } from "./landmass-bounds";
 import type { MapFilterState } from "../types/filter";
 import type {
   CompanyInfo,
@@ -148,7 +149,9 @@ export function filterAndRankJobs(
         filters.region,
         company.city,
         company.district
-      )
+      ) ||
+      (filters.region === "all-india" &&
+        isOffshoreIslandPoint(company.lat, company.lng))
     ) {
       continue;
     }

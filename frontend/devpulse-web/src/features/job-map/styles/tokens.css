@@ -1,35 +1,39 @@
 :root {
-  --jm-bg-canvas: #eef2f6;
-  --jm-surface: #ffffff;
-  --jm-surface-muted: #f4f5fa;
-  --jm-surface-hover: #f8fafc;
-  --jm-border: #e2e8f0;
-  --jm-border-strong: #cbd5e1;
-  --jm-text-primary: #111827;
-  --jm-text-secondary: #4b5563;
-  --jm-text-muted: #6b7280;
-  --jm-accent: #111827;
-  --jm-accent-hover: #1f2937;
-  --jm-mint-bg: #dcfce7;
-  --jm-mint-text: #166534;
-  --jm-shadow-float: 0 10px 30px -8px rgba(17, 24, 39, 0.12), 0 2px 8px -2px rgba(17, 24, 39, 0.06);
+  --jm-bg-canvas: var(--dp-canvas, #f4efe8);
+  --jm-surface: var(--dp-card-bg-solid, #fbf9f5);
+  --jm-surface-muted: var(--dp-inset-bg, #ece6dd);
+  --jm-surface-hover: var(--dp-card-bg-solid, #fbf9f5);
+  --jm-border: rgba(25, 26, 29, 0.1);
+  --jm-border-strong: rgba(25, 26, 29, 0.18);
+  --jm-text-primary: var(--dp-text, #18181b);
+  --jm-text-secondary: var(--dp-text-secondary, #5e5a54);
+  --jm-text-muted: #6f685f;
+  --jm-accent: var(--dp-accent-deep, #b84214);
+  --jm-accent-hover: #9f3710;
+  --jm-accent-text: #b84214;
+  --jm-on-accent: #ffffff;
+  --jm-mint-bg: rgba(22, 163, 74, 0.12);
+  --jm-mint-text: #15803d;
+  --jm-shadow-float: 0 18px 40px -18px rgba(68, 48, 30, 0.32), 0 4px 12px -4px rgba(68, 48, 30, 0.12);
 }
 
 [data-theme="dark"] {
-  --jm-bg-canvas: #0f1117;
-  --jm-surface: #14151a;
-  --jm-surface-muted: #1b1d24;
-  --jm-surface-hover: #1b1d24;
-  --jm-border: #272a35;
-  --jm-border-strong: #3a3f4e;
-  --jm-text-primary: #f4f5f8;
-  --jm-text-secondary: #c2c6d2;
-  --jm-text-muted: #a2a6b4;
-  --jm-accent: #5b55e6;
-  --jm-accent-hover: #4f46e5;
-  --jm-mint-bg: rgba(16, 185, 129, 0.14);
-  --jm-mint-text: #a7f3d0;
-  --jm-shadow-float: 0 10px 30px -8px rgba(0, 0, 0, 0.55), 0 2px 8px -2px rgba(0, 0, 0, 0.4);
+  --jm-bg-canvas: var(--dp-canvas, #121316);
+  --jm-surface: var(--dp-card-bg-solid, #1c1d21);
+  --jm-surface-muted: var(--dp-inset-bg, #151619);
+  --jm-surface-hover: var(--dp-card-bg-solid, #1c1d21);
+  --jm-border: rgba(255, 255, 255, 0.1);
+  --jm-border-strong: rgba(255, 255, 255, 0.2);
+  --jm-text-primary: var(--dp-text, #f5f2ec);
+  --jm-text-secondary: var(--dp-text-secondary, #b4ada4);
+  --jm-text-muted: #a29b92;
+  --jm-accent: var(--dp-accent-deep, #c74a17);
+  --jm-accent-hover: #b84214;
+  --jm-accent-text: #f08a5d;
+  --jm-on-accent: #ffffff;
+  --jm-mint-bg: rgba(22, 163, 74, 0.16);
+  --jm-mint-text: #86efac;
+  --jm-shadow-float: 0 20px 44px -18px rgba(0, 0, 0, 0.8), 0 4px 12px -4px rgba(0, 0, 0, 0.5);
 }
 
 .jm-scroll-thin {

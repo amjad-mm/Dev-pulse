@@ -16,10 +16,10 @@ export interface SignalMeta {
 }
 
 export const MAP_SIGNALS: SignalMeta[] = [
-  { key: 'all', label: 'All', color: '#334155', dotBg: '#334155' },
+  { key: 'all', label: 'All', color: '#8A837A', dotBg: '#8A837A' },
   { key: 'closing_soon', label: 'Closing Soon', color: '#EF4444', dotBg: '#EF4444' },
   { key: 'fresher', label: 'Fresher', color: '#F59E0B', dotBg: '#F59E0B' },
-  { key: 'direct_hr', label: 'Direct HR', color: '#7C3AED', dotBg: '#7C3AED' },
+  { key: 'direct_hr', label: 'Direct HR', color: '#D9531E', dotBg: '#D9531E' },
   { key: 'high_pay', label: 'High Pay', color: '#10B981', dotBg: '#10B981' },
   { key: 'remote', label: 'Remote', color: '#0EA5E9', dotBg: '#0EA5E9' },
 ];
