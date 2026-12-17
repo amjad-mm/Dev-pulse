@@ -175,9 +175,7 @@ export const DashboardMode: React.FC<{
         <ArenaStatCard
           label="Challenges solved"
           value={solved}
-          helper={`${snapshot.catalog.length} active challenge${
-            snapshot.catalog.length === 1 ? '' : 's'
-          }`}
+          helper={`${categoryProgress.coding.solved} of ${categoryProgress.coding.total} solved · ${categoryProgress.logic.solved} of ${categoryProgress.logic.total} logic`}
           icon="task_alt"
           tone="mint"
         />
