@@ -146,6 +146,10 @@ describe('Typing Sprint single-page Monkeytype UI', () => {
     expect(markup).toContain('20 XP available today');
     expect(markup).toContain('Click here or press any key to focus');
     expect(markup).toContain('Pasting, copy, cut, and drag-and-drop are disabled');
+    expect(markup).toContain('data-typing-fallback="true"');
+    expect(markup).toContain('Typing passages are bundled client-side');
+    expect(markup).toContain('data-typing-loading="true"');
+    expect(markup).toContain('Loading your typing progress');
     expect(text).toContain('restart sprint');
     expect(text).toContain('Type the passage to start');
 

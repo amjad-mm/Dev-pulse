@@ -11,6 +11,7 @@ import {
   Panel,
   Pill,
   PrimaryButton,
+  SecondaryButton,
   WorkspaceHeader,
 } from './ui';
 import type { CheckLine } from '../lib/challenge-checks';
@@ -28,7 +29,10 @@ export const ChoiceArena: React.FC<{
   onOpenChallenge: (challengeId: string) => void;
   onCloseChallenge: () => void;
 }> = ({ activeChallengeId, onOpenChallenge, onCloseChallenge }) => {
-  const { snapshot } = useArena();
+  const arena = useArena();
+  const { snapshot } = arena;
+  const loading = arena.loading === true;
+  const loadError = arena.loadError ?? null;
   const challenges = useMemo(
     () =>
       (snapshot?.catalog ?? []).filter(
@@ -45,6 +49,40 @@ export const ChoiceArena: React.FC<{
         : null,
     [activeChallengeId, challenges],
   );
+
+  if (!snapshot && loading) {
+    return (
+      <Panel className="flex flex-col items-start gap-2" aria-label="Reasoning puzzles loading">
+        <p role="status" aria-live="polite" className="font-title-md text-primary-text">
+          Loading reasoning puzzles…
+        </p>
+        <p className="font-body-sm text-secondary-text">
+          Fetching the active logical reasoning catalog from Supabase.
+        </p>
+      </Panel>
+    );
+  }
+
+  if (!snapshot) {
+    return (
+      <Panel className="flex flex-col items-start gap-3">
+        <div className="min-w-0">
+          <h2 className="font-headline-md text-primary-text">
+            Reasoning puzzles could not load
+          </h2>
+          <p role="alert" className="mt-1 break-words font-body-sm text-secondary-text">
+            {loadError ?? 'Arena data is unavailable.'}
+          </p>
+        </div>
+        <SecondaryButton onClick={() => void arena.reload?.()}>
+          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+            refresh
+          </span>
+          Try again
+        </SecondaryButton>
+      </Panel>
+    );
+  }
 
   if (active && snapshot) {
     return (
@@ -64,7 +102,10 @@ export const ChoiceArena: React.FC<{
     <div className="flex min-w-0 flex-col gap-5">
       <div className="min-w-0">
         <h1 className="font-headline-lg text-primary-text">{copy.title}</h1>
-        <p className="mt-1 max-w-2xl font-body-sm text-secondary-text">{copy.intro}</p>
+        <p className="mt-1 max-w-2xl font-body-sm text-secondary-text">
+        {copy.intro} Puzzles come from the live Supabase catalog and are graded on the
+        server.
+      </p>
       </div>
 
       {challenges.length === 0 ? (

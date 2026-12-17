@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import type { ArenaSubView } from '@/shared/types/devpulse';
 import type { ArenaCategory } from '../types/arena';
 import { useArena } from '../store/arena-store';
-import { findCodingChallenge } from '../lib/coding/catalog';
+import {
+  findMergedCodingChallenge,
+  mergeCodingCatalog,
+} from '../lib/coding/catalog';
 
 export type ArenaMode =
   | 'dashboard'
@@ -62,16 +65,16 @@ export function useArenaNavigation(): ArenaNavigation {
   const { arenaSubView, setArenaSubView, selectedChallengeId } = useDevPulse();
   const { snapshot } = useArena();
   const catalog = snapshot?.catalog ?? [];
+  const codingCatalog = useMemo(() => mergeCodingCatalog(snapshot?.catalog), [snapshot?.catalog]);
 
   const resolveChallenge = useCallback(
     (challengeId: string | null): { id: string; category: ArenaCategory } | null => {
       if (!challengeId) return null;
-      // The curated Coding Studio catalog is always available on the client,
-      // even when Supabase has a partial/empty challenges table or stores a
-      // legacy alias (e.g. `ch-lru`) instead of the canonical ID.
-      const curatedCoding = findCodingChallenge(challengeId);
-      if (curatedCoding) {
-        return { id: curatedCoding.id, category: curatedCoding.category };
+      // Resolve merged Coding Studio entries (Supabase row ID, curated
+      // slug, or legacy alias) before falling back to the raw DB catalog.
+      const coding = findMergedCodingChallenge(challengeId, codingCatalog);
+      if (coding) {
+        return { id: coding.id, category: coding.category };
       }
       const live = catalog.find((challenge) => challenge.id === challengeId);
       if (live) {
@@ -79,7 +82,7 @@ export function useArenaNavigation(): ArenaNavigation {
       }
       return null;
     },
-    [catalog],
+    [catalog, codingCatalog],
   );
 
   const [mode, setMode] = useState<ArenaMode>(() => subViewToMode(arenaSubView));

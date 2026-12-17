@@ -69,6 +69,14 @@ export interface CodingJsTestSpec {
 
 export type CodingExecutionMode = 'static' | 'run';
 
+/**
+ * Identifies where a catalog entry came from:
+ * - `supabase`: a real, active row from `public.challenges`
+ * - `static-fallback`: curated client-side fixture used read-only when no
+ *   matching Supabase row exists yet (never persisted to the database)
+ */
+export type ArenaDataSource = 'supabase' | 'static-fallback';
+
 export interface ArenaChallengeDefinition {
   id: string;
   title: string;
@@ -89,6 +97,14 @@ export interface ArenaChallengeDefinition {
   metadata?: Record<string, unknown>;
   /** Multiple-choice options for reasoning challenges. */
   options?: Array<{ id: string; label: string }>;
+  /** Source of this catalog entry when it has been reconciled with Supabase. */
+  dataSource?: ArenaDataSource;
+  /** Underlying Supabase `challenges.id` when backed by a database row. */
+  sourceId?: string;
+  /** Curated fixture id when a database row was matched to a curated problem. */
+  curatedId?: string;
+  /** Explanation shown when this entry is a read-only static fallback. */
+  fallbackReason?: string;
 }
 
 export interface CodingChallengeDefinition extends ArenaChallengeDefinition {

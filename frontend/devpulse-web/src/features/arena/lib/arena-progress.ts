@@ -10,6 +10,22 @@ export interface CategoryProgress {
 interface CatalogEntry {
   id: string;
   category: ArenaCategory;
+  /** Curated fixture id when a Supabase row was matched to a curated problem. */
+  curatedId?: string;
+  /** Underlying Supabase row id when present. */
+  sourceId?: string;
+  /** Legacy/alias ids that should also count as solved. */
+  aliases?: ReadonlyArray<string>;
+}
+
+function isEntrySolved(
+  entry: CatalogEntry,
+  solvedSet: ReadonlySet<string>,
+): boolean {
+  if (solvedSet.has(entry.id)) return true;
+  if (entry.curatedId && solvedSet.has(entry.curatedId)) return true;
+  if (entry.sourceId && solvedSet.has(entry.sourceId)) return true;
+  return entry.aliases?.some((alias) => solvedSet.has(alias)) === true;
 }
 
 const CATALOG_CATEGORIES: ArenaCategory[] = ['coding', 'logic'];
@@ -43,7 +59,7 @@ export function solvedCounts(
   const solvedSet = new Set(solvedIds);
   const counts = emptyCategoryCounts();
   for (const entry of catalog) {
-    if (solvedSet.has(entry.id)) counts[entry.category] += 1;
+    if (isEntrySolved(entry, solvedSet)) counts[entry.category] += 1;
   }
   return counts;
 }
@@ -56,7 +72,7 @@ export function categoryProgress(
   const total = catalog.filter((entry) => entry.category === category).length;
   const solvedSet = new Set(solvedIds);
   const solved = catalog.filter(
-    (entry) => entry.category === category && solvedSet.has(entry.id),
+    (entry) => entry.category === category && isEntrySolved(entry, solvedSet),
   ).length;
   return {
     category,

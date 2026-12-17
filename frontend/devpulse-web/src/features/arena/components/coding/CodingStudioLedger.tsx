@@ -62,12 +62,21 @@ export interface LedgerStats {
   totalXp: number;
 }
 
+/** True when the challenge is solved under its canonical or alias IDs. */
+export function isChallengeSolved(
+  challenge: Pick<CodingProblemDefinition, 'id' | 'curatedId' | 'aliases'>,
+  solvedIds: ReadonlyArray<string>,
+): boolean {
+  if (solvedIds.includes(challenge.id)) return true;
+  if (challenge.curatedId && solvedIds.includes(challenge.curatedId)) return true;
+  return challenge.aliases?.some((alias) => solvedIds.includes(alias)) === true;
+}
+
 /** Aggregates ledger progress, per-difficulty tiers, and XP totals. */
 export function computeLedgerStats(
   challenges: ReadonlyArray<CodingProblemDefinition>,
   solvedIds: ReadonlyArray<string>,
 ): LedgerStats {
-  const solvedSet = new Set(solvedIds);
   const stats: LedgerStats = {
     total: challenges.length,
     solved: 0,
@@ -80,7 +89,7 @@ export function computeLedgerStats(
   };
 
   for (const challenge of challenges) {
-    const solved = solvedSet.has(challenge.id);
+    const solved = isChallengeSolved(challenge, solvedIds);
     const tier =
       challenge.difficulty === 'Easy'
         ? stats.easy
@@ -106,15 +115,15 @@ export function filterCodingChallenges(
   solvedIds: ReadonlyArray<string>,
   filters: CodingLedgerFilters,
 ): CodingProblemDefinition[] {
-  const solvedSet = new Set(solvedIds);
   const query = filters.search.trim().toLowerCase();
 
   return challenges.filter((challenge) => {
+    const solved = isChallengeSolved(challenge, solvedIds);
     if (filters.difficulty !== 'All' && challenge.difficulty !== filters.difficulty) {
       return false;
     }
-    if (filters.status === 'Solved' && !solvedSet.has(challenge.id)) return false;
-    if (filters.status === 'Unsolved' && solvedSet.has(challenge.id)) return false;
+    if (filters.status === 'Solved' && !solved) return false;
+    if (filters.status === 'Unsolved' && solved) return false;
     if (filters.topic !== ALL_TOPICS && challenge.topic !== filters.topic) return false;
     if (!query) return true;
 
@@ -138,8 +147,9 @@ export function pickUnsolvedChallenge(
   solvedIds: ReadonlyArray<string>,
   random: () => number = Math.random,
 ): CodingProblemDefinition | null {
-  const solvedSet = new Set(solvedIds);
-  const unsolved = challenges.filter((challenge) => !solvedSet.has(challenge.id));
+  const unsolved = challenges.filter(
+    (challenge) => !isChallengeSolved(challenge, solvedIds),
+  );
   if (unsolved.length === 0) return null;
   const rawIndex = Math.floor(random() * unsolved.length);
   const index = Math.min(unsolved.length - 1, Math.max(0, rawIndex));
@@ -217,6 +227,18 @@ const RewardPill: React.FC<{ xp: number }> = ({ xp }) => (
   </span>
 );
 
+const FallbackPill: React.FC = () => (
+  <span className="inline-flex items-center whitespace-nowrap rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0.5 font-label-sm text-amber-700">
+    Static fallback
+  </span>
+);
+
+const LocalOnlyPill: React.FC = () => (
+  <span className="inline-flex items-center whitespace-nowrap rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 font-label-sm text-amber-700">
+    Local checks only
+  </span>
+);
+
 const ActionVisual: React.FC<{ solved: boolean; className?: string }> = ({
   solved,
   className = '',
@@ -263,11 +285,16 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const solvedSet = useMemo(() => new Set(solvedIds), [solvedIds]);
   const stats = useMemo(
     () => computeLedgerStats(challenges, solvedIds),
     [challenges, solvedIds],
   );
+  const fallbackCount = useMemo(
+    () =>
+      challenges.filter((challenge) => challenge.dataSource === 'static-fallback').length,
+    [challenges],
+  );
+  const hasStaticFallback = fallbackCount > 0;
   const topics = useMemo(() => {
     const seen = new Set<string>();
     const ordered: string[] = [ALL_TOPICS];
@@ -323,6 +350,17 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                 <p className="mt-1 max-w-2xl break-words font-body-sm text-slate-500">
                   {subtitle}
                 </p>
+                {hasStaticFallback && (
+                  <p
+                    role="status"
+                    data-coding-fallback="true"
+                    className="mt-2 max-w-2xl break-words rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-2 font-body-sm text-amber-800"
+                  >
+                    Static fallback · {fallbackCount} of {stats.total} problems have no
+                    matching Supabase challenge row yet. They stay read-only: local
+                    checks run in your browser and submissions are not saved.
+                  </p>
+                )}
                 <div
                   aria-label="Coding progress summary"
                   className="mt-3 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-body-sm font-medium tabular-nums"
@@ -584,13 +622,14 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                 </thead>
                 <tbody>
                   {filtered.map((challenge) => {
-                    const solved = solvedSet.has(challenge.id);
+                    const solved = isChallengeSolved(challenge, solvedIds);
                     return (
                       <tr
                         key={challenge.id}
                         data-challenge-id={challenge.id}
                         data-difficulty={challenge.difficulty}
                         data-solved={solved ? 'true' : 'false'}
+                        data-source={challenge.dataSource ?? 'unknown'}
                         tabIndex={0}
                         onClick={() => onOpenChallenge(challenge.id)}
                         onKeyDown={(event) => {
@@ -606,8 +645,11 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                           <StatusIcon solved={solved} />
                         </td>
                         <td className="min-w-0 px-3 py-3 align-middle">
-                          <span className="break-words font-title-md text-[#111317]">
-                            {`${formatProblemNumber(challenge.number)} ${challenge.title}`}
+                          <span className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span className="break-words font-title-md text-[#111317]">
+                              {`${formatProblemNumber(challenge.number)} ${challenge.title}`}
+                            </span>
+                            {challenge.dataSource === 'static-fallback' && <FallbackPill />}
                           </span>
                         </td>
                         <td className="min-w-0 px-3 py-3 align-middle">
@@ -622,7 +664,11 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                           {`${challenge.estimatedMinutes} mins`}
                         </td>
                         <td className="px-3 py-3 align-middle">
-                          <RewardPill xp={challenge.xpReward} />
+                          {challenge.dataSource === 'static-fallback' ? (
+                            <LocalOnlyPill />
+                          ) : (
+                            <RewardPill xp={challenge.xpReward} />
+                          )}
                         </td>
                         <td className="px-3 py-3 text-right align-middle">
                           <button
@@ -645,7 +691,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
 
             <ul className="flex flex-col divide-y divide-[#E5E7EB] md:hidden">
               {filtered.map((challenge) => {
-                const solved = solvedSet.has(challenge.id);
+                const solved = isChallengeSolved(challenge, solvedIds);
                 return (
                   <li key={challenge.id} className="min-w-0">
                     <button
@@ -654,6 +700,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                       data-challenge-id={challenge.id}
                       data-difficulty={challenge.difficulty}
                       data-solved={solved ? 'true' : 'false'}
+                      data-source={challenge.dataSource ?? 'unknown'}
                       className="coding-ledger-card group flex w-full min-w-0 flex-col gap-3 p-4 text-left transition-colors duration-150 hover:bg-slate-50/80 focus-visible:bg-slate-50/80 focus-visible:outline-none motion-reduce:transition-none"
                     >
                       <span className="flex min-w-0 items-start justify-between gap-3">
@@ -663,10 +710,15 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                             {`${formatProblemNumber(challenge.number)} ${challenge.title}`}
                           </span>
                         </span>
-                        <RewardPill xp={challenge.xpReward} />
+                        {challenge.dataSource === 'static-fallback' ? (
+                          <LocalOnlyPill />
+                        ) : (
+                          <RewardPill xp={challenge.xpReward} />
+                        )}
                       </span>
                       <span className="flex min-w-0 flex-wrap items-center gap-2 pl-7">
                         <DifficultyPill difficulty={challenge.difficulty} />
+                        {challenge.dataSource === 'static-fallback' && <FallbackPill />}
                         <span className="break-words font-body-sm text-slate-600">
                           {challenge.topic}
                         </span>
