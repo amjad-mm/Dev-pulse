@@ -22,7 +22,7 @@ export const CodingProgressRing: React.FC<CodingProgressRingProps> = ({
   size = 44,
   strokeWidth = 4,
   className = '',
-  trackClassName = 'text-slate-200',
+  trackClassName = 'text-[color:var(--dp-inset-border)]',
   valueClassName = 'text-emerald-500',
   ariaLabel,
 }) => {

@@ -59,15 +59,15 @@ const LOBBY_TIPS = [
 ] as const;
 
 const COPY_CONFETTI = [
-  { x: '-36px', y: '-42px', rotate: '-70deg', delay: '0ms', color: '#a78bfa', width: '5px', height: '9px' },
+  { x: '-36px', y: '-42px', rotate: '-70deg', delay: '0ms', color: '#e8632b', width: '5px', height: '9px' },
   { x: '8px', y: '-50px', rotate: '40deg', delay: '20ms', color: '#34d399', width: '6px', height: '6px' },
   { x: '38px', y: '-30px', rotate: '90deg', delay: '10ms', color: '#fbbf24', width: '5px', height: '10px' },
-  { x: '-46px', y: '-12px', rotate: '-110deg', delay: '35ms', color: '#38bdf8', width: '4px', height: '8px' },
-  { x: '46px', y: '-6px', rotate: '60deg', delay: '0ms', color: '#f472b6', width: '5px', height: '9px' },
-  { x: '-28px', y: '-52px', rotate: '20deg', delay: '25ms', color: '#c4b5fd', width: '4px', height: '4px' },
+  { x: '-46px', y: '-12px', rotate: '-110deg', delay: '35ms', color: '#f43f5e', width: '4px', height: '8px' },
+  { x: '46px', y: '-6px', rotate: '60deg', delay: '0ms', color: '#d9531e', width: '5px', height: '9px' },
+  { x: '-28px', y: '-52px', rotate: '20deg', delay: '25ms', color: '#f59e0b', width: '4px', height: '4px' },
   { x: '26px', y: '-54px', rotate: '-40deg', delay: '40ms', color: '#6ee7b7', width: '4px', height: '4px' },
   { x: '-10px', y: '-56px', rotate: '120deg', delay: '15ms', color: '#fde68a', width: '3px', height: '7px' },
-  { x: '54px', y: '2px', rotate: '140deg', delay: '30ms', color: '#a78bfa', width: '4px', height: '8px' },
+  { x: '54px', y: '2px', rotate: '140deg', delay: '30ms', color: '#e8632b', width: '4px', height: '8px' },
   { x: '-56px', y: '4px', rotate: '-30deg', delay: '5ms', color: '#34d399', width: '4px', height: '8px' },
 ] as const;
 
@@ -420,7 +420,7 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
             </p>
             <div className="lb-tips">
               <span
-                className="material-symbols-outlined shrink-0 text-[15px] text-lavender"
+                className="material-symbols-outlined shrink-0 text-[15px] text-[color:var(--dp-accent-hover)]"
                 aria-hidden="true"
               >
                 lightbulb
@@ -436,7 +436,7 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
           <div className="lb-lobby-note relative z-10 flex min-w-0 flex-col items-center gap-3 rounded-2xl px-4 py-6 text-center">
             <span className="lb-lobby-orbit" aria-hidden="true">
               <span className="lb-lobby-orbit__ring" />
-              <span className="material-symbols-outlined relative text-[22px] text-lavender">
+              <span className="material-symbols-outlined relative text-[22px] text-[color:var(--dp-accent-hover)]">
                 hourglass_top
               </span>
             </span>
@@ -494,7 +494,6 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <PrimaryButton
-                tone="mint"
                 disabled={busy}
                 onClick={() => onRespond(true)}
                 aria-busy={busy}
@@ -676,7 +675,7 @@ export const LiveBattleLobby: React.FC<LiveBattleLobbyProps> = ({
               className="lb-countdown__card relative flex w-full max-w-sm flex-col items-center gap-3 rounded-3xl px-6 py-8 text-center text-white shadow-2xl"
               data-final={countdown === 'BATTLE!' ? 'true' : 'false'}
             >
-              <span className="font-label-sm uppercase tracking-[0.24em] text-lavender">
+              <span className="font-label-sm uppercase tracking-[0.24em] text-[color:var(--dp-accent-hover)]">
                 Battle starting
               </span>
               <div className="lb-countdown__dial relative flex items-center justify-center">

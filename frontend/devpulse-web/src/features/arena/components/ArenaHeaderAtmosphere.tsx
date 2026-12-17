@@ -135,7 +135,7 @@ export const ArenaAtmosphereSwitcher: React.FC<{
           className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${
             active
               ? 'bg-dark-card text-white shadow-sm'
-              : 'text-secondary-text hover:bg-white hover:text-primary-text'
+              : 'text-secondary-text hover:bg-[var(--dp-card-bg-solid)] hover:text-primary-text'
           } ${FOCUS_RING}`}
         >
           <span className="material-symbols-outlined text-[14px]" aria-hidden="true">

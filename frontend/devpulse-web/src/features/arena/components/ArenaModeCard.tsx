@@ -4,7 +4,7 @@ import type { CategoryProgress } from '../lib/arena-progress';
 import type { ArenaCategory } from '../types/arena';
 import { ArenaModeIllustration } from './ArenaModeIllustration';
 
-export type ArenaAccent = 'sky' | 'violet' | 'rose' | 'emerald' | 'indigo' | 'amber';
+export type ArenaAccent = 'sky' | 'orange' | 'rose' | 'emerald' | 'amber' | 'live';
 
 export type ArenaPlayableMode = Extract<ArenaMode, 'typing' | 'coding' | 'logic' | 'live'>;
 
@@ -115,32 +115,28 @@ interface ModeCardTheme {
 
 const MODE_THEME: Record<ArenaPlayableMode, ModeCardTheme> = {
   typing: {
-    iconTile:
-      'border-amber-300/30 bg-gradient-to-br from-amber-400/25 via-orange-500/15 to-red-500/20 text-amber-200 shadow-[0_0_22px_-8px_rgba(245,158,11,0.8)]',
-    eyebrowPill: 'border-amber-300/25 bg-amber-400/10 text-amber-200',
-    badgePill: 'border-amber-200/30 bg-amber-300/15 text-amber-100',
-    progressFill: 'bg-gradient-to-r from-amber-300 via-amber-400 to-red-500',
+    iconTile: 'arena-mode-tile',
+    eyebrowPill: 'arena-mode-pill',
+    badgePill: 'arena-mode-badge',
+    progressFill: 'arena-mode-progress-fill',
   },
   coding: {
-    iconTile:
-      'border-blue-300/30 bg-gradient-to-br from-blue-500/25 via-indigo-500/20 to-cyan-400/20 text-blue-200 shadow-[0_0_22px_-8px_rgba(59,130,246,0.85)]',
-    eyebrowPill: 'border-blue-400/30 bg-blue-500/10 text-blue-200',
-    badgePill: 'border-cyan-300/30 bg-cyan-400/10 text-cyan-100',
-    progressFill: 'bg-gradient-to-r from-blue-500 via-sky-400 to-cyan-300',
+    iconTile: 'arena-mode-tile',
+    eyebrowPill: 'arena-mode-pill',
+    badgePill: 'arena-mode-badge',
+    progressFill: 'arena-mode-progress-fill',
   },
   logic: {
-    iconTile:
-      'border-emerald-300/30 bg-gradient-to-br from-emerald-500/25 via-teal-500/20 to-emerald-300/15 text-emerald-200 shadow-[0_0_22px_-8px_rgba(16,185,129,0.85)]',
-    eyebrowPill: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200',
-    badgePill: 'border-teal-300/30 bg-teal-400/10 text-teal-100',
-    progressFill: 'bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-300',
+    iconTile: 'arena-mode-tile',
+    eyebrowPill: 'arena-mode-pill',
+    badgePill: 'arena-mode-badge',
+    progressFill: 'arena-mode-progress-fill',
   },
   live: {
-    iconTile:
-      'border-fuchsia-300/30 bg-gradient-to-br from-violet-500/30 via-fuchsia-500/20 to-red-500/20 text-fuchsia-200 shadow-[0_0_22px_-8px_rgba(236,72,153,0.85)]',
-    eyebrowPill: 'border-violet-400/30 bg-violet-500/10 text-violet-200',
-    badgePill: 'border-pink-400/30 bg-pink-500/10 text-pink-100',
-    progressFill: 'bg-gradient-to-r from-violet-500 via-fuchsia-400 to-red-400',
+    iconTile: 'arena-mode-tile',
+    eyebrowPill: 'arena-mode-pill',
+    badgePill: 'arena-mode-badge',
+    progressFill: 'arena-mode-progress-fill',
   },
 };
 
@@ -193,7 +189,7 @@ export const ArenaModeCard: React.FC<{
       data-arena-mode={card.mode}
       onPointerMove={handleCardPointerMove}
       onPointerLeave={handleCardPointerLeave}
-      className="arena-card arena-mode-card group relative flex h-full min-h-[320px] min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/60 backdrop-blur-md transition-all duration-300 hover:border-slate-700/80 motion-reduce:transform-none motion-reduce:transition-none"
+      className="arena-card arena-mode-card dp-card dp-card-interactive group relative flex h-full min-h-[320px] min-w-0 flex-col overflow-hidden rounded-3xl transition-all duration-300 motion-reduce:transform-none motion-reduce:transition-none"
     >
       <span
         aria-hidden="true"
@@ -256,10 +252,10 @@ export const ArenaModeCard: React.FC<{
         </div>
 
         <div className="max-w-[74%] sm:max-w-[54%]">
-          <h3 className="break-words font-display text-[21px] font-extrabold leading-[1.1] tracking-[-0.025em] text-white sm:text-[23px]">
+          <h3 className="break-words font-display text-[21px] font-extrabold leading-[1.1] tracking-[-0.025em] text-[color:var(--dp-text)] sm:text-[23px]">
             {card.title}
           </h3>
-          <p className="mt-2 line-clamp-3 break-words text-[12.5px] leading-[1.55] text-slate-300/85 sm:line-clamp-2 sm:text-[13px]">
+          <p className="mt-2 line-clamp-3 break-words text-[12.5px] leading-[1.55] text-[color:var(--dp-text-secondary)] sm:line-clamp-2 sm:text-[13px]">
             {card.description}
           </p>
         </div>
@@ -267,7 +263,7 @@ export const ArenaModeCard: React.FC<{
         <div className="mt-auto flex w-full flex-col gap-3 sm:max-w-[54%]">
           {card.progress ? (
             <div className="flex min-w-0 flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-slate-400">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[color:var(--dp-text-muted)]">
                 <span className="inline-flex min-w-0 items-center gap-1">
                   <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
                     task_alt
@@ -276,7 +272,7 @@ export const ArenaModeCard: React.FC<{
                     {card.progress.solved} of {card.progress.total} solved
                   </span>
                 </span>
-                <span className="shrink-0 tabular-nums text-slate-300">
+                <span className="shrink-0 tabular-nums text-[color:var(--dp-text)]">
                   {card.progress.percent}%
                 </span>
               </div>
@@ -286,7 +282,7 @@ export const ArenaModeCard: React.FC<{
                 aria-valuemin={0}
                 aria-valuemax={card.progress.total}
                 aria-valuenow={card.progress.solved}
-                className="h-1.5 w-full overflow-hidden rounded-full bg-white/10 ring-1 ring-white/5"
+                className="h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--dp-inset-border)] ring-1 ring-[color:var(--dp-inset-border)]"
               >
                 <div
                   className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${theme.progressFill}`}
@@ -295,11 +291,9 @@ export const ArenaModeCard: React.FC<{
               </div>
             </div>
           ) : card.detailLine ? (
-            <p className="flex min-w-0 items-start gap-1.5 text-[11px] font-medium leading-snug text-slate-400">
+            <p className="flex min-w-0 items-start gap-1.5 text-[11px] font-medium leading-snug text-[color:var(--dp-text-muted)]">
               <span
-                className={`material-symbols-outlined mt-px shrink-0 text-[13px] ${
-                  card.mode === 'typing' ? 'text-amber-300' : 'text-pink-300'
-                }`}
+                className="material-symbols-outlined mt-px shrink-0 text-[13px] text-[color:var(--arena-mode-ink)]"
                 aria-hidden="true"
               >
                 {card.mode === 'typing' ? 'local_fire_department' : 'sports_esports'}
@@ -315,7 +309,7 @@ export const ArenaModeCard: React.FC<{
             onPointerMove={handleCtaPointerMove}
             onPointerLeave={handleCtaPointerLeave}
             aria-label={`${card.ctaLabel}: ${card.title}`}
-            className="arena-card__cta arena-mode-cta inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-[13px] font-bold tracking-[-0.01em] after:absolute after:inset-0 after:z-10 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/85 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
+            className="arena-card__cta arena-mode-cta dp-btn-primary inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-[13px] font-bold tracking-[-0.01em] after:absolute after:inset-0 after:z-10 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dp-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dp-card-bg-solid)]"
           >
             <span className="arena-card__cta-inner pointer-events-none relative flex h-full w-full items-center justify-center gap-2 overflow-hidden rounded-xl">
               <span className="relative z-10">{card.ctaLabel}</span>

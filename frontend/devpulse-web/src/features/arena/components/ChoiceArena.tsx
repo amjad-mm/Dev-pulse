@@ -244,7 +244,7 @@ const ChoiceWorkspace: React.FC<{
           <>
             <DifficultyBadge difficulty={challenge.difficulty} />
             <Pill tone="neutral">{challenge.duration}</Pill>
-            <Pill tone="lavender">+{challenge.xp} XP on first success</Pill>
+            <Pill tone="lavender" className="dp-pill-xp">+{challenge.xp} XP on first success</Pill>
             <Pill tone="soft-blue">Reasoning</Pill>
             {solved && <Pill tone="mint">Solved ✓</Pill>}
           </>
@@ -305,9 +305,9 @@ const ChoiceWorkspace: React.FC<{
               return (
                 <label
                   key={option.id}
-                  className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors focus-within:ring-2 focus-within:ring-lavender focus-within:ring-offset-2 ${
+                  className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors focus-within:ring-2 focus-within:ring-[color:var(--dp-accent)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--dp-card-bg-solid)] ${
                     active
-                      ? 'border-lavender bg-lavender/50'
+                      ? 'border-[color:var(--dp-accent)] bg-[var(--dp-accent-soft)]'
                       : 'border-border bg-light-surface hover:bg-light-surface-subtle'
                   }`}
                 >
@@ -354,7 +354,7 @@ const ChoiceWorkspace: React.FC<{
               onChange={(event) => setExplanation(event.target.value)}
               {...editorProtection}
               placeholder="Explain why the answer follows from the clues…"
-              className="min-h-[112px] w-full resize-y rounded-xl border border-border bg-light-surface p-3 font-body-md text-primary-text focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender"
+              className="dp-input min-h-[112px] w-full resize-y rounded-xl p-3 font-body-md placeholder:text-[color:var(--dp-text-muted)]"
             />
             <span className="font-label-sm text-secondary-text">
               Pasting and drag-and-drop are disabled here. Write a short explanation in your

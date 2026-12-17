@@ -102,27 +102,27 @@ export const LeaderboardArena: React.FC<{
             {snapshot.solvedChallengeIds.length}
           </p>
         </Panel>
-        <Panel className="min-w-0 bg-lavender/50">
-          <span className="font-body-sm text-on-lavender">Leader</span>
+        <Panel className="min-w-0 bg-[var(--dp-accent-soft)]">
+          <span className="font-body-sm text-[color:var(--dp-text)]">Leader</span>
           <p
-            className="mt-1 truncate font-title-md text-on-lavender"
+            className="mt-1 truncate font-title-md text-[color:var(--dp-text)]"
             title={leader?.name ?? undefined}
           >
             {leader ? (
               <UserProfileLink
                 userId={leader.id}
                 content={
-                  <span className="transition-colors hover:text-on-lavender/80">
+                  <span className="transition-colors hover:text-[color:var(--dp-accent)]">
                     {leader.name}
                   </span>
                 }
-                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-lavender/40"
+                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dp-accent)]"
               />
             ) : (
               '—'
             )}
           </p>
-          <p className="truncate font-label-sm text-on-lavender/80 tabular-nums">
+          <p className="truncate font-label-sm text-[color:var(--dp-text-secondary)] tabular-nums">
             {leader ? `${leader.xp.toLocaleString()} XP` : ''}
           </p>
         </Panel>
@@ -191,7 +191,7 @@ export const LeaderboardArena: React.FC<{
                     key={`${row.rank}-${row.name}`}
                     className={
                       row.isMe
-                        ? 'bg-lavender/45 font-medium'
+                        ? 'bg-[var(--dp-accent-soft)] font-medium'
                         : 'hover:bg-light-surface-subtle/60'
                     }
                   >
@@ -270,7 +270,7 @@ export const LeaderboardArena: React.FC<{
       <Panel className="min-w-0 bg-light-surface-subtle">
         <div className="flex items-start gap-2.5">
           <span
-            className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-secondary-text"
+            className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--dp-card-bg-solid)] text-[color:var(--dp-text-secondary)]"
             aria-hidden="true"
           >
             <span className="material-symbols-outlined text-[14px]">info</span>

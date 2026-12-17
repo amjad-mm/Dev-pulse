@@ -4,16 +4,16 @@ import { progressPercent } from '../lib/arena-progress';
 export type Tone = 'mint' | 'soft-blue' | 'pink' | 'yellow' | 'lavender' | 'neutral';
 
 export const FOCUS_RING =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender focus-visible:ring-offset-2 focus-visible:ring-offset-light-surface';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dp-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dp-card-bg-solid)]';
 export const FOCUS_RING_DARK =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender focus-visible:ring-offset-2 focus-visible:ring-offset-dark-card';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dp-accent-hover)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dp-obsidian)]';
 
 const TONE_CLASS: Record<Tone, string> = {
   mint: 'bg-mint text-on-mint',
   'soft-blue': 'bg-soft-blue text-on-soft-blue',
   pink: 'bg-pink text-on-pink',
   yellow: 'bg-yellow text-on-yellow',
-  lavender: 'bg-lavender text-on-lavender',
+  lavender: 'border border-[color:var(--dp-accent-border)] bg-[var(--dp-accent-soft)] text-[color:var(--dp-accent)]',
   neutral: 'bg-light-surface-subtle text-secondary-text border border-border',
 };
 
@@ -92,10 +92,10 @@ export const BackButton: React.FC<{
 type PrimaryTone = 'dark' | 'mint' | 'pink' | 'inverse';
 
 const PRIMARY_TONE_CLASS: Record<PrimaryTone, string> = {
-  dark: 'bg-dark-card text-white hover:bg-dark-card/90',
+  dark: 'dp-btn-primary',
   mint: 'bg-mint text-on-mint hover:bg-mint/80',
   pink: 'bg-pink text-on-pink hover:bg-pink/80',
-  inverse: 'bg-white text-[#202124] hover:bg-lavender',
+  inverse: 'bg-[var(--dp-obsidian-text)] text-[var(--dp-obsidian)] hover:brightness-95',
 };
 
 export const PrimaryButton = React.forwardRef<
@@ -150,7 +150,7 @@ export const ProgressBar: React.FC<{
     dark: 'bg-dark-card',
     mint: 'bg-on-mint',
     'soft-blue': 'bg-on-soft-blue',
-    lavender: 'bg-on-lavender',
+    lavender: 'bg-[var(--dp-accent)]',
     pink: 'bg-on-pink',
     yellow: 'bg-on-yellow',
   };
@@ -185,7 +185,7 @@ const BANNER_TONE_CLASS: Record<BannerTone, { container: string; icon: string }>
   success: { container: 'border-green/30 bg-mint text-on-mint', icon: 'check_circle' },
   error: { container: 'border-on-pink/15 bg-pink text-on-pink', icon: 'error' },
   warning: { container: 'border-on-yellow/15 bg-yellow text-on-yellow', icon: 'warning' },
-  info: { container: 'border-[#A9B9F7] bg-soft-blue/60 text-on-soft-blue', icon: 'info' },
+  info: { container: 'border-border bg-soft-blue/60 text-on-soft-blue', icon: 'info' },
 };
 
 export const Banner: React.FC<{
@@ -224,7 +224,7 @@ export const Banner: React.FC<{
         <button
           type="button"
           onClick={onDismiss}
-          className={`inline-flex h-7 shrink-0 items-center rounded-full bg-white/75 px-3 font-label-sm text-primary-text transition-colors hover:bg-white ${FOCUS_RING}`}
+          className={`inline-flex h-7 shrink-0 items-center rounded-full border border-border bg-[var(--dp-card-bg-solid)] px-3 font-label-sm text-[color:var(--dp-text)] transition-colors hover:bg-[var(--dp-inset-bg)] ${FOCUS_RING}`}
         >
           {dismissLabel}
         </button>
@@ -246,7 +246,7 @@ export const CheckList: React.FC<{
   >
     <div className="flex items-center gap-2">
       <span
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/75"
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--dp-card-bg-solid)]"
         aria-hidden="true"
       >
         <span className="material-symbols-outlined text-[16px]">
@@ -257,7 +257,7 @@ export const CheckList: React.FC<{
         {passed ? 'All checks passed' : 'Checks need attention'}
       </strong>
     </div>
-    <ul className="flex flex-col divide-y divide-black/5">
+    <ul className="flex flex-col divide-y divide-[color:var(--dp-inset-border)]">
       {checks.map((check, index) => (
         <li key={`${check.label}-${index}`} className="min-w-0 break-words py-1.5 font-body-sm first:pt-0 last:pb-0">
           <span className="mr-1 inline-block w-4" aria-hidden="true">
@@ -300,12 +300,12 @@ export const ChallengeCatalogCard: React.FC<{
 }) => (
   <Panel
     as="article"
-    className="flex flex-col justify-between gap-3 transition-shadow duration-200 hover:shadow-md"
+    className="dp-card dp-card-interactive flex flex-col justify-between gap-3"
   >
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Pill tone={solved ? 'mint' : badgeTone}>{solved ? 'Solved' : badgeLabel}</Pill>
-        <span className="shrink-0 font-label-sm text-secondary-text tabular-nums">
+        <span className="dp-pill-xp shrink-0 px-2 py-0.5 font-label-sm tabular-nums">
           +{xp} XP once
         </span>
       </div>
@@ -443,7 +443,9 @@ export const ConfirmDialog: React.FC<{
         <div className="flex items-start gap-3">
           <span
             className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-              tone === 'danger' ? 'bg-pink text-on-pink' : 'bg-lavender text-on-lavender'
+              tone === 'danger'
+                ? 'bg-pink text-on-pink'
+                : 'border border-[color:var(--dp-accent-border)] bg-[var(--dp-accent-soft)] text-[color:var(--dp-accent)]'
             }`}
             aria-hidden="true"
           >

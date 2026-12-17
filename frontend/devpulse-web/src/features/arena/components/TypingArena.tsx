@@ -1210,7 +1210,7 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           <div
             role="alert"
             data-typing-error="true"
-            className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 font-body-sm text-rose-800"
+            className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 font-body-sm text-rose-700"
           >
             <p className="min-w-0 break-words">
               Typing progress could not load
@@ -1220,7 +1220,7 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             <button
               type="button"
               onClick={() => void arena.reload?.()}
-              className={`shrink-0 rounded-full border border-rose-300 bg-white px-3 py-1 font-label-sm text-rose-800 ${FOCUS_RING}`}
+              className={`shrink-0 rounded-full border border-rose-300 bg-[var(--dp-card-bg-solid)] px-3 py-1 font-label-sm text-rose-700 ${FOCUS_RING}`}
             >
               Try again
             </button>

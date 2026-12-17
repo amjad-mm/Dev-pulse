@@ -65,7 +65,7 @@ const MODE_META: ModeMeta[] = [
     description: 'Solve guided coding prompts with instant static checks.',
     icon: 'code',
     ctaLabel: 'Enter Arena',
-    accent: 'violet',
+    accent: 'orange',
     eyebrow: 'Code Challenges',
     category: 'coding',
   },
@@ -85,7 +85,7 @@ const MODE_META: ModeMeta[] = [
     description: 'Face a real opponent in a fast 1v1 battle.',
     icon: 'compare_arrows',
     ctaLabel: 'Play Now',
-    accent: 'indigo',
+    accent: 'live',
     eyebrow: '1v1 Competition',
   },
 ];
@@ -95,7 +95,7 @@ const ICON_TONE_CLASS: Record<Tone, string> = {
   'soft-blue': 'bg-soft-blue text-on-soft-blue',
   pink: 'bg-pink text-on-pink',
   yellow: 'bg-yellow text-on-yellow',
-  lavender: 'bg-lavender text-on-lavender',
+  lavender: 'border border-[color:var(--dp-accent-border)] bg-[var(--dp-accent-soft)] text-[color:var(--dp-accent)]',
   neutral: 'bg-light-surface-subtle text-secondary-text border border-border',
 };
 
@@ -335,7 +335,9 @@ export const DashboardMode: React.FC<{
                 )}
                 <span
                   className={`arena-achievement__icon relative z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                    achievement.unlocked ? 'bg-white text-on-mint' : 'bg-white text-secondary-text'
+                    achievement.unlocked
+                      ? 'bg-[var(--dp-card-bg-solid)] text-on-mint'
+                      : 'bg-[var(--dp-card-bg-solid)] text-secondary-text'
                   }`}
                   aria-hidden="true"
                 >
@@ -401,7 +403,7 @@ export const DashboardMode: React.FC<{
                     data-xp-ratio={xpRatio}
                     style={{ '--arena-xp-ratio': `${xpRatio}%` } as React.CSSProperties}
                     className={`arena-podium-row arena-podium-row--${podiumTone} relative flex min-w-0 flex-1 items-center justify-between gap-3 overflow-hidden rounded-xl border border-border bg-light-surface-subtle p-3 ${
-                      row.isMe ? 'arena-podium-row--me ring-1 ring-lavender/60' : ''
+                      row.isMe ? 'arena-podium-row--me ring-1 ring-[color:var(--dp-accent-border)]' : ''
                     }`}
                   >
                     <span
@@ -447,7 +449,7 @@ export const DashboardMode: React.FC<{
                         className="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
                         content={
                           <span
-                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-white font-label-sm font-semibold text-secondary-text"
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-[var(--dp-card-bg-solid)] font-label-sm font-semibold text-secondary-text"
                             aria-hidden="true"
                           >
                             {initialsForName(row.name)}
@@ -467,7 +469,7 @@ export const DashboardMode: React.FC<{
                             className="block min-w-0 max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
                           />
                           {row.isMe && (
-                            <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 font-label-sm text-secondary-text">
+                            <span className="shrink-0 rounded-full bg-[var(--dp-card-bg-solid)] px-1.5 py-0.5 font-label-sm text-secondary-text">
                               You
                             </span>
                           )}

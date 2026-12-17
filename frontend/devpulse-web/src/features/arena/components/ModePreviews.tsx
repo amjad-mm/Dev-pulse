@@ -327,7 +327,7 @@ export const LeaderboardPreview: React.FC<{
                   {row.name}
                 </span>
                 {row.isMe && (
-                  <span className="shrink-0 rounded-full bg-lavender px-1.5 py-0.5 text-[8px] font-semibold text-on-lavender">
+                  <span className="shrink-0 rounded-full border border-[color:var(--dp-accent-border)] bg-[var(--dp-accent-soft)] px-1.5 py-0.5 text-[8px] font-semibold text-[color:var(--dp-accent)]">
                     You
                   </span>
                 )}

@@ -148,7 +148,7 @@ const ArenaScreen: React.FC = () => {
           {[0, 1, 2, 3].map((index) => (
             <div
               key={index}
-              className="min-h-[320px] animate-pulse rounded-3xl border border-slate-800 bg-slate-900/60 backdrop-blur-md motion-reduce:animate-none"
+              className="min-h-[320px] animate-pulse rounded-3xl border border-border bg-light-surface motion-reduce:animate-none"
             />
           ))}
         </div>
@@ -282,7 +282,7 @@ const ArenaScreen: React.FC = () => {
                     className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 font-label-sm transition-all duration-150 ${
                       active
                         ? 'arena-winter-nav-active bg-dark-card text-white shadow-sm'
-                        : 'border border-border bg-light-surface text-secondary-text hover:border-lavender/70 hover:bg-light-surface-subtle hover:text-primary-text'
+                        : 'border border-border bg-light-surface text-secondary-text hover:border-[color:var(--dp-accent-border)] hover:bg-light-surface-subtle hover:text-primary-text'
                     } ${FOCUS_RING}`}
                   >
                     <span className="material-symbols-outlined text-[15px]" aria-hidden="true">

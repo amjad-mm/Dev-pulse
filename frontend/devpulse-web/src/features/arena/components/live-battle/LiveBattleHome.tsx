@@ -25,7 +25,7 @@ import {
   otherParticipant,
 } from './battle-ui';
 
-const FIELD_CLASS = `h-10 w-full min-w-0 rounded-xl border border-border bg-light-surface px-3 font-body-sm text-primary-text focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING_DARK}`;
+const FIELD_CLASS = `h-10 w-full min-w-0 rounded-xl border border-white/15 bg-white/5 px-3 font-body-sm text-white placeholder:text-white/40 transition-colors focus:border-[color:var(--dp-accent)] focus:outline-none focus:ring-2 focus:ring-[color:var(--dp-accent)] disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING_DARK}`;
 
 const DIFFICULTIES: LiveBattleDifficulty[] = ['Easy', 'Medium', 'Hard'];
 const QUESTION_COUNTS: LiveBattleQuestionCount[] = [1, 2];
@@ -319,12 +319,12 @@ export const LiveBattleHome: React.FC<LiveBattleHomeProps> = ({
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Pill tone="lavender" className="tabular-nums">
+          <span className="dp-pill-xp inline-flex shrink-0 items-center gap-1 px-2.5 py-0.5 font-label-sm tabular-nums">
             {winCount}W · {completedCount} played
-          </Pill>
-          <Pill tone="yellow" className="tabular-nums">
+          </span>
+          <span className="dp-pill-xp inline-flex shrink-0 items-center gap-1 px-2.5 py-0.5 font-label-sm tabular-nums">
             +{battleXp} battle XP
-          </Pill>
+          </span>
         </div>
       </div>
 
@@ -370,7 +370,7 @@ export const LiveBattleHome: React.FC<LiveBattleHomeProps> = ({
 
           <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="font-label-sm uppercase tracking-[0.16em] text-lavender">
+              <p className="font-label-sm uppercase tracking-[0.16em] text-[color:var(--dp-accent-hover)]">
                 Host a duel
               </p>
               <h2 className="mt-1 font-headline-md text-white">Create a Battle Room</h2>
@@ -441,7 +441,7 @@ export const LiveBattleHome: React.FC<LiveBattleHomeProps> = ({
                         onClick={() => setQuestionCount(count)}
                         className={`h-10 min-w-0 rounded-xl border px-2 font-label-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING_DARK} ${
                           active
-                            ? 'border-lavender bg-lavender text-on-lavender'
+                            ? 'border-[color:var(--dp-accent)] bg-[var(--dp-accent)] text-white'
                             : 'border-white/15 bg-white/5 text-white/75 hover:bg-white/10'
                         }`}
                       >
@@ -456,7 +456,7 @@ export const LiveBattleHome: React.FC<LiveBattleHomeProps> = ({
                 <span className="font-label-sm text-white/60">Shared timer</span>
                 <div className="lb-timer-ring relative flex min-w-0 items-center gap-2 rounded-xl px-3 py-2">
                   <span
-                    className="material-symbols-outlined shrink-0 text-[18px] text-lavender"
+                    className="material-symbols-outlined shrink-0 text-[18px] text-[color:var(--dp-accent-hover)]"
                     aria-hidden="true"
                   >
                     timer
@@ -480,9 +480,9 @@ export const LiveBattleHome: React.FC<LiveBattleHomeProps> = ({
                 disabled={busy}
                 onChange={(event) => setOpponentId(event.target.value)}
               >
-                <option value="">Open room — share the 6-digit code</option>
+                <option value="" className="bg-[#18191e] text-white">Open room — share the 6-digit code</option>
                 {opponents.map((opponent) => (
-                  <option key={opponent.id} value={opponent.id}>
+                  <option key={opponent.id} value={opponent.id} className="bg-[#18191e] text-white">
                     {opponent.name}
                     {opponent.batch ? ` · ${opponent.batch}` : ''}
                   </option>
@@ -651,19 +651,19 @@ export const LiveBattleHome: React.FC<LiveBattleHomeProps> = ({
             <ul className="flex min-w-0 flex-col gap-2 font-body-sm text-secondary-text">
               <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
                 <span>Winner</span>
-                <strong className="shrink-0 font-label-sm text-primary-text">+5 XP</strong>
+                <strong className="dp-pill-xp shrink-0 px-2 py-0.5 font-label-sm tabular-nums">+5 XP</strong>
               </li>
               <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
                 <span>Runner-up</span>
-                <strong className="shrink-0 font-label-sm text-primary-text">+2 XP</strong>
+                <strong className="dp-pill-xp shrink-0 px-2 py-0.5 font-label-sm tabular-nums">+2 XP</strong>
               </li>
               <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
                 <span>Runner-up who finishes every question before timeout</span>
-                <strong className="shrink-0 font-label-sm text-primary-text">+3 XP</strong>
+                <strong className="dp-pill-xp shrink-0 px-2 py-0.5 font-label-sm tabular-nums">+3 XP</strong>
               </li>
               <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
                 <span>Cancel before start / forfeit</span>
-                <strong className="shrink-0 font-label-sm text-primary-text">0 XP</strong>
+                <strong className="shrink-0 rounded-full border border-border bg-light-surface-subtle px-2 py-0.5 font-label-sm text-secondary-text tabular-nums">0 XP</strong>
               </li>
             </ul>
           </Panel>
@@ -873,7 +873,7 @@ const LiveRoomRow: React.FC<{
       <div className="flex shrink-0 flex-wrap gap-2">
         {entry.status === 'pending' && entry.isOpponent && (
           <>
-            <PrimaryButton tone="mint" disabled={busy} onClick={() => onRespond(true)}>
+            <PrimaryButton disabled={busy} onClick={() => onRespond(true)}>
               Accept
             </PrimaryButton>
             <SecondaryButton disabled={busy} onClick={() => onRespond(false)}>
@@ -895,7 +895,7 @@ const LiveRoomRow: React.FC<{
           </SecondaryButton>
         )}
         {entry.status === 'active' && (
-          <PrimaryButton tone="mint" onClick={onOpen}>
+          <PrimaryButton onClick={onOpen}>
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
               sword
             </span>
@@ -941,9 +941,9 @@ const HistoryRow: React.FC<{
             </p>
             <StatusPill status={entry.status} />
             {entry.status === 'completed' && (
-              <Pill tone={result.won ? 'mint' : result.draw ? 'yellow' : 'neutral'}>
+              <span className="dp-pill-xp inline-flex items-center whitespace-nowrap px-2.5 py-0.5 font-label-sm tabular-nums">
                 +{entry.xpAwarded} XP
-              </Pill>
+              </span>
             )}
           </div>
           <p className="mt-0.5 break-words font-body-sm text-secondary-text">
