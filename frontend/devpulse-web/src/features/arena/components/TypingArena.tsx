@@ -253,6 +253,69 @@ interface TypingCustomDrawerProps {
   onClose: () => void;
 }
 
+interface CustomValueStepperProps {
+  isTime: boolean;
+  value: number;
+  onValueChange: (value: number) => void;
+}
+
+const CustomValueStepper: React.FC<CustomValueStepperProps> = ({
+  isTime,
+  value,
+  onValueChange,
+}) => {
+  const min = isTime ? CUSTOM_TIME_MIN : CUSTOM_WORDS_MIN;
+  const max = isTime ? CUSTOM_TIME_MAX : CUSTOM_WORDS_MAX;
+  const canDecrease = Number.isFinite(value) && value > min;
+  const canIncrease = Number.isFinite(value) && value < max;
+
+  const adjustValue = (delta: number) => {
+    const base = Number.isFinite(value) ? Math.round(value) : min;
+    onValueChange(Math.min(max, Math.max(min, base + delta)));
+  };
+
+  return (
+    <div className="flex h-10 w-full items-stretch overflow-hidden rounded-xl border border-white/15 bg-zinc-800/80 transition-colors focus-within:border-[#facc15] focus-within:ring-2 focus-within:ring-[#facc15]/60">
+      <button
+        type="button"
+        aria-label="Decrease custom value"
+        disabled={!canDecrease}
+        onClick={() => adjustValue(-1)}
+        className="inline-flex w-9 shrink-0 items-center justify-center border-r border-white/10 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:bg-white/10 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-zinc-600 disabled:hover:bg-transparent"
+      >
+        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+          remove
+        </span>
+      </button>
+      <input
+        id="typing-custom-value"
+        autoFocus
+        type="number"
+        min={min}
+        max={max}
+        step={1}
+        value={value}
+        onChange={(event) => {
+          const parsed = Number(event.target.value);
+          onValueChange(Number.isFinite(parsed) ? parsed : min);
+        }}
+        className="h-full w-full min-w-0 appearance-none bg-transparent px-2 text-center font-mono text-sm tabular-nums text-white outline-none [appearance:textfield] [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      />
+      <button
+        type="button"
+        aria-label="Increase custom value"
+        disabled={!canIncrease}
+        onClick={() => adjustValue(1)}
+        className="inline-flex w-9 shrink-0 items-center justify-center border-l border-white/10 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:bg-white/10 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-zinc-600 disabled:hover:bg-transparent"
+      >
+        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+          add
+        </span>
+      </button>
+    </div>
+  );
+};
+
 export const TypingCustomDrawer: React.FC<TypingCustomDrawerProps> = ({
   customType,
   customTime,
@@ -325,24 +388,20 @@ export const TypingCustomDrawer: React.FC<TypingCustomDrawerProps> = ({
     </div>
 
     <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]">
-      <label className="flex min-w-0 flex-col gap-1.5 font-label-sm text-zinc-400">
-        {customType === 'time'
-          ? `Duration (${CUSTOM_TIME_MIN}–${CUSTOM_TIME_MAX}s)`
-          : `Word count (${CUSTOM_WORDS_MIN}–${CUSTOM_WORDS_MAX})`}
-        <input
-          autoFocus
-          type="number"
-          min={customType === 'time' ? CUSTOM_TIME_MIN : CUSTOM_WORDS_MIN}
-          max={customType === 'time' ? CUSTOM_TIME_MAX : CUSTOM_WORDS_MAX}
+      <div className="flex min-w-0 flex-col gap-1.5 font-label-sm text-zinc-400">
+        <label htmlFor="typing-custom-value">
+          {customType === 'time'
+            ? `Duration (${CUSTOM_TIME_MIN}–${CUSTOM_TIME_MAX}s)`
+            : `Word count (${CUSTOM_WORDS_MIN}–${CUSTOM_WORDS_MAX})`}
+        </label>
+        <CustomValueStepper
+          isTime={customType === 'time'}
           value={customType === 'time' ? customTime : customWords}
-          onChange={(event) =>
-            customType === 'time'
-              ? onTimeChange(Number(event.target.value))
-              : onWordsChange(Number(event.target.value))
+          onValueChange={(value) =>
+            customType === 'time' ? onTimeChange(value) : onWordsChange(value)
           }
-          className="h-10 w-full rounded-xl border border-white/15 bg-white/5 px-3 font-mono text-sm tabular-nums text-white focus:border-[#facc15] focus:outline-none focus:ring-2 focus:ring-[#facc15]/60"
         />
-      </label>
+      </div>
 
       <label className="flex min-w-0 flex-col gap-1.5 font-label-sm text-zinc-400">
         Custom passage (optional, up to {CUSTOM_PASSAGE_MAX.toLocaleString()} characters)
@@ -1226,15 +1285,6 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             </button>
           </div>
         )}
-        <p
-          role="status"
-          data-typing-fallback="true"
-          className="w-full break-words rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2 font-body-sm text-amber-800"
-        >
-          Static fallback · Typing passages are bundled client-side because Supabase has
-          no passage table yet. Completed attempts are still saved to the live typing
-          scores table.
-        </p>
         <TypingConfigBar
           activeMode={activeMode}
           setup={setup}
@@ -1411,7 +1461,6 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               autoCorrect="off"
               autoCapitalize="off"
               aria-label="Typing input"
-              aria-describedby="typing-sprint-guide"
               className="sr-only"
             />
 
@@ -1419,12 +1468,6 @@ export const TypingArena: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               <span className="font-label-sm tabular-nums text-zinc-500">
                 {typed.length.toLocaleString()} / {targetText.length.toLocaleString()}{' '}
                 characters
-              </span>
-              <span
-                id="typing-sprint-guide"
-                className="min-w-0 font-label-sm text-zinc-500"
-              >
-                Pasting, copy, cut, and drag-and-drop are disabled
               </span>
             </div>
           </section>
