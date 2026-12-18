@@ -34,24 +34,19 @@ export function MapControlsHud({
         >
           {REGION_LIST.map((reg) => {
             const isCurrent = reg.id === activeRegion;
-            const isComingSoon = reg.status === 'coming_soon';
             return (
               <button
                 key={reg.id}
                 type="button"
-                disabled={isComingSoon}
-                onClick={() => {
-                  if (!isComingSoon) onSelectRegion(reg.id);
-                }}
+                onClick={() => onSelectRegion(reg.id)}
+                aria-pressed={isCurrent}
                 className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] ${
                   isCurrent
                     ? 'bg-[var(--dp-accent-deep)] font-semibold text-white shadow-xs'
-                    : isComingSoon
-                      ? 'cursor-not-allowed text-[var(--dp-text-muted)]'
-                      : 'cursor-pointer text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)]'
+                    : 'cursor-pointer text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)]'
                 }`}
               >
-                {isComingSoon ? 'Global · Soon' : reg.label}
+                {reg.label}
               </button>
             );
           })}

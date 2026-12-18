@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Bookmark,
   Briefcase,
@@ -27,6 +28,7 @@ import {
   matchesITDomainAndQuery,
 } from '@/features/job-map/constants/it-domains';
 import { haversineKm } from '@/features/job-map/lib/filter-engine';
+import { CardListSkeleton, InlinePulseDots } from '@/shared/ui/LoadingState';
 import type { JobListing } from '@/shared/types/devpulse';
 import { buildDirectApplyMailto, toSafeHttpUrl } from '@/utils/career-safety';
 import { cn } from '@/utils/cn';
@@ -81,6 +83,14 @@ interface JobBoardViewProps {
   onlySaved?: boolean;
   /** Career settings default work mode; null/'any' means no default filter. */
   defaultWorkMode?: 'onsite' | 'hybrid' | 'remote' | null;
+  /** Live total active roles from the filtered exact count query. */
+  totalCount?: number;
+  /** True while more server pages remain for infinite scroll. */
+  hasMore?: boolean;
+  /** True while the next 18-role batch is loading. */
+  loadingMore?: boolean;
+  /** Requests the next 18-role batch. */
+  onLoadMore?: () => void;
 }
 
 const EXPERIENCE_OPTIONS: ReadonlyArray<{ id: ExperienceFilter; label: string }> = [
@@ -183,8 +193,32 @@ export function JobBoardView({
   onOpenPrepKit,
   onlySaved = false,
   defaultWorkMode = null,
+  totalCount = 0,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
 }: JobBoardViewProps) {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlSearchQuery = searchParams.get('q') ?? '';
+  const [searchQuery, setSearchQuery] = useState(urlSearchQuery);
+
+  useEffect(() => {
+    setSearchQuery((prev) => (prev === urlSearchQuery ? prev : urlSearchQuery));
+  }, [urlSearchQuery]);
+
+  const updateSearchQuery = (value: string) => {
+    setSearchQuery(value);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set('q', value);
+        else next.delete('q');
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
   const [savedOnly, setSavedOnly] = useState(false);
   const [experienceFilter, setExperienceFilter] = useState<ExperienceFilter>('all');
   const [workModeFilter, setWorkModeFilter] = useState<WorkModeFilter>(() => {
@@ -205,8 +239,31 @@ export function JobBoardView({
   const [bestFitHintDismissed, setBestFitHintDismissed] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<'email' | 'phone' | null>(null);
+  const [postApplyPrompt, setPostApplyPrompt] = useState<{
+    jobId: string;
+    title: string;
+    company: string;
+  } | null>(null);
+  const [loadMoreSentinelNode, setLoadMoreSentinelNode] =
+    useState<HTMLDivElement | null>(null);
+  const [loadMoreVisible, setLoadMoreVisible] = useState(false);
 
   const filtersRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!loadMoreSentinelNode || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+    setLoadMoreVisible(false);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setLoadMoreVisible(Boolean(entries[0]?.isIntersecting));
+      },
+      { rootMargin: '320px 0px' },
+    );
+    observer.observe(loadMoreSentinelNode);
+    return () => observer.disconnect();
+  }, [loadMoreSentinelNode]);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -381,6 +438,23 @@ export function JobBoardView({
     nearMe,
   ]);
 
+  // Auto-append the next 18-role batch only when matches are visible so an
+  // empty client-filtered list can't trigger a runaway fetch loop.
+  useEffect(() => {
+    if (!loadMoreVisible) return;
+    if (filteredJobs.length === 0) return;
+    if (!hasMore || loadingMore || liveLoading || liveError) return;
+    onLoadMore?.();
+  }, [
+    loadMoreVisible,
+    filteredJobs.length,
+    hasMore,
+    loadingMore,
+    liveLoading,
+    liveError,
+    onLoadMore,
+  ]);
+
   const selectedJob = useMemo(
     () => enrichedJobs.find((j) => j.id === selectedJobId) ?? null,
     [enrichedJobs, selectedJobId],
@@ -404,6 +478,23 @@ export function JobBoardView({
       ? { url: selectedSafeWebsiteUrl, label: 'Company Website ↗' }
       : null;
 
+  const postApplyPromptJob = postApplyPrompt
+    ? (enrichedJobs.find((job) => job.id === postApplyPrompt.jobId) ?? null)
+    : null;
+
+  const handleExternalApplyClick = (job: JobListing) => {
+    if (trackedJobIds.has(job.id)) return;
+    setPostApplyPrompt({
+      jobId: job.id,
+      title: job.title,
+      company: cleanCompanyName(job.company),
+    });
+    // Let the link's default mailto/tel/new-tab action fire before closing.
+    window.setTimeout(() => {
+      setSelectedJobId((prev) => (prev === job.id ? null : prev));
+    }, 0);
+  };
+
   const handleCopyContact = async (value: string, field: 'email' | 'phone') => {
     try {
       await navigator.clipboard.writeText(value);
@@ -422,7 +513,7 @@ export function JobBoardView({
     setExperienceFilter('all');
     setWorkModeFilter('all');
     setSavedOnly(false);
-    setSearchQuery('');
+    updateSearchQuery('');
     setSmartMatchActive(false);
     if (nearMe) onClearNearMe();
     if (activePlaceChip) onTogglePlaceChip(activePlaceChip);
@@ -444,7 +535,7 @@ export function JobBoardView({
               name="jobBoardSearch"
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => updateSearchQuery(e.target.value)}
               placeholder="Search roles, companies, skills..."
               aria-label="Search roles, companies, or skills"
               className="dp-input ch-input-pill h-10 w-full pl-10 pr-4 text-sm placeholder:text-[var(--dp-text-secondary)]"
@@ -714,27 +805,53 @@ export function JobBoardView({
         </div>
       )}
 
+      {postApplyPrompt && !trackedJobIds.has(postApplyPrompt.jobId) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--dp-accent-border)] bg-[var(--dp-accent-soft)] px-3.5 py-2.5 text-xs text-[var(--dp-text)]"
+        >
+          <span className="min-w-0 font-medium">
+            Applied to {postApplyPrompt.title} at {postApplyPrompt.company}?
+          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (postApplyPromptJob) {
+                  onTrackApplication(postApplyPromptJob);
+                }
+                setPostApplyPrompt(null);
+              }}
+              className="dp-btn-primary px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer"
+            >
+              Track in Applications
+            </button>
+            <button
+              type="button"
+              onClick={() => setPostApplyPrompt(null)}
+              className="rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-3 py-1.5 text-xs font-semibold text-[var(--dp-text)] transition-colors hover:bg-[var(--dp-inset-bg)] cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Full-width, balanced readable job list */}
       <section
         aria-label="Open IT opportunities"
         className="mx-auto w-full max-w-5xl space-y-4"
       >
           {liveLoading && jobs.length === 0 ? (
-            Array.from({ length: 3 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="dp-card h-44 p-6 animate-pulse flex flex-col justify-between"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="h-11 w-11 rounded-xl bg-[var(--dp-inset-bg)]" />
-                  <div className="space-y-2 flex-1">
-                    <div className="h-4 w-1/2 rounded bg-[var(--dp-inset-bg)]" />
-                    <div className="h-3.5 w-1/3 rounded bg-[var(--dp-inset-bg)]" />
-                  </div>
-                </div>
-                <div className="h-6 w-2/3 rounded bg-[var(--dp-inset-bg)]" />
-              </div>
-            ))
+            <div role="status" aria-live="polite" className="space-y-4">
+              <span className="sr-only">Loading live roles...</span>
+              <CardListSkeleton
+                count={3}
+                className="space-y-4"
+                itemClassName="h-44 rounded-2xl"
+              />
+            </div>
           ) : liveError && jobs.length === 0 ? (
             <div
               role="alert"
@@ -973,6 +1090,60 @@ export function JobBoardView({
               );
             })
           )}
+          {jobs.length > 0 && (
+            <div
+              ref={setLoadMoreSentinelNode}
+              className="flex flex-col items-center gap-2 pt-1 pb-1 text-center"
+            >
+              {loadingMore ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="w-full space-y-3"
+                >
+                  <span className="sr-only">Loading more roles...</span>
+                  <CardListSkeleton
+                    count={2}
+                    className="space-y-4"
+                    itemClassName="h-36 rounded-2xl"
+                  />
+                  <InlinePulseDots
+                    label="Loading more roles"
+                    className="justify-center"
+                  />
+                </div>
+              ) : hasMore ? (
+                filteredJobs.length > 0 ? (
+                  <>
+                    {totalCount > 0 && (
+                      <p className="text-xs text-[var(--dp-text-muted)] tabular-nums">
+                        Loaded {Math.min(jobs.length, totalCount)} of{' '}
+                        {totalCount} live roles
+                      </p>
+                    )}
+                    <InlinePulseDots
+                      label="Scroll to load more roles"
+                      className="justify-center"
+                    />
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onLoadMore?.()}
+                    className="dp-btn-primary px-4 py-2 text-xs font-semibold cursor-pointer"
+                  >
+                    Load more roles
+                  </button>
+                )
+              ) : !liveLoading && !liveError ? (
+                <p className="text-xs text-[var(--dp-text-muted)] tabular-nums">
+                  Loaded {jobs.length}
+                  {totalCount > jobs.length ? ` of ${totalCount}` : ''} live
+                  roles · end of results
+                </p>
+              ) : null}
+            </div>
+          )}
       </section>
 
       {/* Job Detail Slide-Over Modal / Drawer */}
@@ -1151,6 +1322,7 @@ export function JobBoardView({
                       </div>
                       <a
                         href={selectedDirectApplyMailto}
+                        onClick={() => handleExternalApplyClick(selectedJob)}
                         className="dp-btn-primary flex w-full items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition-colors"
                       >
                         <Mail
@@ -1200,6 +1372,7 @@ export function JobBoardView({
                       href={selectedOfficialPortal.url}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() => handleExternalApplyClick(selectedJob)}
                       className="flex w-full items-center justify-center gap-1.5 px-4 py-3 text-sm font-medium text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)]"
                     >
                       <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />

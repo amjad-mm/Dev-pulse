@@ -9,6 +9,11 @@ import {
 import { IT_DOMAIN_OPTIONS, type ITDomainId } from '../../constants/it-domains';
 import { REGION_CONFIGS } from '../../constants/regions';
 import {
+  MAP_SIGNALS,
+  type MapSignalKey,
+  type SignalCounts,
+} from '../../lib/job-signals';
+import {
   EXPERIENCE_OPTIONS,
   type MapFilterState,
   TECH_STACK_OPTIONS,
@@ -21,12 +26,15 @@ interface FilterPanelProps {
   focusSearch?: boolean;
   filters: MapFilterState;
   jobSource: 'all' | 'bridgeon';
+  activeSignal: MapSignalKey;
+  signalCounts: SignalCounts;
   matchingRolesCount: number;
   hasUserProfile: boolean;
   /** Signed-in user's saved profile city, offered as a one-click hint. */
   profileCity?: string | null;
   onClose: () => void;
   onChangeJobSource: (source: 'all' | 'bridgeon') => void;
+  onSelectSignal: (signal: MapSignalKey) => void;
   onCityChange: (value: string) => void;
   onSelectHub: (label: string, lat: number, lng: number) => void;
   onClearCity: () => void;
@@ -124,11 +132,14 @@ export function FilterPanel({
   focusSearch = false,
   filters,
   jobSource,
+  activeSignal,
+  signalCounts,
   matchingRolesCount,
   hasUserProfile,
   profileCity = null,
   onClose,
   onChangeJobSource,
+  onSelectSignal,
   onCityChange,
   onSelectHub,
   onClearCity,
@@ -298,6 +309,61 @@ export function FilterPanel({
                 {opt.label}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* Signal */}
+        <div>
+          <span className="block text-xs font-semibold text-[var(--jm-text-primary)] mb-2">
+            Signal
+          </span>
+          <div
+            role="group"
+            aria-label="Filter map roles by signal"
+            className="grid grid-cols-2 gap-1.5"
+          >
+            {MAP_SIGNALS.map((signal) => {
+              const count = signalCounts[signal.key];
+              const isActive = activeSignal === signal.key;
+              const isZero = signal.key !== 'all' && count === 0;
+              return (
+                <button
+                  key={signal.key}
+                  type="button"
+                  onClick={() => onSelectSignal(signal.key)}
+                  aria-pressed={isActive}
+                  title={`${signal.label} · ${count} ${
+                    count === 1 ? 'role' : 'roles'
+                  }`}
+                  className={`inline-flex min-w-0 items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    isActive
+                      ? 'border-transparent bg-[var(--jm-accent)] text-white shadow-xs font-semibold'
+                      : isZero
+                        ? 'border-[var(--jm-border)] bg-[var(--jm-surface-muted)] text-[var(--jm-text-muted)] hover:text-[var(--jm-text-primary)]'
+                        : 'border-[var(--jm-border)] bg-[var(--jm-surface-muted)] text-[var(--jm-text-secondary)] hover:border-[var(--jm-border-strong)] hover:text-[var(--jm-text-primary)]'
+                  }`}
+                >
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <span
+                      className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor: isActive ? '#ffffff' : signal.dotBg,
+                        opacity: isZero && !isActive ? 0.45 : 1,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{signal.label}</span>
+                  </span>
+                  <span
+                    className={`shrink-0 text-[10px] font-medium tabular-nums ${
+                      isActive ? 'text-white' : 'text-[var(--jm-text-muted)]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
