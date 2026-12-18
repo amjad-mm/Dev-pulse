@@ -145,9 +145,9 @@ describe('Typing Sprint single-page Monkeytype UI', () => {
     expect(markup).toContain('title="Restart sprint"');
     expect(markup).toContain('20 XP available today');
     expect(markup).toContain('Click here or press any key to focus');
-    expect(markup).toContain('Pasting, copy, cut, and drag-and-drop are disabled');
-    expect(markup).toContain('data-typing-fallback="true"');
-    expect(markup).toContain('Typing passages are bundled client-side');
+    expect(markup).not.toContain('Pasting, copy, cut, and drag-and-drop are disabled');
+    expect(markup).not.toContain('data-typing-fallback="true"');
+    expect(markup).not.toContain('Typing passages are bundled client-side');
     expect(markup).toContain('data-typing-loading="true"');
     expect(markup).toContain('Loading your typing progress');
     expect(text).toContain('restart sprint');
@@ -410,7 +410,9 @@ describe('Typing Sprint single-page Monkeytype UI', () => {
     expect(typingArenaSource).toContain('sanitizeTypingInput');
     expect(typingArenaSource).toContain('shouldCompletePassageSprint');
     expect(typingArenaSource).toContain('finishTyping({');
-    expect(typingArenaSource).toContain('Pasting, copy, cut, and drag-and-drop are disabled');
+    expect(typingArenaSource).not.toContain(
+      'Pasting, copy, cut, and drag-and-drop are disabled',
+    );
     expect(typingArenaSource).not.toContain('placeholder="Start typing the passage');
   });
 
