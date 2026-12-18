@@ -6,6 +6,11 @@ import CodeMirror, {
   type Extension,
 } from '@uiw/react-codemirror';
 import { oneDark } from '@codemirror/theme-one-dark';
+import {
+  LanguageSupport,
+  StreamLanguage,
+  type StringStream,
+} from '@codemirror/language';
 import type { CodingLanguageId } from '../../lib/coding/languages';
 
 export interface CodeMirrorEditorInnerProps {
@@ -39,14 +44,115 @@ const BASIC_SETUP: BasicSetupOptions = {
   lintKeymap: false,
 };
 
+interface ClikeStreamState {
+  inBlockComment: boolean;
+}
+
+interface ClikeLanguageOptions {
+  name: string;
+  keywords: readonly string[];
+  types: readonly string[];
+  literals: readonly string[];
+}
+
+/**
+ * Lightweight inline stream tokenizer for Go and C#. The project does not
+ * install dedicated CodeMirror packages for these languages, so this keeps
+ * keyword, type, string, number, and comment highlighting without new deps.
+ */
+function createClikeLanguage(options: ClikeLanguageOptions): LanguageSupport {
+  const keywords = new Set(options.keywords);
+  const types = new Set(options.types);
+  const literals = new Set(options.literals);
+
+  const streamLanguage = StreamLanguage.define<ClikeStreamState>({
+    name: options.name,
+    startState: () => ({ inBlockComment: false }),
+    languageData: {
+      commentTokens: { line: '//', block: { open: '/*', close: '*/' } },
+    },
+    token(stream: StringStream, state: ClikeStreamState): string | null {
+      if (state.inBlockComment) {
+        if (stream.skipTo('*')) {
+          stream.next();
+          if (stream.peek() === '/') {
+            stream.next();
+            state.inBlockComment = false;
+          }
+        } else {
+          stream.skipToEnd();
+        }
+        return 'comment';
+      }
+      if (stream.eatSpace()) return null;
+      if (stream.match('//')) {
+        stream.skipToEnd();
+        return 'comment';
+      }
+      if (stream.match('/*')) {
+        state.inBlockComment = true;
+        return 'comment';
+      }
+      if (stream.match(/^"(?:[^"\\]|\\.)*"/)) return 'string';
+      if (stream.match(/^'(?:[^'\\]|\\.)*'/)) return 'string';
+      if (stream.match(/^\d+(?:\.\d+)?/)) return 'number';
+      if (stream.match(/^[A-Za-z_][A-Za-z0-9_]*/)) {
+        const word = stream.current();
+        if (keywords.has(word)) return 'keyword';
+        if (types.has(word)) return 'typeName';
+        if (literals.has(word)) return 'bool';
+        return 'variableName';
+      }
+      stream.next();
+      return null;
+    },
+  });
+
+  return new LanguageSupport(streamLanguage);
+}
+
+const GO_LANGUAGE = createClikeLanguage({
+  name: 'go',
+  keywords: [
+    'break', 'case', 'chan', 'const', 'continue', 'default', 'defer', 'else',
+    'fallthrough', 'for', 'func', 'go', 'goto', 'if', 'import', 'interface',
+    'map', 'package', 'range', 'return', 'select', 'struct', 'switch', 'type',
+    'var',
+  ],
+  types: [
+    'bool', 'byte', 'complex64', 'complex128', 'error', 'float32', 'float64',
+    'int', 'int8', 'int16', 'int32', 'int64', 'rune', 'string', 'uint',
+    'uint8', 'uint16', 'uint32', 'uint64', 'uintptr',
+  ],
+  literals: ['true', 'false', 'nil'],
+});
+
+const CSHARP_LANGUAGE = createClikeLanguage({
+  name: 'csharp',
+  keywords: [
+    'abstract', 'as', 'async', 'await', 'base', 'break', 'case', 'catch',
+    'checked', 'class', 'const', 'continue', 'default', 'delegate', 'do',
+    'else', 'enum', 'event', 'explicit', 'extern', 'finally', 'fixed', 'for',
+    'foreach', 'get', 'goto', 'if', 'implicit', 'in', 'init', 'interface',
+    'internal', 'is', 'lock', 'namespace', 'new', 'operator', 'out', 'override',
+    'params', 'private', 'protected', 'public', 'readonly', 'record', 'ref',
+    'return', 'sealed', 'set', 'sizeof', 'stackalloc', 'static', 'struct',
+    'switch', 'this', 'throw', 'try', 'typeof', 'unchecked', 'unsafe', 'using',
+    'value', 'var', 'virtual', 'volatile', 'while', 'yield',
+  ],
+  types: [
+    'bool', 'byte', 'char', 'decimal', 'double', 'dynamic', 'float', 'int',
+    'long', 'object', 'sbyte', 'short', 'string', 'uint', 'ulong', 'ushort',
+    'void',
+  ],
+  literals: ['true', 'false', 'null'],
+});
+
 async function loadLanguageExtension(language: CodingLanguageId): Promise<Extension> {
   switch (language) {
-    case 'javascript':
-    case 'typescript': {
+    case 'javascript': {
       const module = await import('@codemirror/lang-javascript');
-      return language === 'typescript'
-        ? module.javascript({ typescript: true })
-        : module.javascript();
+      return module.javascript();
     }
     case 'python': {
       const module = await import('@codemirror/lang-python');
@@ -56,10 +162,10 @@ async function loadLanguageExtension(language: CodingLanguageId): Promise<Extens
       const module = await import('@codemirror/lang-java');
       return module.java();
     }
-    case 'cpp': {
-      const module = await import('@codemirror/lang-cpp');
-      return module.cpp();
-    }
+    case 'go':
+      return GO_LANGUAGE;
+    case 'csharp':
+      return CSHARP_LANGUAGE;
   }
 }
 

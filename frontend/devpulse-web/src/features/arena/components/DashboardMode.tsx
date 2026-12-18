@@ -9,7 +9,6 @@ import {
   ProgressBar,
   SectionHeading,
   SecondaryButton,
-  type Tone,
 } from './ui';
 import { ArenaModeCard, type ArenaModeCardModel } from './ArenaModeCard';
 import { OdometerNumber } from './OdometerNumber';
@@ -90,51 +89,27 @@ const MODE_META: ModeMeta[] = [
   },
 ];
 
-const ICON_TONE_CLASS: Record<Tone, string> = {
-  mint: 'bg-mint text-on-mint',
-  'soft-blue': 'bg-soft-blue text-on-soft-blue',
-  pink: 'bg-pink text-on-pink',
-  yellow: 'bg-yellow text-on-yellow',
-  lavender: 'border border-[color:var(--dp-accent-border)] bg-[var(--dp-accent-soft)] text-[color:var(--dp-accent)]',
-  neutral: 'bg-light-surface-subtle text-secondary-text border border-border',
-};
-
-const ArenaIcon: React.FC<{ icon: string; tone: Tone; className?: string }> = ({
-  icon,
-  tone,
-  className = '',
-}) => (
-  <span
-    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full ${ICON_TONE_CLASS[tone]} ${className}`}
-    aria-hidden="true"
-  >
-    <span className="material-symbols-outlined text-[18px]">{icon}</span>
-  </span>
-);
-
 const ArenaStatCard: React.FC<{
   label: string;
   value: React.ReactNode;
   helper: React.ReactNode;
-  icon: string;
-  tone: Tone;
-  badge?: React.ReactNode;
-  panelClassName?: string;
-  iconClassName?: string;
-}> = ({ label, value, helper, icon, tone, badge, panelClassName = '', iconClassName = '' }) => (
-  <Panel className={`flex min-w-0 flex-col justify-between gap-2 ${panelClassName}`.trim()}>
-    <div className="flex items-start justify-between gap-2">
-      <span className="font-label-sm uppercase tracking-[0.1em] text-secondary-text">{label}</span>
-      <ArenaIcon icon={icon} tone={tone} className={iconClassName} />
-    </div>
-    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-      <span className="font-stat-lg-mobile text-primary-text tabular-nums xl:font-stat-lg">
-        {value}
-      </span>
-      {badge}
-    </div>
-    <span className="font-label-sm text-secondary-text">{helper}</span>
-  </Panel>
+  tone: 'accent' | 'rose' | 'emerald' | 'amber';
+}> = ({ label, value, helper, tone }) => (
+  <div
+    data-tone={tone}
+    className="arena-kpi dp-card dp-card-interactive flex min-w-0 flex-col p-4 sm:p-5"
+  >
+    <span className="flex items-center gap-2 font-label-sm text-[color:var(--dp-text-secondary)]">
+      <span className="arena-kpi__dot" aria-hidden="true" />
+      {label}
+    </span>
+    <span className="mt-1 font-stat-lg text-[color:var(--dp-text)] tabular-nums">
+      {value}
+    </span>
+    <span className="mt-1 font-label-sm text-[color:var(--dp-text-secondary)]">
+      {helper}
+    </span>
+  </div>
 );
 
 const PODIUM_TONES = ['gold', 'silver', 'bronze'] as const;
@@ -205,42 +180,30 @@ export const DashboardMode: React.FC<{
 
   return (
     <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
         <ArenaStatCard
           label="Total XP"
           value={<OdometerNumber value={snapshot.totalXp} />}
-          badge={
-            <Pill tone="mint" className="arena-kpi__badge tabular-nums">
-              +{snapshot.earnedXp} earned
-            </Pill>
-          }
-          helper="Live XP from your profile"
-          icon="bolt"
-          tone="lavender"
-          panelClassName="arena-kpi arena-kpi--xp"
+          helper={`${snapshot.earnedXp} earned · live profile`}
+          tone="accent"
         />
         <ArenaStatCard
-          label="Cohort rank"
+          label="Cohort Rank"
           value={<OdometerNumber value={`#${rank}`} />}
           helper="Live leaderboard standing"
-          icon="military_tech"
-          tone="pink"
+          tone="rose"
         />
         <ArenaStatCard
-          label="Challenges solved"
+          label="Challenges Solved"
           value={solved}
           helper={`${categoryProgress.coding.solved} of ${categoryProgress.coding.total} solved · ${categoryProgress.logic.solved} of ${categoryProgress.logic.total} logic`}
-          icon="task_alt"
-          tone="mint"
+          tone="emerald"
         />
         <ArenaStatCard
-          label="Typing reward today"
+          label="Typing Reward Today"
           value={snapshot.typingRewardToday ? 'Claimed' : 'Available'}
           helper={`${typingCount} IST day${typingCount === 1 ? '' : 's'} earned · best ${bestWpm} WPM`}
-          icon="local_fire_department"
-          tone="yellow"
-          panelClassName="arena-kpi arena-kpi--typing"
-          iconClassName="arena-kpi__icon"
+          tone="amber"
         />
       </div>
 
@@ -265,10 +228,9 @@ export const DashboardMode: React.FC<{
         <SectionHeading
           id="arena-modes-heading"
           title="Choose your arena"
-          description="Four focused ways to practice: Typing Sprint, Coding Challenges, Logical Reasoning, and Live Battle against real opponents."
           action={<Pill tone="lavender">4 playable modes</Pill>}
         />
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 sm:gap-5">
           {MODE_META.map((card) => {
             const progress = card.category ? categoryProgress[card.category] : null;
             const detailLine =

@@ -26,10 +26,10 @@ import {
   PASSWORD_RULE_MESSAGE,
   isPasswordValid,
 } from '@/shared/components/PasswordChecklist';
+import { Logo } from '@/shared/components/Logo';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { cn } from '@/utils/cn';
-import { env } from '@/utils/env';
 import {
   BIO_MAX_LENGTH,
   checkUsernameAvailable,
@@ -552,8 +552,7 @@ export function ProfileSetupOnboarding({
     <div className="dp-onboarding-root" data-onboarding-step={step}>
       <header className="dp-onboarding-topbar">
         <div className="dp-onboarding-brand">
-          <img src="/logo.svg" alt="" className="dp-onboarding-logo" />
-          <span>{env.appName}</span>
+          <Logo height={26} />
         </div>
       </header>
 

@@ -120,9 +120,6 @@ export const LeaderboardArena: React.FC<{
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-headline-lg text-primary-text">Cohort Leaderboard</h1>
-            <p className="mt-1 max-w-2xl font-body-sm text-secondary-text">
-              Live cohort standings calculated from profiles and activity on the server.
-            </p>
           </div>
           {viewerHidden ? (
             <p className="inline-flex max-w-full items-center rounded-full border border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-3 py-1 font-label-sm text-secondary-text">
@@ -319,30 +316,6 @@ export const LeaderboardArena: React.FC<{
           </div>
         )}
       </section>
-
-      <Panel className="min-w-0 bg-light-surface-subtle">
-        <div className="flex items-start gap-2.5">
-          <span
-            className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--dp-card-bg-solid)] text-[color:var(--dp-text-secondary)]"
-            aria-hidden="true"
-          >
-            <span className="material-symbols-outlined text-[14px]">info</span>
-          </span>
-          <div className="min-w-0">
-            <p className="break-words font-body-sm text-secondary-text">
-              Rankings and XP are computed server-side from live profiles and activity logs.
-            </p>
-            <p className="mt-2 break-words font-body-sm text-secondary-text">
-              Solved counts are a known schema gap: leaderboard_view does not expose a
-              solved-count column yet, so the Solved column shows 0 until that view is
-              extended.
-            </p>
-            <p className="mt-2 font-label-sm text-secondary-text tabular-nums">
-              Top {rows.length} active developer{rows.length === 1 ? '' : 's'} shown
-            </p>
-          </div>
-        </div>
-      </Panel>
     </div>
   );
 };

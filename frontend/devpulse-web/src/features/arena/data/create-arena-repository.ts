@@ -1,13 +1,14 @@
 import type { ArenaRepository } from '../types/arena';
-import { SupabaseArenaRepository } from './supabase-arena-repository';
+import { LocalFirstArenaRepository } from './local-first-arena-repository';
 
 /**
- * Arena data is persisted to Supabase through the shared browser client.
- * Mutations are serialized inside the repository so concurrent submissions
- * cannot drop updates.
+ * Arena data uses the local-first wrapper: Logical Reasoning runs entirely in
+ * the browser, while coding, typing, and battle progress persist to Supabase
+ * through the underlying repository. Mutations are serialized so concurrent
+ * submissions cannot drop updates.
  */
 export function createArenaRepository(): ArenaRepository {
-  return new SupabaseArenaRepository();
+  return new LocalFirstArenaRepository();
 }
 
 export const arenaRepository: ArenaRepository = createArenaRepository();

@@ -96,7 +96,7 @@ function setupRepository(): {
 }
 
 const JS_REFERENCES: Record<string, string> = {
-  'two-sum': `function twoSum(nums, target) {
+  'two-sum': `var twoSum = function(nums, target) {
   const seen = new Map();
   for (let i = 0; i < nums.length; i += 1) {
     const complement = target - nums[i];
@@ -106,8 +106,8 @@ const JS_REFERENCES: Record<string, string> = {
     seen.set(nums[i], i);
   }
   return [];
-}`,
-  'balanced-brackets': `export function isBalanced(input) {
+};`,
+  'balanced-brackets': `var isBalanced = function(input) {
   const stack = [];
   const open = '([{';
   const matching = { ')': '(', ']': '[', '}': '{' };
@@ -121,8 +121,8 @@ const JS_REFERENCES: Record<string, string> = {
     }
   }
   return stack.length === 0;
-}`,
-  'valid-anagram': `function isAnagram(s, t) {
+};`,
+  'valid-anagram': `var isAnagram = function(s, t) {
   if (s.length !== t.length) return false;
   const counts = new Map();
   for (const char of s) {
@@ -134,41 +134,39 @@ const JS_REFERENCES: Record<string, string> = {
     counts.set(char, current - 1);
   }
   return true;
-}`,
-  'lru-cache': `class LRUCache {
-  constructor(capacity) {
-    this.capacity = capacity;
-    this.map = new Map();
-  }
+};`,
+  'lru-cache': `var LRUCache = function(capacity) {
+  this.capacity = capacity;
+  this.map = new Map();
+};
 
-  get(key) {
-    if (!this.map.has(key)) return -1;
-    const value = this.map.get(key);
-    this.map.delete(key);
-    this.map.set(key, value);
-    return value;
-  }
+LRUCache.prototype.get = function(key) {
+  if (!this.map.has(key)) return -1;
+  const value = this.map.get(key);
+  this.map.delete(key);
+  this.map.set(key, value);
+  return value;
+};
 
-  put(key, value) {
-    if (this.map.has(key)) this.map.delete(key);
-    this.map.set(key, value);
-    if (this.map.size > this.capacity) {
-      const oldest = this.map.keys().next().value;
-      this.map.delete(oldest);
-    }
+LRUCache.prototype.put = function(key, value) {
+  if (this.map.has(key)) this.map.delete(key);
+  this.map.set(key, value);
+  if (this.map.size > this.capacity) {
+    const oldest = this.map.keys().next().value;
+    this.map.delete(oldest);
   }
-}`,
+};`,
   'debounce-hook': `import { useEffect, useState } from 'react';
 
-export function useDebounce<T>(value: T, delay = 300): T {
+var useDebounce = function(value, delay = 300) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
     const id = setTimeout(() => setDebounced(value), delay);
     return () => clearTimeout(id);
   }, [value, delay]);
   return debounced;
-}`,
-  'longest-substring-without-repeating-characters': `function lengthOfLongestSubstring(s) {
+};`,
+  'longest-substring-without-repeating-characters': `var lengthOfLongestSubstring = function(s) {
   const lastSeen = new Map();
   let left = 0;
   let best = 0;
@@ -181,8 +179,8 @@ export function useDebounce<T>(value: T, delay = 300): T {
     best = Math.max(best, right - left + 1);
   }
   return best;
-}`,
-  'merge-intervals': `function mergeIntervals(intervals) {
+};`,
+  'merge-intervals': `var mergeIntervals = function(intervals) {
   const sorted = intervals.map((interval) => [...interval]).sort((a, b) => a[0] - b[0]);
   const merged = [];
   for (const interval of sorted) {
@@ -194,8 +192,8 @@ export function useDebounce<T>(value: T, delay = 300): T {
     }
   }
   return merged;
-}`,
-  'minimum-window-substring': `function minWindow(s, t) {
+};`,
+  'minimum-window-substring': `var minWindow = function(s, t) {
   if (!s || !t || s.length < t.length) return '';
   const need = new Map();
   for (const char of t) {
@@ -224,7 +222,7 @@ export function useDebounce<T>(value: T, delay = 300): T {
     }
   }
   return bestLength === Infinity ? '' : s.slice(bestStart, bestStart + bestLength);
-}`,
+};`,
 };
 
 type NonJsLanguage = Exclude<CodingLanguageId, 'javascript'>;
@@ -234,17 +232,6 @@ const TWO_SUM_BY_LANGUAGE: Record<
   string
 > = {
   javascript: JS_REFERENCES['two-sum'],
-  typescript: `function twoSum(nums: number[], target: number): number[] {
-  const seen = new Map<number, number>();
-  for (let i = 0; i < nums.length; i += 1) {
-    const complement = target - nums[i];
-    if (seen.has(complement)) {
-      return [seen.get(complement) as number, i];
-    }
-    seen.set(nums[i], i);
-  }
-  return [];
-}`,
   python: `class Solution:
     def twoSum(self, nums: list[int], target: int) -> list[int]:
         seen = {}
@@ -267,20 +254,30 @@ const TWO_SUM_BY_LANGUAGE: Record<
         return new int[] {};
     }
 }`,
-  cpp: `class Solution {
-public:
-    vector<int> twoSum(vector<int>& nums, int target) {
-        unordered_map<int, int> seen;
-        for (int i = 0; i < nums.size(); i += 1) {
+  go: `func twoSum(nums []int, target int) []int {
+    seen := make(map[int]int)
+    for i, value := range nums {
+        complement := target - value
+        if j, ok := seen[complement]; ok {
+            return []int{j, i}
+        }
+        seen[value] = i
+    }
+    return []int{}
+}`,
+  csharp: `public class Solution {
+    public int[] TwoSum(int[] nums, int target) {
+        var seen = new Dictionary<int, int>();
+        for (int i = 0; i < nums.Length; i++) {
             int complement = target - nums[i];
-            if (seen.find(complement) != seen.end()) {
-                return {seen[complement], i};
+            if (seen.ContainsKey(complement)) {
+                return new int[] { seen[complement], i };
             }
             seen[nums[i]] = i;
         }
-        return {};
+        return new int[0];
     }
-};`,
+}`,
 };
 
 describe('hybrid coding runner', () => {
@@ -330,10 +327,10 @@ describe('hybrid coding runner', () => {
     expect(failing.passedCount).toBeLessThan(failing.totalCount);
   });
 
-  it('supports deterministic structural checks for TypeScript, Python, Java, and C++', async () => {
+  it('supports deterministic structural checks for Python, Java, Go, and C#', async () => {
     const challenge = codingChallenge('two-sum');
 
-    for (const language of ['typescript', 'python', 'java', 'cpp'] as const) {
+    for (const language of ['python', 'java', 'go', 'csharp'] as const) {
       const result = await hybridCodeRunner.run({
         challenge,
         language,
@@ -622,7 +619,7 @@ describe('JavaScript Web Worker sandbox transport', () => {
 });
 
 describe('first-solve XP, ledger, and dashboard integration', () => {
-  it('awards 50 XP once on first accepted submit and updates ledger + dashboard immediately', async () => {
+  it('awards 10 XP once on first accepted submit and updates ledger + dashboard immediately', async () => {
     const challenge = codingChallenge('two-sum');
     const { repository } = setupRepository();
     const outcome = await repository.submitChallenge({
@@ -633,7 +630,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
 
     expect(outcome.passed).toBe(true);
     expect(outcome.xpAwarded).toBe(XP_RULES.challenge_solved);
-    expect(outcome.xpAwarded).toBe(50);
+    expect(outcome.xpAwarded).toBe(10);
     expect(outcome.alreadyClaimed).toBe(false);
 
     const snapshot = outcome.snapshot;
@@ -641,10 +638,10 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
     expect(snapshot.rewardReceipts[0]).toMatchObject({
       actionType: 'challenge_solved',
       referenceId: 'two-sum',
-      points: 50,
+      points: 10,
     });
     expect(snapshot.solvedChallengeIds).toEqual(['two-sum']);
-    expect(snapshot.totalXp).toBe(50);
+    expect(snapshot.totalXp).toBe(10);
     expect(solvedCount(snapshot)).toBe(1);
 
     const ledger = renderToStaticMarkup(
@@ -656,7 +653,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
     );
     expect(ledger).toContain('Solved: 1 / 8 (13%)');
     expect(ledger).toContain('Easy: 1/4');
-    expect(ledger).toContain('Total XP: 50 / 400');
+    expect(ledger).toContain('Total XP: 10 / 80');
     expect(ledger).toContain('data-solved="true"');
     expect(ledger).toContain('Review');
 
@@ -666,9 +663,9 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
         onOpenMode: noop,
       }),
     );
-    expect(dashboard).toContain('Challenges solved');
+    expect(dashboard).toContain('Challenges Solved');
     expect(dashboard).toContain('1 of 8 solved');
-    expect(dashboard).toContain('50');
+    expect(dashboard).toContain('10');
   });
 
   it('records a resubmission in another language without awarding duplicate XP', async () => {
@@ -680,7 +677,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
       language: 'javascript',
     });
     expect(first.passed).toBe(true);
-    expect(first.xpAwarded).toBe(50);
+    expect(first.xpAwarded).toBe(10);
 
     const second = await repository.submitChallenge({
       challengeId: challenge.id,
@@ -694,7 +691,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
 
     const snapshot = second.snapshot;
     expect(snapshot.rewardReceipts).toHaveLength(1);
-    expect(snapshot.totalXp).toBe(50);
+    expect(snapshot.totalXp).toBe(10);
     expect(snapshot.submissions).toHaveLength(1);
     expect(snapshot.submissions[0]).toMatchObject({
       challengeId: 'two-sum',
@@ -713,7 +710,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
       }),
     );
     expect(ledger).toContain('Solved: 1 / 8 (13%)');
-    expect(ledger).toContain('Total XP: 50 / 400');
+    expect(ledger).toContain('Total XP: 10 / 80');
     expect((ledger.match(/data-challenge-id="two-sum"/g) ?? []).length).toBeGreaterThanOrEqual(1);
   });
 
@@ -754,13 +751,13 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
       snapshot = outcome.snapshot;
     }
 
-    expect(awardedTotal).toBe(50);
+    expect(awardedTotal).toBe(10);
     expect(snapshot.rewardReceipts).toHaveLength(1);
     expect(snapshot.submissions).toHaveLength(1);
     expect(harness.db.tables.challenge_submissions).toHaveLength(1);
     expect(harness.db.tables.challenge_submissions[0].attempts).toBe(5);
     expect(snapshot.solvedChallengeIds).toEqual(['two-sum']);
-    expect(snapshot.totalXp).toBe(50);
+    expect(snapshot.totalXp).toBe(10);
   });
 });
 
@@ -953,7 +950,7 @@ describe('Coding Studio ledger navigation integration', () => {
     expect(findButtonByText(workspace, 'Submit')).not.toBeNull();
   }
 
-  it('opens #01 Two Sum via Solve and #04 LRU Cache from the ledger when Supabase has no rows', async () => {
+  it('opens 1. Two Sum via Solve and 4. LRU Cache from the ledger when Supabase has no rows', async () => {
     expect(arenaMock.snapshot.catalog).toHaveLength(0);
     const { container, root } = await mountArena();
     try {
@@ -964,7 +961,7 @@ describe('Coding Studio ledger navigation integration', () => {
         container.querySelector('tr[data-challenge-id="two-sum"]'),
         'Two Sum ledger row',
       );
-      expect(twoSumRow.textContent).toContain('#01 Two Sum');
+      expect(twoSumRow.textContent).toContain('1. Two Sum');
       const solveTwoSum = requireElement(
         twoSumRow.querySelector('button'),
         'Two Sum Solve button',
@@ -976,7 +973,7 @@ describe('Coding Studio ledger navigation integration', () => {
         container.querySelector('[data-coding-workspace="true"]'),
         'Two Sum workspace',
       );
-      expectWorkspaceControls(twoSumWorkspace, '#01 Two Sum');
+      expectWorkspaceControls(twoSumWorkspace, '1. Two Sum');
       expect(twoSumWorkspace.textContent).toContain(
         'Return the indices of two numbers that add up to a target value.',
       );
@@ -1000,7 +997,7 @@ describe('Coding Studio ledger navigation integration', () => {
         container.querySelector('[data-coding-workspace="true"]'),
         'Balanced Bracket Checker workspace',
       );
-      expectWorkspaceControls(balancedWorkspace, '#02 Balanced Bracket Checker');
+      expectWorkspaceControls(balancedWorkspace, '2. Balanced Bracket Checker');
       await press(
         requireElement(
           findButtonByText(balancedWorkspace, 'All Problems'),
@@ -1012,7 +1009,7 @@ describe('Coding Studio ledger navigation integration', () => {
         container.querySelector('tr[data-challenge-id="lru-cache"]'),
         'LRU Cache ledger row',
       );
-      expect(lruRow.textContent).toContain('#04 LRU Cache with O(1) Operations');
+      expect(lruRow.textContent).toContain('4. LRU Cache with O(1) Operations');
       const solveLru = requireElement(
         lruRow.querySelector('button'),
         'LRU Cache Solve button',
@@ -1024,7 +1021,7 @@ describe('Coding Studio ledger navigation integration', () => {
         container.querySelector('[data-coding-workspace="true"]'),
         'LRU Cache workspace',
       );
-      expectWorkspaceControls(lruWorkspace, '#04 LRU Cache with O(1) Operations');
+      expectWorkspaceControls(lruWorkspace, '4. LRU Cache with O(1) Operations');
       expect(lruWorkspace.textContent).toContain(
         'Implement a Least Recently Used cache where get and put both stay O(1) on average.',
       );
@@ -1046,8 +1043,7 @@ describe('Coding Studio ledger navigation integration', () => {
       await press(twoSumButton);
 
       const expectedOrder = CODING.map(
-        (challenge) =>
-          `#${String(challenge.number).padStart(2, '0')} ${challenge.title}`,
+        (challenge) => `${challenge.number}. ${challenge.title}`,
       );
 
       for (let index = 0; index < expectedOrder.length; index += 1) {
@@ -1106,7 +1102,7 @@ describe('Coding Studio ledger navigation integration', () => {
           container.querySelector('[data-coding-workspace="true"]'),
           'Two Sum workspace',
         ),
-        '#01 Two Sum',
+        '1. Two Sum',
       );
       await press(
         requireElement(
@@ -1125,7 +1121,7 @@ describe('Coding Studio ledger navigation integration', () => {
           container.querySelector('[data-coding-workspace="true"]'),
           'LRU Cache workspace',
         ),
-        '#04 LRU Cache with O(1) Operations',
+        '4. LRU Cache with O(1) Operations',
       );
       await press(
         requireElement(
@@ -1144,7 +1140,7 @@ describe('Coding Studio ledger navigation integration', () => {
           container.querySelector('[data-coding-workspace="true"]'),
           'Quick Pick workspace',
         ),
-        '#02 Balanced Bracket Checker',
+        '2. Balanced Bracket Checker',
       );
     } finally {
       randomSpy.mockRestore();

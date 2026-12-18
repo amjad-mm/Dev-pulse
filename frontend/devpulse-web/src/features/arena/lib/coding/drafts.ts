@@ -1,7 +1,7 @@
 import type { CodingProblemDefinition } from '../../types/arena';
 import {
-  CODING_LANGUAGES,
   DEFAULT_CODING_LANGUAGE,
+  isCodingLanguageId,
   type CodingLanguageId,
 } from './languages';
 
@@ -52,8 +52,12 @@ function resolveStorage(storage?: StorageLike | null): StorageLike | null {
   return storage === undefined ? getDefaultStorage() : storage;
 }
 
+function normalizeLanguage(language: unknown): CodingLanguageId {
+  return isCodingLanguageId(language) ? language : DEFAULT_CODING_LANGUAGE;
+}
+
 export function draftStorageKey(problemId: string, language: CodingLanguageId): string {
-  return `${problemId}:${language}`;
+  return `${problemId}:${normalizeLanguage(language)}`;
 }
 
 export function readDrafts(storage?: StorageLike | null): Record<string, string> {
@@ -69,7 +73,13 @@ export function readDrafts(storage?: StorageLike | null): Record<string, string>
 
     const drafts: Record<string, string> = {};
     for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof value === 'string') drafts[key] = value;
+      if (typeof value !== 'string') continue;
+      const separator = key.lastIndexOf(':');
+      const language = separator >= 0 ? key.slice(separator + 1) : '';
+      // Stale keys from removed languages (TypeScript, C++) are ignored so
+      // existing browsers fall back to the default JavaScript starter.
+      if (!isCodingLanguageId(language)) continue;
+      drafts[key] = value;
     }
     return drafts;
   } catch {
@@ -83,7 +93,7 @@ export function readDraft(
   storage?: StorageLike | null,
 ): string | null {
   const drafts = readDrafts(storage);
-  const value = drafts[draftStorageKey(problemId, language)];
+  const value = drafts[draftStorageKey(problemId, normalizeLanguage(language))];
   return typeof value === 'string' ? value : null;
 }
 
@@ -98,7 +108,7 @@ export function writeDraft(
 
   try {
     const drafts = readDrafts(target);
-    drafts[draftStorageKey(problemId, language)] = code;
+    drafts[draftStorageKey(problemId, normalizeLanguage(language))] = code;
     target.setItem(CODING_DRAFTS_STORAGE_KEY, JSON.stringify(drafts));
     return true;
   } catch {
@@ -116,7 +126,7 @@ export function clearDraft(
 
   try {
     const drafts = readDrafts(target);
-    const key = draftStorageKey(problemId, language);
+    const key = draftStorageKey(problemId, normalizeLanguage(language));
     if (!(key in drafts)) return true;
     delete drafts[key];
     target.setItem(CODING_DRAFTS_STORAGE_KEY, JSON.stringify(drafts));
@@ -130,15 +140,20 @@ export function getStarterCode(
   challenge: Pick<CodingProblemDefinition, 'starterCode' | 'starterCodeByLanguage'>,
   language: CodingLanguageId,
 ): string {
-  const languageStarter = challenge.starterCodeByLanguage?.[language];
-  return typeof languageStarter === 'string' ? languageStarter : challenge.starterCode;
+  const languageId = normalizeLanguage(language);
+  const languageStarter = challenge.starterCodeByLanguage?.[languageId];
+  if (typeof languageStarter === 'string') return languageStarter;
+  const defaultStarter =
+    challenge.starterCodeByLanguage?.[DEFAULT_CODING_LANGUAGE];
+  return typeof defaultStarter === 'string' ? defaultStarter : challenge.starterCode;
 }
 
 export function resolveInitialLanguage(
   challenge: Pick<CodingProblemDefinition, 'language'>,
 ): CodingLanguageId {
-  const match = CODING_LANGUAGES.find((language) => language.id === challenge.language);
-  return match ? match.id : DEFAULT_CODING_LANGUAGE;
+  return isCodingLanguageId(challenge.language)
+    ? challenge.language
+    : DEFAULT_CODING_LANGUAGE;
 }
 
 export function resolveLanguageCode(
@@ -146,6 +161,7 @@ export function resolveLanguageCode(
   language: CodingLanguageId,
   storage?: StorageLike | null,
 ): string {
-  const draft = readDraft(challenge.id, language, storage);
-  return draft !== null ? draft : getStarterCode(challenge, language);
+  const languageId = normalizeLanguage(language);
+  const draft = readDraft(challenge.id, languageId, storage);
+  return draft !== null ? draft : getStarterCode(challenge, languageId);
 }

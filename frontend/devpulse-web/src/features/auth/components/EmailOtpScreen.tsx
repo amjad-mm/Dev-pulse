@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react';
-import { env } from '@/utils/env';
+import { Logo } from '@/shared/components/Logo';
 import { AuthCompanionHero } from './AuthCompanionHero';
 import { OtpInput } from './OtpInput';
 import '../auth-otp.css';
@@ -27,8 +27,8 @@ export interface EmailOtpScreenProps {
 /**
  * Dedicated Email OTP verification screen.
  *
- * Desktop gets the warm obsidian hero with the Lv.1 Circuit Sprout Cube
- * companion; mobile shows the compact companion above the card. The card holds
+ * Desktop gets the warm obsidian hero with the DevPulse robot companion;
+ * mobile shows the compact companion above the card. The card holds
  * six tactile square code boxes, a burnt terracotta `Verify code` action and a
  * timed `Resend code` control. No magic-link buttons exist anywhere in this
  * flow.
@@ -61,9 +61,9 @@ export function EmailOtpScreen({
     <div className="dp-canvas dp-otp-root" data-otp-screen>
       <div className="dp-otp-shell">
         <aside className="dp-otp-hero">
+          <span className="auth-hero-spotlight" aria-hidden="true" />
           <div className="dp-otp-hero-brand">
-            <img src="/logo.svg" alt="" className="dp-otp-logo" />
-            <span>{env.appName}</span>
+            <Logo height={28} surface="dark" />
           </div>
           <div className="dp-otp-hero-stage">
             <AuthCompanionHero variant="hero" />
@@ -73,8 +73,7 @@ export function EmailOtpScreen({
         <div className="dp-otp-panel">
           <header className="dp-otp-topbar">
             <div className="dp-otp-brand">
-              <img src="/logo.svg" alt="" className="dp-otp-logo" />
-              <span>{env.appName}</span>
+              <Logo height={26} />
             </div>
           </header>
 

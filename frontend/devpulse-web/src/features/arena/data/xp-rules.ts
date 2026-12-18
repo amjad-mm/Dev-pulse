@@ -1,7 +1,7 @@
 import type { ArenaCategory, RewardActionType } from '../types/arena';
 
 export const XP_RULES: Record<RewardActionType, number> = {
-  challenge_solved: 50,
+  challenge_solved: 10,
   sql_blitz_solved: 40,
   debugging_solved: 50,
   reasoning_solved: 35,
