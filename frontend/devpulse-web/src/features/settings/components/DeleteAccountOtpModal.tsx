@@ -1,7 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Loader2, Mail, ShieldCheck, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Loader2,
+  Mail,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
@@ -17,14 +24,50 @@ export interface DeleteAccountOtpModalProps {
   email: string;
 }
 
+type DeleteMode = 'password' | 'otp';
+
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 60;
+const OTP_FALLBACK_LABEL =
+  'Signed up with Google/GitHub or forgot password? Verify with email code';
 
 function maskEmail(email: string): string {
   const [local, domain] = email.split('@');
   if (!local || !domain) return email;
   const visible = local.slice(0, 2);
   return `${visible}${'•'.repeat(Math.max(2, local.length - 2))}@${domain}`;
+}
+
+async function readDeleteErrorMessage(
+  error: unknown,
+  fallback: string,
+): Promise<string> {
+  const candidate = error as
+    | {
+        message?: unknown;
+        context?: { json?: () => Promise<unknown>; status?: number };
+      }
+    | null
+    | undefined;
+  try {
+    const context = candidate?.context;
+    if (context && typeof context.json === 'function') {
+      const payload = await context.json();
+      if (payload && typeof payload === 'object') {
+        const raw =
+          (payload as { error?: unknown }).error ??
+          (payload as { message?: unknown }).message;
+        if (typeof raw === 'string' && raw.trim()) return raw.trim();
+      }
+    }
+  } catch {
+    // Response body was not JSON or was already consumed.
+  }
+  if (candidate?.context?.status === 401) return 'Incorrect password.';
+  if (typeof candidate?.message === 'string' && candidate.message.trim()) {
+    return candidate.message.trim();
+  }
+  return fallback;
 }
 
 export function DeleteAccountOtpModal({
@@ -35,28 +78,34 @@ export function DeleteAccountOtpModal({
   const navigate = useNavigate();
   const { pushToast } = useDevPulse();
   const { signOut } = useAuth();
-  const [step, setStep] = useState<'request' | 'verify'>('request');
+  const [mode, setMode] = useState<DeleteMode>('password');
+  const [password, setPassword] = useState('');
   const [digits, setDigits] = useState<string[]>(() =>
     Array.from({ length: OTP_LENGTH }, () => ''),
   );
   const [sending, setSending] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  const busy = submitting || verifying;
 
   useEffect(() => {
     if (!open) return;
-    setStep('request');
+    setMode('password');
+    setPassword('');
     setDigits(Array.from({ length: OTP_LENGTH }, () => ''));
     setError(null);
     setNotice(null);
     setResendIn(0);
     setSending(false);
+    setSubmitting(false);
     setVerifying(false);
-    const timer = window.setTimeout(() => closeRef.current?.focus(), 30);
+    const timer = window.setTimeout(() => passwordRef.current?.focus(), 40);
     return () => window.clearTimeout(timer);
   }, [open]);
 
@@ -69,22 +118,35 @@ export function DeleteAccountOtpModal({
   }, [resendIn]);
 
   useEffect(() => {
-    if (step !== 'verify') return;
+    if (!open || mode !== 'otp') return;
     const timer = window.setTimeout(() => inputsRef.current[0]?.focus(), 40);
     return () => window.clearTimeout(timer);
-  }, [step]);
+  }, [open, mode]);
 
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !verifying) onClose();
+      if (event.key === 'Escape' && !busy) onClose();
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose, verifying]);
+  }, [open, onClose, busy]);
+
+  const completeDeletion = async () => {
+    clearDeviceLocalCache();
+    try {
+      await signOut();
+    } catch {
+      // The account is already deleted server-side; ignore any 401 from the
+      // removed session. AuthContext still clears local auth state.
+    }
+    pushToast('Account permanently deleted.');
+    onClose();
+    navigate('/login', { replace: true });
+  };
 
   const requestCode = async () => {
-    if (sending || resendIn > 0) return;
+    if (sending || submitting || verifying || resendIn > 0) return;
     setError(null);
     setNotice(null);
     if (!email) {
@@ -93,7 +155,9 @@ export function DeleteAccountOtpModal({
     }
     const client = getSupabaseClient();
     if (!client) {
-      setError('Email verification is unavailable right now. Please try again later.');
+      setError(
+        'Email verification is unavailable right now. Please try again later.',
+      );
       return;
     }
     setSending(true);
@@ -103,7 +167,8 @@ export function DeleteAccountOtpModal({
         options: { shouldCreateUser: false },
       });
       if (sendError) throw sendError;
-      setStep('verify');
+      setMode('otp');
+      setDigits(Array.from({ length: OTP_LENGTH }, () => ''));
       setResendIn(RESEND_SECONDS);
       setNotice(`We sent a 6-digit code to ${maskEmail(email)}.`);
     } catch (err) {
@@ -113,7 +178,67 @@ export function DeleteAccountOtpModal({
     }
   };
 
+  const handlePasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+    setError(null);
+    if (!password) {
+      setError('Enter your password to continue.');
+      return;
+    }
+    const client = getSupabaseClient();
+    if (!client) {
+      setError(
+        'Account deletion is unavailable right now. Please try again later.',
+      );
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { data, error: invokeError } = await client.functions.invoke(
+        'delete-account',
+        {
+          body: { action: 'delete_with_password', password },
+        },
+      );
+      if (invokeError) {
+        setError(
+          await readDeleteErrorMessage(
+            invokeError,
+            'Unable to delete your account right now. Please try again.',
+          ),
+        );
+        return;
+      }
+      if (data && typeof data === 'object') {
+        const payload = data as { ok?: unknown; error?: unknown };
+        if (payload.ok === false) {
+          setError(
+            typeof payload.error === 'string' && payload.error.trim()
+              ? payload.error.trim()
+              : 'Incorrect password.',
+          );
+          return;
+        }
+        if (typeof payload.error === 'string' && payload.error.trim()) {
+          setError(payload.error.trim());
+          return;
+        }
+      }
+      await completeDeletion();
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to delete your account right now. Please try again.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const verifyAndDelete = async () => {
+    if (verifying) return;
     const otp = digits.join('');
     if (otp.length !== OTP_LENGTH) {
       setError('Enter all 6 digits from the email.');
@@ -130,19 +255,15 @@ export function DeleteAccountOtpModal({
         setError(result.error || 'Invalid or expired verification code.');
         return;
       }
-      clearDeviceLocalCache();
-      try {
-        await signOut();
-      } catch {
-        // The account is already deleted server-side; ignore any 401 from the
-        // removed session. AuthContext still clears local auth state.
-      }
-      pushToast('Account permanently deleted.');
-      onClose();
-      navigate('/login', { replace: true });
+      await completeDeletion();
     } finally {
       setVerifying(false);
     }
+  };
+
+  const handleOtpSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void verifyAndDelete();
   };
 
   const setDigit = (index: number, raw: string) => {
@@ -175,7 +296,25 @@ export function DeleteAccountOtpModal({
     if (lastIndex >= 0) inputsRef.current[lastIndex]?.focus();
   };
 
+  const backToPassword = () => {
+    setMode('password');
+    setPassword('');
+    setDigits(Array.from({ length: OTP_LENGTH }, () => ''));
+    setError(null);
+    setNotice(null);
+    setResendIn(0);
+  };
+
   if (!open) return null;
+
+  const errorNotice = error && (
+    <p
+      role="alert"
+      className="rounded-xl border border-[color:var(--dp-danger)] bg-danger-surface px-3 py-2 text-xs leading-relaxed text-danger-text"
+    >
+      {error}
+    </p>
+  );
 
   return createPortal(
     <div
@@ -185,36 +324,30 @@ export function DeleteAccountOtpModal({
       aria-modal="true"
       aria-labelledby="delete-account-title"
       onClick={() => {
-        if (!verifying) onClose();
+        if (!busy) onClose();
       }}
     >
       <div
-        className="dp-card bento-enter flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl text-primary-text shadow-2xl sm:rounded-3xl"
-        style={{ borderColor: 'var(--dp-danger)' }}
+        className="dp-card bento-enter flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl text-primary-text sm:rounded-3xl"
+        style={{ borderColor: 'var(--dp-border-strong)' }}
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <div className="flex items-start gap-3">
+        <header className="flex items-center justify-between gap-3 border-b border-[color:var(--dp-inset-border)] px-5 py-4">
+          <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger-surface text-danger-strong">
               <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             </span>
-            <div>
-              <h2
-                id="delete-account-title"
-                className="text-base font-bold tracking-tight text-primary-text"
-              >
-                Delete account
-              </h2>
-              <p className="mt-0.5 text-xs text-secondary-text">
-                Step {step === 'request' ? '1' : '2'} of 2 · Permanent deletion
-              </p>
-            </div>
+            <h2
+              id="delete-account-title"
+              className="text-base font-bold tracking-tight text-primary-text"
+            >
+              Delete account
+            </h2>
           </div>
           <button
-            ref={closeRef}
             type="button"
             onClick={onClose}
-            disabled={verifying}
+            disabled={busy}
             aria-label="Close delete account dialog"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-light-surface-subtle hover:text-primary-text active:scale-95 disabled:opacity-50"
           >
@@ -223,48 +356,88 @@ export function DeleteAccountOtpModal({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          {step === 'request' ? (
-            <div className="space-y-3">
+          {mode === 'password' ? (
+            <form
+              onSubmit={(event) => void handlePasswordSubmit(event)}
+              className="space-y-3"
+              noValidate
+            >
               <p className="text-sm leading-relaxed text-secondary-text">
-                Deleting your account permanently removes your saved resume,
-                preferences, tracked applications, profile, and sign-in from
-                DevPulse. This action cannot be undone.
+                This permanently deletes your account and cannot be undone.
               </p>
-              <div className="dp-inset rounded-xl px-3.5 py-3">
-                <p className="flex items-center gap-2 text-[13px] font-semibold text-primary-text">
-                  <Mail className="h-4 w-4 text-secondary-text" aria-hidden="true" />
-                  {email || 'No account email found'}
-                </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-secondary-text">
-                  We will email a 6-digit one-time code to prove you own this
-                  inbox before anything is deleted.
-                </p>
+              <div>
+                <label
+                  htmlFor="delete-account-password"
+                  className="mb-1.5 block text-[12.5px] font-semibold text-[var(--dp-text)]"
+                >
+                  Password
+                </label>
+                <input
+                  ref={passwordRef}
+                  id="delete-account-password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setError(null);
+                  }}
+                  placeholder="Enter your password"
+                  disabled={submitting}
+                  className="dp-input h-11 w-full px-3.5 text-sm placeholder:text-[var(--dp-text-muted)] disabled:opacity-60"
+                />
               </div>
+
+              {errorNotice}
+
+              <button
+                type="submit"
+                disabled={submitting || !password}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--dp-danger)] px-4 text-sm font-semibold text-white transition-all duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                )}
+                {submitting ? 'Deleting account…' : 'Confirm with Password'}
+              </button>
+
               <button
                 type="button"
                 onClick={() => void requestCode()}
-                disabled={sending || resendIn > 0 || !email}
-                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--dp-danger)] px-4 text-sm font-semibold text-white transition-all duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={sending || submitting}
+                aria-busy={sending}
+                className="block w-full px-2 py-1 text-center text-xs font-semibold leading-relaxed text-secondary-text underline-offset-2 transition-colors hover:text-primary-text hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {sending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span className="inline-flex items-center justify-center gap-2">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    {OTP_FALLBACK_LABEL}
+                  </span>
                 ) : (
-                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  OTP_FALLBACK_LABEL
                 )}
-                {resendIn > 0
-                  ? `Resend in ${resendIn}s`
-                  : `Send 6-Digit OTP to ${email ? maskEmail(email) : 'your email'}`}
               </button>
-            </div>
+            </form>
           ) : (
-            <div className="space-y-3">
+            <form onSubmit={handleOtpSubmit} className="space-y-3" noValidate>
               <p className="text-sm leading-relaxed text-secondary-text">
-                Enter the 6-digit code sent to{' '}
-                <span className="font-semibold text-primary-text">
-                  {maskEmail(email)}
-                </span>
-                . Verifying immediately and permanently deletes your account.
+                Enter the 6-digit code we emailed you to verify and delete your
+                account.
               </p>
+
+              {notice && (
+                <p
+                  role="status"
+                  className="flex items-center gap-2 rounded-xl border border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-3 py-2 text-xs text-secondary-text"
+                >
+                  <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{notice}</span>
+                </p>
+              )}
+
               <div
                 className="flex items-center justify-between gap-1.5"
                 role="group"
@@ -303,36 +476,19 @@ export function DeleteAccountOtpModal({
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={1}
+                    disabled={verifying}
                     aria-label={`Digit ${index + 1}`}
-                    className="dp-input h-12 w-full min-w-0 text-center text-lg font-bold tabular-nums text-primary-text caret-[var(--dp-accent)]"
+                    className="dp-input h-12 w-full min-w-0 text-center text-lg font-bold tabular-nums text-primary-text caret-[var(--dp-accent)] disabled:opacity-60"
                   />
                 ))}
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => void requestCode()}
-                  disabled={resendIn > 0 || sending}
-                  className="text-xs font-semibold text-secondary-text underline-offset-2 hover:text-primary-text hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep('request');
-                    setDigits(Array.from({ length: OTP_LENGTH }, () => ''));
-                  }}
-                  className="text-xs font-medium text-secondary-text hover:text-primary-text"
-                >
-                  Use a different email?
-                </button>
-              </div>
+
+              {errorNotice}
+
               <button
-                type="button"
-                onClick={() => void verifyAndDelete()}
+                type="submit"
                 disabled={verifying || digits.join('').length !== OTP_LENGTH}
-                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--dp-danger)] px-4 text-sm font-semibold text-white transition-all duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--dp-danger)] px-4 text-sm font-semibold text-white transition-all duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {verifying ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -341,33 +497,32 @@ export function DeleteAccountOtpModal({
                 )}
                 {verifying ? 'Deleting account…' : 'Verify & Delete Account'}
               </button>
-            </div>
-          )}
 
-          {notice && !error && (
-            <p
-              role="status"
-              className="mt-3 rounded-xl border border-success-border bg-success-surface px-3 py-2 text-xs text-success-text"
-            >
-              {notice}
-            </p>
-          )}
-          {error && (
-            <p
-              role="alert"
-              className="mt-3 rounded-xl border border-[color:var(--dp-danger)] bg-danger-surface px-3 py-2 text-xs leading-relaxed text-danger-text"
-            >
-              {error}
-            </p>
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => void requestCode()}
+                  disabled={resendIn > 0 || sending || verifying}
+                  className="text-xs font-semibold text-secondary-text underline-offset-2 hover:text-primary-text hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {resendIn > 0
+                    ? `Resend code in ${resendIn}s`
+                    : sending
+                      ? 'Sending…'
+                      : 'Resend code'}
+                </button>
+                <button
+                  type="button"
+                  onClick={backToPassword}
+                  disabled={verifying}
+                  className="text-xs font-medium text-secondary-text hover:text-primary-text disabled:opacity-50"
+                >
+                  Back to password
+                </button>
+              </div>
+            </form>
           )}
         </div>
-
-        <footer className="border-t border-border bg-light-surface/70 px-5 py-3">
-          <p className="text-[11px] leading-relaxed text-secondary-text">
-            Prefer to keep your account? Close this dialog — nothing changes until
-            a valid code is verified.
-          </p>
-        </footer>
       </div>
     </div>,
     document.body,

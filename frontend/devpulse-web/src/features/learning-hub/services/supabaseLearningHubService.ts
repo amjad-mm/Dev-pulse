@@ -455,6 +455,13 @@ function clampLimit(value: number | undefined): number {
   return Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(value)));
 }
 
+function clampOffset(value: number | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.min(100_000, Math.max(0, Math.floor(value)));
+}
+
 function quoteFilterValue(value: string): string {
   if (/[,\"()]/.test(value)) {
     return `"${value.replace(/\\/g, '\\\\').replace(/\"/g, '\\\"')}"`;
@@ -551,7 +558,8 @@ async function fetchFeedQuestions(
   client: SupabaseClient,
   query: LearningHubSnapshotQuery,
   savedQuestionIds: string[],
-  limit: number,
+  pageSize: number,
+  offset: number,
   nowMs: number,
 ): Promise<{ rows: LearningQuestionRow[]; count: number }> {
   const tab = query.tab ?? 'all';
@@ -633,7 +641,7 @@ async function fetchFeedQuestions(
 
   const { data, error, count } = await builder
     .order('id', { ascending: false })
-    .range(0, limit - 1);
+    .range(offset, offset + pageSize - 1);
 
   if (error) {
     throw new Error(
@@ -806,7 +814,8 @@ export function createSupabaseLearningHubService(): LearningHubService {
       const actor = normalizeActor(rawActor);
       const currentUserId = actor?.userId ?? '';
       const nowMs = Date.now();
-      const limit = clampLimit(query.limit);
+      const pageSize = clampLimit(query.pageSize ?? query.limit);
+      const offset = clampOffset(query.offset);
       const focusId = normalizeText(query.focusQuestionId);
 
       const [savedQuestionIds, statsResult] = await Promise.all([
@@ -815,7 +824,14 @@ export function createSupabaseLearningHubService(): LearningHubService {
       ]);
 
       const [feedResult, focusRow, popularRows] = await Promise.all([
-        fetchFeedQuestions(client, query, savedQuestionIds, limit, nowMs),
+        fetchFeedQuestions(
+          client,
+          query,
+          savedQuestionIds,
+          pageSize,
+          offset,
+          nowMs,
+        ),
         focusId
           ? fetchFocusQuestionRow(client, focusId)
           : Promise.resolve(null),
@@ -877,10 +893,65 @@ export function createSupabaseLearningHubService(): LearningHubService {
         savedQuestionIds,
         popularThisWeek,
         totalCount: feedResult.count,
-        hasMore: questions.length < feedResult.count,
+        hasMore: offset + questions.length < feedResult.count,
         stats: statsResult.stats,
         categoryCounts: statsResult.categoryCounts,
       };
+    },
+
+    async refreshQuestionRows(questionIds, rawActor) {
+      const client = requireSupabaseClient();
+      const actor = normalizeActor(rawActor);
+      const nowMs = Date.now();
+      const ids = Array.from(
+        new Set(
+          questionIds
+            .map((id) => normalizeText(id))
+            .filter((id) => isValidUuid(id)),
+        ),
+      );
+      if (ids.length === 0) return [];
+
+      const { data, error } = await client
+        .from('questions')
+        .select(QUESTION_SELECT)
+        .in('id', ids);
+      if (error) {
+        throw new Error(
+          `Unable to refresh Learning Hub questions: ${describeDbError(
+            error,
+            'Unknown database error',
+          )}`,
+        );
+      }
+      const rows = (data ?? []) as unknown as LearningQuestionRow[];
+      if (rows.length === 0) return [];
+      const rowIds = rows.map((row) => row.id);
+      const currentUserId = actor?.userId ?? '';
+      const [answerRows, votedQuestionIds] = await Promise.all([
+        fetchAnswers(client, rowIds),
+        fetchUserQuestionVotes(client, currentUserId, rowIds),
+      ]);
+      const votedAnswerIds = await fetchUserAnswerVotes(
+        client,
+        currentUserId,
+        Array.from(new Set(answerRows.map((answer) => answer.id))),
+      );
+      const byId = new Map(
+        rows.map((row) => [
+          row.id,
+          buildQuestionModel(
+            row,
+            answerRows,
+            votedQuestionIds,
+            votedAnswerIds,
+            nowMs,
+          ),
+        ]),
+      );
+      return ids
+        .map((id) => byId.get(id))
+        .filter((question): question is LearningQuestion => Boolean(question));
     },
 
     async createQuestion(input: CreateLearningQuestionInput, rawActor) {

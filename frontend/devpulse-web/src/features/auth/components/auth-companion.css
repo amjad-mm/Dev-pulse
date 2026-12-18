@@ -1,0 +1,278 @@
+/* ============================================================================
+   AuthCompanionHero — sculpted Lv.1 Circuit Sprout Cube
+   ============================================================================ */
+
+.dp-companion {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dp-companion--hero {
+  width: min(76%, clamp(212px, 24vw, 316px));
+}
+
+.dp-companion--compact {
+  width: var(--dp-companion-size, 112px);
+  gap: 0;
+}
+
+.dp-companion-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+}
+
+.dp-companion-aura {
+  position: absolute;
+  inset: -14%;
+  z-index: 0;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(255, 246, 230, 0.62) 0%,
+    rgba(217, 83, 30, 0.2) 42%,
+    rgba(74, 160, 84, 0.12) 66%,
+    transparent 76%
+  );
+  filter: blur(10px);
+  pointer-events: none;
+  animation: dp-companion-aura 6.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+[data-theme="dark"] .dp-companion-aura,
+.dark .dp-companion-aura {
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(255, 246, 230, 0.24) 0%,
+    rgba(232, 99, 43, 0.24) 42%,
+    rgba(74, 160, 84, 0.14) 66%,
+    transparent 76%
+  );
+}
+
+.dp-companion-svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.dp-companion-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid rgba(247, 244, 239, 0.16);
+  border-radius: 9999px;
+  background: rgba(247, 244, 239, 0.06);
+  color: #f7f4ef;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.1;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.dp-companion-tag-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: #d9531e;
+  box-shadow: 0 0 10px rgba(217, 83, 30, 0.85);
+}
+
+/* ------------------------------- animation -------------------------------- */
+
+@keyframes dp-companion-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.4deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(1.4deg);
+  }
+}
+
+.dp-companion-float {
+  animation: dp-companion-float 6.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+@keyframes dp-companion-shadow {
+  0%,
+  100% {
+    opacity: 0.16;
+    transform: scaleX(1);
+  }
+  50% {
+    opacity: 0.08;
+    transform: scaleX(0.84);
+  }
+}
+
+.dp-companion-shadow {
+  animation: dp-companion-shadow 6.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes dp-companion-sway {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+.dp-companion-sprout {
+  animation: dp-companion-sway 4.6s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 110px 68px;
+}
+
+@keyframes dp-companion-blink {
+  0%,
+  91%,
+  97%,
+  100% {
+    transform: scaleY(1);
+  }
+  93.5% {
+    transform: scaleY(0.1);
+  }
+}
+
+.dp-companion-eye {
+  animation: dp-companion-blink 5.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.dp-companion-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dp-companion[data-look="away"] .dp-companion-eyes {
+  transform: scaleY(0.76);
+}
+
+.dp-companion[data-typing="true"] .dp-companion-eyes {
+  transform: scaleY(0.4);
+}
+
+.dp-companion-pupil {
+  will-change: transform;
+}
+
+.dp-companion-mouth--smile {
+  opacity: 1;
+  transition: opacity 160ms ease;
+}
+
+.dp-companion-mouth--o {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.dp-companion[data-look="away"] .dp-companion-mouth--smile {
+  opacity: 0;
+}
+
+.dp-companion[data-look="away"] .dp-companion-mouth--o {
+  opacity: 1;
+}
+
+@keyframes dp-companion-circuit-pulse {
+  0%,
+  100% {
+    opacity: 0.68;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.dp-companion-circuits {
+  animation: dp-companion-circuit-pulse 4.4s ease-in-out infinite;
+  filter: drop-shadow(0 0 3px rgba(217, 83, 30, 0.55));
+}
+
+@keyframes dp-companion-aura {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+/* Short desktop viewports keep the hero compact so nothing clips. */
+@media (min-width: 1024px) and (max-height: 700px) {
+  .dp-companion--hero {
+    width: clamp(184px, 20vw, 250px);
+    gap: 10px;
+  }
+}
+
+/* ----------------------------- reduced motion ----------------------------- */
+
+[data-reduce-motion="true"] .dp-companion-float,
+[data-reduce-motion="true"] .dp-companion-shadow,
+[data-reduce-motion="true"] .dp-companion-sprout,
+[data-reduce-motion="true"] .dp-companion-eye,
+[data-reduce-motion="true"] .dp-companion-aura,
+[data-reduce-motion="true"] .dp-companion-circuits {
+  animation: none !important;
+}
+
+[data-reduce-motion="true"] .dp-companion-eyes,
+[data-reduce-motion="true"] .dp-companion-mouth--smile,
+[data-reduce-motion="true"] .dp-companion-mouth--o {
+  transition: none !important;
+}
+
+[data-reduce-motion="true"] .dp-companion-pupil {
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-companion-float,
+  .dp-companion-shadow,
+  .dp-companion-sprout,
+  .dp-companion-eye,
+  .dp-companion-aura,
+  .dp-companion-circuits {
+    animation: none !important;
+  }
+
+  .dp-companion-eyes,
+  .dp-companion-mouth--smile,
+  .dp-companion-mouth--o {
+    transition: none !important;
+  }
+}

@@ -13,6 +13,11 @@ import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import {
+  PasswordChecklist,
+  PASSWORD_RULE_MESSAGE,
+  isPasswordValid,
+} from '@/shared/components/PasswordChecklist';
 import { cn } from '@/utils/cn';
 import { useUserSettings } from '../context/SettingsContext';
 import { clearTrackedApplicationsEverywhere } from '../lib/settings-service';
@@ -252,8 +257,8 @@ export function SecuritySection() {
       setPasswordError('Enter your current password.');
       return;
     }
-    if (newPassword.length < 8) {
-      setPasswordError('Use at least 8 characters for the new password.');
+    if (!isPasswordValid(newPassword)) {
+      setPasswordError(PASSWORD_RULE_MESSAGE);
       return;
     }
     if (newPassword === currentPassword) {
@@ -456,6 +461,11 @@ export function SecuritySection() {
                       Strength: {strength.label}
                     </p>
                   </div>
+                  <PasswordChecklist
+                    password={newPassword}
+                    id="settings-password-rules"
+                    className="mt-2"
+                  />
                 </div>
 
                 <EyeField
@@ -578,7 +588,7 @@ export function SecuritySection() {
                 Delete Account
               </p>
               <p className="mt-0.5 text-[11.5px] text-[var(--dp-text-secondary)]">
-                Verify with a 6-digit email code, then delete permanently.
+                Confirm with your password — or an email code — to delete permanently.
               </p>
             </div>
             <button

@@ -162,73 +162,35 @@
 }
 
 /* ----------------------------------------------------------------------------
-   HoverNeonAIButton — cursor-triggered warm terracotta glow (no pulse/loop)
+   HoverNeonAIButton — .ch-ai-glow is only a marker hook: the shared sculpted
+   pill + symmetric diffused bloom in index.css handles every state.
    ---------------------------------------------------------------------------- */
-.ai-mode-btn.ch-ai-glow[data-active='true'] {
-  background: var(--dp-accent);
-}
-
-.ch-ai-glow .ai-glow-border {
-  background: radial-gradient(
-    95px circle at var(--mx, 50%) var(--my, 50%),
-    var(--dp-accent-hover) 0%,
-    var(--dp-accent) 45%,
-    rgba(217, 83, 30, 0.4) 78%,
-    transparent 100%
-  ) !important;
-}
-
-.ch-ai-glow .ai-glow-halo {
-  background: radial-gradient(
-    115px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(232, 99, 43, 0.85) 0%,
-    rgba(217, 83, 30, 0.45) 48%,
-    transparent 100%
-  ) !important;
-}
-
-.ch-ai-glow:not(:disabled):hover,
-.ch-ai-glow:not(:disabled):focus-visible {
-  box-shadow: 0 10px 24px -10px rgba(217, 83, 30, 0.5);
-}
-
-.ch-ai-glow[data-active='true']
-  .ai-mode-btn-inner
-  > span:first-child[aria-hidden='true']:not(.animate-spin) {
-  background-color: var(--dp-accent) !important;
-}
 
 /* ----------------------------------------------------------------------------
-   Resume input shell — token surfaces + warm cursor glow
+   Resume input shell — uniform accent border + 3px soft ring, light & dark
    ---------------------------------------------------------------------------- */
 html .ai-input-shell.ch-ai-input {
   background: var(--dp-inset-bg) !important;
+  border: 1px solid var(--dp-inset-border);
+  border-radius: 22px;
+  padding: 2px;
+  box-shadow: none;
 }
 
 html .ai-input-shell.ch-ai-input:focus-within {
-  background: var(--dp-accent-border) !important;
+  background: var(--dp-inset-bg) !important;
+  border-color: var(--dp-accent);
+  box-shadow: 0 0 0 3px var(--dp-accent-soft);
 }
 
-.ai-input-shell.ch-ai-input .ai-glow-border {
-  background: radial-gradient(
-    200px circle at var(--mx, 50%) var(--my, 50%),
-    var(--dp-accent-hover) 0%,
-    var(--dp-accent) 46%,
-    rgba(217, 83, 30, 0.35) 80%,
-    transparent 100%
-  ) !important;
+/* Remove the legacy cursor-following orange smudge layers entirely. */
+html .ai-input-shell.ch-ai-input .ai-glow-border,
+html .ai-input-shell.ch-ai-input .ai-glow-halo {
+  display: none !important;
+  opacity: 0 !important;
 }
 
-.ai-input-shell.ch-ai-input .ai-glow-halo {
-  background: radial-gradient(
-    220px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(232, 99, 43, 0.7) 0%,
-    rgba(217, 83, 30, 0.38) 50%,
-    transparent 100%
-  ) !important;
-}
-
-.ai-input-shell.ch-ai-input .ai-input-surface {
+html .ai-input-shell.ch-ai-input .ai-input-surface {
   background: var(--dp-card-bg-solid);
   border: 1px solid var(--dp-inset-border);
 }

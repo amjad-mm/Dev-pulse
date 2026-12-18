@@ -297,23 +297,24 @@ export function SettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-modal-title"
-        className="dp-settings-modal relative flex h-[86vh] w-[92vw] max-w-[1160px] flex-col overflow-hidden rounded-[24px] border border-[color:var(--dp-card-border)] text-[var(--dp-text)] outline-none"
+        className="dp-settings-modal relative flex h-[86dvh] max-h-[calc(100dvh-1.5rem)] w-[92vw] max-w-[1160px] flex-col overflow-hidden rounded-[24px] border border-[color:var(--dp-card-border)] text-[var(--dp-text)] outline-none"
       >
-        <header className="shrink-0 px-5 pt-5 sm:px-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1
-                id="settings-modal-title"
-                className="text-[26px] font-bold leading-none tracking-tight text-[var(--dp-text)]"
-              >
-                Settings
-              </h1>
-            </div>
+        <header className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-5">
+          <div className="flex items-center gap-2 sm:items-start sm:gap-3">
+            <h1
+              id="settings-modal-title"
+              className="min-w-0 shrink-0 truncate text-[21px] font-bold leading-none tracking-tight text-[var(--dp-text)] sm:text-[26px]"
+            >
+              Settings
+            </h1>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <div ref={searchWrapRef} className="relative">
+            <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:flex-none sm:gap-2">
+              <div
+                ref={searchWrapRef}
+                className="relative min-w-0 flex-1 sm:w-60 sm:flex-none"
+              >
                 <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--dp-text-secondary)]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-[var(--dp-text-secondary)]"
                   aria-hidden="true"
                 />
                 <input
@@ -331,7 +332,7 @@ export function SettingsModal({
                   }}
                   placeholder="Search settings..."
                   aria-label="Search settings (Ctrl+K)"
-                  className="h-10 w-36 rounded-full border border-[color:var(--dp-inset-border)] bg-[var(--dp-input-bg)] pl-9 pr-12 text-[12.5px] text-[var(--dp-text)] outline-none transition-colors placeholder:text-[var(--dp-text-secondary)] focus:border-[color:var(--dp-accent)] focus:ring-2 focus:ring-[var(--dp-accent-soft)] sm:w-60 sm:pr-16"
+                  className="h-9 w-full min-w-0 rounded-full border border-[color:var(--dp-inset-border)] bg-[var(--dp-input-bg)] pl-9 pr-3 text-[12.5px] text-[var(--dp-text)] outline-none transition-colors placeholder:text-[var(--dp-text-secondary)] focus:border-[color:var(--dp-accent)] focus:ring-2 focus:ring-[var(--dp-accent-soft)] sm:h-10 sm:w-60 sm:pr-16"
                 />
                 <span className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1 sm:flex">
                   <kbd className="rounded-md border border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-[0.3rem] py-[0.05rem] font-mono text-[10px] font-semibold leading-[1.4] text-[var(--dp-text-secondary)]">Ctrl</kbd>
@@ -339,7 +340,7 @@ export function SettingsModal({
                 </span>
 
                 {query.trim() && (
-                  <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[min(82vw,340px)] overflow-hidden rounded-2xl border border-[color:var(--dp-card-border)] bg-[var(--dp-card-bg-solid)] shadow-xl">
+                  <div className="absolute right-[-2.625rem] top-[calc(100%+8px)] z-40 w-[min(82vw,340px)] overflow-hidden rounded-2xl border border-[color:var(--dp-card-border)] bg-[var(--dp-card-bg-solid)] shadow-[var(--dp-shadow-card)] sm:right-0">
                     {results.length === 0 ? (
                       <p className="px-4 py-3 text-[12px] text-[var(--dp-text-secondary)]">
                         No settings match &ldquo;{query.trim()}&rdquo;.
@@ -377,19 +378,19 @@ export function SettingsModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close settings"
-                className="dp-inset flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--dp-text-secondary)] transition-colors hover:text-[var(--dp-accent)] active:scale-95"
+                className="dp-inset flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--dp-text-secondary)] transition-colors hover:text-[var(--dp-accent)] active:scale-95 sm:h-10 sm:w-10"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div className="mt-4">
+          <div className="relative mt-3 sm:mt-4">
             <div
               ref={railRef}
               role="tablist"
               aria-label="Settings sections"
-              className="no-scrollbar dp-inset relative flex gap-1 overflow-x-auto rounded-full p-1.5"
+              className="no-scrollbar dp-settings-rail dp-inset relative flex snap-x gap-1 overflow-x-auto rounded-full p-1.5"
             >
               <span
                 aria-hidden="true"
@@ -422,18 +423,26 @@ export function SettingsModal({
                       if (!active) onTabChange(tab.id);
                     }}
                     className={cn(
-                      'relative z-10 inline-flex min-w-[6.5rem] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[12.5px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] sm:min-w-[7.25rem]',
+                      'relative z-10 inline-flex min-h-11 min-w-[6.75rem] grow shrink-0 basis-0 snap-center items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2.5 text-[12.5px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] sm:min-h-10 sm:min-w-[7.25rem] sm:px-3 sm:py-2',
                       active
                         ? 'text-white'
                         : 'text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]',
                     )}
                   >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     {tab.label}
                   </button>
                 );
               })}
             </div>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-1 left-0 w-5 rounded-l-full bg-gradient-to-r from-[var(--dp-inset-bg)] to-transparent"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-1 right-0 w-5 rounded-r-full bg-gradient-to-l from-[var(--dp-inset-bg)] to-transparent"
+            />
           </div>
         </header>
 
@@ -442,12 +451,12 @@ export function SettingsModal({
           id={`settings-panel-${activeTab}`}
           role="tabpanel"
           aria-labelledby={`settings-tab-${activeTab}`}
-          className="dp-settings-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-4 sm:px-6"
+          className="dp-settings-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-4 sm:px-6 sm:pb-6"
         >
           {renderTab(activeTab)}
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[color:var(--dp-card-stroke)] px-5 py-3 sm:px-6">
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[color:var(--dp-card-stroke)] px-4 py-3 sm:px-6">
           <span
             role="status"
             aria-live="polite"

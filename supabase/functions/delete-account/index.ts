@@ -13,6 +13,12 @@ function json(status: number, payload: Record<string, unknown>) {
     });
 }
 
+interface DeleteAccountBody {
+    action?: string;
+    password?: string;
+    otp?: string;
+}
+
 Deno.serve(async (req: Request) => {
     if (req.method === "OPTIONS") {
         return new Response("ok", { headers: corsHeaders });
@@ -34,15 +40,23 @@ Deno.serve(async (req: Request) => {
         return json(401, { error: "Missing authorization header" });
     }
 
-    let body: { otp?: string } = {};
+    let body: DeleteAccountBody = {};
     try {
-        body = (await req.json()) as { otp?: string };
+        body = (await req.json()) as DeleteAccountBody;
     } catch {
         return json(400, { error: "Invalid JSON payload" });
     }
 
+    const action = typeof body.action === "string" ? body.action : "";
+    const wantsPassword = action === "delete_with_password";
+    const password = typeof body.password === "string" ? body.password : "";
     const otp = String(body.otp ?? "").trim();
-    if (!/^\d{6}$/.test(otp)) {
+
+    if (wantsPassword) {
+        if (!password) {
+            return json(401, { error: "Incorrect password." });
+        }
+    } else if (!/^\d{6}$/.test(otp)) {
         return json(400, { error: "Enter the 6-digit verification code." });
     }
 
@@ -56,24 +70,44 @@ Deno.serve(async (req: Request) => {
         global: { headers: { Authorization: authHeader } },
     });
     const { data: userData, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userData.user || !userData.user.email) {
+    if (userErr || !userData.user) {
         return json(401, { error: "Invalid or expired session." });
     }
     const caller = userData.user;
-
-    // 2. Verify the single-use 6-digit OTP sent via signInWithOtp({ shouldCreateUser: false })
-    const verifyClient = createClient(supabaseUrl, supabaseAnonKey, clientOptions);
-    const { data: otpData, error: otpErr } = await verifyClient.auth.verifyOtp({
-        email: caller.email,
-        token: otp,
-        type: "email",
-    });
-
-    if (otpErr || !otpData.user) {
-        return json(400, { error: "Invalid or expired verification code." });
+    const callerEmail = caller.email;
+    if (!callerEmail) {
+        return json(401, { error: "Invalid or expired session." });
     }
-    if (otpData.user.id !== caller.id) {
-        return json(403, { error: "Verification code does not match this account." });
+
+    // 2. Re-verify the caller's credential before deleting anything.
+    if (wantsPassword) {
+        // Fresh throwaway anon client verifies email + password without
+        // mutating the caller's active session.
+        const passwordClient = createClient(supabaseUrl, supabaseAnonKey, clientOptions);
+        const { data: verified, error: verifyErr } =
+            await passwordClient.auth.signInWithPassword({
+                email: callerEmail,
+                password,
+            });
+
+        if (verifyErr || !verified.user || verified.user.id !== caller.id) {
+            return json(401, { error: "Incorrect password." });
+        }
+    } else {
+        // Verify the single-use 6-digit OTP sent via signInWithOtp({ shouldCreateUser: false })
+        const verifyClient = createClient(supabaseUrl, supabaseAnonKey, clientOptions);
+        const { data: otpData, error: otpErr } = await verifyClient.auth.verifyOtp({
+            email: callerEmail,
+            token: otp,
+            type: "email",
+        });
+
+        if (otpErr || !otpData.user) {
+            return json(400, { error: "Invalid or expired verification code." });
+        }
+        if (otpData.user.id !== caller.id) {
+            return json(403, { error: "Verification code does not match this account." });
+        }
     }
 
     // 3. Privileged deletion (Storage cleanup + auth.users hard delete)

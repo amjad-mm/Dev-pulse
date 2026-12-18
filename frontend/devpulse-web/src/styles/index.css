@@ -152,22 +152,24 @@
   --color-danger-border: #fecaca;
   --color-danger-text: #b91c1c;
   --color-danger-strong: #b91c1c;
+
+  --dp-border-strong: rgba(86, 68, 50, 0.24);
 }
 
-/* === 1. CURSOR-TRACKING RICH GLOW PILL BUTTON (ZERO AUTO-SPIN) === */
+/* === 1. AI BUTTON — SCULPTED PILL + SYMMETRIC DIFFUSED HOVER AURA === */
 .ai-mode-btn {
   position: relative;
   display: inline-flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
   border-radius: 9999px;
-  padding: 2.5px;
-  background: #e2e8f0;
+  padding: 0;
+  background: transparent;
   border: none;
   outline: none;
   isolation: isolate;
   cursor: pointer;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ai-mode-btn:disabled {
@@ -175,53 +177,95 @@
   cursor: not-allowed;
 }
 
-/* Rich outer diffused glow strictly centered on mouse cursor (--mx, --my) */
-.ai-mode-btn .ai-glow-halo {
-  position: absolute;
-  inset: -6px;
-  border-radius: inherit;
-  background: radial-gradient(
-    115px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(66, 133, 244, 0.92) 0%,
-    rgba(234, 67, 53, 0.72) 34%,
-    rgba(251, 188, 5, 0.62) 64%,
-    rgba(52, 168, 83, 0.52) 86%,
-    transparent 100%
-  );
-  filter: blur(11px);
-  opacity: 0;
+.dp-ai-glow {
+  position: relative;
+  isolation: isolate;
   z-index: 0;
-  transition: opacity 200ms ease;
-  pointer-events: none;
 }
 
-/* Bold 2.5px localized luminous border rim centered on mouse cursor (--mx, --my) */
-.ai-mode-btn .ai-glow-border {
+/* Sculpted pill at rest: 1px strong border + warm ivory / obsidian fill. */
+html .dp-ai-glow.ai-mode-btn {
+  --aura-shift-x: 0px;
+  position: relative;
+  isolation: isolate;
+  z-index: 0;
+  background: transparent;
+  border: none;
+  overflow: visible;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Symmetric bidirectional bloom: balanced sapphire/cyan on the left and
+   violet/warm-coral on the right. Both layers sit behind the pill inside its
+   own stacking context, stay hidden at rest, blur 12px/16px, and shift subtly
+   with the cursor X position via --aura-shift-x. */
+.dp-ai-glow::before,
+.dp-ai-glow::after {
+  content: "";
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    95px circle at var(--mx, 50%) var(--my, 50%),
-    #4285f4 0%,
-    #ea4335 34%,
-    #fbbc05 66%,
-    #34a853 88%,
-    transparent 100%
-  );
-  opacity: 0;
-  z-index: 1;
-  transition: opacity 160ms ease;
+  inset: -3px -10px;
+  z-index: -1;
+  border-radius: 9999px;
   pointer-events: none;
+  opacity: 0;
+  will-change: opacity, transform;
+  transition:
+    opacity 240ms ease,
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.ai-mode-btn:not(:disabled):hover .ai-glow-border,
-.ai-mode-btn:not(:disabled):focus-visible .ai-glow-border {
+.dp-ai-glow::before {
+  background:
+    radial-gradient(
+      ellipse 56% 80% at 20% 50%,
+      rgba(59, 130, 246, 0.78) 0%,
+      rgba(6, 182, 212, 0.46) 44%,
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 56% 80% at 80% 50%,
+      rgba(139, 92, 246, 0.62) 0%,
+      rgba(251, 113, 60, 0.52) 44%,
+      transparent 74%
+    );
+  filter: blur(12px);
+  transform: translate3d(calc(var(--aura-shift-x, 0px) * 0.5), 0, 0);
+}
+
+.dp-ai-glow::after {
+  background:
+    radial-gradient(
+      ellipse 46% 64% at 26% 50%,
+      rgba(6, 182, 212, 0.5) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 46% 64% at 74% 50%,
+      rgba(251, 146, 60, 0.48) 0%,
+      transparent 72%
+    );
+  filter: blur(16px);
+  transform: translate3d(var(--aura-shift-x, 0px), 0, 0);
+}
+
+/* Bloom only when cursor glow is enabled and motion is not reduced. */
+html[data-cursor-glow="on"]:not([data-reduce-motion="true"])
+  .dp-ai-glow:not(:disabled):hover::before,
+html[data-cursor-glow="on"]:not([data-reduce-motion="true"])
+  .dp-ai-glow:not(:disabled):focus-visible::before,
+html[data-cursor-glow="on"]:not([data-reduce-motion="true"])
+  .dp-ai-glow:not(:disabled):hover::after,
+html[data-cursor-glow="on"]:not([data-reduce-motion="true"])
+  .dp-ai-glow:not(:disabled):focus-visible::after {
   opacity: 1;
 }
 
-.ai-mode-btn:not(:disabled):hover .ai-glow-halo,
-.ai-mode-btn:not(:disabled):focus-visible .ai-glow-halo {
-  opacity: 0.85;
+html[data-reduce-motion="true"] .dp-ai-glow::before,
+html[data-reduce-motion="true"] .dp-ai-glow::after,
+html[data-cursor-glow="off"] .dp-ai-glow::before,
+html[data-cursor-glow="off"] .dp-ai-glow::after {
+  opacity: 0 !important;
+  transition: none !important;
 }
 
 .ai-mode-btn:not(:disabled):hover {
@@ -232,7 +276,11 @@
   transform: translateY(0);
 }
 
-/* Pure solid #ffffff interior — ZERO color ever leaks inside */
+html[data-reduce-motion="true"] .dp-ai-glow:not(:disabled):hover {
+  transform: none;
+}
+
+/* Solid sculpted interior keeps the glow outside the label area. */
 .ai-mode-btn-inner {
   position: relative;
   z-index: 2;
@@ -242,12 +290,53 @@
   gap: 0.45rem;
   width: 100%;
   border-radius: 9999px;
-  background: #ffffff !important;
-  color: #0f172a;
-  font-weight: 500;
+  border: 1px solid var(--dp-border-strong);
+  background: linear-gradient(180deg, #fdfbf8 0%, #f3ede4 100%);
+  color: #18181b;
+  font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.1;
   white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 1px 2px rgba(24, 24, 27, 0.08);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+html .dp-ai-glow.ai-mode-btn:not(:disabled):hover .ai-mode-btn-inner,
+html .dp-ai-glow.ai-mode-btn:not(:disabled):focus-visible .ai-mode-btn-inner {
+  border-color: var(--dp-accent-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 2px 6px rgba(24, 24, 27, 0.12);
+}
+
+[data-theme="dark"] .dp-ai-glow .ai-mode-btn-inner,
+.dark .dp-ai-glow .ai-mode-btn-inner {
+  border-color: var(--dp-border-strong);
+  background: linear-gradient(180deg, #23242a 0%, #191a1d 100%);
+  color: #f7f4ef;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 1px 2px rgba(0, 0, 0, 0.42);
+}
+
+[data-theme="dark"] .dp-ai-glow.ai-mode-btn:not(:disabled):hover .ai-mode-btn-inner,
+[data-theme="dark"] .dp-ai-glow.ai-mode-btn:not(:disabled):focus-visible .ai-mode-btn-inner,
+.dark .dp-ai-glow.ai-mode-btn:not(:disabled):hover .ai-mode-btn-inner,
+.dark .dp-ai-glow.ai-mode-btn:not(:disabled):focus-visible .ai-mode-btn-inner {
+  border-color: var(--dp-accent-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.dp-ai-glow.ai-mode-btn[data-active="true"] .ai-mode-btn-inner {
+  border-color: var(--dp-accent);
+  color: var(--dp-accent);
 }
 
 /* === 2. CURSOR-TRACKING RICH GLOW RESUME BOX (NO INFINITE SPIN) === */
@@ -615,6 +704,7 @@
    ============================================================================ */
 
 [data-theme="dark"] {
+  --dp-border-strong: rgba(255, 255, 255, 0.16);
   --color-workspace: #0b0c0e;
   --color-light-surface: #141519;
   --color-light-surface-subtle: #1c1e24;
@@ -763,20 +853,9 @@
   color: #d3d6de;
 }
 
-/* Dark-mode AI pill / input surfaces (light stays pure #ffffff). */
-[data-theme="dark"] .ai-mode-btn,
+/* Dark-mode AI input surfaces (the sculpted .dp-ai-glow pill styles itself). */
 [data-theme="dark"] .ai-input-shell {
   background: #272a35;
-}
-
-/* Keep the selected state of glow-pill buttons visible in dark mode. */
-[data-theme="dark"] .ai-mode-btn[data-active="true"] {
-  background: var(--dp-accent);
-}
-
-[data-theme="dark"] .ai-mode-btn-inner {
-  background: #14151a !important;
-  color: #f4f5f8;
 }
 
 [data-theme="dark"] .ai-input-surface {
@@ -840,11 +919,7 @@
 [data-theme="dark"] .bg-sky-50\/60 {
   background-color: rgba(14, 165, 233, 0.12);
 }
-/* Legacy pastel utility compatibility: warm terracotta tints in dark mode. */
-[data-theme="dark"] [class^="bg-violet"],
-[data-theme="dark"] [class*=" bg-violet"] {
-  background-color: rgba(232, 99, 43, 0.14);
-}
+/* Pastel utility compatibility: warm terracotta tints in dark mode. */
 [data-theme="dark"] .hover\:bg-emerald-100:hover {
   background-color: rgba(16, 185, 129, 0.22);
 }
@@ -884,11 +959,6 @@
 [data-theme="dark"] .border-sky-200\/80 {
   border-color: rgba(14, 165, 233, 0.35);
 }
-[data-theme="dark"] [class^="border-violet"],
-[data-theme="dark"] [class*=" border-violet"] {
-  border-color: rgba(232, 99, 43, 0.32);
-}
-
 [data-theme="dark"] .text-amber-800,
 [data-theme="dark"] .text-amber-900 {
   color: #fcd34d;
@@ -914,10 +984,6 @@
 }
 [data-theme="dark"] .text-sky-950 {
   color: #e0f2fe;
-}
-[data-theme="dark"] [class^="text-violet"],
-[data-theme="dark"] [class*=" text-violet"] {
-  color: var(--dp-accent-hover);
 }
 
 /* ============================================================================
@@ -1050,25 +1116,6 @@
   box-shadow: 0 0 0 1px var(--dp-accent-border);
 }
 
-[data-theme="dark"] .help-support-root [class^="border-indigo"],
-[data-theme="dark"] .help-support-root [class*=" border-indigo"] {
-  border-color: rgba(232, 99, 43, 0.35);
-}
-[data-theme="dark"] .help-support-root [class^="bg-indigo"],
-[data-theme="dark"] .help-support-root [class*=" bg-indigo"] {
-  background-color: rgba(232, 99, 43, 0.14);
-}
-[data-theme="dark"] .help-support-root [class^="text-indigo"],
-[data-theme="dark"] .help-support-root [class*=" text-indigo"] {
-  color: var(--dp-accent-hover);
-}
-[data-theme="dark"] .help-support-root [class*="hover:bg-indigo"]:hover {
-  background-color: rgba(232, 99, 43, 0.24);
-}
-[data-theme="dark"] .help-support-root [class*="hover:text-indigo"]:hover {
-  color: #f6d3c2;
-}
-
 [data-theme="dark"] .help-support-root .border-amber-200 {
   border-color: rgba(245, 158, 11, 0.35);
 }
@@ -1178,12 +1225,12 @@
 .bento-card {
   position: relative;
   border-radius: 1.25rem;
-  border: 1px solid var(--color-border);
-  background-color: var(--color-light-surface);
+  border: 1px solid var(--dp-card-stroke);
+  background-color: var(--dp-card-bg);
   padding: 1.25rem;
   box-shadow:
-    0 1px 2px rgba(17, 24, 39, 0.04),
-    0 10px 30px -24px rgba(17, 24, 39, 0.18);
+    -4px -4px 10px rgba(255, 255, 255, 0.85),
+    6px 6px 16px rgba(138, 118, 96, 0.16);
   transition:
     transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -1192,25 +1239,40 @@
 
 @media (hover: hover) {
   .bento-card:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--color-primary-text) 22%, transparent);
+    transform: translateY(-3px);
+    border-color: var(--dp-accent-border);
     box-shadow:
-      0 2px 4px rgba(17, 24, 39, 0.04),
-      0 22px 48px -28px rgba(17, 24, 39, 0.22);
+      -5px -5px 12px rgba(255, 255, 255, 0.9),
+      10px 10px 22px rgba(138, 118, 96, 0.22);
   }
 }
 
-[data-theme="dark"] .bento-card {
+.bento-card:active {
+  transform: translateY(0) scale(0.985);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.03) inset,
-    0 18px 40px -32px rgba(0, 0, 0, 0.9);
+    inset 3px 3px 7px rgba(138, 118, 96, 0.22),
+    inset -3px -3px 7px rgba(255, 255, 255, 0.8);
+}
+
+[data-theme="dark"] .bento-card {
+  border-color: var(--dp-card-stroke);
+  background-color: var(--dp-card-bg);
+  box-shadow:
+    -3px -3px 8px rgba(255, 255, 255, 0.035),
+    6px 6px 18px rgba(0, 0, 0, 0.55);
 }
 
 [data-theme="dark"] .bento-card:hover {
-  border-color: color-mix(in srgb, var(--color-primary-text) 30%, transparent);
+  border-color: var(--dp-accent-border);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.04) inset,
-    0 26px 54px -30px rgba(0, 0, 0, 0.95);
+    -4px -4px 10px rgba(255, 255, 255, 0.045),
+    9px 9px 22px rgba(0, 0, 0, 0.68);
+}
+
+[data-theme="dark"] .bento-card:active {
+  box-shadow:
+    inset 3px 3px 8px rgba(0, 0, 0, 0.6),
+    inset -3px -3px 8px rgba(255, 255, 255, 0.045);
 }
 
 @keyframes bento-enter {
@@ -1288,11 +1350,11 @@
   will-change: transform;
 }
 
-/* Frosted glass — reserved for floating chrome only. */
+/* Frosted glass — capped at 12px and reserved for floating chrome only. */
 .settings-glass {
-  background-color: rgba(255, 255, 255, 0.78);
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
-  backdrop-filter: blur(18px) saturate(170%);
+  background-color: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -1302,7 +1364,24 @@
 }
 
 [data-theme="dark"] .settings-glass {
-  background-color: rgba(20, 21, 26, 0.82);
+  background-color: rgba(20, 21, 26, 0.84);
+}
+
+/* Sticky app header / modal glass helper — 12px blur, warm opaque backing. */
+.dp-glass-overlay {
+  background-color: rgba(253, 251, 248, 0.88);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  backdrop-filter: blur(12px) saturate(145%);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dp-glass-overlay {
+    background-color: var(--dp-card-bg-solid);
+  }
+}
+
+[data-theme="dark"] .dp-glass-overlay {
+  background-color: rgba(20, 21, 25, 0.88);
 }
 
 /* Gliding pill indicator inside the sticky Settings tab bar. */
@@ -1310,11 +1389,6 @@
   transition:
     transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
     width 380ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Anchored sections stop just below the sticky header. */
-.settings-anchor {
-  scroll-margin-top: 7.5rem;
 }
 
 .settings-search-kbd {
@@ -1515,8 +1589,8 @@
 
 /* ============================================================================
    FLOATING SETTINGS SHEET + BOT DOCK
-   The violet accent is scoped to the settings surfaces only; the rest of the
-   workspace keeps its monochrome accent tokens.
+   The terracotta accent is scoped to the settings surfaces via token overrides;
+   the rest of the workspace keeps its monochrome accent tokens.
    ============================================================================ */
 
 :root {
@@ -1556,6 +1630,7 @@ html[data-text-size="large"] .dp-settings-modal:not([data-app-shell] *) {
   );
   max-width: calc(1160px / var(--dp-ui-scale));
   height: calc(86vh / var(--dp-ui-scale));
+  height: calc(86dvh / var(--dp-ui-scale));
 }
 
 html[data-text-size="medium"] .dp-safe-logout:not([data-app-shell] *),
@@ -1580,8 +1655,8 @@ html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
       transparent 60%
     ),
     rgba(18, 19, 22, 0.48);
-  -webkit-backdrop-filter: blur(7px) saturate(120%);
-  backdrop-filter: blur(7px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
+  backdrop-filter: blur(12px) saturate(125%);
   animation: dpOverlayIn 180ms ease both;
 }
 
@@ -1601,20 +1676,22 @@ html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
   --color-accent-border: var(--dp-accent);
   background: var(--dp-card-bg);
   border-color: var(--dp-accent-border);
-  -webkit-backdrop-filter: blur(30px) saturate(160%);
-  backdrop-filter: blur(30px) saturate(160%);
+  -webkit-backdrop-filter: blur(13px) saturate(150%);
+  backdrop-filter: blur(13px) saturate(150%);
   box-shadow:
-    0 40px 120px -34px rgba(68, 48, 30, 0.42),
-    0 1px 0 rgba(255, 255, 255, 0.75) inset;
+    -4px -4px 10px rgba(255, 255, 255, 0.65),
+    6px 6px 18px rgba(138, 118, 96, 0.2),
+    0 40px 120px -34px rgba(68, 48, 30, 0.42);
   animation: dpSettingsIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 [data-theme="dark"] .dp-settings-modal {
-  background: var(--dp-card-bg);
+  background: var(--dp-card-bg-solid);
   border-color: var(--dp-card-border);
   box-shadow:
-    0 44px 130px -34px rgba(0, 0, 0, 0.9),
-    0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    -3px -3px 8px rgba(255, 255, 255, 0.03),
+    6px 6px 18px rgba(0, 0, 0, 0.55),
+    0 44px 130px -34px rgba(0, 0, 0, 0.9);
 }
 
 @keyframes dpSettingsIn {
@@ -1636,13 +1713,13 @@ html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
   border: 1px solid var(--dp-card-stroke);
   border-radius: 1rem;
   background-color: var(--dp-card-bg);
-  box-shadow: 0 1px 2px rgba(68, 48, 30, 0.06);
+  box-shadow: var(--dp-shadow-card);
 }
 
 [data-theme="dark"] .dp-settings-card {
   border-color: var(--dp-card-border);
   background-color: var(--dp-card-bg-solid);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  box-shadow: var(--dp-shadow-card);
 }
 
 .dp-settings-scroll {
@@ -1674,8 +1751,33 @@ html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
   will-change: transform, width;
 }
 
-.dp-ai-provider-choice[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--dp-accent);
+/* Horizontally scrollable 7-tab Settings rail with touch momentum + snap. */
+.dp-settings-rail {
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 0.375rem;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+
+.dp-settings-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.dp-settings-rail > [role="tab"] {
+  scroll-snap-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-settings-rail {
+    scroll-behavior: auto;
+  }
+}
+
+[data-reduce-motion="true"] .dp-settings-rail {
+  scroll-behavior: auto;
 }
 
 .dp-popover-rise {
@@ -1872,19 +1974,6 @@ html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
 /* ============================================================================
    PROFILE ANALYTICS — COMPANION COLLECTION, HEATMAP, XP SPLINE, ACHIEVEMENT STICKERS
    ============================================================================ */
-
-/* Legacy profile analytic chip + soft pill classes, recolored to terracotta. */
-[class*="dp-violet"] {
-  border: 1px solid var(--dp-accent-border);
-  background-color: var(--dp-accent-soft);
-  color: var(--dp-accent-deep);
-}
-
-[data-theme="dark"] [class*="dp-violet"] {
-  border-color: var(--dp-accent-border);
-  background-color: var(--dp-accent-soft);
-  color: var(--dp-accent-hover);
-}
 
 .dp-streak-pill {
   border: 1px solid rgba(217, 119, 6, 0.24);
@@ -2204,21 +2293,13 @@ html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
   padding: 6px 10px;
   border-radius: 10px;
   border: 1px solid var(--dp-accent-border);
-  background-color: var(--dp-card-bg);
+  background-color: var(--dp-card-bg-solid);
   color: var(--dp-text);
   font-size: 11.5px;
   font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.005em;
   box-shadow: 0 14px 30px -16px rgba(68, 48, 30, 0.45);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  backdrop-filter: blur(12px) saturate(140%);
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .dp-heat-tooltip {
-    background-color: var(--dp-card-bg-solid);
-  }
 }
 
 [data-theme="dark"] .dp-heat-tooltip {
@@ -2719,10 +2800,10 @@ html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
 }
 
 /* ============================================================================
-   PROFILE + DASHBOARD — MACOS FROSTED CARD POLISH
-   Scoped strictly to /profile and /dashboard surfaces. Crisp 1px frosted
-   borders, soft ambient depth and a subtle hover lift/glow; settings cards
-   and other modules keep their existing surfaces untouched.
+   PROFILE + DASHBOARD — SCULPTED TACTILE NEUMORPHISM
+   Scoped strictly to /profile and /dashboard surfaces. Raised cards use the
+   shared dual-direction relief shadows, with lift on hover and a pressed state
+   on click. No per-card backdrop filters or legacy frost overrides.
    ============================================================================ */
 
 .dp-profile .dp-interactive-card,
@@ -2730,91 +2811,34 @@ html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
 .dp-dashboard .dp-interactive-card,
 .dp-dashboard section,
 .dp-dashboard .dp-dash-kpi {
-  --dp-frost-border: rgba(17, 18, 22, 0.09);
-  --dp-frost-bg: rgba(255, 255, 255, 0.76);
-  --dp-frost-highlight: rgba(255, 255, 255, 0.72);
-  --dp-frost-shadow:
-    0 1px 2px rgba(17, 24, 39, 0.04),
-    0 14px 34px -26px rgba(17, 24, 39, 0.28);
-  --dp-frost-hover-border: rgba(17, 18, 22, 0.16);
-  --dp-frost-hover-shadow:
-    0 2px 4px rgba(17, 24, 39, 0.05),
-    0 22px 46px -26px rgba(17, 24, 39, 0.3),
-    0 0 26px -12px rgba(217, 83, 30, 0.18);
   border-width: 1px;
   border-style: solid;
-  border-color: var(--dp-frost-border);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
-  box-shadow: inset 0 1px 0 var(--dp-frost-highlight), var(--dp-frost-shadow);
+  border-color: var(--dp-card-stroke);
+  background-color: var(--dp-card-bg);
+  box-shadow: var(--dp-shadow-card);
   transition:
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease,
-    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 220ms ease;
-}
-
-.dp-profile .dp-interactive-card,
-.dp-profile > section,
-.dp-dashboard .dp-interactive-card,
-.dp-dashboard section {
-  background-color: var(--dp-frost-bg);
-}
-
-/* Dashboard KPI cards keep their pastel tints under a frosted sheen. */
-.dp-dashboard .dp-dash-kpi {
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.58) 0%,
-    rgba(255, 255, 255, 0.34) 100%
-  );
-}
-
-/* Profile analytics cards keep their soft warm vanilla wash. */
-.dp-profile .dp-interactive-card.dp-analytics-card,
-.dp-dashboard .dp-interactive-card.dp-analytics-card {
-  background-color: var(--dp-frost-bg);
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.7) 0%,
-    rgba(251, 244, 238, 0.55) 100%
-  );
-}
-
-[data-theme="dark"] .dp-profile .dp-interactive-card,
-[data-theme="dark"] .dp-profile > section,
-[data-theme="dark"] .dp-dashboard .dp-interactive-card,
-[data-theme="dark"] .dp-dashboard section,
-[data-theme="dark"] .dp-dashboard .dp-dash-kpi {
-  --dp-frost-border: rgba(255, 255, 255, 0.09);
-  --dp-frost-bg: rgba(22, 23, 30, 0.78);
-  --dp-frost-highlight: rgba(255, 255, 255, 0.05);
-  --dp-frost-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.03) inset,
-    0 18px 40px -32px rgba(0, 0, 0, 0.9);
-  --dp-frost-hover-border: rgba(255, 255, 255, 0.16);
-  --dp-frost-hover-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.05) inset,
-    0 24px 48px -28px rgba(0, 0, 0, 0.95),
-    0 0 26px -12px rgba(232, 99, 43, 0.28);
-}
-
-[data-theme="dark"] .dp-dashboard .dp-dash-kpi {
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.05) 0%,
-    rgba(255, 255, 255, 0.015) 100%
-  );
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    box-shadow 220ms ease,
+    background-color 200ms ease;
 }
 
 [data-theme="dark"] .dp-profile .dp-interactive-card.dp-analytics-card,
 [data-theme="dark"] .dp-dashboard .dp-interactive-card.dp-analytics-card {
-  background-color: var(--dp-frost-bg);
-  background-image: linear-gradient(
-    180deg,
-    rgba(27, 28, 36, 0.82) 0%,
-    rgba(22, 23, 32, 0.7) 100%
-  );
+  background-color: var(--dp-card-bg-solid);
+  background-image: none;
+}
+
+.dp-switch-thumb {
+  box-shadow:
+    1px 1px 3px rgba(138, 118, 96, 0.28),
+    -1px -1px 2px rgba(255, 255, 255, 0.75);
+}
+
+[data-theme="dark"] .dp-switch-thumb {
+  box-shadow:
+    1px 1px 3px rgba(0, 0, 0, 0.55),
+    -1px -1px 2px rgba(255, 255, 255, 0.06);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2823,26 +2847,19 @@ html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
   .dp-dashboard .dp-interactive-card:hover,
   .dp-dashboard section:hover,
   .dp-dashboard .dp-dash-kpi:hover {
-    transform: translateY(-2px);
-    border-color: var(--dp-frost-hover-border);
-    box-shadow:
-      inset 0 1px 0 var(--dp-frost-highlight),
-      var(--dp-frost-hover-shadow);
+    transform: translateY(-3px);
+    border-color: var(--dp-accent-border);
+    box-shadow: var(--dp-shadow-card-hover);
   }
 }
 
 .dp-profile .dp-interactive-card:active,
-.dp-dashboard .dp-interactive-card:active {
+.dp-profile > section:active,
+.dp-dashboard .dp-interactive-card:active,
+.dp-dashboard section:active,
+.dp-dashboard .dp-dash-kpi:active {
   transform: translateY(0) scale(0.985);
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .dp-profile .dp-interactive-card,
-  .dp-profile > section,
-  .dp-dashboard .dp-interactive-card,
-  .dp-dashboard section {
-    background-color: var(--color-light-surface);
-  }
+  box-shadow: var(--dp-shadow-card-pressed);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2857,10 +2874,13 @@ html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
   .dp-profile .dp-interactive-card:hover,
   .dp-profile .dp-interactive-card:active,
   .dp-profile > section:hover,
+  .dp-profile > section:active,
   .dp-dashboard .dp-interactive-card:hover,
   .dp-dashboard .dp-interactive-card:active,
   .dp-dashboard section:hover,
-  .dp-dashboard .dp-dash-kpi:hover {
+  .dp-dashboard section:active,
+  .dp-dashboard .dp-dash-kpi:hover,
+  .dp-dashboard .dp-dash-kpi:active {
     transform: none !important;
   }
 }
@@ -2876,10 +2896,79 @@ html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
 [data-reduce-motion="true"] .dp-profile .dp-interactive-card:hover,
 [data-reduce-motion="true"] .dp-profile .dp-interactive-card:active,
 [data-reduce-motion="true"] .dp-profile > section:hover,
+[data-reduce-motion="true"] .dp-profile > section:active,
 [data-reduce-motion="true"] .dp-dashboard .dp-interactive-card:hover,
 [data-reduce-motion="true"] .dp-dashboard .dp-interactive-card:active,
 [data-reduce-motion="true"] .dp-dashboard section:hover,
-[data-reduce-motion="true"] .dp-dashboard .dp-dash-kpi:hover {
+[data-reduce-motion="true"] .dp-dashboard section:active,
+[data-reduce-motion="true"] .dp-dashboard .dp-dash-kpi:hover,
+[data-reduce-motion="true"] .dp-dashboard .dp-dash-kpi:active {
   transform: none !important;
+}
+
+/* ============================================================================
+   LOADING — SHIMMER SKELETONS + INLINE PULSE DOTS (zero rotating spinners)
+   ============================================================================ */
+
+@keyframes dp-shimmer {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+.dp-shimmer,
+.dp-skeleton {
+  background-color: var(--dp-skeleton-base);
+  background-image: linear-gradient(
+    100deg,
+    transparent 22%,
+    var(--dp-skeleton-highlight) 44%,
+    transparent 66%
+  );
+  background-size: 240% 100%;
+  background-repeat: no-repeat;
+  animation: dp-shimmer 1.4s ease-in-out infinite;
+}
+
+.dp-skeleton {
+  border-radius: 0.75rem;
+}
+
+[data-reduce-motion="true"] .dp-shimmer,
+[data-reduce-motion="true"] .dp-skeleton {
+  animation: none !important;
+  background-image: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-shimmer,
+  .dp-skeleton {
+    animation: none !important;
+    background-image: none;
+  }
+}
+
+/* ============================================================================
+   MOBILE BOTTOM NAVIGATION — sculpted safe-area dock (<768px)
+   ============================================================================ */
+
+.dp-bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background-color: var(--dp-card-bg-solid);
+  border-top: 1px solid var(--dp-card-stroke);
+  box-shadow:
+    -4px -4px 10px rgba(255, 255, 255, 0.65),
+    0 -6px 18px rgba(138, 118, 96, 0.16);
+}
+
+[data-theme="dark"] .dp-bottom-nav {
+  background-color: var(--dp-card-bg-solid);
+  border-top-color: var(--dp-card-stroke);
+  box-shadow:
+    -3px -3px 8px rgba(255, 255, 255, 0.025),
+    0 -8px 20px rgba(0, 0, 0, 0.55);
 }
 

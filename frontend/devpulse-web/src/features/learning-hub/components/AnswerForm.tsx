@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { InlinePulseDots } from '@/shared/ui/LoadingState';
 import type { LearningHubMutationResult } from '../types';
 import { FOCUS_RING } from '../utils/focus';
 import {
@@ -189,12 +190,7 @@ export function AnswerForm({ questionId, onSubmit }: AnswerFormProps) {
           aria-busy={submitting}
           className={`dp-btn-primary inline-flex h-10 items-center justify-center gap-2 px-5 text-[13px] font-semibold disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
         >
-          {submitting && (
-            <span
-              className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-white/30 border-t-white"
-              aria-hidden="true"
-            />
-          )}
+          {submitting && <InlinePulseDots className="h-4 w-4" />}
           {submitting ? 'Posting answer...' : 'Post answer'}
         </button>
       </div>

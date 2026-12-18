@@ -1,5 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import {
   getSupabaseClient,
@@ -10,8 +16,8 @@ import {
   OAuthButtons,
   PasswordInput,
 } from '../components/AuthControls';
+import { AuthCompanionHero } from '../components/AuthCompanionHero';
 import { EmailOtpScreen } from '../components/EmailOtpScreen';
-import { LoginCompanionBot } from '../components/LoginCompanionBot';
 import { useAuth } from '../context/AuthContext';
 import { friendlyAuthError } from '../lib/auth-errors';
 import { markAuthMethod, rememberOtpSignin } from '../lib/auth-method';
@@ -53,7 +59,11 @@ export function LoginPage() {
   } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const configured = hasSupabaseEnv();
+  const otpFromQuery = (searchParams.get('otp') ?? '')
+    .replace(/\D/g, '')
+    .slice(0, OTP_LENGTH);
 
   const [mode, setMode] = useState<LoginMode>('password');
   const [email, setEmail] = useState('');
@@ -67,6 +77,17 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const normalizedEmail = email.trim().toLowerCase();
+  const codeSent = otpSentTo === normalizedEmail;
+
+  useEffect(() => {
+    if (!otpFromQuery) return;
+    setMode('otp');
+  }, [otpFromQuery]);
+
+  useEffect(() => {
+    if (!otpFromQuery || !codeSent) return;
+    setOtpCode(otpFromQuery);
+  }, [otpFromQuery, codeSent, otpResetKey]);
 
   useEffect(() => {
     if (callbackError) {
@@ -244,8 +265,6 @@ export function LoginPage() {
     setOtpResetKey((key) => key + 1);
   };
 
-  const codeSent = otpSentTo === normalizedEmail;
-
   if (mode === 'otp' && codeSent) {
     return (
       <EmailOtpScreen
@@ -272,7 +291,7 @@ export function LoginPage() {
   return (
     <section className="auth-login-card dp-card rounded-3xl p-6 sm:p-8">
       <div className="mb-4 flex justify-center lg:hidden">
-        <LoginCompanionBot size={132} />
+        <AuthCompanionHero variant="compact" size={120} />
       </div>
       <h1 className="mb-6 font-headline-lg text-[var(--dp-text)]">Sign in</h1>
 
