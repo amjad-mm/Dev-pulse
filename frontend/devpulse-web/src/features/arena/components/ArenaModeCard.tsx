@@ -1,96 +1,11 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import type { ArenaMode } from '../hooks/useArenaNavigation';
 import type { CategoryProgress } from '../lib/arena-progress';
 import type { ArenaCategory } from '../types/arena';
-import { ArenaModeIllustration } from './ArenaModeIllustration';
 
 export type ArenaAccent = 'sky' | 'orange' | 'rose' | 'emerald' | 'amber' | 'live';
 
 export type ArenaPlayableMode = Extract<ArenaMode, 'typing' | 'coding' | 'logic' | 'live'>;
-
-/**
- * Writes the pointer position straight to the card's CSS custom properties.
- * The spotlight is then painted by CSS, so moving the mouse never schedules a
- * React render. Kept exported so the pointer contract stays easy to test.
- */
-export function applyArenaSpotlight(
-  node: HTMLElement | null,
-  clientX: number,
-  clientY: number,
-): void {
-  if (!node) return;
-  const rect = node.getBoundingClientRect();
-  node.style.setProperty('--arena-spot-x', `${clientX - rect.left}px`);
-  node.style.setProperty('--arena-spot-y', `${clientY - rect.top}px`);
-  node.style.setProperty('--arena-spot-active', '1');
-}
-
-export function clearArenaSpotlight(node: HTMLElement | null): void {
-  if (!node) return;
-  node.style.setProperty('--arena-spot-active', '0');
-}
-
-const TILT_MAX_DEG = 5;
-const MAGNET_MAX_X = 4;
-const MAGNET_MAX_Y = 2.5;
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
-
-/**
- * Tracks the pointer across a mode card and writes the subtle 3D tilt and
- * glare position directly to CSS custom properties (zero React re-renders).
- */
-export function applyArenaTilt(
-  node: HTMLElement | null,
-  clientX: number,
-  clientY: number,
-): void {
-  if (!node) return;
-  const rect = node.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const offsetX = clamp((clientX - rect.left) / rect.width, 0, 1);
-  const offsetY = clamp((clientY - rect.top) / rect.height, 0, 1);
-  const rotateY = clamp((offsetX * 2 - 1) * TILT_MAX_DEG, -TILT_MAX_DEG, TILT_MAX_DEG);
-  const rotateX = clamp((1 - offsetY * 2) * TILT_MAX_DEG, -TILT_MAX_DEG, TILT_MAX_DEG);
-  node.style.setProperty('--arena-tilt-x', `${rotateX.toFixed(2)}deg`);
-  node.style.setProperty('--arena-tilt-y', `${rotateY.toFixed(2)}deg`);
-  node.style.setProperty('--arena-glare-x', `${clientX - rect.left}px`);
-  node.style.setProperty('--arena-glare-y', `${clientY - rect.top}px`);
-  node.style.setProperty('--arena-glare-opacity', '1');
-}
-
-export function resetArenaTilt(node: HTMLElement | null): void {
-  if (!node) return;
-  node.style.setProperty('--arena-tilt-x', '0deg');
-  node.style.setProperty('--arena-tilt-y', '0deg');
-  node.style.setProperty('--arena-glare-opacity', '0');
-}
-
-/**
- * Pulls a CTA toward the pointer within a tight ±4px / ±2.5px envelope.
- * The handler only touches CSS variables so the button never re-renders.
- */
-export function applyArenaMagnet(
-  node: HTMLElement | null,
-  clientX: number,
-  clientY: number,
-): void {
-  if (!node) return;
-  const rect = node.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const offsetX = ((clientX - (rect.left + rect.width / 2)) / (rect.width / 2)) * MAGNET_MAX_X;
-  const offsetY = ((clientY - (rect.top + rect.height / 2)) / (rect.height / 2)) * MAGNET_MAX_Y;
-  node.style.setProperty('--arena-mag-x', `${clamp(offsetX, -MAGNET_MAX_X, MAGNET_MAX_X).toFixed(2)}px`);
-  node.style.setProperty('--arena-mag-y', `${clamp(offsetY, -MAGNET_MAX_Y, MAGNET_MAX_Y).toFixed(2)}px`);
-}
-
-export function resetArenaMagnet(node: HTMLElement | null): void {
-  if (!node) return;
-  node.style.setProperty('--arena-mag-x', '0px');
-  node.style.setProperty('--arena-mag-y', '0px');
-}
 
 export interface ArenaModeCardModel {
   mode: ArenaPlayableMode;
@@ -141,10 +56,10 @@ const MODE_THEME: Record<ArenaPlayableMode, ModeCardTheme> = {
 };
 
 /**
- * Shared mode-card chrome for the Arena dashboard. Each mode gets a dark glass
- * shell, a large 3D-style illustration in the top-right corner, scannable live
- * progress metadata, and one clear entry action. The button's stretched hit
- * area keeps the whole card clickable without adding nested interactive elements.
+ * Shared mode-card chrome for the Arena dashboard. Each mode gets a warm
+ * neumorphic + frosted-glass shell, scannable live progress metadata, and one
+ * clear entry action. The button's stretched hit area keeps the whole card
+ * clickable without adding nested interactive elements.
  */
 export const ArenaModeCard: React.FC<{
   card: ArenaModeCardModel;
@@ -154,77 +69,15 @@ export const ArenaModeCard: React.FC<{
   const badgeLabel = card.progress
     ? `${card.progress.solved}/${card.progress.total} solved`
     : (card.badgeLabel ?? card.eyebrow);
-  const cardRef = useRef<HTMLElement | null>(null);
-  const ctaRef = useRef<HTMLButtonElement | null>(null);
-  const isCoding = card.mode === 'coding';
-
-  const handleCardPointerMove = (event: React.PointerEvent<HTMLElement>) => {
-    if (event.pointerType === 'touch') return;
-    applyArenaTilt(cardRef.current, event.clientX, event.clientY);
-    if (isCoding) {
-      applyArenaSpotlight(cardRef.current, event.clientX, event.clientY);
-    }
-  };
-
-  const handleCardPointerLeave = () => {
-    resetArenaTilt(cardRef.current);
-    if (isCoding) {
-      clearArenaSpotlight(cardRef.current);
-    }
-  };
-
-  const handleCtaPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (event.pointerType === 'touch') return;
-    applyArenaMagnet(ctaRef.current, event.clientX, event.clientY);
-  };
-
-  const handleCtaPointerLeave = () => {
-    resetArenaMagnet(ctaRef.current);
-  };
 
   return (
     <article
-      ref={cardRef}
       data-accent={card.accent}
       data-arena-mode={card.mode}
-      onPointerMove={handleCardPointerMove}
-      onPointerLeave={handleCardPointerLeave}
-      className="arena-card arena-mode-card dp-card dp-card-interactive group relative flex h-full min-h-[320px] min-w-0 flex-col overflow-hidden rounded-3xl transition-all duration-300 motion-reduce:transform-none motion-reduce:transition-none"
+      className="arena-card arena-mode-card dp-card dp-card-interactive relative flex h-full min-h-[240px] min-w-0 flex-col overflow-hidden rounded-3xl transition-all duration-300 motion-reduce:transform-none motion-reduce:transition-none"
     >
-      <span
-        aria-hidden="true"
-        className="arena-mode-card__ambient pointer-events-none absolute inset-0"
-      />
-      <span
-        aria-hidden="true"
-        className="arena-mode-card__grid pointer-events-none absolute inset-0"
-      />
-      <span
-        aria-hidden="true"
-        data-arena-sheen={card.mode}
-        className="arena-card__sheen pointer-events-none absolute inset-0"
-      />
-
-      {isCoding && (
-        <span
-          aria-hidden="true"
-          data-arena-spot-ring="coding"
-          className="arena-card__spot-ring pointer-events-none absolute inset-0 z-0"
-        />
-      )}
-
-      {/* Top-right 3D illustration */}
-      <div
-        aria-hidden="true"
-        className="arena-mode-card__art pointer-events-none absolute -right-3 -top-4 z-0 w-[56%] max-w-[215px] sm:-right-5 sm:-top-5 sm:w-[50%] sm:max-w-[300px]"
-      >
-        <div className="arena-mode-card__art-float transition-all duration-300 group-hover:-translate-y-1.5 motion-reduce:transform-none motion-reduce:transition-none">
-          <ArenaModeIllustration mode={card.mode} />
-        </div>
-      </div>
-
       <div className="z-10 flex flex-1 flex-col gap-3.5 p-5 sm:gap-4 sm:p-6">
-        <div className="flex min-w-0 flex-col gap-2.5 pr-[34%] sm:max-w-[56%] sm:pr-0">
+        <div className="flex min-w-0 flex-col gap-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <span
               className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${theme.iconTile}`}
@@ -251,16 +104,16 @@ export const ArenaModeCard: React.FC<{
           </div>
         </div>
 
-        <div className="max-w-[74%] sm:max-w-[54%]">
+        <div>
           <h3 className="break-words font-display text-[21px] font-extrabold leading-[1.1] tracking-[-0.025em] text-[color:var(--dp-text)] sm:text-[23px]">
             {card.title}
           </h3>
-          <p className="mt-2 line-clamp-3 break-words text-[12.5px] leading-[1.55] text-[color:var(--dp-text-secondary)] sm:line-clamp-2 sm:text-[13px]">
+          <p className="mt-2 break-words text-[12.5px] leading-[1.55] text-[color:var(--dp-text-secondary)] sm:text-[13px]">
             {card.description}
           </p>
         </div>
 
-        <div className="mt-auto flex w-full flex-col gap-3 sm:max-w-[54%]">
+        <div className="mt-auto flex w-full flex-col gap-3">
           {card.progress ? (
             <div className="flex min-w-0 flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[color:var(--dp-text-muted)]">
@@ -303,11 +156,8 @@ export const ArenaModeCard: React.FC<{
           ) : null}
 
           <button
-            ref={ctaRef}
             type="button"
             onClick={() => onOpenMode(card.mode)}
-            onPointerMove={handleCtaPointerMove}
-            onPointerLeave={handleCtaPointerLeave}
             aria-label={`${card.ctaLabel}: ${card.title}`}
             className="arena-card__cta arena-mode-cta dp-btn-primary inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-[13px] font-bold tracking-[-0.01em] after:absolute after:inset-0 after:z-10 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dp-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dp-card-bg-solid)]"
           >
