@@ -663,7 +663,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
         onOpenMode: noop,
       }),
     );
-    expect(dashboard).toContain('Challenges Solved');
+    expect(dashboard).toContain('Challenges solved');
     expect(dashboard).toContain('1 of 8 solved');
     expect(dashboard).toContain('10');
   });
