@@ -9,9 +9,11 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { ArenaSnowfall } from '@/features/arena/components/ArenaSnowfall';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useUnreadNotificationCount } from '@/features/notifications/hooks/useNotifications';
+import { AvatarVaultModal } from '@/features/settings/components/AvatarVaultModal';
 import { BottomProfileMenu } from '@/features/settings/components/BottomProfileMenu';
 import { CompanionBot } from '@/features/settings/components/CompanionBot';
 import { SafeLogoutModal } from '@/features/settings/components/SafeLogoutModal';
@@ -23,6 +25,8 @@ import {
 import type { SettingsBackgroundLocation } from '@/features/settings/types';
 import { GlobalPlatformBanner } from '@/features/super-admin/components/GlobalPlatformBanner';
 import { UserSearchDropdown } from '@/features/user-search';
+import { WelcomeBonusModal } from '@/shared/components/WelcomeBonusModal';
+import { getSupabaseClient } from '@/shared/lib/supabase';
 import { TopProgressBar } from '@/shared/ui/TopProgressBar';
 import { cn } from '@/utils/cn';
 import { env } from '@/utils/env';
@@ -34,6 +38,71 @@ const NAV_ITEMS = [
   { to: '/community', label: 'Community', icon: 'groups' },
   { to: '/career-hub', label: 'Career Hub', icon: 'work' },
 ] as const;
+
+/**
+ * Welcome Bonus (+200 XP) is awarded through the existing fixed-value
+ * `award_activity_xp` RPC because no dedicated bonus RPC exists and the
+ * backend migrations are outside this change's boundary. Four distinct
+ * action types sum to exactly 200 and avoid `challenge_solved` so the
+ * Challenges Solved stat is not inflated. Unique reference ids plus the
+ * `(user_id, action_type, reference_id)` constraint make the award
+ * idempotent across devices and retries.
+ */
+const WELCOME_BONUS_XP = 200;
+const WELCOME_BONUS_CLAIM_STEPS = [
+  { actionType: 'battle_won', referenceId: 'welcome-bonus-v1:step-1' },
+  { actionType: 'debugging_solved', referenceId: 'welcome-bonus-v1:step-2' },
+  { actionType: 'sql_blitz_solved', referenceId: 'welcome-bonus-v1:step-3' },
+  { actionType: 'reasoning_solved', referenceId: 'welcome-bonus-v1:step-4' },
+] as const;
+
+function welcomeBonusStorageKey(userId: string): string {
+  return `dp_welcome_bonus_claimed_v1:${userId}`;
+}
+
+function readWelcomeBonusClaimed(userId: string): boolean {
+  try {
+    return window.localStorage.getItem(welcomeBonusStorageKey(userId)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeWelcomeBonusClaimed(userId: string): void {
+  try {
+    window.localStorage.setItem(welcomeBonusStorageKey(userId), '1');
+  } catch {
+    // Device storage is only a cache; the server ledger stays authoritative.
+  }
+}
+
+async function fetchWelcomeBonusClaimedOnServer(
+  userId: string,
+): Promise<boolean | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  try {
+    const { data, error } = await client
+      .from('activity_logs')
+      .select('reference_id, points')
+      .eq('user_id', userId)
+      .in(
+        'reference_id',
+        WELCOME_BONUS_CLAIM_STEPS.map((step) => step.referenceId),
+      );
+    if (error) return null;
+    const rows = (data ?? []) as Array<{
+      reference_id?: unknown;
+      points?: unknown;
+    }>;
+    const refs = new Set(rows.map((row) => String(row.reference_id ?? '')));
+    return WELCOME_BONUS_CLAIM_STEPS.every((step) =>
+      refs.has(step.referenceId),
+    );
+  } catch {
+    return null;
+  }
+}
 
 function pageTitleFor(pathname: string): string {
   if (pathname.startsWith('/settings')) return 'Settings';
@@ -57,8 +126,13 @@ function pageTitleFor(pathname: string): string {
 export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, profile } = useAuth();
-  const { profileForm } = useUserSettings();
+  const { user, profile, profileReady, refreshProfile } = useAuth();
+  const {
+    profileForm,
+    updateProfileForm,
+    saveProfileChanges,
+  } = useUserSettings();
+  const { pushToast } = useDevPulse();
   const unreadNotificationsQuery = useUnreadNotificationCount();
   const unreadNotificationCount = unreadNotificationsQuery.data ?? 0;
   const [logoutScope, setLogoutScope] = useState<'local' | 'global' | null>(
@@ -66,6 +140,15 @@ export function AppLayout() {
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [welcomeClaiming, setWelcomeClaiming] = useState(false);
+  const [welcomeClaimed, setWelcomeClaimed] = useState(false);
+  const [welcomeError, setWelcomeError] = useState<string | null>(null);
+  const welcomeBonusCheckRef = useRef(0);
+  const [avatarVaultOpen, setAvatarVaultOpen] = useState(false);
+  const [companionSaveTick, setCompanionSaveTick] = useState(0);
+  const pendingCompanionUrlRef = useRef<string | null>(null);
+  const userId = user?.id ?? null;
 
   const streakDays = Number.isFinite(profile?.current_streak)
     ? Math.max(0, Math.round(profile?.current_streak ?? 0))
@@ -121,6 +204,147 @@ export function AppLayout() {
   }, [mobileMenuOpen]);
 
   const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
+
+  useEffect(() => {
+    if (!userId || !profileReady) {
+      welcomeBonusCheckRef.current += 1;
+      setWelcomeOpen(false);
+      setWelcomeClaiming(false);
+      setWelcomeClaimed(false);
+      setWelcomeError(null);
+      return;
+    }
+
+    setWelcomeError(null);
+    setWelcomeClaiming(false);
+    setWelcomeClaimed(false);
+
+    if (readWelcomeBonusClaimed(userId)) {
+      setWelcomeClaimed(true);
+      setWelcomeOpen(false);
+      return;
+    }
+
+    const checkId = ++welcomeBonusCheckRef.current;
+    let cancelled = false;
+    void (async () => {
+      const claimedOnServer = await fetchWelcomeBonusClaimedOnServer(userId);
+      if (cancelled || checkId !== welcomeBonusCheckRef.current) return;
+      if (claimedOnServer === true) {
+        writeWelcomeBonusClaimed(userId);
+        setWelcomeClaimed(true);
+        setWelcomeOpen(false);
+        return;
+      }
+      setWelcomeClaimed(false);
+      setWelcomeOpen(true);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [profileReady, userId]);
+
+  const handleClaimWelcomeBonus = useCallback(() => {
+    const uid = userId;
+    if (!uid || welcomeClaiming) return;
+    const client = getSupabaseClient();
+    if (!client) {
+      setWelcomeError(
+        'Cloud services are not configured yet. Please try again later.',
+      );
+      return;
+    }
+
+    setWelcomeClaiming(true);
+    setWelcomeError(null);
+    void (async () => {
+      try {
+        for (const step of WELCOME_BONUS_CLAIM_STEPS) {
+          const { error } = await client.rpc('award_activity_xp', {
+            p_action_type: step.actionType,
+            p_reference_id: step.referenceId,
+          });
+          if (error) throw error;
+        }
+
+        const { data, error: ledgerError } = await client
+          .from('activity_logs')
+          .select('reference_id, points')
+          .eq('user_id', uid)
+          .in(
+            'reference_id',
+            WELCOME_BONUS_CLAIM_STEPS.map((step) => step.referenceId),
+          );
+        if (ledgerError) throw ledgerError;
+        const rows = (data ?? []) as Array<{
+          reference_id?: unknown;
+          points?: unknown;
+        }>;
+        const claimedRefs = new Set(
+          rows.map((row) => String(row.reference_id ?? '')),
+        );
+        const totalPoints = rows.reduce((sum, row) => {
+          const points = Number(row.points);
+          return sum + (Number.isFinite(points) ? Math.max(0, points) : 0);
+        }, 0);
+        const allRecorded = WELCOME_BONUS_CLAIM_STEPS.every((step) =>
+          claimedRefs.has(step.referenceId),
+        );
+        if (!allRecorded || totalPoints < WELCOME_BONUS_XP) {
+          throw new Error(
+            'Welcome bonus could not be fully applied. Please try again.',
+          );
+        }
+
+        writeWelcomeBonusClaimed(uid);
+        await refreshProfile();
+        setWelcomeClaimed(true);
+        setWelcomeOpen(true);
+      } catch (err) {
+        setWelcomeError(
+          err instanceof Error && err.message
+            ? err.message
+            : 'Could not claim your welcome bonus. Please try again.',
+        );
+      } finally {
+        setWelcomeClaiming(false);
+      }
+    })();
+  }, [refreshProfile, userId, welcomeClaiming]);
+
+  useEffect(() => {
+    if (!pendingCompanionUrlRef.current) return;
+    pendingCompanionUrlRef.current = null;
+    void saveProfileChanges().then((result) => {
+      if (!result.ok) {
+        pushToast(result.error ?? 'Could not save your companion.');
+      } else if (result.error) {
+        pushToast(
+          'Companion saved on this device — cloud sync is unavailable',
+        );
+      }
+    });
+  }, [companionSaveTick, pushToast, saveProfileChanges]);
+
+  const handleEquipCompanionFromVault = useCallback(
+    (nextAvatarUrl: string) => {
+      if (!nextAvatarUrl) return;
+      pendingCompanionUrlRef.current = nextAvatarUrl;
+      updateProfileForm({ avatarUrl: nextAvatarUrl });
+      setCompanionSaveTick((tick) => tick + 1);
+    },
+    [updateProfileForm],
+  );
+
+  const closeWelcomeBonus = useCallback(() => {
+    if (welcomeClaiming) return;
+    setWelcomeOpen(false);
+    setWelcomeError(null);
+  }, [welcomeClaiming]);
+
+  const openAvatarVault = useCallback(() => setAvatarVaultOpen(true), []);
+  const closeAvatarVault = useCallback(() => setAvatarVaultOpen(false), []);
 
   const mobileProfileSheetItems = [
     {
@@ -413,6 +637,24 @@ export function AppLayout() {
         open={logoutScope !== null}
         scope={logoutScope ?? 'local'}
         onClose={() => setLogoutScope(null)}
+      />
+
+      <WelcomeBonusModal
+        open={welcomeOpen}
+        claiming={welcomeClaiming}
+        claimed={welcomeClaimed}
+        error={welcomeError}
+        onClaim={handleClaimWelcomeBonus}
+        onClose={closeWelcomeBonus}
+        onOpenAvatarVault={openAvatarVault}
+      />
+
+      <AvatarVaultModal
+        open={avatarVaultOpen}
+        onClose={closeAvatarVault}
+        avatarUrl={avatarUrl ?? ''}
+        xp={Math.max(totalXp, welcomeClaimed ? WELCOME_BONUS_XP : 0)}
+        onApply={handleEquipCompanionFromVault}
       />
     </div>
   );
