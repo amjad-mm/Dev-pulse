@@ -5,6 +5,7 @@ import { AuthLayout } from '@/app/layouts/AuthLayout';
 import { ArenaPage } from '@/features/arena';
 import {
   AuthCallbackPage,
+  CopyOtpPage,
   hasCompletedOnboarding,
   LoginPage,
   OnboardingGate,
@@ -42,6 +43,8 @@ export function AppRouter() {
           the modal was opened from instead of the /settings route. */}
       <Suspense fallback={<PageSkeleton className="px-5 py-6" />}>
         <Routes location={backgroundLocation ?? location}>
+        <Route path="/copy-otp" element={<CopyOtpPage />} />
+
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
