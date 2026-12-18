@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth, type OAuthProvider } from '../context/AuthContext';
 import { friendlyAuthError } from '../lib/auth-errors';
 
@@ -129,9 +130,11 @@ export function PasswordInput({
         aria-label={visible ? 'Hide password' : 'Show password'}
         className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[var(--dp-text-secondary)] transition-colors hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)]"
       >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-          {visible ? 'visibility_off' : 'visibility'}
-        </span>
+        {visible ? (
+          <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" />
+        ) : (
+          <Eye className="h-[18px] w-[18px]" aria-hidden="true" />
+        )}
       </button>
     </div>
   );

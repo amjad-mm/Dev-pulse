@@ -223,12 +223,10 @@ export function UserSearchDropdown() {
         }
       }}
     >
-      <span
-        className="material-symbols-outlined pointer-events-none absolute left-3 text-[17px] text-secondary-text"
+      <Search
+        className="pointer-events-none absolute left-3 h-[17px] w-[17px] text-secondary-text"
         aria-hidden="true"
-      >
-        search
-      </span>
+      />
       <input
         ref={inputRef}
         id="global-header-search"

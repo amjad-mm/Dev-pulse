@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Bell,
+  Briefcase,
   ChevronRight,
+  Code2,
   Flame,
+  GraduationCap,
   HelpCircle,
+  LayoutGrid,
   LogOut,
   Settings as SettingsIcon,
   User,
+  Users,
   X,
 } from 'lucide-react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
@@ -34,11 +40,11 @@ import { cn } from '@/utils/cn';
 import { env } from '@/utils/env';
 
 const NAV_ITEMS = [
-  { to: '/dashboard', label: 'Dashboard', icon: 'grid_view' },
-  { to: '/learning-hub', label: 'Learning Hub', icon: 'school' },
-  { to: '/arena', label: 'Arena', icon: 'code' },
-  { to: '/community', label: 'Community', icon: 'groups' },
-  { to: '/career-hub', label: 'Career Hub', icon: 'work' },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
+  { to: '/learning-hub', label: 'Learning Hub', icon: GraduationCap },
+  { to: '/arena', label: 'Arena', icon: Code2 },
+  { to: '/community', label: 'Community', icon: Users },
+  { to: '/career-hub', label: 'Career Hub', icon: Briefcase },
 ] as const;
 
 /**
@@ -443,25 +449,26 @@ export function AppLayout() {
 
           {/* Primary Navigation — exactly five links. */}
           <nav aria-label="Primary" className="sidebar-primary-nav space-y-0.5">
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors active:scale-[0.985]',
-                    isActive
-                      ? 'bg-[#1F2128] font-semibold text-white'
-                      : 'font-medium text-[#A1A5B2] hover:bg-white/[0.06] hover:text-white',
-                  )
-                }
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  {item.icon}
-                </span>
-                <span>{item.label}</span>
-              </NavLink>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors active:scale-[0.985]',
+                      isActive
+                        ? 'bg-[#1F2128] font-semibold text-white'
+                        : 'font-medium text-[#A1A5B2] hover:bg-white/[0.06] hover:text-white',
+                    )
+                  }
+                >
+                  <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
           </nav>
         </div>
 
@@ -505,9 +512,7 @@ export function AppLayout() {
               }
               className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-primary-text transition-colors hover:bg-[var(--dp-inset-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)]"
             >
-              <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
-                notifications
-              </span>
+              <Bell className="h-[19px] w-[19px]" aria-hidden="true" />
               {unreadNotificationCount > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--dp-accent)] px-1 text-[10px] font-semibold leading-none text-white tabular-nums">
                   {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
@@ -541,44 +546,47 @@ export function AppLayout() {
         className="dp-bottom-nav fixed inset-x-0 bottom-0 z-40 md:hidden"
       >
         <div className="mx-auto grid h-[60px] max-w-lg grid-cols-5 items-stretch px-1.5">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                cn(
-                  'relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[10px] font-medium leading-none transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dp-accent)]',
-                  isActive
-                    ? 'text-[var(--dp-accent)]'
-                    : 'text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]',
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'absolute top-1 h-1 w-7 rounded-full bg-[var(--dp-accent)] transition-opacity duration-200',
-                      isActive ? 'opacity-100' : 'opacity-0',
-                    )}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'material-symbols-outlined mt-1.5 flex h-7 w-10 items-center justify-center rounded-full text-[20px] transition-colors duration-200',
-                      isActive
-                        ? 'bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]'
-                        : 'text-[var(--dp-text-secondary)]',
-                    )}
-                  >
-                    {item.icon}
-                  </span>
-                  <span className="max-w-full truncate">{item.label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cn(
+                    'relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[10px] font-medium leading-none transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dp-accent)]',
+                    isActive
+                      ? 'text-[var(--dp-accent)]'
+                      : 'text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]',
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'absolute top-1 h-1 w-7 rounded-full bg-[var(--dp-accent)] transition-opacity duration-200',
+                        isActive ? 'opacity-100' : 'opacity-0',
+                      )}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'mt-1.5 flex h-7 w-10 items-center justify-center rounded-full transition-colors duration-200',
+                        isActive
+                          ? 'bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]'
+                          : 'text-[var(--dp-text-secondary)]',
+                      )}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span className="max-w-full truncate">{item.label}</span>
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
         </div>
       </nav>
 

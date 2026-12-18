@@ -1,3 +1,5 @@
+import { Code2 } from 'lucide-react';
+
 interface CodeBlockProps {
   code: string;
   label?: string;
@@ -14,12 +16,7 @@ export function CodeBlock({
       className={`overflow-hidden rounded-xl border border-white/10 bg-dark-card text-white ${className}`}
     >
       <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2.5 font-code text-[10.5px] uppercase tracking-[0.09em] text-white/55">
-        <span
-          className="material-symbols-outlined text-[15px]"
-          aria-hidden="true"
-        >
-          code
-        </span>
+        <Code2 className="h-[15px] w-[15px]" aria-hidden="true" />
         {label}
       </div>
       <div

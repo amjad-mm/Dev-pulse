@@ -16,6 +16,7 @@ import {
   MapPin,
   Pencil,
   Trophy,
+  UserX,
   type LucideIcon,
 } from 'lucide-react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
@@ -217,12 +218,10 @@ function PublicProfileMessageCard({
   return (
     <div className="mx-auto w-full max-w-[1180px] pb-10">
       <div className="dp-card border-dashed p-10 text-center">
-        <span
-          className="material-symbols-outlined text-[30px] text-secondary-text"
+        <UserX
+          className="mx-auto h-[30px] w-[30px] text-secondary-text"
           aria-hidden="true"
-        >
-          person_off
-        </span>
+        />
         <p className="mt-2 text-[15px] font-semibold text-primary-text">
           {title}
         </p>

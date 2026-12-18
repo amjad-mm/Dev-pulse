@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CloudOff, Code2, Flame, Heart, MessageCircle } from 'lucide-react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { ChristmasIntro } from '@/features/christmas-intro';
@@ -133,9 +134,10 @@ export const DashboardView: React.FC = () => {
     return (
       <main className="flex-1 p-4 sm:p-6">
         <div className="dp-card p-10 text-center">
-          <span className="material-symbols-outlined text-[30px] text-[var(--dp-text-secondary)]" aria-hidden="true">
-            cloud_off
-          </span>
+          <CloudOff
+            className="mx-auto h-[30px] w-[30px] text-[var(--dp-text-secondary)]"
+            aria-hidden="true"
+          />
           <p className="mt-2 font-title-md text-[var(--dp-text)]">
             We couldn't load your dashboard
           </p>
@@ -216,9 +218,7 @@ export const DashboardView: React.FC = () => {
               : 'border border-[var(--dp-accent-border)] bg-[var(--dp-accent-soft)] text-[var(--dp-text-secondary)]'
           }`}
         >
-          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-            local_fire_department
-          </span>
+          <Flame className="h-3.5 w-3.5" aria-hidden="true" />
           {streakDays > 0
             ? `${streakDays}-Day Streak`
             : 'Start your streak today'}
@@ -439,9 +439,7 @@ export const DashboardView: React.FC = () => {
                     onClick={() => setRoute('arena')}
                     className="dp-btn-primary w-full py-2 px-3 inline-flex items-center justify-center gap-1.5 text-[12.5px] font-semibold"
                   >
-                    <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                      code
-                    </span>
+                    <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Open in Arena</span>
                   </button>
                 </article>
@@ -569,15 +567,11 @@ export const DashboardView: React.FC = () => {
                           </p>
                           <div className="mt-1.5 flex items-center gap-3 font-label-sm text-[var(--dp-text-secondary)] tabular-nums">
                             <span className="inline-flex items-center gap-1">
-                              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                                favorite
-                              </span>
+                              <Heart className="h-3.5 w-3.5" aria-hidden="true" />
                               {post.like_count}
                             </span>
                             <span className="inline-flex items-center gap-1">
-                              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                                chat_bubble
-                              </span>
+                              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                               {post.comment_count}
                             </span>
                           </div>

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { BellOff } from 'lucide-react';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import {
@@ -145,12 +146,10 @@ export function NotificationsPage() {
         !notificationsQuery.isError &&
         items.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border bg-light-surface p-8 text-center">
-            <span
-              className="material-symbols-outlined text-[28px] text-secondary-text"
+            <BellOff
+              className="mx-auto h-7 w-7 text-secondary-text"
               aria-hidden="true"
-            >
-              notifications_off
-            </span>
+            />
             <p className="mt-1 font-title-md text-primary-text">
               No notifications yet
             </p>

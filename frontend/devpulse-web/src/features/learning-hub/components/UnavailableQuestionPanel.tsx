@@ -1,3 +1,4 @@
+import { ArrowLeft, Link2Off } from 'lucide-react';
 import { FOCUS_RING } from '../utils/focus';
 
 export function UnavailableQuestionPanel({ onBack }: { onBack: () => void }) {
@@ -7,7 +8,7 @@ export function UnavailableQuestionPanel({ onBack }: { onBack: () => void }) {
         className="flex h-11 w-11 items-center justify-center rounded-full bg-light-surface-subtle text-secondary-text"
         aria-hidden="true"
       >
-        <span className="material-symbols-outlined text-[22px]">link_off</span>
+        <Link2Off className="h-[22px] w-[22px]" aria-hidden="true" />
       </span>
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-[20px] font-semibold tracking-[-0.015em] text-primary-text">
@@ -23,12 +24,7 @@ export function UnavailableQuestionPanel({ onBack }: { onBack: () => void }) {
         onClick={onBack}
         className={`dp-btn-dark mt-1 inline-flex h-10 items-center justify-center gap-1.5 px-4 text-[13px] font-medium ${FOCUS_RING}`}
       >
-        <span
-          className="material-symbols-outlined text-[17px]"
-          aria-hidden="true"
-        >
-          arrow_back
-        </span>
+        <ArrowLeft className="h-[17px] w-[17px]" aria-hidden="true" />
         Back to questions
       </button>
     </div>

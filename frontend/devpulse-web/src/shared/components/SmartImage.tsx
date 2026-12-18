@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ImageOff, User } from 'lucide-react';
 
 interface SmartImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   fallbackText?: string;
@@ -32,7 +33,11 @@ export const SmartImage: React.FC<SmartImageProps> = ({
         className={`flex items-center justify-center ${fallbackBg ?? 'bg-lavender text-on-lavender'} ${className}`}
         aria-label={alt}
       >
-        <span className="material-symbols-outlined">{fallbackIcon}</span>
+        {fallbackIcon === 'person' ? (
+          <User className="h-5 w-5" aria-hidden="true" />
+        ) : (
+          <ImageOff className="h-5 w-5" aria-hidden="true" />
+        )}
       </div>
     );
   }
