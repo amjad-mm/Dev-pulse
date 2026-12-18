@@ -134,7 +134,7 @@
 }
 
 .dp-sidebar {
-    background-color: var(--dp-obsidian);
+    background-color: #000000;
     border-right: 1px solid var(--dp-obsidian-border);
     color: var(--dp-obsidian-text);
 }
