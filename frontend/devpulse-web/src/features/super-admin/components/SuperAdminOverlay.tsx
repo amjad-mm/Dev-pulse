@@ -300,7 +300,7 @@ export default function SuperAdminOverlay({
     };
   }, []);
 
-  // Server-verified unlock gate (admin-gate Edge Function + RPC fallback).
+  // Server-verified unlock gate (admin-gate Edge Function, fail closed).
   const [gateStatus, setGateStatus] = useState<GateStatus>('checking');
   const [identity, setIdentity] = useState<AdminIdentity | null>(null);
   const [email, setEmail] = useState('');
@@ -659,9 +659,7 @@ export default function SuperAdminOverlay({
             </form>
 
             <p className="mt-5 border-t border-[var(--sa-border)] pt-4 text-center text-[10px] leading-relaxed text-[var(--sa-text-muted)]">
-              Protected by the admin-gate Edge Function: email whitelist check,
-              real Supabase password verification, and a server-enforced
-              3-strike IP lock. Every attempt is written to admin_access_logs.
+              admin-gate secured · whitelist + 3-strike IP lock · all attempts logged
             </p>
           </div>
         </div>

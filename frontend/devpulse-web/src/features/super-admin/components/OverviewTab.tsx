@@ -466,8 +466,7 @@ export function OverviewTab({
                       Quick Security Pulse
                     </h2>
                     <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                      Live gate health from IP locks, access logs, and the
-                      whitelist.
+                      Live gate health, IP locks, and whitelist.
                     </p>
                   </div>
                 </div>
@@ -548,8 +547,7 @@ export function OverviewTab({
                         className="h-3.5 w-3.5 shrink-0 text-[var(--sa-success-text)]"
                         aria-hidden="true"
                       />
-                      Admin gate is recording access attempts and enforcing
-                      the 3-strike lockout.
+                      Gate logging active · 3-strike IP lock enforced.
                     </p>
                   </>
                 ) : null}
@@ -641,7 +639,7 @@ export function OverviewTab({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sa-border)] pt-3.5">
                   <p className="text-[11px] text-[var(--sa-text-muted)]">
-                    Scraper controls and platform switches live in Controls.
+                    Scraper &amp; platform switches live in Controls.
                   </p>
                   <button
                     type="button"
@@ -665,7 +663,7 @@ export function OverviewTab({
                     Recent Admin Activity
                   </h2>
                   <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                    Latest 8 recorded actions from admin_audit_logs
+                    Latest 8 actions · admin_audit_logs
                   </p>
                 </div>
               </div>

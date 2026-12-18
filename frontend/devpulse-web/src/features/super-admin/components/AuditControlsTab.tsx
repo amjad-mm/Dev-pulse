@@ -116,7 +116,7 @@ function bannerPreviewClass(style: PlatformControls['banner_style']): string {
   if (style === 'warning') {
     return 'border-[var(--sa-warning-border)] bg-[var(--sa-warning-bg)] text-[var(--sa-warning-text)]';
   }
-  return 'border-[var(--sa-info-border)] bg-[var(--sa-info-bg)] text-[var(--sa-info-text)]';
+  return 'border-[var(--sa-accent-border)] bg-[var(--sa-accent-bg)] text-[var(--sa-accent-text)]';
 }
 
 function outcomePillClass(outcome: AdminAccessLogRow['outcome']): string {
@@ -225,7 +225,7 @@ function Toggle({
         }`}
       >
         <span
-          className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+          className={`inline-block h-4 w-4 rounded-full bg-[#fbf9f5] shadow-sm transition-transform ${
             checked ? 'translate-x-[1.15rem]' : 'translate-x-[0.15rem]'
           }`}
           aria-hidden="true"
@@ -543,7 +543,7 @@ export function AuditControlsTab({
                     Global Student Banner
                   </h2>
                   <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                    Renders once in the app shell for every signed-in page.
+                    Appears at the top of every signed-in page.
                   </p>
                 </div>
                 {controls ? (
@@ -571,7 +571,7 @@ export function AuditControlsTab({
                     checked={draft.banner_enabled}
                     onChange={(next) => setField('banner_enabled', next)}
                     label="Show the banner"
-                    description="Display the message below at the top of the workspace for every user."
+                    description="Show the banner message to every user."
                   />
 
                   <div>
@@ -643,7 +643,7 @@ export function AuditControlsTab({
                       checked={draft.maintenance_mode}
                       onChange={(next) => setField('maintenance_mode', next)}
                       label="Maintenance mode"
-                      description="Shows the maintenance message as a warning strip in the app shell. It does not block sign-in or destroy data."
+                      description="Shows a maintenance strip; does not block sign-in."
                       tone="danger"
                     />
                     <div>
@@ -684,8 +684,7 @@ export function AuditControlsTab({
                     Module Kill Switches
                   </h2>
                   <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                    Safe flags are honored by the affected feature with an
-                    inline paused notice.
+                    Affected features show an inline paused notice.
                   </p>
                 </div>
               </div>
@@ -705,14 +704,14 @@ export function AuditControlsTab({
                     checked={draft.enable_career_hub}
                     onChange={(next) => setField('enable_career_hub', next)}
                     label="Career Hub"
-                    description="Master switch for the Career Hub route and its resume workspace."
+                    description="Controls Career Hub and its resume workspace."
                     tone="success"
                   />
                   <Toggle
                     checked={draft.enable_prep_kit_ai}
                     onChange={(next) => setField('enable_prep_kit_ai', next)}
                     label="Prep Kit AI"
-                    description="Disables resume analysis, CV tailoring, and HR email generation with a clear notice."
+                    description="Pauses resume analysis, CV tailoring, and HR emails."
                     tone="success"
                   />
                   <Toggle
@@ -721,14 +720,14 @@ export function AuditControlsTab({
                       setField('enable_support_submissions', next)
                     }
                     label="Support Submissions"
-                    description="Pauses new issue reports while keeping the existing ticket history readable."
+                    description="Pauses new reports; ticket history stays readable."
                     tone="success"
                   />
                   <Toggle
                     checked={draft.strict_ai_rate_limit}
                     onChange={(next) => setField('strict_ai_rate_limit', next)}
                     label="Strict AI Rate Limit"
-                    description="Keeps the strict per-user AI request budget in place. Turn off only for a verified traffic incident."
+                    description="Keeps the strict per-user AI budget active."
                     tone="success"
                   />
                 </div>
@@ -802,8 +801,7 @@ export function AuditControlsTab({
                         IP Lock Registry
                       </h2>
                       <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                        3 failed admin attempts block the IP until a Super Admin
-                        approves it.
+                        3 failed attempts lock the IP until approved.
                       </p>
                     </div>
                   </div>
@@ -936,12 +934,11 @@ export function AuditControlsTab({
                         Super Admin Whitelist
                       </h2>
                       <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                        private.admin_emails is the server-side source of truth
-                        for the access gate.
+                        Server-side whitelist for the access gate.
                       </p>
                     </div>
                   </div>
-                  <span className="sa-pill sa-pill-violet">
+                  <span className="sa-pill sa-pill-accent">
                     {whitelistedCount} email
                     {whitelistedCount === 1 ? '' : 's'}
                   </span>
@@ -1004,8 +1001,7 @@ export function AuditControlsTab({
                 )}
 
                 <p className="border-t border-[var(--sa-border)] bg-[var(--sa-surface-3)] px-4 py-2.5 text-[10px] leading-relaxed text-[var(--sa-text-muted)] sm:px-5">
-                  Roles can be granted or revoked from Users &amp; Roles. The RPC
-                  keeps both the profile and this whitelist in sync.
+                  Manage roles in Users &amp; Roles; RPC syncs profile and whitelist.
                 </p>
               </section>
             </div>
@@ -1021,7 +1017,7 @@ export function AuditControlsTab({
                     Recent Access Attempts
                   </h2>
                   <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                    Live rows from admin_access_logs written by the admin-gate.
+                    Live rows from admin_access_logs.
                   </p>
                 </div>
               </div>
@@ -1111,8 +1107,7 @@ export function AuditControlsTab({
                     AI Usage (Last 24h)
                   </h2>
                   <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                    Derived from private.ai_usage_logs via the existing admin
-                    RPC.
+                    Live from private.ai_usage_logs.
                   </p>
                 </div>
               </div>
@@ -1241,7 +1236,7 @@ export function AuditControlsTab({
                           className="h-3.5 w-3.5"
                           aria-hidden="true"
                         />
-                        No failures recorded in the last 24 hours.
+                        No failures in the last 24 hours.
                       </p>
                     )}
                   </div>
@@ -1261,8 +1256,7 @@ export function AuditControlsTab({
                       Admin Audit Log
                     </h2>
                     <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                      Every recorded Super Admin action from
-                      public.admin_audit_logs.
+                      All recorded actions from admin_audit_logs.
                     </p>
                   </div>
                 </div>
@@ -1417,8 +1411,8 @@ export function AuditControlsTab({
             {ipActionError ? <ErrorBanner message={ipActionError} /> : null}
             <p className="text-[var(--sa-text-secondary)]">
               {pendingIpAction.action === 'approve'
-                ? 'Approving resets the 3-strike counter and lets this IP reach the Super Admin gate again. Only approve a network you recognize.'
-                : 'Blocking stops every Super Admin sign-in attempt from this IP until another Super Admin approves it.'}
+                ? 'Resets strikes and re-enables gate access for this IP.'
+                : 'Blocks all gate sign-ins from this IP.'}
             </p>
             <div className="rounded-xl border border-[var(--sa-border)] bg-[var(--sa-surface-3)] px-3.5 py-3">
               <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--sa-text-muted)]">
@@ -1429,7 +1423,7 @@ export function AuditControlsTab({
               </p>
             </div>
             <p className="text-[11px] text-[var(--sa-text-muted)]">
-              The decision is recorded in public.admin_audit_logs.
+              Recorded in admin_audit_logs.
             </p>
           </div>
         </Modal>

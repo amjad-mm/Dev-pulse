@@ -42,13 +42,13 @@ export function SuperAdminHotkeyHost() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-[#f8fafc] text-[#0f172a]"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-[#121316] text-[#f7f4ef]"
         >
           <span
-            className="h-7 w-7 animate-spin rounded-full border-2 border-slate-200 border-t-slate-900"
+            className="h-7 w-7 animate-spin rounded-full border-2 border-[#2c2b2e] border-t-[#e8632b]"
             aria-hidden="true"
           />
-          <span className="text-xs font-medium text-slate-500">
+          <span className="text-xs font-medium text-[#9e988f]">
             Loading secure command center…
           </span>
         </div>

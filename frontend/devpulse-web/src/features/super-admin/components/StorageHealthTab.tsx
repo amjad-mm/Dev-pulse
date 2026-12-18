@@ -70,7 +70,7 @@ const PRUNE_ACTIONS: PruneActionMeta[] = [
     action: 'trim_audit_logs',
     label: 'Trim audit logs',
     description:
-      'Permanently deletes admin audit entries older than 30 days. The cleanup itself is recorded first.',
+      'Deletes admin audit entries older than 30 days; logs the cleanup first.',
     detail: 'admin_audit_logs · older than 30 days',
     danger: false,
   },
@@ -227,7 +227,7 @@ export function StorageHealthTab({
                   Database footprint
                 </h2>
                 <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                  Real sizes from pg_database_size and pg_total_relation_size.
+                  Live sizes from Postgres catalog functions.
                 </p>
               </div>
             </div>
@@ -271,9 +271,7 @@ export function StorageHealthTab({
                 />
               </div>
               <p className="mt-2 text-[11px] leading-relaxed text-[var(--sa-text-muted)]">
-                {formatByteSize(freeBytes)} free before the 500 MB free-tier
-                limit. Sizes include indexes, TOAST, and PostgreSQL overhead,
-                so the live row data alone may be smaller.
+                {formatByteSize(freeBytes)} free of 500 MB · includes indexes &amp; overhead
               </p>
             </div>
 
@@ -339,7 +337,7 @@ export function StorageHealthTab({
                   Per-table breakdown
                 </h2>
                 <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                  Live row counts and on-disk size for tracked relations.
+                  Live rows and on-disk size per table.
                 </p>
               </div>
             </div>
@@ -394,8 +392,7 @@ export function StorageHealthTab({
             )}
             {sortedTables.length > 0 ? (
               <p className="border-t border-[var(--sa-border)] bg-[var(--sa-surface-3)] px-4 py-2.5 text-[10px] leading-relaxed text-[var(--sa-text-muted)] sm:px-5">
-                Bars are scaled relative to the largest tracked table (largest =
-                100%), not to the 500 MB database limit.
+                Bars scaled to the largest tracked table.
               </p>
             ) : null}
           </section>
@@ -411,7 +408,7 @@ export function StorageHealthTab({
                   Safe cleanup actions
                 </h2>
                 <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                  Every action is confirmed first and recorded in the audit log.
+                  Confirmed first · recorded in admin_audit_logs.
                 </p>
               </div>
             </div>
@@ -466,9 +463,7 @@ export function StorageHealthTab({
                 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--sa-success-text)]"
                 aria-hidden="true"
               />
-              Deletions run inside a SECURITY DEFINER RPC that first verifies the
-              caller is a real Super Admin, then writes the deleted row count to
-              admin_audit_logs.
+              SECURITY DEFINER RPC · Super Admin verified · row count audited.
             </div>
           </section>
         </div>
@@ -524,8 +519,7 @@ export function StorageHealthTab({
               </p>
             </div>
             <p className="text-[11px] text-[var(--sa-text-muted)]">
-              This action cannot be undone. The database will return the exact
-              number of deleted rows and record this operation in the audit log.
+              Cannot be undone. Returns deleted rows and writes an audit entry.
             </p>
           </div>
         </Modal>

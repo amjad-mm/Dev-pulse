@@ -258,6 +258,32 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+async function readEdgeFunctionErrorMessage(
+  error: unknown,
+  fallback: string,
+): Promise<string> {
+  const candidate = error as
+    | { message?: unknown; context?: { json?: () => Promise<unknown> } }
+    | null
+    | undefined;
+  try {
+    const context = candidate?.context;
+    if (context && typeof context.json === 'function') {
+      const payload = await context.json();
+      if (isRecord(payload)) {
+        const raw = payload.error ?? payload.message;
+        if (typeof raw === 'string' && raw.trim()) return raw.trim();
+      }
+    }
+  } catch {
+    // Response body was not JSON or was already consumed.
+  }
+  if (typeof candidate?.message === 'string' && candidate.message.trim()) {
+    return candidate.message.trim();
+  }
+  return fallback;
+}
+
 interface AdminAuditEntry {
   action: string;
   targetType?: string;
@@ -425,12 +451,15 @@ function gateError(
   return message || fallback;
 }
 
+const ADMIN_GATE_UNAVAILABLE_MESSAGE =
+  'The Super Admin access gate is temporarily unavailable. Please try again in a moment.';
+
 /**
  * Server-verified access check through the admin-gate Edge Function. The
  * function checks the IP lock, validates the real Supabase session, confirms
  * the email whitelist, and records the verified entry in admin_access_logs.
- * If the Edge Function is not deployed / offline, it falls back to the
- * admin_verify_access RPC and flags the result as degraded.
+ * Fails closed when the Edge Function is unreachable or misconfigured so the
+ * IP lock and access log can never be bypassed.
  */
 export async function verifySuperAdminSession(): Promise<AdminGateResult> {
   const client = getSupabaseClient();
@@ -467,97 +496,69 @@ export async function verifySuperAdminSession(): Promise<AdminGateResult> {
       session.access_token,
     );
 
-    if (!gate.unreachable && gate.data) {
-      if (gate.status === 200 && gate.data.ok === true) {
-        const identity = parseGateIdentity(gate.data.identity);
-        if (!identity) {
-          cachedAdminIdentity = null;
-          return {
-            ok: false,
-            error: 'The access gate returned an invalid identity payload.',
-          };
-        }
-        cachedAdminIdentity = identity;
-        return { ok: true, identity };
-      }
-
-      if (gate.status === 423) {
-        cachedAdminIdentity = null;
-        return {
-          ok: false,
-          locked: true,
-          attemptsRemaining: 0,
-          error: gateError(
-            gate.data,
-            'Access locked for this IP after 3 failed attempts. A Super Admin must approve access.',
-          ),
-        };
-      }
-
-      if (gate.status === 401 || gate.status === 403) {
-        cachedAdminIdentity = null;
-        return {
-          ok: false,
-          error: gateError(
-            gate.data,
-            gate.status === 401
-              ? 'The current session is no longer valid.'
-              : 'This account is not authorized as Super Admin.',
-          ),
-        };
-      }
-
-      // A missing deployment (404) or a server misconfiguration (5xx) can be
-      // safely distinguished from an intentional denial and falls back below.
-      if (gate.status !== 404 && gate.status < 500) {
-        cachedAdminIdentity = null;
-        return {
-          ok: false,
-          error: gateError(
-            gate.data,
-            'The Super Admin access gate rejected this request.',
-          ),
-        };
-      }
+    // Fail closed whenever the server gate cannot give a definitive answer.
+    if (gate.unreachable || !gate.data) {
+      cachedAdminIdentity = null;
+      return { ok: false, error: ADMIN_GATE_UNAVAILABLE_MESSAGE };
     }
 
-    const { data, error } = await client.rpc('admin_verify_access');
-    if (error) {
+    if (gate.status === 200 && gate.data.ok === true) {
+      const identity = parseGateIdentity(gate.data.identity);
+      if (!identity) {
+        cachedAdminIdentity = null;
+        return {
+          ok: false,
+          error: 'The access gate returned an invalid identity payload.',
+        };
+      }
+      cachedAdminIdentity = identity;
+      return { ok: true, identity };
+    }
+
+    if (gate.status === 423) {
       cachedAdminIdentity = null;
       return {
         ok: false,
-        error: getErrorMessage(error, 'access_verification_failed'),
+        locked: true,
+        attemptsRemaining: 0,
+        error: gateError(
+          gate.data,
+          'Access locked for this IP after 3 failed attempts. A Super Admin must approve access.',
+        ),
       };
     }
 
-    const payload = isRecord(data) ? data : {};
-    if (
-      payload.allowed === true &&
-      typeof payload.user_id === 'string' &&
-      payload.user_id
-    ) {
-      const identity: AdminIdentity = {
-        user_id: payload.user_id,
-        email: asString(payload.email),
-        full_name: asString(payload.full_name).trim() || 'Super Admin',
+    if (gate.status === 401 || gate.status === 403) {
+      cachedAdminIdentity = null;
+      return {
+        ok: false,
+        error: gateError(
+          gate.data,
+          gate.status === 401
+            ? 'The current session is no longer valid.'
+            : 'This account is not authorized as Super Admin.',
+        ),
       };
-      cachedAdminIdentity = identity;
-      return { ok: true, identity, degraded: true };
+    }
+
+    if (gate.status === 404 || gate.status >= 500) {
+      cachedAdminIdentity = null;
+      return { ok: false, error: ADMIN_GATE_UNAVAILABLE_MESSAGE };
     }
 
     cachedAdminIdentity = null;
     return {
       ok: false,
-      error:
-        asString(payload.reason) === 'not_authenticated'
-          ? 'No active Super Admin session.'
-          : 'This account is not authorized as Super Admin.',
+      error: gateError(
+        gate.data,
+        'The Super Admin access gate rejected this request.',
+      ),
     };
   } catch (error) {
     cachedAdminIdentity = null;
     return {
       ok: false,
-      error: getErrorMessage(error, 'access_verification_failed'),
+      error: getErrorMessage(error, ADMIN_GATE_UNAVAILABLE_MESSAGE),
     };
   }
 }
@@ -567,6 +568,8 @@ export async function verifySuperAdminSession(): Promise<AdminGateResult> {
  * email whitelist before verifying the real Supabase password. On success the
  * returned session is installed into the shared Supabase client. On a denied
  * attempt the gate returns the remaining attempts or a locked state.
+ * Fails closed when the Edge Function is unreachable or misconfigured; there is
+ * no client-side password or RPC bypass.
  */
 export async function signInAsSuperAdmin(
   email: string,
@@ -590,120 +593,89 @@ export async function signInAsSuperAdmin(
 
   const gate = await callAdminGate({ email: cleanEmail, password });
 
-  if (!gate.unreachable && gate.data) {
-    if (gate.status === 200 && gate.data.ok === true) {
-      const identity = parseGateIdentity(gate.data.identity);
-      if (!identity) {
-        return {
-          ok: false,
-          error: 'The access gate returned an invalid identity payload.',
-        };
-      }
-
-      const sessionPayload = isRecord(gate.data.session)
-        ? gate.data.session
-        : null;
-      const accessToken = asString(sessionPayload?.access_token).trim();
-      const refreshToken = asString(sessionPayload?.refresh_token).trim();
-      if (!accessToken || !refreshToken) {
-        return {
-          ok: false,
-          error: 'The access gate returned an incomplete session payload.',
-        };
-      }
-
-      const { error: setSessionError } = await client.auth.setSession({
-        access_token: accessToken,
-        refresh_token: refreshToken,
-      });
-      if (setSessionError) {
-        return {
-          ok: false,
-          error: `Signed in, but the session could not be stored: ${getErrorMessage(
-            setSessionError,
-            'unknown session error',
-          )}`,
-        };
-      }
-
-      cachedAdminIdentity = identity;
-      return { ok: true, identity };
-    }
-
-    if (
-      gate.status === 400 ||
-      gate.status === 401 ||
-      gate.status === 403 ||
-      gate.status === 423
-    ) {
-      const attempts = gate.data.attemptsRemaining;
-      return {
-        ok: false,
-        locked: gate.data.locked === true,
-        attemptsRemaining:
-          typeof attempts === 'number' && Number.isFinite(attempts)
-            ? Math.max(0, Math.floor(attempts))
-            : undefined,
-        error: gateError(
-          gate.data,
-          'Unable to sign in as Super Admin with those credentials.',
-        ),
-      };
-    }
-
-    if (gate.status !== 404 && gate.status < 500) {
-      return {
-        ok: false,
-        error: gateError(
-          gate.data,
-          'The Super Admin access gate rejected this request.',
-        ),
-      };
-    }
+  // Fail closed whenever the server gate cannot give a definitive answer.
+  if (gate.unreachable || !gate.data) {
+    cachedAdminIdentity = null;
+    return { ok: false, error: ADMIN_GATE_UNAVAILABLE_MESSAGE };
   }
 
-  // Offline / undeployed Edge Function fallback. The IP strike gate cannot be
-  // enforced without the server function, so the successful path is reported
-  // as degraded for honest UI messaging.
-  try {
-    const { data, error } = await client.auth.signInWithPassword({
-      email: cleanEmail,
-      password,
+  if (gate.status === 200 && gate.data.ok === true) {
+    const identity = parseGateIdentity(gate.data.identity);
+    if (!identity) {
+      cachedAdminIdentity = null;
+      return {
+        ok: false,
+        error: 'The access gate returned an invalid identity payload.',
+      };
+    }
+
+    const sessionPayload = isRecord(gate.data.session)
+      ? gate.data.session
+      : null;
+    const accessToken = asString(sessionPayload?.access_token).trim();
+    const refreshToken = asString(sessionPayload?.refresh_token).trim();
+    if (!accessToken || !refreshToken) {
+      cachedAdminIdentity = null;
+      return {
+        ok: false,
+        error: 'The access gate returned an incomplete session payload.',
+      };
+    }
+
+    const { error: setSessionError } = await client.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
     });
-    if (error || !data.session) {
+    if (setSessionError) {
+      cachedAdminIdentity = null;
       return {
         ok: false,
-        error: getErrorMessage(
-          error,
-          'Unable to sign in with those credentials.',
-        ),
+        error: `Signed in, but the session could not be stored: ${getErrorMessage(
+          setSessionError,
+          'unknown session error',
+        )}`,
       };
     }
 
-    const verification = await verifySuperAdminSession();
-    if (!verification.ok || !verification.identity) {
-      await client.auth.signOut();
-      return {
-        ok: false,
-        locked: verification.locked,
-        attemptsRemaining: verification.attemptsRemaining,
-        error:
-          verification.error ||
-          'Access denied: This account does not have Super Admin privileges.',
-      };
-    }
+    cachedAdminIdentity = identity;
+    return { ok: true, identity };
+  }
 
-    return {
-      ok: true,
-      identity: verification.identity,
-      degraded: true,
-    };
-  } catch (error) {
+  if (
+    gate.status === 400 ||
+    gate.status === 401 ||
+    gate.status === 403 ||
+    gate.status === 423
+  ) {
+    const attempts = gate.data.attemptsRemaining;
+    cachedAdminIdentity = null;
     return {
       ok: false,
-      error: getErrorMessage(error, 'Unable to sign in as Super Admin.'),
+      locked: gate.data.locked === true,
+      attemptsRemaining:
+        typeof attempts === 'number' && Number.isFinite(attempts)
+          ? Math.max(0, Math.floor(attempts))
+          : undefined,
+      error: gateError(
+        gate.data,
+        'Unable to sign in as Super Admin with those credentials.',
+      ),
     };
   }
+
+  if (gate.status === 404 || gate.status >= 500) {
+    cachedAdminIdentity = null;
+    return { ok: false, error: ADMIN_GATE_UNAVAILABLE_MESSAGE };
+  }
+
+  cachedAdminIdentity = null;
+  return {
+    ok: false,
+    error: gateError(
+      gate.data,
+      'The Super Admin access gate rejected this request.',
+    ),
+  };
 }
 
 export async function fetchOverviewStats(): Promise<OverviewStats> {
@@ -1584,17 +1556,68 @@ export async function fetchPendingDeletionRequests(): Promise<
   });
 }
 
+/**
+ * Approves a pending deletion request by invoking the `admin-delete-user`
+ * Edge Function, which verifies the Super Admin caller, cleans the target
+ * user's Storage buckets, hard-deletes `auth.users`, updates the request, and
+ * appends an `admin_audit_logs` row.
+ */
+export async function approveDeletionRequest(
+  requestId: string,
+  targetUserId: string,
+): Promise<{ deletedUserId: string }> {
+  const client = requireClient();
+  const id = requestId.trim();
+  const userId = targetUserId.trim();
+  if (!id || !userId) {
+    throw new Error('A deletion request id and target user id are required.');
+  }
+
+  const { data, error } = await client.functions.invoke('admin-delete-user', {
+    body: { requestId: id, targetUserId: userId },
+  });
+
+  if (error) {
+    const message = await readEdgeFunctionErrorMessage(
+      error,
+      'Unable to approve and execute the account deletion.',
+    );
+    throw new Error(message);
+  }
+
+  if (!isRecord(data)) {
+    throw new Error('The deletion function returned an empty response.');
+  }
+  if (data.ok !== true) {
+    const message = asString(data.error).trim();
+    throw new Error(
+      message || 'Unable to approve and execute the account deletion.',
+    );
+  }
+
+  return {
+    deletedUserId: asString(data.deletedUserId).trim() || userId,
+  };
+}
+
+/**
+ * Dismisses a pending deletion request through the existing
+ * `admin_resolve_deletion_request` RPC. Approval and deletion must run through
+ * `approveDeletionRequest` (admin-delete-user) instead of this RPC.
+ */
 export async function resolveDeletionRequest(
   requestId: string,
-  action: 'approved' | 'dismissed',
+  action: 'approved' | 'dismissed' = 'dismissed',
 ): Promise<void> {
   const client = requireClient();
   const id = requestId.trim();
   if (!id) {
     throw new Error('A deletion request id is required.');
   }
-  if (action !== 'approved' && action !== 'dismissed') {
-    throw new Error('Invalid deletion request resolution.');
+  if (action !== 'dismissed') {
+    throw new Error(
+      'Account deletion approval must be executed through admin-delete-user.',
+    );
   }
 
   const { data, error } = await client.rpc(

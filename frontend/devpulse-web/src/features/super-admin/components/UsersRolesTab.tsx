@@ -21,6 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  approveDeletionRequest,
   fetchAdminUsers,
   fetchPendingDeletionRequests,
   fetchWhitelistedEmails,
@@ -88,7 +89,7 @@ function roleLabel(role: string | null): string {
 }
 
 function rolePillClass(role: string | null): string {
-  if (role === 'super_admin') return 'sa-pill sa-pill-violet';
+  if (role === 'super_admin') return 'sa-pill sa-pill-accent';
   if (role === 'mentor') return 'sa-pill sa-pill-info';
   return 'sa-pill sa-pill-neutral';
 }
@@ -254,12 +255,18 @@ export function UsersRolesTab({
     setApproveBusy(true);
     setApproveError(null);
     try {
-      await resolveDeletionRequest(approveTarget.id, 'approved');
+      const { deletedUserId } = await approveDeletionRequest(
+        approveTarget.id,
+        approveTarget.user_id,
+      );
       showToast(
-        `Deletion request for ${approveTarget.user_name || approveTarget.user_email || 'the user'} approved and recorded.`,
+        `Account for ${approveTarget.user_name || approveTarget.user_email || 'the user'} permanently deleted.`,
       );
       setDeletionRequests((current) =>
         current.filter((item) => item.id !== approveTarget.id),
+      );
+      setUsers((current) =>
+        current.filter((item) => item.id !== deletedUserId),
       );
       setApproveTarget(null);
       setReloadKey((key) => key + 1);
@@ -362,7 +369,7 @@ export function UsersRolesTab({
                   Users &amp; Roles
                 </h2>
                 <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                  Live profiles, private resume status, and role controls.
+                  Live profiles, resume status, and roles.
                 </p>
               </div>
             </div>
@@ -490,9 +497,7 @@ export function UsersRolesTab({
                     Pending deletion requests
                   </h2>
                   <p className="mt-0.5 text-[11px] text-[var(--sa-danger-text)]/80">
-                    {deletionRequests.length} user
-                    {deletionRequests.length === 1 ? '' : 's'} asked for account
-                    deletion. Review each reason before approving.
+                    {deletionRequests.length} pending · review before approving
                   </p>
                 </div>
               </div>
@@ -584,8 +589,7 @@ export function UsersRolesTab({
                     Deletion request queue
                   </h2>
                   <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                    Approving records the decision in admin_audit_logs. Account
-                    erasure remains an explicit, audited operation.
+                    Approval permanently deletes the account and logs an audit entry.
                   </p>
                 </div>
               </div>
@@ -699,8 +703,7 @@ export function UsersRolesTab({
                   Live user directory
                 </h2>
                 <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                  Explicit safe columns only. Resume text is never requested in
-                  this list.
+                  Safe columns only · resume text is never loaded.
                 </p>
               </div>
               <span className="sa-pill sa-pill-neutral">
@@ -951,7 +954,7 @@ export function UsersRolesTab({
       {approveTarget ? (
         <Modal
           title="Approve account deletion request"
-          description="The decision is written to account_deletion_requests and recorded in admin_audit_logs."
+          description="Permanently deletes the account, storage files, and profile."
           icon={AlertTriangle}
           onClose={() => {
             if (!approveBusy) setApproveTarget(null);
@@ -978,7 +981,7 @@ export function UsersRolesTab({
                 ) : (
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                {approveBusy ? 'Approving…' : 'Approve Request'}
+                {approveBusy ? 'Deleting user…' : 'Delete User Permanently'}
               </button>
             </>
           }
@@ -1006,9 +1009,7 @@ export function UsersRolesTab({
               )}
             </div>
             <p className="leading-relaxed text-[var(--sa-text-muted)]">
-              Approval marks this request resolved and keeps a permanent audit
-              trail. Make sure the account erasure follows your documented
-              data-retention process.
+              Permanently deletes auth, profile, resumes, and avatars. Cannot be undone.
             </p>
           </div>
         </Modal>
@@ -1018,7 +1019,7 @@ export function UsersRolesTab({
       {inspectUser ? (
         <Modal
           title="User inspection"
-          description="Safe profile fields only — private resume text is never loaded by the Super Admin list."
+          description="Safe profile fields only."
           icon={FileText}
           onClose={() => setInspectUser(null)}
           footer={
@@ -1077,8 +1078,7 @@ export function UsersRolesTab({
             </dl>
 
             <p className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-surface-3)] px-3 py-2.5 text-[11px] leading-relaxed text-[var(--sa-text-muted)]">
-              Role changes are enforced by the database RPC, which also
-              protects you from demoting your own account.
+              Role changes run through the database RPC and block self-demotion.
             </p>
           </div>
         </Modal>
