@@ -5,6 +5,8 @@ import {
   DEFAULT_DEVPULSE_SETTINGS,
   DEFAULT_USER_PROFILE_FORM,
   type DevPulseSettings,
+  type PrivacySettings,
+  type SettingsSectionId,
   type UserProfileForm,
 } from '../types';
 import {
@@ -85,6 +87,36 @@ function normalizeSkills(value: unknown): string[] {
   return skills;
 }
 
+export type LearningHubTrack =
+  | 'all'
+  | 'frontend'
+  | 'fullstack'
+  | 'backend'
+  | 'dsa';
+
+export type LearningHubSort = 'recent' | 'popular' | 'unanswered';
+
+export interface LearningHubSettings {
+  defaultTrack: LearningHubTrack;
+  defaultSort: LearningHubSort;
+  showGuidedHints: boolean;
+  compactFeed: boolean;
+}
+
+export interface ExtendedDevPulseSettings extends DevPulseSettings {
+  learningHub: LearningHubSettings;
+}
+
+/** Settings sections including the Learning Hub tab without widening base types. */
+export type LearningHubSettingsSectionId = SettingsSectionId | 'learning-hub';
+
+export const DEFAULT_LEARNING_HUB_SETTINGS: LearningHubSettings = {
+  defaultTrack: 'all',
+  defaultSort: 'recent',
+  showGuidedHints: true,
+  compactFeed: false,
+};
+
 const THEMES = ['light', 'dark', 'system'] as const;
 const MAP_RENDER_MODES = ['auto', 'lite_svg'] as const;
 const DENSITIES = ['comfortable', 'compact'] as const;
@@ -104,14 +136,22 @@ const TAB_SIZES = [2, 4] as const;
 const XP_GOALS = [50, 100, 200] as const;
 const DIFFICULTIES = ['beginner', 'intermediate', 'advanced'] as const;
 const EMAIL_DIGESTS = ['off', 'weekly'] as const;
+const LEARNING_HUB_TRACKS = [
+  'all',
+  'frontend',
+  'fullstack',
+  'backend',
+  'dsa',
+] as const;
+const LEARNING_HUB_SORTS = ['recent', 'popular', 'unanswered'] as const;
 
 /** Reads the device copy synchronously so first paint has no theme flash. */
-export function readStoredSettings(): DevPulseSettings {
+export function readStoredSettings(): ExtendedDevPulseSettings {
   return normalizeSettings(readJson(SETTINGS_STORAGE_KEY));
 }
 
 /** Deep-merges a stored/partial settings blob over safe defaults. */
-export function normalizeSettings(raw: unknown): DevPulseSettings {
+export function normalizeSettings(raw: unknown): ExtendedDevPulseSettings {
   const source = isPlainObject(raw) ? raw : {};
   const career = isPlainObject(source.career) ? source.career : {};
   const arena = isPlainObject(source.arena) ? source.arena : {};
@@ -120,6 +160,9 @@ export function normalizeSettings(raw: unknown): DevPulseSettings {
     ? source.notifications
     : {};
   const privacy = isPlainObject(source.privacy) ? source.privacy : {};
+  const learningHub = isPlainObject(source.learningHub)
+    ? source.learningHub
+    : {};
 
   return {
     career: {
@@ -250,6 +293,26 @@ export function normalizeSettings(raw: unknown): DevPulseSettings {
         DEFAULT_DEVPULSE_SETTINGS.privacy.publicProfileLinks,
       ),
     },
+    learningHub: {
+      defaultTrack: asEnum(
+        learningHub.defaultTrack,
+        LEARNING_HUB_TRACKS,
+        DEFAULT_LEARNING_HUB_SETTINGS.defaultTrack,
+      ),
+      defaultSort: asEnum(
+        learningHub.defaultSort,
+        LEARNING_HUB_SORTS,
+        DEFAULT_LEARNING_HUB_SETTINGS.defaultSort,
+      ),
+      showGuidedHints: asBoolean(
+        learningHub.showGuidedHints,
+        DEFAULT_LEARNING_HUB_SETTINGS.showGuidedHints,
+      ),
+      compactFeed: asBoolean(
+        learningHub.compactFeed,
+        DEFAULT_LEARNING_HUB_SETTINGS.compactFeed,
+      ),
+    },
   };
 }
 
@@ -361,7 +424,7 @@ function profileFromAuthUser(
  * the profile read fails), never from a device-local placeholder.
  */
 export async function loadUserSettingsAndProfile(): Promise<{
-  settings: DevPulseSettings;
+  settings: ExtendedDevPulseSettings;
   profile: UserProfileForm;
 }> {
   const localSettings = normalizeSettings(readJson(SETTINGS_STORAGE_KEY));
@@ -401,6 +464,37 @@ export async function loadUserSettingsAndProfile(): Promise<{
     // Keep local settings when the cloud read fails.
   }
 
+  // Privacy flags live on `profiles` so leaderboard/profile readers can enforce
+  // them. Read separately so an unmigrated column never blocks settings loads.
+  try {
+    const { data, error } = await client
+      .from('profiles')
+      .select('show_on_leaderboard, show_public_links')
+      .eq('id', userId)
+      .maybeSingle();
+    if (!error && data) {
+      const row = data as {
+        show_on_leaderboard?: unknown;
+        show_public_links?: unknown;
+      };
+      settings = {
+        ...settings,
+        privacy: {
+          leaderboardVisible: asBoolean(
+            row.show_on_leaderboard,
+            settings.privacy.leaderboardVisible,
+          ),
+          publicProfileLinks: asBoolean(
+            row.show_public_links,
+            settings.privacy.publicProfileLinks,
+          ),
+        },
+      };
+    }
+  } catch {
+    // Keep local privacy preferences when the profile privacy read fails.
+  }
+
   try {
     const { data, error } = await client
       .from('profiles')
@@ -435,7 +529,7 @@ export interface SaveSettingsResult {
 
 /** Persists settings locally immediately and mirrors them to Supabase. */
 export async function saveUserSettings(
-  settings: DevPulseSettings,
+  settings: DevPulseSettings | ExtendedDevPulseSettings,
 ): Promise<SaveSettingsResult> {
   const normalized = normalizeSettings(settings);
   writeJson(SETTINGS_STORAGE_KEY, normalized);
@@ -609,6 +703,92 @@ export async function saveUserProfileSkills(
   }
 }
 
+/**
+ * Mirrors Privacy toggles onto the `profiles` row so leaderboard and public
+ * profile readers can enforce them. Tolerates unmigrated columns.
+ */
+export async function saveUserPrivacyColumns(
+  privacy: PrivacySettings,
+): Promise<SaveSettingsResult> {
+  const signedIn = await getSignedInClient();
+  if (!signedIn) return { synced: false };
+  try {
+    const { client, userId } = signedIn;
+    const { error } = await client
+      .from('profiles')
+      .update({
+        show_on_leaderboard: privacy.leaderboardVisible,
+        show_public_links: privacy.publicProfileLinks,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', userId);
+    if (error) return { synced: false, error: error.message };
+    return { synced: true };
+  } catch (err) {
+    return {
+      synced: false,
+      error: err instanceof Error ? err.message : 'Unable to sync privacy.',
+    };
+  }
+}
+
+/**
+ * Returns the subset of user ids who opted out of the leaderboard. Fails open
+ * (empty set) when the privacy column is unavailable, matching legacy rows.
+ */
+export async function fetchLeaderboardHiddenUserIds(
+  userIds?: string[],
+): Promise<Set<string>> {
+  const hidden = new Set<string>();
+  const client = getSupabaseBrowserClient();
+  if (!client) return hidden;
+  try {
+    let query = client
+      .from('profiles')
+      .select('id, show_on_leaderboard')
+      .eq('show_on_leaderboard', false);
+    if (userIds && userIds.length > 0) {
+      query = query.in('id', userIds);
+    }
+    const { data, error } = await query.limit(500);
+    if (error || !Array.isArray(data)) return hidden;
+    for (const row of data as Array<{
+      id?: unknown;
+      show_on_leaderboard?: unknown;
+    }>) {
+      if (typeof row.id === 'string' && row.show_on_leaderboard === false) {
+        hidden.add(row.id);
+      }
+    }
+  } catch {
+    // Column may not exist yet; fail open.
+  }
+  return hidden;
+}
+
+/**
+ * Reads a public profile's `show_public_links` flag. Returns `null` when the
+ * row/column is unavailable so callers can fall back to showing links.
+ */
+export async function fetchProfileShowsPublicLinks(
+  profileId: string,
+): Promise<boolean | null> {
+  const client = getSupabaseBrowserClient();
+  if (!client) return null;
+  try {
+    const { data, error } = await client
+      .from('profiles')
+      .select('show_public_links')
+      .eq('id', profileId)
+      .maybeSingle();
+    if (error || !data) return null;
+    const value = (data as { show_public_links?: unknown }).show_public_links;
+    return typeof value === 'boolean' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Deletes the saved resume from private `user_resumes` and this device. */
 export async function deleteSavedResumeEverywhere(): Promise<{
   ok: boolean;
@@ -749,5 +929,89 @@ export async function submitAccountDeletionRequest(
   } catch (err) {
     if (err instanceof Error && err.message) throw err;
     throw new Error('Unable to submit the deletion request right now.');
+  }
+}
+
+async function readEdgeFunctionErrorMessage(error: unknown): Promise<string> {
+  const fallback = 'Invalid or expired verification code.';
+  const candidate = error as
+    | { message?: unknown; context?: { json?: () => Promise<unknown> } }
+    | null
+    | undefined;
+  try {
+    const context = candidate?.context;
+    if (context && typeof context.json === 'function') {
+      const payload = await context.json();
+      if (isPlainObject(payload)) {
+        const raw = payload.error ?? payload.message;
+        if (typeof raw === 'string' && raw.trim()) return raw.trim();
+      }
+    }
+  } catch {
+    // Response body was not JSON or was already consumed.
+  }
+  if (typeof candidate?.message === 'string' && candidate.message.trim()) {
+    return candidate.message.trim();
+  }
+  return fallback;
+}
+
+/**
+ * Permanently deletes the signed-in user's account through the `delete-account`
+ * Edge Function. The single-use 6-digit OTP is verified inside the function
+ * (never in the browser first) and `auth.users` is hard-deleted, cascading all
+ * profile and feature tables cleanly. No row is written to
+ * `account_deletion_requests`.
+ */
+export async function executePermanentAccountDeletion(
+  otp: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const trimmed = otp.trim();
+  if (!/^\d{6}$/.test(trimmed)) {
+    return { ok: false, error: 'Enter the 6-digit verification code.' };
+  }
+
+  const client = getSupabaseBrowserClient();
+  if (!client) {
+    return {
+      ok: false,
+      error: 'Account deletion is unavailable right now. Please try again later.',
+    };
+  }
+
+  try {
+    const { data, error } = await client.functions.invoke('delete-account', {
+      body: { otp: trimmed },
+    });
+
+    if (error) {
+      return { ok: false, error: await readEdgeFunctionErrorMessage(error) };
+    }
+
+    if (isPlainObject(data)) {
+      if (data.ok === false) {
+        const raw = data.error;
+        return {
+          ok: false,
+          error:
+            typeof raw === 'string' && raw.trim()
+              ? raw.trim()
+              : 'Invalid or expired verification code.',
+        };
+      }
+      if (typeof data.error === 'string' && data.error.trim()) {
+        return { ok: false, error: data.error.trim() };
+      }
+    }
+
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to delete your account right now. Please try again.',
+    };
   }
 }

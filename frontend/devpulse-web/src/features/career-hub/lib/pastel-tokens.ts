@@ -5,34 +5,20 @@ import type {
 
 export type DevPulsePastelTone = 'rose' | 'lavender' | 'sky' | 'mint' | 'yellow';
 
+/**
+ * Theme-aware tone chips for Career Hub. Each class resolves its colours from
+ * the scoped `.ch-tone-*` rules in `styles/career-hub.css`, which follow the
+ * --dp-* light/dark tokens instead of fixed light pastel utilities.
+ */
 export const PASTEL_PILL_CLASSES: Record<DevPulsePastelTone, string> = {
-  rose: 'border-pink-200/70 bg-pink-50 text-pink-700',
-  lavender: 'border-violet-200/70 bg-violet-50 text-violet-700',
-  sky: 'border-sky-200/70 bg-sky-50 text-sky-700',
-  mint: 'border-emerald-200/70 bg-emerald-50 text-emerald-700',
-  yellow: 'border-amber-200/70 bg-amber-50 text-amber-800',
+  rose: 'ch-tone ch-tone-rose',
+  lavender: 'ch-tone ch-tone-lavender',
+  sky: 'ch-tone ch-tone-sky',
+  mint: 'ch-tone ch-tone-mint',
+  yellow: 'ch-tone ch-tone-yellow',
 };
 
 const PASTEL_RING: DevPulsePastelTone[] = ['rose', 'lavender', 'sky', 'mint', 'yellow'];
-
-const DOMAIN_TONE_MAP: Record<
-  ITDomainId | ClassifiedITDomainId,
-  DevPulsePastelTone | null
-> = {
-  all: null,
-  other: null,
-  fullstack: 'rose',
-  'ui-ux': 'rose',
-  'ai-ml': 'lavender',
-  mobile: 'lavender',
-  backend: 'sky',
-  'cloud-devops': 'sky',
-  'data-eng': 'sky',
-  embedded: 'mint',
-  cybersecurity: 'yellow',
-  'qa-sdet': 'yellow',
-  'it-support': 'sky',
-};
 
 function hashText(value: string): number {
   let hash = 0;
@@ -44,12 +30,12 @@ function hashText(value: string): number {
 
 /**
  * Resolves a Career Hub stack, domain, or role attribute label to one of
- * DevPulse's 5 soft pastel badge styles matching Learning Hub.
+ * DevPulse's 5 theme-aware tone styles.
  */
 export function getPastelChipTone(label: string): DevPulsePastelTone {
   const key = label.trim().toLowerCase();
 
-  // Soft Rose: React, Full-Stack & Web, UI/UX & Product, Frontend
+  // Warm Terracotta: React, Full-Stack & Web, UI/UX & Product, Frontend
   if (
     /\b(react|next\.?js|frontend|front-end|full-?stack|ui\/?ux|product|figma|angular|vue|tailwind|css|html|sass|design)\b/.test(
       key,
@@ -58,7 +44,7 @@ export function getPastelChipTone(label: string): DevPulsePastelTone {
     return 'rose';
   }
 
-  // Soft Lavender: .NET, AI / ML, LLM, System Design, Mobile
+  // Warm Gold: .NET, AI / ML, LLM, System Design, Mobile
   if (
     /(\.net|asp\.net|c#|ai\s*\/?\s*ml|\bllm\b|machine learning|pytorch|tensorflow|rag|nlp|system design|mobile|flutter|react native|android|ios|kotlin|swift)/.test(
       key,
@@ -67,7 +53,7 @@ export function getPastelChipTone(label: string): DevPulsePastelTone {
     return 'lavender';
   }
 
-  // Soft Sky Blue: Python, TypeScript, Backend & APIs, Cloud & DevOps, Data Eng
+  // Soft Blue: Python, TypeScript, Backend & APIs, Cloud & DevOps, Data Eng
   if (
     /\b(python|typescript|fastapi|django|flask|node\.?js|express|java|spring|golang|go|backend|api|rest|graphql|cloud|devops|aws|gcp|azure|docker|kubernetes|terraform|ci\/cd|data eng|spark|kafka|airflow|linux)\b/.test(
       key,
@@ -85,7 +71,7 @@ export function getPastelChipTone(label: string): DevPulsePastelTone {
     return 'mint';
   }
 
-  // Soft Butter Yellow: JavaScript, Cybersecurity, QA / SDET, Internship, Interview
+  // Soft Amber: JavaScript, Cybersecurity, QA / SDET, Internship, Interview
   if (
     /\b(javascript|js|cybersecurity|security|appsec|owasp|qa|sdet|playwright|selenium|cypress|testing|intern|internship|interview|fresher|hybrid|remote|part-?time)\b/.test(
       key,
@@ -98,19 +84,15 @@ export function getPastelChipTone(label: string): DevPulsePastelTone {
 }
 
 export function getPastelChipClass(label: string): string {
-  return `border ${PASTEL_PILL_CLASSES[getPastelChipTone(label)]}`;
+  return PASTEL_PILL_CLASSES[getPastelChipTone(label)];
 }
 
 export function getITDomainChipClass(
-  domainId: ITDomainId | ClassifiedITDomainId,
+  _domainId: ITDomainId | ClassifiedITDomainId,
   active: boolean,
 ): string {
   if (active) {
-    return 'border-accent bg-accent text-accent-contrast';
+    return 'border-transparent bg-[var(--dp-accent-deep)] text-white font-semibold';
   }
-  const tone = DOMAIN_TONE_MAP[domainId];
-  if (!tone) {
-    return 'border-border bg-light-surface text-primary-text hover:border-accent-border hover:text-primary-text';
-  }
-  return `border ${PASTEL_PILL_CLASSES[tone]} hover:brightness-97`;
+  return 'border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] text-[var(--dp-text-secondary)] hover:border-[var(--dp-accent-border)] hover:text-[var(--dp-text)]';
 }

@@ -671,9 +671,9 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
             <Pill tone={solved ? 'mint' : 'neutral'}>
               {solved ? 'Solved ✓' : 'Not solved yet'}
             </Pill>
-            <Pill tone="yellow">
+            <span className="dp-pill-xp inline-flex max-w-full items-center gap-1 break-words px-2.5 py-0.5 font-label-sm">
               Win +5 XP · Runner-up +2 XP · Early finish +3 XP
-            </Pill>
+            </span>
             {entry.isChallenger ? null : (
               <span className="font-label-sm text-white/50">
                 Opponent started this room.
@@ -718,7 +718,6 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
                 {running ? 'Running…' : 'Run Code'}
               </SecondaryButton>
               <PrimaryButton
-                tone="mint"
                 onClick={() => void handleSubmit()}
                 disabled={interactionLocked || solved || code.trim().length === 0}
                 aria-busy={submitting || busy}

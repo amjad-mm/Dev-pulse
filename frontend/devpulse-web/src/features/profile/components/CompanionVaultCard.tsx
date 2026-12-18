@@ -62,16 +62,16 @@ export function CompanionVaultCard({
                 Companion Status
               </h2>
             </div>
-            <span className="dp-violet-chip inline-flex h-7 shrink-0 items-center rounded-full px-3 text-[11px] font-semibold tabular-nums">
+            <span className="dp-pill-xp inline-flex h-7 shrink-0 items-center rounded-full px-3 text-[11px] font-semibold tabular-nums">
               {unlockedCount} / {BOT_AVATARS.length} Unlocked
             </span>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {/* Equipped companion */}
-            <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-light-surface-subtle/50 p-3.5">
+            <div className="dp-inset flex min-w-0 flex-col gap-3 rounded-xl p-3.5">
               <div className="flex items-center gap-3">
-                <span className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-2xl border border-border bg-light-surface">
+                <span className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-2xl border border-[var(--dp-accent-border)] bg-[var(--dp-card-bg-solid)]">
                   <CompanionBot
                     botId={equippedBot.id}
                     size="lg"
@@ -80,15 +80,15 @@ export function CompanionVaultCard({
                   />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-[14px] font-semibold text-primary-text">
+                  <p className="truncate text-[14px] font-semibold text-[var(--dp-text)]">
                     {equippedBot.name}
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="dp-violet-chip inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold tabular-nums">
+                    <span className="dp-pill-xp inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold tabular-nums">
                       {getBotLevelLabel(equippedBot)}
                     </span>
                   </div>
-                  <p className="mt-1 text-[11.5px] tabular-nums text-secondary-text">
+                  <p className="mt-1 text-[11.5px] tabular-nums text-[var(--dp-text-secondary)]">
                     {unlockedCount} / {BOT_AVATARS.length} unlocked
                   </p>
                 </div>
@@ -96,15 +96,15 @@ export function CompanionVaultCard({
 
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-secondary-text">
+                  <span className="text-[11px] font-medium text-[var(--dp-text-secondary)]">
                     XP progress
                   </span>
-                  <span className="text-[11px] font-semibold tabular-nums text-secondary-text">
+                  <span className="text-[11px] font-semibold tabular-nums text-[var(--dp-text-secondary)]">
                     {progress}%
                   </span>
                 </div>
                 <div
-                  className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-light-surface-subtle"
+                  className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--dp-card-stroke)]"
                   role="progressbar"
                   aria-label="Companion XP progress to next unlock"
                   aria-valuemin={0}
@@ -116,30 +116,30 @@ export function CompanionVaultCard({
                     style={{ width: `${progress}%` }}
                   />
                 </div>
-                <p className="mt-1.5 text-[11.5px] leading-relaxed text-secondary-text">
+                <p className="mt-1.5 text-[11.5px] text-[var(--dp-text-secondary)]">
                   {nextUnlock ? (
                     <>
                       Earn{' '}
-                      <span className="font-semibold tabular-nums text-primary-text">
+                      <span className="font-semibold tabular-nums text-[var(--dp-text)]">
                         {gap.toLocaleString()} more XP
                       </span>{' '}
                       to unlock{' '}
-                      <span className="font-semibold text-primary-text">
+                      <span className="font-semibold text-[var(--dp-text)]">
                         {nextUnlock.name}
                       </span>
                     </>
                   ) : (
-                    'Every companion is unlocked. Pick the one that fits you best.'
+                    'All companions unlocked.'
                   )}
                 </p>
               </div>
             </div>
 
             {/* Next unlock + browse trigger */}
-            <div className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-dashed border-border bg-light-surface-subtle/30 p-3.5">
+            <div className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-dashed border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] p-3.5">
               {nextUnlock ? (
                 <div className="flex items-center gap-3">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border bg-light-surface">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)]">
                     <CompanionBot
                       botId={nextUnlock.id}
                       size="md"
@@ -148,13 +148,13 @@ export function CompanionVaultCard({
                     />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-secondary-text">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--dp-text-secondary)]">
                       Next Unlock
                     </p>
-                    <p className="truncate text-[13px] font-semibold text-primary-text">
+                    <p className="truncate text-[13px] font-semibold text-[var(--dp-text)]">
                       {nextUnlock.name}
                     </p>
-                    <p className="mt-0.5 flex items-center gap-1 text-[11px] text-secondary-text">
+                    <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--dp-text-secondary)]">
                       <Lock
                         className="h-3 w-3 shrink-0"
                         aria-hidden="true"
@@ -169,14 +169,14 @@ export function CompanionVaultCard({
                 </div>
               ) : (
                 <div className="flex items-center gap-3">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border bg-light-surface text-secondary-text">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] text-[var(--dp-text-secondary)]">
                     <Lock className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-secondary-text">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--dp-text-secondary)]">
                       Collection Complete
                     </p>
-                    <p className="text-[13px] font-semibold text-primary-text">
+                    <p className="text-[13px] font-semibold text-[var(--dp-text)]">
                       All 10 companions unlocked
                     </p>
                   </div>
@@ -187,7 +187,7 @@ export function CompanionVaultCard({
                 type="button"
                 onClick={() => setVaultOpen(true)}
                 aria-haspopup="dialog"
-                className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-accent px-3.5 text-[12.5px] font-semibold text-accent-contrast outline-none transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                className="dp-btn-primary inline-flex h-9 w-full items-center justify-center gap-1.5 px-3.5 text-[12.5px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent-border)]"
               >
                 Browse Collection
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

@@ -1,14 +1,14 @@
 import { GraduationCap, MessageSquareText, Star, Zap } from 'lucide-react';
 
 /**
- * Reference-styled lavender Learning Hub hero banner with feature indicators
+ * Warm vanilla + obsidian Learning Hub hero banner with feature indicators
  * and a layered developer-learning book stack illustration.
  */
 export function HeroBanner() {
   return (
     <section
       aria-labelledby="learning-hub-hero-title"
-      className="lh-hero-banner relative overflow-hidden rounded-[22px] border border-[#ddd5f8] px-5 py-6 shadow-[0_8px_28px_-16px_rgba(75,38,151,0.2)] sm:px-8 sm:py-7"
+      className="lh-hero-banner relative overflow-hidden rounded-[22px] px-5 py-6 sm:px-8 sm:py-7"
     >
       {/* Subtle decorative wave curves matching the reference backdrop */}
       <svg
@@ -25,7 +25,7 @@ export function HeroBanner() {
         />
         <path
           d="M460 230C590 155 725 140 920 185"
-          stroke="rgba(139,92,246,0.18)"
+          stroke="rgba(217,83,30,0.18)"
           strokeWidth="1.5"
         />
         <circle cx="840" cy="48" r="68" fill="rgba(255,255,255,0.26)" />
@@ -35,7 +35,7 @@ export function HeroBanner() {
         <div className="flex min-w-0 max-w-2xl items-start gap-4 sm:gap-5">
           <div
             aria-hidden="true"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#111216] text-[#b8a4ff] shadow-[0_12px_26px_-10px_rgba(17,18,22,0.55)] sm:h-14 sm:w-14"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#191a1d] text-[#f2743f] shadow-[0_12px_26px_-10px_rgba(17,18,22,0.55)] sm:h-14 sm:w-14"
           >
             <GraduationCap className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={1.9} />
           </div>
@@ -43,22 +43,21 @@ export function HeroBanner() {
           <div className="min-w-0">
             <h1
               id="learning-hub-hero-title"
-              className="font-display text-[26px] font-bold leading-[1.15] tracking-[-0.03em] text-[#111216] sm:text-[34px]"
+              className="font-display text-[26px] font-bold leading-[1.15] tracking-[-0.03em] text-[var(--dp-text)] sm:text-[34px]"
             >
               Learning Hub
             </h1>
-            <p className="mt-1.5 max-w-[46ch] text-[13.5px] leading-[1.55] text-[#474b5c] sm:text-[14.5px]">
-              Ask questions, share knowledge, and grow together with the
-              DevPulse community.
+            <p className="mt-1.5 max-w-[46ch] text-[13.5px] leading-[1.55] text-[var(--dp-text-secondary)] sm:text-[14.5px]">
+              Ask, answer, and level up with the DevPulse community.
             </p>
 
             <ul
               aria-label="Learning Hub highlights"
-              className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-semibold text-[#1e2029]"
+              className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-semibold text-[var(--dp-text)]"
             >
               <li className="inline-flex items-center gap-1.5">
                 <MessageSquareText
-                  className="h-4 w-4 text-[#6d4aff]"
+                  className="h-4 w-4 text-[var(--dp-accent)]"
                   strokeWidth={2}
                   aria-hidden="true"
                 />
@@ -66,7 +65,7 @@ export function HeroBanner() {
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <Zap
-                  className="h-4 w-4 text-[#6d4aff]"
+                  className="h-4 w-4 text-[var(--dp-accent)]"
                   strokeWidth={2}
                   aria-hidden="true"
                 />
@@ -74,7 +73,7 @@ export function HeroBanner() {
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <Star
-                  className="h-4 w-4 text-[#6d4aff]"
+                  className="h-4 w-4 text-[var(--dp-accent)]"
                   strokeWidth={2}
                   aria-hidden="true"
                 />
@@ -103,8 +102,8 @@ export function HeroBanner() {
                 y2="132"
                 gradientUnits="userSpaceOnUse"
               >
-                <stop offset="0%" stopColor="#262938" />
-                <stop offset="100%" stopColor="#101219" />
+                <stop offset="0%" stopColor="#222328" />
+                <stop offset="100%" stopColor="#111216" />
               </linearGradient>
               <linearGradient
                 id="lh-book-mid"
@@ -114,8 +113,8 @@ export function HeroBanner() {
                 y2="148"
                 gradientUnits="userSpaceOnUse"
               >
-                <stop offset="0%" stopColor="#d9d1f8" />
-                <stop offset="100%" stopColor="#a798e6" />
+                <stop offset="0%" stopColor="#f5c1a4" />
+                <stop offset="100%" stopColor="#d9713c" />
               </linearGradient>
               <linearGradient
                 id="lh-book-back"
@@ -125,8 +124,8 @@ export function HeroBanner() {
                 y2="152"
                 gradientUnits="userSpaceOnUse"
               >
-                <stop offset="0%" stopColor="#202331" />
-                <stop offset="100%" stopColor="#11131b" />
+                <stop offset="0%" stopColor="#222328" />
+                <stop offset="100%" stopColor="#111216" />
               </linearGradient>
               <filter
                 id="lh-book-shadow"
@@ -140,7 +139,7 @@ export function HeroBanner() {
                   dx="0"
                   dy="14"
                   stdDeviation="10"
-                  floodColor="#2b1e5a"
+                  floodColor="#191a1d"
                   floodOpacity="0.2"
                 />
               </filter>
@@ -152,14 +151,14 @@ export function HeroBanner() {
               cy="148"
               rx="92"
               ry="12"
-              fill="#6d4aff"
+              fill="#d9531e"
               fillOpacity="0.14"
             />
 
             {/* Back orbital arc */}
             <path
               d="M36 96C62 128 196 138 242 94"
-              stroke="#7c5cff"
+              stroke="#e8632b"
               strokeOpacity="0.32"
               strokeWidth="1.6"
               strokeLinecap="round"
@@ -182,12 +181,12 @@ export function HeroBanner() {
                   width="78"
                   height="11"
                   rx="4"
-                  fill="#ede9fe"
+                  fill="#f7f4ef"
                   fillOpacity="0.88"
                 />
               </g>
 
-              {/* Middle lavender notebook */}
+              {/* Middle terracotta notebook */}
               <g transform="rotate(-14 134 94)">
                 <rect
                   x="96"
@@ -206,7 +205,7 @@ export function HeroBanner() {
                   width="82"
                   height="12"
                   rx="4"
-                  fill="#f8f7ff"
+                  fill="#fbf9f5"
                 />
               </g>
 
@@ -238,14 +237,14 @@ export function HeroBanner() {
                   width="88"
                   height="14"
                   rx="5"
-                  fill="#f6f5fc"
+                  fill="#f7f4ef"
                 />
                 <line
                   x1="142"
                   y1="121"
                   x2="213"
                   y2="121"
-                  stroke="#d5d1ea"
+                  stroke="#cfc6bb"
                   strokeWidth="1.2"
                 />
                 <line
@@ -253,28 +252,28 @@ export function HeroBanner() {
                   y1="125"
                   x2="213"
                   y2="125"
-                  stroke="#d5d1ea"
+                  stroke="#cfc6bb"
                   strokeWidth="1.2"
                 />
 
                 {/* Glowing < /> emblem on cover */}
                 <path
                   d="M167 62L155 72L167 82"
-                  stroke="#b8a4ff"
+                  stroke="#f2743f"
                   strokeWidth="4.2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 <path
                   d="M189 62L201 72L189 82"
-                  stroke="#b8a4ff"
+                  stroke="#f2743f"
                   strokeWidth="4.2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 <path
                   d="M181 58L174 86"
-                  stroke="#8b5cf6"
+                  stroke="#e8632b"
                   strokeWidth="3.6"
                   strokeLinecap="round"
                 />
@@ -284,16 +283,16 @@ export function HeroBanner() {
             {/* Front orbital loop + accent sparkles */}
             <path
               d="M28 76C18 112 96 142 184 128C226 121 254 103 252 78"
-              stroke="#8b5cf6"
+              stroke="#e8632b"
               strokeOpacity="0.6"
               strokeWidth="1.8"
               strokeLinecap="round"
             />
-            <circle cx="42" cy="108" r="3.5" fill="#7c5cff" />
-            <circle cx="248" cy="48" r="3" fill="#a78bfa" />
+            <circle cx="42" cy="108" r="3.5" fill="#f2743f" />
+            <circle cx="248" cy="48" r="3" fill="#ffb38a" />
             <path
               d="M236 30L238 35L243 37L238 39L236 44L234 39L229 37L234 35L236 30Z"
-              fill="#7c5cff"
+              fill="#e8632b"
               fillOpacity="0.7"
             />
           </svg>

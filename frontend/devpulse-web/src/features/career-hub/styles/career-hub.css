@@ -1,0 +1,334 @@
+/* ============================================================================
+   Career Hub — Warm Vanilla / Obsidian / Burnt Terracotta scoped theme layer
+   All colour decisions are derived from theme-tokens.css (--dp-*), so every
+   badge, select, drawer, and AI action stays legible in both themes.
+   ============================================================================ */
+
+.career-hub-root {
+  color: var(--dp-text);
+}
+
+/* Native select + option readability in both themes. */
+.career-select {
+  color-scheme: light;
+}
+
+[data-theme='dark'] .career-select {
+  color-scheme: dark;
+}
+
+.career-hub-root .career-select option,
+.career-select option {
+  background-color: var(--dp-card-bg-solid) !important;
+  color: var(--dp-text) !important;
+}
+
+.dp-input.ch-input-pill {
+  border-radius: 9999px;
+}
+
+/* ----------------------------------------------------------------------------
+   Legacy pastel tone pills → theme-aware career hub tones
+   ---------------------------------------------------------------------------- */
+.ch-tone {
+  border-width: 1px;
+  border-style: solid;
+}
+
+.ch-tone-rose {
+  border-color: var(--dp-accent-border);
+  background-color: var(--dp-accent-soft);
+  color: #9a3412;
+}
+
+[data-theme='dark'] .ch-tone-rose {
+  color: #f8b48f;
+}
+
+.ch-tone-lavender {
+  border-color: rgba(180, 83, 9, 0.28);
+  background-color: var(--dp-warning-soft);
+  color: #78350f;
+}
+
+[data-theme='dark'] .ch-tone-lavender {
+  border-color: rgba(251, 191, 36, 0.32);
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+}
+
+.ch-tone-sky {
+  border-color: rgba(37, 99, 235, 0.24);
+  background-color: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+}
+
+[data-theme='dark'] .ch-tone-sky {
+  border-color: rgba(96, 165, 250, 0.32);
+  background-color: rgba(96, 165, 250, 0.14);
+  color: #bfdbfe;
+}
+
+.ch-tone-mint {
+  border-color: rgba(22, 163, 74, 0.26);
+  background-color: var(--dp-success-soft);
+  color: #166534;
+}
+
+[data-theme='dark'] .ch-tone-mint {
+  border-color: rgba(74, 222, 128, 0.3);
+  background-color: rgba(22, 163, 74, 0.18);
+  color: #86efac;
+}
+
+.ch-tone-yellow {
+  border-color: rgba(202, 138, 4, 0.3);
+  background-color: rgba(234, 179, 8, 0.14);
+  color: #854d0e;
+}
+
+[data-theme='dark'] .ch-tone-yellow {
+  border-color: rgba(250, 204, 21, 0.32);
+  background-color: rgba(234, 179, 8, 0.14);
+  color: #fde68a;
+}
+
+/* ----------------------------------------------------------------------------
+   Application tracker stage badges (select + summary surfaces)
+   ---------------------------------------------------------------------------- */
+.ch-stage {
+  border-width: 1px;
+  border-style: solid;
+}
+
+.ch-stage-applied {
+  border-color: rgba(37, 99, 235, 0.26);
+  background-color: rgba(37, 99, 235, 0.09);
+  color: #1d4ed8;
+}
+
+[data-theme='dark'] .ch-stage-applied {
+  border-color: rgba(96, 165, 250, 0.34);
+  background-color: rgba(59, 130, 246, 0.16);
+  color: #bfdbfe;
+}
+
+.ch-stage-shortlisted {
+  border-color: var(--dp-accent-border);
+  background-color: var(--dp-accent-soft);
+  color: #9a3412;
+}
+
+[data-theme='dark'] .ch-stage-shortlisted {
+  border-color: var(--dp-accent-border);
+  background-color: var(--dp-accent-soft);
+  color: #fdba74;
+}
+
+.ch-stage-interview {
+  border-color: rgba(202, 138, 4, 0.3);
+  background-color: rgba(234, 179, 8, 0.14);
+  color: #854d0e;
+}
+
+[data-theme='dark'] .ch-stage-interview {
+  border-color: rgba(250, 204, 21, 0.32);
+  background-color: rgba(234, 179, 8, 0.14);
+  color: #fde68a;
+}
+
+.ch-stage-offer {
+  border-color: rgba(22, 163, 74, 0.28);
+  background-color: var(--dp-success-soft);
+  color: #166534;
+}
+
+[data-theme='dark'] .ch-stage-offer {
+  border-color: rgba(74, 222, 128, 0.32);
+  background-color: rgba(22, 163, 74, 0.18);
+  color: #86efac;
+}
+
+.ch-stage-rejected {
+  border-color: rgba(220, 38, 38, 0.25);
+  background-color: var(--dp-danger-soft);
+  color: #b91c1c;
+}
+
+[data-theme='dark'] .ch-stage-rejected {
+  border-color: rgba(248, 113, 113, 0.32);
+  background-color: rgba(220, 38, 38, 0.16);
+  color: #fca5a5;
+}
+
+/* ----------------------------------------------------------------------------
+   HoverNeonAIButton — cursor-triggered warm terracotta glow (no pulse/loop)
+   ---------------------------------------------------------------------------- */
+.ai-mode-btn.ch-ai-glow[data-active='true'] {
+  background: var(--dp-accent);
+}
+
+.ch-ai-glow .ai-glow-border {
+  background: radial-gradient(
+    95px circle at var(--mx, 50%) var(--my, 50%),
+    var(--dp-accent-hover) 0%,
+    var(--dp-accent) 45%,
+    rgba(217, 83, 30, 0.4) 78%,
+    transparent 100%
+  ) !important;
+}
+
+.ch-ai-glow .ai-glow-halo {
+  background: radial-gradient(
+    115px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(232, 99, 43, 0.85) 0%,
+    rgba(217, 83, 30, 0.45) 48%,
+    transparent 100%
+  ) !important;
+}
+
+.ch-ai-glow:not(:disabled):hover,
+.ch-ai-glow:not(:disabled):focus-visible {
+  box-shadow: 0 10px 24px -10px rgba(217, 83, 30, 0.5);
+}
+
+.ch-ai-glow[data-active='true']
+  .ai-mode-btn-inner
+  > span:first-child[aria-hidden='true']:not(.animate-spin) {
+  background-color: var(--dp-accent) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   Resume input shell — token surfaces + warm cursor glow
+   ---------------------------------------------------------------------------- */
+html .ai-input-shell.ch-ai-input {
+  background: var(--dp-inset-bg) !important;
+}
+
+html .ai-input-shell.ch-ai-input:focus-within {
+  background: var(--dp-accent-border) !important;
+}
+
+.ai-input-shell.ch-ai-input .ai-glow-border {
+  background: radial-gradient(
+    200px circle at var(--mx, 50%) var(--my, 50%),
+    var(--dp-accent-hover) 0%,
+    var(--dp-accent) 46%,
+    rgba(217, 83, 30, 0.35) 80%,
+    transparent 100%
+  ) !important;
+}
+
+.ai-input-shell.ch-ai-input .ai-glow-halo {
+  background: radial-gradient(
+    220px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(232, 99, 43, 0.7) 0%,
+    rgba(217, 83, 30, 0.38) 50%,
+    transparent 100%
+  ) !important;
+}
+
+.ai-input-shell.ch-ai-input .ai-input-surface {
+  background: var(--dp-card-bg-solid);
+  border: 1px solid var(--dp-inset-border);
+}
+
+.ai-input-shell.ch-ai-input .ai-input-textarea {
+  background: var(--dp-card-bg-solid);
+  color: var(--dp-text);
+}
+
+.ai-input-shell.ch-ai-input .ai-input-textarea::placeholder {
+  color: var(--dp-text-secondary);
+}
+
+/* ----------------------------------------------------------------------------
+   Shared Career Hub status alerts, semantic text and danger actions
+   (light defaults + [data-theme='dark'] overrides; no pastel utility clusters)
+   ---------------------------------------------------------------------------- */
+.ch-alert-warning {
+  border: 1px solid rgba(217, 119, 6, 0.32);
+  background-color: var(--dp-warning-soft);
+  color: #92400e;
+}
+
+[data-theme='dark'] .ch-alert-warning {
+  border-color: rgba(251, 191, 36, 0.32);
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+}
+
+.ch-alert-danger {
+  border: 1px solid rgba(220, 38, 38, 0.26);
+  background-color: var(--dp-danger-soft);
+  color: #b91c1c;
+}
+
+[data-theme='dark'] .ch-alert-danger {
+  border-color: rgba(248, 113, 113, 0.35);
+  background-color: rgba(220, 38, 38, 0.16);
+  color: #fca5a5;
+}
+
+.ch-text-success {
+  color: #166534;
+}
+
+[data-theme='dark'] .ch-text-success {
+  color: #86efac;
+}
+
+.ch-text-danger {
+  color: #b91c1c;
+}
+
+[data-theme='dark'] .ch-text-danger {
+  color: #fca5a5;
+}
+
+.ch-text-warning {
+  color: #92400e;
+}
+
+[data-theme='dark'] .ch-text-warning {
+  color: #fcd34d;
+}
+
+.ch-text-info {
+  color: #1d4ed8;
+}
+
+[data-theme='dark'] .ch-text-info {
+  color: #93c5fd;
+}
+
+.ch-btn-danger {
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background-color: #dc2626;
+  color: #ffffff;
+  transition: background-color 160ms ease;
+}
+
+.ch-btn-danger:hover {
+  background-color: #b91c1c;
+}
+
+.ch-btn-danger-ghost {
+  border: 1px solid var(--dp-inset-border);
+  border-radius: 9999px;
+  background-color: var(--dp-card-bg-solid);
+  color: var(--dp-text-secondary);
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.ch-btn-danger-ghost:hover {
+  border-color: rgba(220, 38, 38, 0.35);
+  background-color: var(--dp-danger-soft);
+  color: #b91c1c;
+}
+
+[data-theme='dark'] .ch-btn-danger-ghost:hover {
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}

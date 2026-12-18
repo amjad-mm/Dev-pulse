@@ -85,10 +85,10 @@ export function RightRail({
       className="min-w-0 xl:sticky xl:top-2 xl:self-start"
     >
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
-        {/* Panel 1: Learning Hub Stats (Dark charcoal-to-violet gradient) */}
+        {/* Panel 1: Learning Hub Stats (Obsidian with burnt orange glow) */}
         <section
           aria-labelledby="lh-stats-heading"
-          className="lh-stats-card relative overflow-hidden rounded-[18px] p-5 text-white shadow-[0_14px_30px_-16px_rgba(36,24,78,0.55)] md:col-span-2 xl:col-span-1"
+          className="lh-stats-card relative overflow-hidden rounded-[18px] p-5 text-white shadow-[0_14px_30px_-16px_rgba(217,83,30,0.4)] md:col-span-2 xl:col-span-1"
         >
           {/* Decorative ascending sparkline */}
           <svg
@@ -106,9 +106,9 @@ export function RightRail({
                 y2="18"
                 gradientUnits="userSpaceOnUse"
               >
-                <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.15" />
-                <stop offset="55%" stopColor="#8b5cf6" stopOpacity="0.7" />
-                <stop offset="100%" stopColor="#c4b5fd" stopOpacity="0.95" />
+                <stop offset="0%" stopColor="#e8632b" stopOpacity="0.15" />
+                <stop offset="55%" stopColor="#e8632b" stopOpacity="0.7" />
+                <stop offset="100%" stopColor="#f2743f" stopOpacity="0.95" />
               </linearGradient>
             </defs>
             <path
@@ -117,14 +117,14 @@ export function RightRail({
               strokeWidth="2.4"
               strokeLinecap="round"
             />
-            <circle cx="166" cy="16" r="4" fill="#c4b5fd" fillOpacity="0.95" />
-            <circle cx="166" cy="16" r="8" fill="#8b5cf6" fillOpacity="0.3" />
+            <circle cx="166" cy="16" r="4" fill="#ffb38a" fillOpacity="0.95" />
+            <circle cx="166" cy="16" r="8" fill="#e8632b" fillOpacity="0.3" />
           </svg>
 
           <div className="relative">
             <div className="flex items-center gap-2">
               <BarChart3
-                className="h-4 w-4 text-[#c4b5fd]"
+                className="h-4 w-4 text-[#ffb38a]"
                 strokeWidth={2.2}
                 aria-hidden="true"
               />
@@ -166,25 +166,18 @@ export function RightRail({
         </section>
 
         {/* Panel 2: Question Categories */}
-        <section
-          aria-labelledby="lh-categories-heading"
-          className="rounded-[18px] border border-[#e6e7f1] bg-white p-4 shadow-[0_2px_10px_-4px_rgba(17,18,22,0.05)]"
-        >
+        <section aria-labelledby="lh-categories-heading" className="dp-card p-4">
           <div className="flex items-center justify-between gap-2 px-1">
             <h2
               id="lh-categories-heading"
-              className="font-display text-[14.5px] font-bold tracking-[-0.01em] text-[#18191d]"
+              className="font-display text-[14.5px] font-bold tracking-[-0.01em] text-[var(--dp-text)]"
             >
               Question Categories
             </h2>
             <button
               type="button"
               onClick={onResetCategory}
-              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
-                activeCategory !== 'all'
-                  ? 'text-[#5b21b6] hover:bg-[#f4f1ff]'
-                  : 'text-[#5b21b6] hover:bg-[#f4f1ff]'
-              }`}
+              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold text-[var(--dp-accent)] transition-colors hover:bg-[var(--dp-accent-soft)] ${FOCUS_RING}`}
             >
               <span>View all</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -205,16 +198,16 @@ export function RightRail({
                   onClick={() => onToggleCategory(category.id)}
                   className={`flex w-full items-center justify-between gap-2.5 rounded-xl border px-2.5 py-2 text-left text-[13px] transition-all duration-150 ${FOCUS_RING} ${
                     active
-                      ? 'border-[#d8cffb] bg-[#f4f1ff] font-semibold text-[#4b2697]'
-                      : 'border-transparent text-[#242630] hover:bg-[#f6f6fb] hover:text-[#111216]'
+                      ? 'border-[var(--dp-accent-border)] bg-[var(--dp-accent-soft)] font-semibold text-[var(--dp-accent)]'
+                      : 'border-transparent text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)]'
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
                         active
-                          ? 'bg-[#e5dfff] text-[#4b2697]'
-                          : 'bg-[#f4f5fa] text-[#4c5061]'
+                          ? 'bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]'
+                          : 'bg-[var(--dp-inset-bg)] text-[var(--dp-text-secondary)]'
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
@@ -225,8 +218,8 @@ export function RightRail({
                   <span
                     className={`inline-flex h-6 min-w-7 shrink-0 items-center justify-center rounded-full px-2 text-[11.5px] font-semibold tabular-nums transition-colors ${
                       active
-                        ? 'bg-[#5b21b6] text-white'
-                        : 'bg-[#f1f2f8] text-[#3a3d4d]'
+                        ? 'bg-[var(--dp-accent)] text-white'
+                        : 'bg-[var(--dp-inset-bg)] text-[var(--dp-text-secondary)]'
                     }`}
                   >
                     {count}
@@ -238,17 +231,14 @@ export function RightRail({
         </section>
 
         {/* Panel 3: Popular This Week */}
-        <section
-          aria-labelledby="lh-popular-week-heading"
-          className="rounded-[18px] border border-[#e6e7f1] bg-white p-4 shadow-[0_2px_10px_-4px_rgba(17,18,22,0.05)]"
-        >
+        <section aria-labelledby="lh-popular-week-heading" className="dp-card p-4">
           <div className="flex items-center justify-between gap-2 px-1">
             <h2
               id="lh-popular-week-heading"
-              className="flex items-center gap-1.5 font-display text-[14.5px] font-bold tracking-[-0.01em] text-[#18191d]"
+              className="flex items-center gap-1.5 font-display text-[14.5px] font-bold tracking-[-0.01em] text-[var(--dp-text)]"
             >
               <Flame
-                className="h-4 w-4 text-[#f97316]"
+                className="h-4 w-4 text-[var(--dp-accent)]"
                 strokeWidth={2.2}
                 aria-hidden="true"
               />
@@ -257,7 +247,7 @@ export function RightRail({
             <button
               type="button"
               onClick={onViewPopular}
-              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold text-[#5b21b6] transition-colors hover:bg-[#f4f1ff] ${FOCUS_RING}`}
+              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold text-[var(--dp-accent)] transition-colors hover:bg-[var(--dp-accent-soft)] ${FOCUS_RING}`}
             >
               <span>View all</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -275,33 +265,33 @@ export function RightRail({
                       question.upvotedByMe,
                       question.title,
                     )}; ${formatAnswerCount(question.answersCount)}. Open question`}
-                    className={`group flex items-start gap-2.5 rounded-xl px-1.5 py-2 transition-colors hover:bg-[#f7f6fd] ${FOCUS_RING}`}
+                    className={`group flex items-start gap-2.5 rounded-xl px-1.5 py-2 transition-colors hover:bg-[var(--dp-inset-bg)] ${FOCUS_RING}`}
                   >
-                    {/* Compact vote column matching screenshot */}
+                    {/* Compact vote column */}
                     <span
                       aria-hidden="true"
-                      className="flex w-7 shrink-0 flex-col items-center justify-center pt-0.5 text-[#6e717d]"
+                      className="flex w-7 shrink-0 flex-col items-center justify-center pt-0.5 text-[var(--dp-text-muted)]"
                     >
                       <ArrowUp className="h-3 w-3" strokeWidth={2.2} />
-                      <span className="text-[11.5px] font-bold leading-tight tabular-nums text-[#18191d]">
+                      <span className="text-[11.5px] font-bold leading-tight tabular-nums text-[var(--dp-text)]">
                         {question.upvotes}
                       </span>
                       <ArrowDown className="h-3 w-3 opacity-55" strokeWidth={2.2} />
                     </span>
 
-                    {/* Soft lavender icon badge */}
+                    {/* Warm accent icon badge */}
                     <span
                       aria-hidden="true"
-                      className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#efeafd] text-[#6d28d9] transition-colors group-hover:bg-[#e5dfff]"
+                      className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--dp-accent-soft)] text-[var(--dp-accent)] transition-colors group-hover:bg-[var(--dp-inset-bg)]"
                     >
                       <MessageSquareText className="h-4 w-4" strokeWidth={2} />
                     </span>
 
                     <span className="min-w-0 flex-1">
-                      <span className="block line-clamp-2 text-[12.5px] font-semibold leading-[1.35] text-[#18191d] group-hover:text-[#4b2697]">
+                      <span className="block line-clamp-2 text-[12.5px] font-semibold leading-[1.35] text-[var(--dp-text)] group-hover:text-[var(--dp-accent)]">
                         {question.title}
                       </span>
-                      <span className="mt-1 block text-[11.5px] tabular-nums text-[#6e717d]">
+                      <span className="mt-1 block text-[11.5px] tabular-nums text-[var(--dp-text-muted)]">
                         {formatAnswerCount(question.answersCount)}
                       </span>
                     </span>
@@ -310,7 +300,7 @@ export function RightRail({
               ))}
             </ol>
           ) : (
-            <p className="mt-3 rounded-xl bg-[#f7f7fb] px-3 py-3 text-[12px] leading-relaxed text-[#6e717d]">
+            <p className="dp-inset mt-3 rounded-xl px-3 py-3 text-[12px] leading-relaxed text-[var(--dp-text-secondary)]">
               No questions posted in the last 7 days yet. Ask a question to start
               this week&apos;s highlights.
             </p>

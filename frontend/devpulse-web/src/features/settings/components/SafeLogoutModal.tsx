@@ -99,7 +99,7 @@ export function SafeLogoutModal({
       }}
     >
       <div
-        className="dp-settings-card dp-safe-logout w-full max-w-[430px] rounded-[22px] border border-border p-5 text-primary-text shadow-2xl"
+        className="dp-card dp-safe-logout w-full max-w-[430px] p-5 text-primary-text"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -124,13 +124,13 @@ export function SafeLogoutModal({
             onClick={onClose}
             disabled={signingOut}
             aria-label="Close logout dialog"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-light-surface-subtle hover:text-primary-text disabled:opacity-50"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-[var(--dp-inset-bg)] hover:text-primary-text disabled:opacity-50"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-light-surface-subtle/60 px-3.5 py-3">
+        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-3.5 py-3">
           <input
             type="checkbox"
             required
@@ -142,10 +142,10 @@ export function SafeLogoutModal({
           <span
             aria-hidden="true"
             className={cn(
-              'mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-[#7C3AED]/40',
+              'mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--dp-accent)]',
               confirmed
-                ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
-                : 'border-border bg-light-surface',
+                ? 'border-[color:var(--dp-accent)] bg-[var(--dp-accent)] text-white'
+                : 'border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)]',
             )}
           >
             {confirmed && <Check className="h-3 w-3" strokeWidth={3} />}
@@ -170,7 +170,7 @@ export function SafeLogoutModal({
             type="button"
             onClick={onClose}
             disabled={signingOut}
-            className="inline-flex h-9 items-center rounded-full border border-border bg-light-surface px-4 text-[12.5px] font-semibold text-primary-text transition-colors hover:bg-light-surface-subtle disabled:opacity-50"
+            className="inline-flex h-9 items-center rounded-full border border-[color:var(--dp-card-stroke)] bg-[var(--dp-card-bg-solid)] px-4 text-[12.5px] font-semibold text-primary-text transition-colors hover:bg-[var(--dp-inset-bg)] disabled:opacity-50"
           >
             Cancel
           </button>
@@ -178,7 +178,7 @@ export function SafeLogoutModal({
             type="button"
             onClick={() => void handleConfirm()}
             disabled={!confirmed || secondsLeft > 0 || signingOut}
-            className="inline-flex h-9 min-w-[110px] items-center justify-center gap-1.5 rounded-full bg-[#7C3AED] px-4 text-[12.5px] font-semibold text-white transition-all duration-150 hover:bg-[#6D28D9] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-45"
+            className="dp-btn-primary inline-flex h-9 min-w-[110px] items-center justify-center gap-1.5 px-4 text-[12.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             {signingOut ? 'Logging out…' : confirmLabel}

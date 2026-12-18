@@ -16,12 +16,12 @@ const SIZE_MAP = {
 };
 
 const TINTS = [
-  'bg-indigo-50 text-indigo-700 border-indigo-100',
-  'bg-emerald-50 text-emerald-700 border-emerald-100',
-  'bg-amber-50 text-amber-800 border-amber-100',
-  'bg-sky-50 text-sky-700 border-sky-100',
-  'bg-rose-50 text-rose-700 border-rose-100',
-  'bg-violet-50 text-violet-700 border-violet-100',
+  'bg-[var(--dp-accent-soft)] text-[var(--dp-text)] border-[var(--dp-accent-border)]',
+  'bg-[var(--dp-inset-bg)] text-[var(--dp-text)] border-[var(--dp-inset-border)]',
+  'bg-[var(--dp-obsidian)] text-[var(--dp-obsidian-text)] border-[var(--dp-obsidian-border)]',
+  'bg-[var(--dp-card-bg-solid)] text-[var(--dp-text-secondary)] border-[var(--dp-card-stroke)]',
+  'bg-[var(--dp-obsidian-2)] text-[var(--dp-obsidian-text)] border-[var(--dp-accent)]',
+  'bg-[var(--dp-accent-soft)] text-[var(--dp-text-secondary)] border-[var(--dp-card-stroke)]',
 ];
 
 const MARKETING_TAGLINE_LEAD_RE =
@@ -268,7 +268,7 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
 
   return (
     <div
-      className={`shrink-0 inline-flex items-center justify-center overflow-hidden border border-border bg-white ${SIZE_MAP[size]} ${className}`.trim()}
+      className={`shrink-0 inline-flex items-center justify-center overflow-hidden border border-border bg-[#fffdf9] ${SIZE_MAP[size]} ${className}`.trim()}
     >
       <img
         key={activeSrc}
@@ -277,7 +277,7 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
-        className="h-full w-full bg-white object-contain p-1.5"
+        className="h-full w-full bg-[#fffdf9] object-contain p-1.5"
         onError={advanceCandidate}
         onLoad={(e) => {
           const img = e.currentTarget;

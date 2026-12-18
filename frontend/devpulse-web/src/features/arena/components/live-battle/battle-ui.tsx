@@ -10,7 +10,7 @@ import type { BattleConnectionState } from '../../lib/live-battle/realtime';
 import { Pill, SecondaryButton } from '../ui';
 
 const AVATAR_TONES = [
-  'bg-lavender text-on-lavender',
+  'border border-[color:var(--dp-accent-border)] bg-[var(--dp-accent-soft)] text-[color:var(--dp-accent)]',
   'bg-mint text-on-mint',
   'bg-yellow text-on-yellow',
   'bg-pink text-on-pink',

@@ -71,8 +71,8 @@ function getTabIcon(tabId: DiscoveryTab) {
 }
 
 const CHIP_CLASS =
-  'inline-flex max-w-full items-center gap-1 rounded-full border border-[#e3ddf5] bg-[#f6f4fd] py-0.5 pl-2.5 pr-1 text-[11.5px] font-medium text-[#49366f] transition-colors duration-150 hover:border-[#d5c9f4]';
-const CHIP_REMOVE_CLASS = `inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#6b5a94] transition-[background-color,color,transform] duration-150 hover:bg-[#e8e1fa] hover:text-[#3f2a73] active:scale-90 ${FOCUS_RING}`;
+  'inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--dp-accent-border)] bg-[var(--dp-accent-soft)] py-0.5 pl-2.5 pr-1 text-[11.5px] font-medium text-[var(--dp-accent)] transition-colors duration-150 hover:border-[var(--dp-accent)]';
+const CHIP_REMOVE_CLASS = `inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[var(--dp-accent)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)] active:scale-90 ${FOCUS_RING}`;
 
 export function DiscoveryToolbar({
   search,
@@ -136,14 +136,14 @@ export function DiscoveryToolbar({
   return (
     <section
       aria-label="Search and filter questions"
-      className="rounded-[16px] border border-[#e6e7f1] bg-white p-3 shadow-[0_2px_10px_-6px_rgba(17,18,22,0.08)] sm:p-3.5"
+      className="dp-card p-3 sm:p-3.5"
     >
       {/* Row 1: segmented navigation */}
       <div className="flex min-w-0 items-center">
         <div
           role="tablist"
           aria-label="Question views"
-          className="no-scrollbar flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-[13px] border border-[#e7e8f1] bg-[#f4f5f9] p-1 shadow-[inset_0_1px_2px_rgba(17,18,22,0.03)]"
+          className="dp-inset no-scrollbar flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-[13px] p-1"
         >
           {DISCOVERY_TABS.map((item, index) => {
             const active = tab === item.id;
@@ -164,13 +164,13 @@ export function DiscoveryToolbar({
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
                 className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-[12px] transition-[background-color,color,box-shadow] duration-200 ease-out sm:px-3 sm:text-[12.5px] ${FOCUS_RING_WORKSPACE} ${
                   active
-                    ? 'bg-[#111216] font-semibold text-white shadow-[0_5px_12px_-5px_rgba(17,18,22,0.45)]'
-                    : 'bg-white/80 font-medium text-[#4a4d5c] shadow-[0_1px_2px_rgba(17,18,22,0.04)] hover:bg-white hover:text-[#18191d]'
+                    ? 'bg-[var(--dp-obsidian)] font-semibold text-white shadow-[0_5px_12px_-5px_rgba(17,18,22,0.45)]'
+                    : 'bg-[var(--dp-card-bg)] font-medium text-[var(--dp-text-secondary)] shadow-[0_1px_2px_rgba(17,18,22,0.04)] hover:text-[var(--dp-text)]'
                 }`}
               >
                 <Icon
                   className={`h-[15px] w-[15px] shrink-0 ${
-                    active ? 'text-white' : 'text-[#666979]'
+                    active ? 'text-white' : 'text-[var(--dp-text-muted)]'
                   }`}
                   strokeWidth={2}
                   aria-hidden="true"
@@ -180,8 +180,8 @@ export function DiscoveryToolbar({
                   <span
                     className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10.5px] font-semibold tabular-nums ${
                       active
-                        ? 'bg-white/20 text-white'
-                        : 'bg-[#eef0f6] text-[#3c3f4d]'
+                        ? 'bg-[rgba(255,255,255,0.2)] text-white'
+                        : 'bg-[var(--dp-inset-bg)] text-[var(--dp-text-secondary)]'
                     }`}
                   >
                     {savedCount}
@@ -237,7 +237,7 @@ export function DiscoveryToolbar({
             Search questions by title, description, or code
           </label>
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6f7280]"
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary-text"
             aria-hidden="true"
           />
           <input
@@ -248,10 +248,8 @@ export function DiscoveryToolbar({
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search questions, code snippets, or topics..."
-            className={`lh-search-input h-11 w-full rounded-[12px] border pl-9 pr-10 text-[12.5px] text-primary-text placeholder:text-[11.5px] placeholder:text-secondary-text transition-[border-color,background-color,box-shadow] duration-200 hover:border-[#cfd2e2] focus:border-[#b9a8ec] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#f0ecfb] sm:pl-10 sm:text-[13px] sm:placeholder:text-[13px] ${
-              hasSearch
-                ? 'border-[#d8cffb] bg-white'
-                : 'border-[#e5e6f0] bg-[#fafafe]'
+            className={`dp-input lh-search-input h-11 w-full pl-9 pr-10 text-[12.5px] placeholder:text-[11.5px] placeholder:text-secondary-text sm:pl-10 sm:text-[13px] sm:placeholder:text-[13px] ${
+              hasSearch ? 'border-[var(--dp-accent-border)]' : ''
             }`}
           />
           {search && (
@@ -262,7 +260,7 @@ export function DiscoveryToolbar({
                 searchInputRef.current?.focus();
               }}
               aria-label="Clear search"
-              className={`absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[9px] text-secondary-text transition-[background-color,color,transform] duration-150 hover:bg-[#f0f1f6] hover:text-primary-text active:scale-90 ${FOCUS_RING}`}
+              className={`absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[9px] text-secondary-text transition-[background-color,color,transform] duration-150 hover:bg-[var(--dp-inset-bg)] hover:text-primary-text active:scale-90 ${FOCUS_RING}`}
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -273,7 +271,7 @@ export function DiscoveryToolbar({
           type="button"
           onClick={onAskQuestion}
           aria-label="Ask a Question"
-          className={`group inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-[12px] bg-[#111216] px-4 text-[12.5px] font-semibold text-white shadow-[0_10px_22px_-12px_rgba(17,18,22,0.55)] transition-[background-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5 hover:bg-[#23262f] hover:shadow-[0_14px_26px_-14px_rgba(17,18,22,0.6)] active:translate-y-0 active:scale-[0.99] sm:w-auto sm:px-5 ${FOCUS_RING_WORKSPACE}`}
+          className={`dp-btn-primary group inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 px-4 text-[12.5px] font-semibold sm:w-auto sm:px-5 ${FOCUS_RING_WORKSPACE}`}
         >
           <Plus className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
           <span>Ask a Question</span>
@@ -288,7 +286,7 @@ export function DiscoveryToolbar({
       {/* Compact result metadata and selected-filter indicators */}
       <div
         className={`mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-2 ${
-          hasActiveFilters ? 'border-t border-[#eef0f6] pt-2.5' : ''
+          hasActiveFilters ? 'border-t border-border pt-2.5' : ''
         }`}
       >
         <p
@@ -329,7 +327,7 @@ export function DiscoveryToolbar({
                 type="button"
                 onClick={() => setTechStackOpen(true)}
                 aria-label={`Show all selected technologies (${selectedStacks.length} selected)`}
-                className={`inline-flex h-6 items-center rounded-full border border-[#e3ddf5] bg-white px-2.5 text-[11.5px] font-semibold text-[#5b3a9e] transition-colors duration-150 hover:bg-[#f4f1ff] ${FOCUS_RING}`}
+                className={`inline-flex h-6 items-center rounded-full border border-[var(--dp-accent-border)] bg-[var(--dp-card-bg)] px-2.5 text-[11.5px] font-semibold text-[var(--dp-accent)] transition-colors duration-150 hover:bg-[var(--dp-accent-soft)] ${FOCUS_RING}`}
               >
                 +{hiddenTechCount} more
               </button>
@@ -339,7 +337,7 @@ export function DiscoveryToolbar({
               <button
                 type="button"
                 onClick={onClearStacks}
-                className={`inline-flex h-6 items-center rounded-full px-2 text-[11.5px] font-medium text-secondary-text transition-colors duration-150 hover:bg-[#f4f5fa] hover:text-primary-text ${FOCUS_RING}`}
+                className={`inline-flex h-6 items-center rounded-full px-2 text-[11.5px] font-medium text-secondary-text transition-colors duration-150 hover:bg-[var(--dp-inset-bg)] hover:text-primary-text ${FOCUS_RING}`}
               >
                 Clear tech
               </button>
@@ -363,7 +361,7 @@ export function DiscoveryToolbar({
               type="button"
               onClick={onClearAllFilters}
               aria-label="Clear all filters"
-              className={`ml-auto inline-flex h-6 items-center rounded-[7px] px-2 text-[11.5px] font-semibold text-[#242630] transition-colors duration-150 hover:bg-[#f4f5fa] hover:text-[#111216] ${FOCUS_RING}`}
+              className={`ml-auto inline-flex h-6 items-center rounded-[7px] px-2 text-[11.5px] font-semibold text-[var(--dp-text)] transition-colors duration-150 hover:bg-[var(--dp-inset-bg)] ${FOCUS_RING}`}
             >
               Clear all
             </button>

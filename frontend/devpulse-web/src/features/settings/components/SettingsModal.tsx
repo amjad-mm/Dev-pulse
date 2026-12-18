@@ -12,6 +12,7 @@ import {
   Check,
   Code2,
   Cpu,
+  GraduationCap,
   Lock,
   Palette,
   Search,
@@ -21,16 +22,17 @@ import {
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { useUserSettings } from '../context/SettingsContext';
-import type { SettingsSectionId } from '../types';
+import type { LearningHubSettingsSectionId } from '../lib/settings-service';
 import { AppearanceSection } from '../sections/AppearanceSection';
 import { ArenaSection } from '../sections/ArenaSection';
 import { AIEngineSection } from '../sections/AIEngineSection';
+import { LearningHubSection } from '../sections/LearningHubSection';
 import { NotificationsSection } from '../sections/NotificationsSection';
 import { PrivacySection } from '../sections/PrivacySection';
 import { SecuritySection } from '../sections/SecuritySection';
 
 interface SettingsTab {
-  id: SettingsSectionId;
+  id: LearningHubSettingsSectionId;
   label: string;
   icon: LucideIcon;
 }
@@ -38,13 +40,14 @@ interface SettingsTab {
 const TABS: SettingsTab[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'arena', label: 'Arena', icon: Code2 },
+  { id: 'learning-hub', label: 'Learning Hub', icon: GraduationCap },
   { id: 'ai-engine', label: 'AI Engine', icon: Cpu },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'privacy', label: 'Privacy', icon: Lock },
   { id: 'security', label: 'Security', icon: ShieldCheck },
 ];
 
-type SearchTarget = SettingsSectionId | 'profile' | 'profile-career';
+type SearchTarget = LearningHubSettingsSectionId | 'profile' | 'profile-career';
 
 interface SearchEntry {
   label: string;
@@ -65,15 +68,17 @@ const SEARCH_INDEX: SearchEntry[] = [
   { label: 'Code Editor', target: 'arena', group: 'Arena', keywords: 'language font indentation wrap autosave' },
   { label: 'Study Goals', target: 'arena', group: 'Arena', keywords: 'xp goal 50 100 200' },
   { label: 'Difficulty', target: 'arena', group: 'Arena', keywords: 'beginner intermediate advanced' },
+  { label: 'Default Track', target: 'learning-hub', group: 'Learning Hub', keywords: 'track frontend fullstack backend dsa filter' },
+  { label: 'Default Sort', target: 'learning-hub', group: 'Learning Hub', keywords: 'sort recent popular unanswered' },
+  { label: 'Guided Hints', target: 'learning-hub', group: 'Learning Hub', keywords: 'hints guidance tips' },
+  { label: 'Compact Feed', target: 'learning-hub', group: 'Learning Hub', keywords: 'compact density feed cards' },
   { label: 'Active AI Provider', target: 'ai-engine', group: 'AI Engine', keywords: 'built-in free personal key' },
   { label: 'Personal API Key', target: 'ai-engine', group: 'AI Engine', keywords: 'gemini groq openrouter key' },
   { label: 'Test & Verify Key', target: 'ai-engine', group: 'AI Engine', keywords: 'verify validate api key' },
   { label: 'Closing Soon', target: 'notifications', group: 'Notifications', keywords: 'deadline saved roles alerts' },
   { label: 'Matching Roles', target: 'notifications', group: 'Notifications', keywords: 'jobs skills alerts' },
   { label: 'Daily Streak', target: 'notifications', group: 'Notifications', keywords: 'streak reminder' },
-  { label: 'Weekly Rank', target: 'notifications', group: 'Notifications', keywords: 'leaderboard weekly' },
   { label: 'Replies & Mentions', target: 'notifications', group: 'Notifications', keywords: 'community comments' },
-  { label: 'Email Digest', target: 'notifications', group: 'Notifications', keywords: 'off weekly email' },
   { label: 'Show on Leaderboard', target: 'privacy', group: 'Privacy', keywords: 'visibility rank hide' },
   { label: 'Show Public Links', target: 'privacy', group: 'Privacy', keywords: 'github linkedin portfolio' },
   { label: 'Download My Data', target: 'privacy', group: 'Privacy', keywords: 'export json data' },
@@ -88,18 +93,20 @@ const SEARCH_INDEX: SearchEntry[] = [
 
 export interface SettingsModalProps {
   open: boolean;
-  activeTab: SettingsSectionId;
-  onTabChange: (tab: SettingsSectionId) => void;
+  activeTab: LearningHubSettingsSectionId;
+  onTabChange: (tab: LearningHubSettingsSectionId) => void;
   onClose: () => void;
   onNavigate?: (target: 'profile' | 'profile-career') => void;
 }
 
-function renderTab(tab: SettingsSectionId) {
+function renderTab(tab: LearningHubSettingsSectionId) {
   switch (tab) {
     case 'appearance':
       return <AppearanceSection />;
     case 'arena':
       return <ArenaSection />;
+    case 'learning-hub':
+      return <LearningHubSection />;
     case 'ai-engine':
       return <AIEngineSection />;
     case 'notifications':
@@ -129,7 +136,9 @@ export function SettingsModal({
   const [query, setQuery] = useState('');
   const [pill, setPill] = useState({ left: 0, width: 0, ready: false });
   const railRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef(new Map<SettingsSectionId, HTMLButtonElement>());
+  const tabRefs = useRef(
+    new Map<LearningHubSettingsSectionId, HTMLButtonElement>(),
+  );
   const searchRef = useRef<HTMLInputElement>(null);
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -144,6 +153,11 @@ export function SettingsModal({
     const measure = () => {
       const active = tabRefs.current.get(activeTab);
       if (!active) return;
+      if (rail.scrollWidth > rail.clientWidth + 1) {
+        const targetLeft =
+          active.offsetLeft - (rail.clientWidth - active.offsetWidth) / 2;
+        rail.scrollLeft = Math.max(0, targetLeft);
+      }
       setPill((prev) => {
         const next = {
           left: active.offsetLeft,
@@ -283,14 +297,14 @@ export function SettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-modal-title"
-        className="dp-settings-modal relative flex h-[86vh] w-[92vw] max-w-[1160px] flex-col overflow-hidden rounded-[24px] border border-border text-primary-text outline-none"
+        className="dp-settings-modal relative flex h-[86vh] w-[92vw] max-w-[1160px] flex-col overflow-hidden rounded-[24px] border border-[color:var(--dp-card-border)] text-[var(--dp-text)] outline-none"
       >
         <header className="shrink-0 px-5 pt-5 sm:px-6">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h1
                 id="settings-modal-title"
-                className="text-[26px] font-bold leading-none tracking-tight text-primary-text"
+                className="text-[26px] font-bold leading-none tracking-tight text-[var(--dp-text)]"
               >
                 Settings
               </h1>
@@ -299,7 +313,7 @@ export function SettingsModal({
             <div className="flex shrink-0 items-center gap-2">
               <div ref={searchWrapRef} className="relative">
                 <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary-text"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--dp-text-secondary)]"
                   aria-hidden="true"
                 />
                 <input
@@ -317,17 +331,17 @@ export function SettingsModal({
                   }}
                   placeholder="Search settings..."
                   aria-label="Search settings (Ctrl+K)"
-                  className="h-10 w-36 rounded-full border border-border bg-light-surface/80 pl-9 pr-12 text-[12.5px] text-primary-text outline-none transition-colors placeholder:text-secondary-text focus:border-[#7C3AED]/50 sm:w-60 sm:pr-16"
+                  className="h-10 w-36 rounded-full border border-[color:var(--dp-inset-border)] bg-[var(--dp-input-bg)] pl-9 pr-12 text-[12.5px] text-[var(--dp-text)] outline-none transition-colors placeholder:text-[var(--dp-text-secondary)] focus:border-[color:var(--dp-accent)] focus:ring-2 focus:ring-[var(--dp-accent-soft)] sm:w-60 sm:pr-16"
                 />
                 <span className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1 sm:flex">
-                  <kbd className="settings-search-kbd">Ctrl</kbd>
-                  <kbd className="settings-search-kbd">K</kbd>
+                  <kbd className="rounded-md border border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-[0.3rem] py-[0.05rem] font-mono text-[10px] font-semibold leading-[1.4] text-[var(--dp-text-secondary)]">Ctrl</kbd>
+                  <kbd className="rounded-md border border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-[0.3rem] py-[0.05rem] font-mono text-[10px] font-semibold leading-[1.4] text-[var(--dp-text-secondary)]">K</kbd>
                 </span>
 
                 {query.trim() && (
-                  <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[min(82vw,340px)] overflow-hidden rounded-2xl border border-border bg-light-surface shadow-xl">
+                  <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[min(82vw,340px)] overflow-hidden rounded-2xl border border-[color:var(--dp-card-border)] bg-[var(--dp-card-bg-solid)] shadow-xl">
                     {results.length === 0 ? (
-                      <p className="px-4 py-3 text-[12px] text-secondary-text">
+                      <p className="px-4 py-3 text-[12px] text-[var(--dp-text-secondary)]">
                         No settings match &ldquo;{query.trim()}&rdquo;.
                       </p>
                     ) : (
@@ -337,17 +351,17 @@ export function SettingsModal({
                             <button
                               type="button"
                               onClick={() => jumpTo(entry.target)}
-                              className="flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition-colors hover:bg-light-surface-subtle focus-visible:bg-light-surface-subtle focus-visible:outline-none"
+                              className="flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition-colors hover:bg-[var(--dp-accent-soft)] focus-visible:bg-[var(--dp-accent-soft)] focus-visible:outline-none"
                             >
                               <span className="min-w-0">
-                                <span className="block truncate text-[12.5px] font-semibold text-primary-text">
+                                <span className="block truncate text-[12.5px] font-semibold text-[var(--dp-text)]">
                                   {entry.label}
                                 </span>
-                                <span className="block text-[10.5px] text-secondary-text">
+                                <span className="block text-[10.5px] text-[var(--dp-text-secondary)]">
                                   {entry.group}
                                 </span>
                               </span>
-                              <span className="shrink-0 text-[10.5px] font-semibold text-secondary-text">
+                              <span className="shrink-0 text-[10.5px] font-semibold text-[var(--dp-text-secondary)]">
                                 Jump
                               </span>
                             </button>
@@ -363,7 +377,7 @@ export function SettingsModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close settings"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-light-surface/80 text-secondary-text transition-colors hover:bg-light-surface hover:text-primary-text active:scale-95"
+                className="dp-inset flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--dp-text-secondary)] transition-colors hover:text-[var(--dp-accent)] active:scale-95"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -375,15 +389,17 @@ export function SettingsModal({
               ref={railRef}
               role="tablist"
               aria-label="Settings sections"
-              className="no-scrollbar relative flex gap-1 overflow-x-auto rounded-full border border-border bg-light-surface/60 p-1.5"
+              className="no-scrollbar dp-inset relative flex gap-1 overflow-x-auto rounded-full p-1.5"
             >
               <span
                 aria-hidden="true"
-                className="dp-settings-tab-pill pointer-events-none absolute bottom-1.5 left-0 top-1.5 rounded-full bg-[#7C3AED] shadow-[0_10px_24px_-12px_rgba(124,58,237,0.9)]"
+                className="dp-settings-tab-pill pointer-events-none absolute bottom-1.5 left-0 top-1.5 rounded-full"
                 style={{
                   width: pill.width,
                   transform: `translate3d(${pill.left}px, 0, 0)`,
                   opacity: pill.ready ? 1 : 0,
+                  background: 'var(--dp-accent-grad)',
+                  boxShadow: 'var(--dp-accent-glow)',
                 }}
               />
               {TABS.map((tab) => {
@@ -406,10 +422,10 @@ export function SettingsModal({
                       if (!active) onTabChange(tab.id);
                     }}
                     className={cn(
-                      'relative z-10 inline-flex min-w-[7.25rem] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[12.5px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]/40',
+                      'relative z-10 inline-flex min-w-[6.5rem] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[12.5px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] sm:min-w-[7.25rem]',
                       active
                         ? 'text-white'
-                        : 'text-secondary-text hover:text-primary-text',
+                        : 'text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]',
                     )}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -431,13 +447,15 @@ export function SettingsModal({
           {renderTab(activeTab)}
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border/70 px-5 py-3 sm:px-6">
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[color:var(--dp-card-stroke)] px-5 py-3 sm:px-6">
           <span
             role="status"
             aria-live="polite"
             className={cn(
               'inline-flex items-center gap-1.5 text-[11.5px]',
-              saveStatus === 'error' ? 'text-danger-text' : 'text-secondary-text',
+              saveStatus === 'error'
+                ? 'text-danger-text'
+                : 'text-[var(--dp-text-secondary)]',
             )}
           >
             {saveStatus === 'error' ? (
@@ -454,7 +472,7 @@ export function SettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 items-center rounded-full bg-[#7C3AED] px-5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#6D28D9] active:scale-[0.985]"
+            className="dp-btn-primary inline-flex h-9 items-center px-5 text-[12.5px] font-semibold active:scale-[0.985]"
           >
             Done
           </button>

@@ -95,7 +95,7 @@ export function AnswerForm({ questionId, onSubmit }: AnswerFormProps) {
       onSubmit={handleSubmit}
       noValidate
       aria-busy={submitting}
-      className="rounded-[18px] border border-[#e6e7f1] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(17,18,22,0.05)] sm:p-6"
+      className="dp-card p-5 sm:p-6"
     >
       <h3 className="font-display text-[16px] font-semibold tracking-[-0.01em] text-primary-text">
         Your answer
@@ -187,7 +187,7 @@ export function AnswerForm({ questionId, onSubmit }: AnswerFormProps) {
           type="submit"
           disabled={submitting}
           aria-busy={submitting}
-          className={`inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#111216] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#24262c] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
+          className={`dp-btn-primary inline-flex h-10 items-center justify-center gap-2 px-5 text-[13px] font-semibold disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
         >
           {submitting && (
             <span

@@ -18,12 +18,12 @@ export function EmptyFeedState({
   onBrowseAll,
   onAskQuestion,
 }: EmptyFeedStateProps) {
-  const primaryClass = `inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#111216] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#24262c] ${FOCUS_RING}`;
-  const secondaryClass = `inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[#e6e7f1] bg-white px-5 text-[13px] font-semibold text-[#18191d] transition-colors hover:bg-[#fafafe] ${FOCUS_RING}`;
+  const primaryClass = `dp-btn-primary inline-flex h-10 items-center justify-center gap-1.5 px-5 text-[13px] font-semibold ${FOCUS_RING}`;
+  const secondaryClass = `dp-inset inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-5 text-[13px] font-semibold text-[var(--dp-text)] transition-colors hover:border-[var(--dp-accent-border)] ${FOCUS_RING}`;
 
   if (totalQuestions === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-[18px] border border-[#e6e7f1] bg-white px-6 py-12 text-center shadow-[0_2px_10px_-4px_rgba(17,18,22,0.05)] sm:py-16">
+      <div className="dp-card flex flex-col items-center gap-3 px-6 py-12 text-center sm:py-16">
         <span
           className="flex h-11 w-11 items-center justify-center rounded-full bg-light-surface-subtle text-secondary-text"
           aria-hidden="true"
@@ -60,7 +60,7 @@ export function EmptyFeedState({
   const isEmptySaved = isSavedTab && savedCount === 0;
 
   return (
-    <div className="flex flex-col items-center gap-3 rounded-[18px] border border-[#e6e7f1] bg-white px-6 py-12 text-center shadow-[0_2px_10px_-4px_rgba(17,18,22,0.05)] sm:py-16">
+    <div className="dp-card flex flex-col items-center gap-3 px-6 py-12 text-center sm:py-16">
       <span
         className="flex h-11 w-11 items-center justify-center rounded-full bg-light-surface-subtle text-secondary-text"
         aria-hidden="true"

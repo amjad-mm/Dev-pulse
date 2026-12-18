@@ -13,14 +13,16 @@ import {
   loadUserSettingsAndProfile,
   normalizeSettings,
   readStoredSettings,
+  saveUserPrivacyColumns,
   saveUserProfile,
   saveUserProfileSkills,
   saveUserSettings,
+  type ExtendedDevPulseSettings,
 } from '../lib/settings-service';
 import {
   DEFAULT_DEVPULSE_SETTINGS,
   DEFAULT_USER_PROFILE_FORM,
-  type DevPulseSettings,
+  type PrivacySettings,
   type UserProfileForm,
 } from '../types';
 
@@ -32,12 +34,15 @@ export interface SaveProfileOutcome {
 }
 
 interface SettingsContextValue {
-  settings: DevPulseSettings;
+  settings: ExtendedDevPulseSettings;
   profileForm: UserProfileForm;
   loading: boolean;
   saveStatus: SaveStatus;
   profileDirty: boolean;
-  updateSettings: (recipe: (prev: DevPulseSettings) => DevPulseSettings) => void;
+  updateSettings: (
+    recipe: (prev: ExtendedDevPulseSettings) => ExtendedDevPulseSettings,
+  ) => void;
+  updatePrivacy: (patch: Partial<PrivacySettings>) => void;
   updateProfileForm: (patch: Partial<UserProfileForm>) => void;
   saveProfileChanges: () => Promise<SaveProfileOutcome>;
   discardProfileChanges: () => void;
@@ -58,7 +63,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     refreshProfile,
   } = useAuth();
   const authUserId = user?.id ?? null;
-  const [settings, setSettings] = useState<DevPulseSettings>(() =>
+  const [settings, setSettings] = useState<ExtendedDevPulseSettings>(() =>
     readStoredSettings(),
   );
   const [profileForm, setProfileForm] = useState<UserProfileForm>(
@@ -107,7 +112,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const persistSettings = useCallback(
-    async (next: DevPulseSettings) => {
+    async (next: ExtendedDevPulseSettings) => {
       const seq = ++saveSeqRef.current;
       setSaveStatus('saving');
       try {
@@ -166,7 +171,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     profileOwnerId === authUserId ? profileForm : DEFAULT_USER_PROFILE_FORM;
 
   const updateSettings = useCallback(
-    (recipe: (prev: DevPulseSettings) => DevPulseSettings) => {
+    (
+      recipe: (prev: ExtendedDevPulseSettings) => ExtendedDevPulseSettings,
+    ) => {
       const next = normalizeSettings(recipe(settingsRef.current));
       settingsRef.current = next;
       setSettings(next);
@@ -179,6 +186,23 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       }, SETTINGS_SAVE_DEBOUNCE_MS);
     },
     [persistSettings],
+  );
+
+  const updatePrivacy = useCallback(
+    (patch: Partial<PrivacySettings>) => {
+      updateSettings((prev) => ({
+        ...prev,
+        privacy: { ...prev.privacy, ...patch },
+      }));
+      // Optimistic local state is already applied; mirror the two flags onto
+      // `profiles` immediately so leaderboard/public profile readers agree.
+      void saveUserPrivacyColumns({ ...settingsRef.current.privacy }).catch(
+        () => {
+          // Local state stays authoritative if the cloud columns are missing.
+        },
+      );
+    },
+    [updateSettings],
   );
 
   const updateProfileForm = useCallback((patch: Partial<UserProfileForm>) => {
@@ -291,6 +315,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       saveStatus,
       profileDirty,
       updateSettings,
+      updatePrivacy,
       updateProfileForm,
       saveProfileChanges,
       discardProfileChanges,
@@ -305,6 +330,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       saveStatus,
       profileDirty,
       updateSettings,
+      updatePrivacy,
       updateProfileForm,
       saveProfileChanges,
       discardProfileChanges,
@@ -325,6 +351,14 @@ export function useUserSettings(): SettingsContextValue {
     throw new Error('useUserSettings must be used within a SettingsProvider');
   }
   return context;
+}
+
+/**
+ * Safe variant for isolated components/tests that may render outside the
+ * provider; callers fall back to defaults when it returns null.
+ */
+export function useOptionalUserSettings(): SettingsContextValue | null {
+  return useContext(SettingsContext);
 }
 
 export type { SettingsContextValue };

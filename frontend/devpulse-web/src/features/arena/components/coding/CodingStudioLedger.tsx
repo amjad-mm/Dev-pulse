@@ -190,24 +190,27 @@ const DIFFICULTY_FILTER_CLASS: Record<
 > = {
   All: {
     active: 'border-[#111317] bg-[#111317] text-white shadow-xs',
-    inactive: 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+    inactive:
+      'border-[color:var(--dp-inset-border)] bg-[var(--dp-input-bg)] text-[color:var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[color:var(--dp-text)]',
   },
   Easy: {
     active: 'border-emerald-300 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-500/20',
-    inactive: 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700',
+    inactive:
+      'border-[color:var(--dp-inset-border)] bg-[var(--dp-input-bg)] text-[color:var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[color:var(--dp-text)]',
   },
   Medium: {
     active: 'border-amber-300 bg-amber-50 text-amber-700 ring-1 ring-amber-500/20',
-    inactive: 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700',
+    inactive:
+      'border-[color:var(--dp-inset-border)] bg-[var(--dp-input-bg)] text-[color:var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[color:var(--dp-text)]',
   },
   Hard: {
     active: 'border-rose-300 bg-rose-50 text-rose-700 ring-1 ring-rose-500/20',
-    inactive: 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700',
+    inactive:
+      'border-[color:var(--dp-inset-border)] bg-[var(--dp-input-bg)] text-[color:var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[color:var(--dp-text)]',
   },
 };
 
-const CARD_CLASS =
-  'min-w-0 rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]';
+const CARD_CLASS = 'dp-card min-w-0';
 
 const TOPIC_PREVIEW_COUNT = 5;
 
@@ -225,7 +228,7 @@ const StatusIcon: React.FC<{ solved: boolean; className?: string }> = ({
     <Circle
       role="img"
       aria-label="Unsolved"
-      className={`h-[18px] w-[18px] shrink-0 text-slate-300 ${className}`.trim()}
+      className={`h-[18px] w-[18px] shrink-0 text-[color:var(--dp-text-muted)] ${className}`.trim()}
     />
   );
 
@@ -238,7 +241,7 @@ const DifficultyPill: React.FC<{ difficulty: DifficultyTier }> = ({ difficulty }
 );
 
 const RewardPill: React.FC<{ xp: number }> = ({ xp }) => (
-  <span className="inline-flex items-center whitespace-nowrap rounded-full border border-violet-200/80 bg-violet-50 px-2 py-0.5 font-label-sm tabular-nums text-violet-700">
+  <span className="dp-pill-xp inline-flex items-center whitespace-nowrap px-2 py-0.5 font-label-sm tabular-nums">
     {`+${xp} XP`}
   </span>
 );
@@ -396,25 +399,25 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
         className={`${CARD_CLASS} flex min-w-0 flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between`}
       >
         <div className="min-w-0">
-          <p className="font-label-sm uppercase tracking-[0.16em] text-slate-400">
+          <p className="font-label-sm uppercase tracking-[0.16em] text-[color:var(--dp-text-muted)]">
             Coding Challenge · Problemset
           </p>
           <h1
             id="coding-studio-heading"
-            className="mt-1 break-words font-headline-lg text-[#111317]"
+            className="mt-1 break-words font-headline-lg text-[color:var(--dp-text)]"
           >
             DevPulse Coding Studio
           </h1>
           {!focusMode && (
             <>
-              <p className="mt-1 max-w-2xl break-words font-body-sm text-slate-500">
+              <p className="mt-1 max-w-2xl break-words font-body-sm text-[color:var(--dp-text-secondary)]">
                 {subtitle}
               </p>
               {hasStaticFallback && (
                 <p
                   role="status"
                   data-coding-fallback="true"
-                  className="mt-2 max-w-2xl break-words rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-2 font-body-sm text-amber-800"
+                  className="mt-2 max-w-2xl break-words rounded-xl border border-[color:var(--dp-inset-border)] bg-amber-50 px-3 py-2 font-body-sm text-amber-800"
                 >
                   Static fallback · {fallbackCount} of {stats.total} problems have no
                   matching Supabase challenge row yet. They stay read-only: local checks
@@ -434,8 +437,8 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
             title={focusMode ? 'Exit focus mode (Alt+F)' : 'Enter focus mode (Alt+F)'}
             className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3.5 font-body-sm transition-colors duration-150 motion-reduce:transition-none ${
               focusMode
-                ? 'border-[#111317] bg-[#111317] text-white'
-                : 'border-slate-200 bg-white text-[#111317] hover:bg-slate-50'
+                ? 'dp-btn-dark border-transparent text-white'
+                : 'dp-inset text-[color:var(--dp-text)] hover:bg-[var(--dp-card-bg-solid)]'
             } ${FOCUS_RING}`}
           >
             {focusMode ? (
@@ -448,7 +451,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
               className={`rounded-md border px-1.5 py-0.5 font-code text-[10px] leading-none ${
                 focusMode
                   ? 'border-white/20 bg-white/10 text-white/80'
-                  : 'border-slate-200 bg-slate-50 text-slate-500'
+                  : 'border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] text-[color:var(--dp-text-secondary)]'
               }`}
             >
               Alt+F
@@ -460,10 +463,10 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
       <section aria-label="Problem topics" className={`${CARD_CLASS} p-3 sm:p-4`}>
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <h2 className="font-label-sm uppercase tracking-[0.12em] text-slate-400">
+            <h2 className="font-label-sm uppercase tracking-[0.12em] text-[color:var(--dp-text-muted)]">
               Topics
             </h2>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 font-label-sm tabular-nums text-slate-500">
+            <span className="rounded-full bg-[var(--dp-inset-bg)] px-2 py-0.5 font-label-sm tabular-nums text-[color:var(--dp-text-secondary)]">
               {topics.length - 1}
             </span>
           </div>
@@ -472,7 +475,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
               type="button"
               onClick={() => setTopicsExpanded((value) => !value)}
               aria-expanded={topicsExpanded}
-              className={`inline-flex h-7 items-center gap-1 rounded-md px-2 font-label-sm text-slate-500 transition-colors duration-150 hover:bg-slate-50 hover:text-slate-800 motion-reduce:transition-none ${FOCUS_RING}`}
+              className={`inline-flex h-7 items-center gap-1 rounded-md px-2 font-label-sm text-[color:var(--dp-text-secondary)] transition-colors duration-150 hover:bg-[var(--dp-inset-bg)] hover:text-[color:var(--dp-text)] motion-reduce:transition-none ${FOCUS_RING}`}
             >
               {topicsExpanded ? 'Show less' : `Show all ${topics.length - 1}`}
               <ChevronDown
@@ -492,8 +495,8 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
             onClick={() => setFilters((previous) => ({ ...previous, topic: ALL_TOPICS }))}
             className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 font-label-sm transition-colors duration-150 motion-reduce:transition-none ${
               filters.topic === ALL_TOPICS
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                ? 'dp-btn-dark shadow-xs'
+                : 'border border-[color:var(--dp-inset-border)] bg-[var(--dp-input-bg)] text-[color:var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[color:var(--dp-text)]'
             } ${FOCUS_RING}`}
           >
             {ALL_TOPICS}
@@ -501,7 +504,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
               className={`rounded-full px-1.5 py-0.5 font-code text-[10px] leading-none tabular-nums ${
                 filters.topic === ALL_TOPICS
                   ? 'bg-white/15 text-white/80'
-                  : 'bg-slate-100 text-slate-500'
+                  : 'bg-[var(--dp-inset-bg)] text-[color:var(--dp-text-secondary)]'
               }`}
             >
               {challenges.length}
@@ -518,14 +521,16 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                 onClick={() => setFilters((previous) => ({ ...previous, topic }))}
                 className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 font-label-sm transition-colors duration-150 motion-reduce:transition-none ${
                   active
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'dp-btn-dark shadow-xs'
+                    : 'border border-[color:var(--dp-inset-border)] bg-[var(--dp-input-bg)] text-[color:var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)] hover:text-[color:var(--dp-text)]'
                 } ${FOCUS_RING}`}
               >
                 {topic}
                 <span
                   className={`rounded-full px-1.5 py-0.5 font-code text-[10px] leading-none tabular-nums ${
-                    active ? 'bg-white/15 text-white/80' : 'bg-slate-100 text-slate-500'
+                    active
+                      ? 'bg-white/15 text-white/80'
+                      : 'bg-[var(--dp-inset-bg)] text-[color:var(--dp-text-secondary)]'
                   }`}
                 >
                   {topicCounts.get(topic) ?? 0}
@@ -546,7 +551,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
             onChange={(event) =>
               setFilters((previous) => ({ ...previous, topic: event.target.value }))
             }
-            className={`h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-label-sm text-slate-700 ${FOCUS_RING}`}
+            className={`dp-input h-8 w-full px-2.5 font-label-sm ${FOCUS_RING}`}
           >
             {topics.map((topic) => (
               <option key={topic} value={topic}>
@@ -562,7 +567,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1 sm:max-w-sm">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--dp-text-muted)]"
                 aria-hidden="true"
               />
               <input
@@ -573,12 +578,12 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                 }
                 placeholder="Search by problem #, title, or tag..."
                 aria-label="Search coding challenges"
-                className={`h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50/80 pl-9 pr-3 font-body-sm text-[#111317] placeholder:text-transparent transition-colors focus:bg-white ${FOCUS_RING}`}
+                className={`dp-input h-9 w-full min-w-0 pl-9 pr-3 font-body-sm placeholder:text-transparent ${FOCUS_RING}`}
               />
               {!filters.search && (
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-9 top-1/2 -translate-y-1/2 font-body-sm text-slate-400"
+                  className="pointer-events-none absolute left-9 top-1/2 -translate-y-1/2 font-body-sm text-[color:var(--dp-text-muted)]"
                 >
                   Search questions...
                 </span>
@@ -596,7 +601,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                 sortBy === 'number' ? 'difficulty' : 'problem number'
               }`}
               title={`Sort by ${sortBy === 'number' ? 'difficulty' : 'problem number'}`}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-label-sm text-slate-600 transition-colors duration-150 hover:bg-slate-50 hover:text-slate-900 motion-reduce:transition-none ${FOCUS_RING}`}
+              className={`dp-inset inline-flex h-9 items-center gap-1.5 px-2.5 font-label-sm text-[color:var(--dp-text-secondary)] transition-colors duration-150 hover:text-[color:var(--dp-text)] motion-reduce:transition-none ${FOCUS_RING}`}
             >
               <ArrowUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">
@@ -634,7 +639,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
             <div
               role="group"
               aria-label="Filter by status"
-              className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5"
+              className="dp-inset inline-flex items-center rounded-full p-0.5"
             >
               {STATUS_FILTERS.map((status) => {
                 const active = filters.status === status;
@@ -646,8 +651,8 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                     onClick={() => setFilters((previous) => ({ ...previous, status }))}
                     className={`inline-flex h-7 items-center rounded-full px-2.5 font-label-sm transition-colors duration-150 motion-reduce:transition-none ${
                       active
-                        ? 'bg-white text-[#111317] shadow-xs'
-                        : 'text-slate-500 hover:text-[#111317]'
+                        ? 'bg-[var(--dp-card-bg-solid)] text-[color:var(--dp-text)] shadow-xs'
+                        : 'text-[color:var(--dp-text-secondary)] hover:text-[color:var(--dp-text)]'
                     } ${FOCUS_RING}`}
                   >
                     {status}
@@ -670,11 +675,11 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                 strokeWidth={3.5}
                 ariaLabel={solvedStatLabel}
               />
-              <span className="hidden items-baseline gap-1 whitespace-nowrap font-label-sm tabular-nums text-slate-600 sm:inline-flex">
-                <span className="font-semibold text-[#111317]">
+              <span className="hidden items-baseline gap-1 whitespace-nowrap font-label-sm tabular-nums text-[color:var(--dp-text-secondary)] sm:inline-flex">
+                <span className="font-semibold text-[color:var(--dp-text)]">
                   {stats.solved} / {stats.total}
                 </span>
-                <span className="text-slate-400">Solved</span>
+                <span className="text-[color:var(--dp-text-muted)]">Solved</span>
               </span>
             </div>
 
@@ -684,7 +689,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
               disabled={allSolved}
               aria-label="Quick Pick Unsolved"
               title="Pick one random unsolved problem"
-              className={`inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 font-label-sm text-white transition-colors duration-150 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-slate-900 motion-reduce:transition-none ${FOCUS_RING}`}
+              className={`dp-btn-dark inline-flex h-9 items-center gap-1.5 px-3 font-label-sm text-white transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0 motion-reduce:transition-none ${FOCUS_RING}`}
             >
               <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="sr-only">Quick Pick Unsolved</span>
@@ -706,22 +711,22 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
           {sorted.length === 0 ? (
             <div className="flex min-w-0 flex-col items-center justify-center gap-2 px-5 py-14 text-center">
               <span
-                className="mb-1 inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-500"
+                className="dp-inset mb-1 inline-flex h-10 w-10 items-center justify-center rounded-full text-[color:var(--dp-text-muted)]"
                 aria-hidden="true"
               >
                 <Search className="h-4 w-4" />
               </span>
-              <p className="font-title-md text-[#111317]">
+              <p className="font-title-md text-[color:var(--dp-text)]">
                 No challenges match these filters
               </p>
-              <p className="max-w-sm break-words font-body-sm text-slate-500">
+              <p className="max-w-sm break-words font-body-sm text-[color:var(--dp-text-secondary)]">
                 Try a different problem number, title, tag, or difficulty, or reset the
                 filters to see all {stats.total} problems.
               </p>
               <button
                 type="button"
                 onClick={resetFilters}
-                className={`mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 font-body-sm text-[#111317] transition-colors duration-150 hover:bg-slate-50 motion-reduce:transition-none ${FOCUS_RING}`}
+                className={`dp-inset mt-2 inline-flex h-9 items-center gap-1.5 px-4 font-body-sm text-[color:var(--dp-text)] transition-colors duration-150 hover:bg-[var(--dp-card-bg-solid)] motion-reduce:transition-none ${FOCUS_RING}`}
               >
                 <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Reset filters
@@ -741,40 +746,40 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                     <col className="w-9" />
                   </colgroup>
                   <thead>
-                    <tr className="border-b border-slate-100 bg-white">
+                    <tr className="border-b border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)]">
                       <th
                         scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-slate-400"
+                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
                       >
                         Status
                       </th>
                       <th
                         scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-slate-400"
+                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
                       >
                         {'# & Title'}
                       </th>
                       <th
                         scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-slate-400"
+                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
                       >
                         Topic
                       </th>
                       <th
                         scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-slate-400"
+                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
                       >
                         Difficulty
                       </th>
                       <th
                         scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-slate-400"
+                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
                       >
                         Est. Time
                       </th>
                       <th
                         scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-slate-400"
+                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
                       >
                         Reward
                       </th>
@@ -784,7 +789,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {sorted.map((challenge, index) => {
+                    {sorted.map((challenge) => {
                       const solved = isChallengeSolved(challenge, solvedIds);
                       return (
                         <tr
@@ -802,16 +807,14 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                               onOpenChallenge(challenge.id);
                             }
                           }}
-                          className={`coding-ledger-row group cursor-pointer border-b border-slate-100/80 transition-colors duration-150 last:border-b-0 hover:bg-slate-50/80 focus-visible:bg-slate-50/80 focus-visible:outline-none motion-reduce:transition-none ${
-                            index % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'
-                          }`}
+                          className="coding-ledger-row group cursor-pointer border-b border-[color:var(--dp-inset-border)] transition-colors duration-150 last:border-b-0 hover:bg-slate-50/80 focus-visible:bg-slate-50/80 focus-visible:outline-none motion-reduce:transition-none"
                         >
                           <td className="px-3 py-2.5 align-middle">
                             <StatusIcon solved={solved} />
                           </td>
                           <td className="min-w-0 px-3 py-2.5 align-middle">
                             <span className="flex min-w-0 flex-wrap items-center gap-2">
-                              <span className="break-words font-title-md font-semibold text-[#111317]">
+                              <span className="break-words font-title-md font-semibold text-[color:var(--dp-text)]">
                                 {`${formatProblemNumber(challenge.number)} ${challenge.title}`}
                               </span>
                               {challenge.dataSource === 'static-fallback' && (
@@ -821,7 +824,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                           </td>
                           <td className="min-w-0 px-3 py-2.5 align-middle">
                             <span
-                              className="block truncate font-body-sm text-slate-500"
+                              className="block truncate font-body-sm text-[color:var(--dp-text-secondary)]"
                               title={challenge.topic}
                             >
                               {challenge.topic}
@@ -834,7 +837,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                               {DIFFICULTY_LABEL[challenge.difficulty]}
                             </span>
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2.5 align-middle font-body-sm tabular-nums text-slate-500">
+                          <td className="whitespace-nowrap px-3 py-2.5 align-middle font-body-sm tabular-nums text-[color:var(--dp-text-secondary)]">
                             {`${challenge.estimatedMinutes} min`}
                           </td>
                           <td className="px-3 py-2.5 align-middle">
@@ -852,7 +855,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                                 onOpenChallenge(challenge.id);
                               }}
                               aria-label={`${solved ? 'Review' : 'Solve'} ${challenge.title}`}
-                              className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:bg-slate-100 motion-reduce:transition-none ${FOCUS_RING}`}
+                              className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-[color:var(--dp-text-muted)] transition-colors duration-150 hover:bg-[var(--dp-inset-bg)] hover:text-[color:var(--dp-text)] focus-visible:bg-[var(--dp-inset-bg)] motion-reduce:transition-none ${FOCUS_RING}`}
                             >
                               <span className="sr-only">{solved ? 'Review' : 'Solve'}</span>
                               <ArrowRight
@@ -868,8 +871,8 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                 </table>
               </div>
 
-              <ul className="flex flex-col divide-y divide-slate-100 md:hidden">
-                {sorted.map((challenge, index) => {
+              <ul className="flex flex-col gap-2 md:hidden">
+                {sorted.map((challenge) => {
                   const solved = isChallengeSolved(challenge, solvedIds);
                   return (
                     <li key={challenge.id} className="min-w-0">
@@ -880,14 +883,12 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                         data-difficulty={challenge.difficulty}
                         data-solved={solved ? 'true' : 'false'}
                         data-source={challenge.dataSource ?? 'unknown'}
-                        className={`coding-ledger-card group flex w-full min-w-0 flex-col gap-2.5 p-4 text-left transition-colors duration-150 hover:bg-slate-50/80 focus-visible:bg-slate-50/80 focus-visible:outline-none motion-reduce:transition-none ${
-                          index % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'
-                        }`}
+                        className="coding-ledger-card dp-card dp-card-interactive group flex w-full min-w-0 flex-col gap-2.5 p-4 text-left transition-colors duration-150 hover:bg-slate-50/80 focus-visible:bg-slate-50/80 focus-visible:outline-none motion-reduce:transition-none"
                       >
                         <span className="flex min-w-0 items-start justify-between gap-3">
                           <span className="flex min-w-0 items-start gap-2.5">
                             <StatusIcon solved={solved} className="mt-0.5" />
-                            <span className="min-w-0 break-words font-title-md font-semibold text-[#111317]">
+                            <span className="min-w-0 break-words font-title-md font-semibold text-[color:var(--dp-text)]">
                               {`${formatProblemNumber(challenge.number)} ${challenge.title}`}
                             </span>
                           </span>
@@ -900,14 +901,14 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                         <span className="flex min-w-0 flex-wrap items-center gap-2 pl-7">
                           <DifficultyPill difficulty={challenge.difficulty} />
                           {challenge.dataSource === 'static-fallback' && <FallbackPill />}
-                          <span className="break-words font-body-sm text-slate-500">
+                          <span className="break-words font-body-sm text-[color:var(--dp-text-secondary)]">
                             {challenge.topic}
                           </span>
-                          <span className="whitespace-nowrap font-body-sm tabular-nums text-slate-400">
+                          <span className="whitespace-nowrap font-body-sm tabular-nums text-[color:var(--dp-text-muted)]">
                             {`${challenge.estimatedMinutes} min`}
                           </span>
                         </span>
-                        <span className="flex items-center justify-end gap-1 pl-7 font-label-sm text-slate-500">
+                        <span className="flex items-center justify-end gap-1 pl-7 font-label-sm text-[color:var(--dp-text-secondary)]">
                           <span className="sr-only">{solved ? 'Review' : 'Solve'}</span>
                           <ArrowRight
                             className="coding-ledger-arrow h-3.5 w-3.5"
@@ -925,8 +926,8 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
 
         <aside aria-label="Coding progress" className="min-w-0 xl:sticky xl:top-4">
           <div className={`${CARD_CLASS} overflow-hidden`}>
-            <div className="border-b border-slate-100 px-4 py-3">
-              <h2 className="font-title-md text-[#111317]">Coding Progress</h2>
+            <div className="border-b border-[color:var(--dp-inset-border)] px-4 py-3">
+              <h2 className="font-title-md text-[color:var(--dp-text)]">Coding Progress</h2>
             </div>
             <div className="p-4">
               <div className="flex min-w-0 items-center gap-4">
@@ -938,11 +939,11 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                   ariaLabel={solvedStatLabel}
                 />
                 <div className="min-w-0">
-                  <p className="font-headline-md tabular-nums text-[#111317]">
+                  <p className="font-headline-md tabular-nums text-[color:var(--dp-text)]">
                     {stats.solved} / {stats.total}
                   </p>
-                  <p className="font-label-sm text-slate-500">Solved</p>
-                  <p className="mt-0.5 font-label-sm tabular-nums text-slate-400">
+                  <p className="font-label-sm text-[color:var(--dp-text-secondary)]">Solved</p>
+                  <p className="mt-0.5 font-label-sm tabular-nums text-[color:var(--dp-text-muted)]">
                     {stats.percent}% complete
                   </p>
                 </div>
@@ -953,8 +954,8 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                 {tiers.map((tier) => (
                   <div key={tier.key}>
                     <div className="flex items-center justify-between gap-2 font-label-sm">
-                      <span className="text-slate-600">{tier.label}</span>
-                      <span className="tabular-nums text-slate-400">
+                      <span className="text-[color:var(--dp-text-secondary)]">{tier.label}</span>
+                      <span className="tabular-nums text-[color:var(--dp-text-muted)]">
                         {percentOf(tier.stats.solved, tier.stats.total)}%
                       </span>
                     </div>
@@ -964,7 +965,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                       aria-valuemin={0}
                       aria-valuemax={tier.stats.total}
                       aria-valuenow={tier.stats.solved}
-                      className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+                      className="dp-inset mt-1.5 h-1.5 w-full overflow-hidden rounded-full"
                     >
                       <div
                         className={`h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none ${tier.barClass}`}
@@ -977,10 +978,10 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                 ))}
               </div>
 
-              <div className="mt-4 border-t border-slate-100 pt-3">
+              <div className="mt-4 border-t border-[color:var(--dp-inset-border)] pt-3">
                 <div className="flex items-center justify-between gap-2 font-label-sm">
-                  <span className="text-slate-500">Coding XP</span>
-                  <span className="tabular-nums font-semibold text-[#111317]">
+                  <span className="text-[color:var(--dp-text-secondary)]">Coding XP</span>
+                  <span className="tabular-nums font-semibold text-[color:var(--dp-text)]">
                     {stats.earnedXp} / {stats.totalXp}
                   </span>
                 </div>
@@ -990,14 +991,14 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                   aria-valuemin={0}
                   aria-valuemax={stats.totalXp}
                   aria-valuenow={stats.earnedXp}
-                  className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+                  className="dp-inset mt-1.5 h-1.5 w-full overflow-hidden rounded-full"
                 >
                   <div
-                    className="h-full rounded-full bg-violet-500 transition-[width] duration-500 motion-reduce:transition-none"
+                    className="h-full rounded-full bg-[var(--dp-accent)] transition-[width] duration-500 motion-reduce:transition-none"
                     style={{ width: `${percentOf(stats.earnedXp, stats.totalXp)}%` }}
                   />
                 </div>
-                <p className="mt-1.5 font-label-sm tabular-nums text-slate-400">
+                <p className="mt-1.5 font-label-sm tabular-nums text-[color:var(--dp-text-muted)]">
                   {totalXpStatLabel}
                 </p>
               </div>

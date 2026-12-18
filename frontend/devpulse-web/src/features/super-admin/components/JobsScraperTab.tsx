@@ -237,7 +237,7 @@ function ContactBadges({ job }: { job: AdminJobRow }) {
           target="_blank"
           rel="noopener noreferrer"
           title={job.apply_url ?? safeApplyUrl}
-          className="sa-pill sa-pill-violet !px-2 !py-0.5 transition-opacity hover:opacity-80"
+          className="sa-pill sa-pill-accent !px-2 !py-0.5 transition-opacity hover:opacity-80"
         >
           <ExternalLink className="h-3 w-3" aria-hidden="true" />
           Official Site
@@ -245,7 +245,7 @@ function ContactBadges({ job }: { job: AdminJobRow }) {
       ) : job.apply_url ? (
         <span
           title={job.apply_url}
-          className="sa-pill sa-pill-violet !px-2 !py-0.5"
+          className="sa-pill sa-pill-accent !px-2 !py-0.5"
         >
           <ExternalLink className="h-3 w-3" aria-hidden="true" />
           Official Site
@@ -1129,7 +1129,7 @@ export function JobsScraperTab({
                   Verified Contact Channels
                 </p>
                 <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                  Provide at least one of HR email, HR phone, or an official apply URL.
+                  At least one of HR email, HR phone, or apply URL.
                 </p>
               </div>
 
@@ -1419,9 +1419,7 @@ export function JobsScraperTab({
               </p>
             </div>
             <p className="text-xs leading-relaxed text-[var(--sa-text-muted)]">
-              The deletion is recorded in the admin audit log. Pending bookmarks
-              or application records linked to this job will be affected by the
-              database cascade rules.
+              Recorded in admin_audit_logs. Cascade rules affect linked bookmarks and applications.
             </p>
           </div>
         </Modal>

@@ -64,16 +64,16 @@ export function AIEngineSection() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-[18px] font-bold tracking-tight text-primary-text">
+        <h2 className="text-[18px] font-bold tracking-tight text-[var(--dp-text)]">
           AI Engine
         </h2>
-        <p className="mt-0.5 text-[12px] text-secondary-text">
+        <p className="mt-0.5 text-[12px] text-[var(--dp-text-secondary)]">
           Choose the AI that powers your workspace.
         </p>
       </div>
 
       <section className="dp-settings-card p-5">
-        <h3 className="text-[14px] font-semibold text-primary-text">
+        <h3 className="text-[14px] font-semibold text-[var(--dp-text)]">
           Active AI Provider
         </h3>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -82,10 +82,10 @@ export function AIEngineSection() {
             aria-pressed={mode === 'builtin'}
             onClick={() => chooseMode('builtin')}
             className={cn(
-              'flex h-11 items-center justify-center rounded-full border px-4 text-[12.5px] font-semibold transition-colors duration-150 active:scale-[0.985]',
+              'flex h-11 items-center justify-center rounded-full px-4 text-[12.5px] font-semibold transition-colors duration-150 active:scale-[0.985]',
               mode === 'builtin'
-                ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
-                : 'border-border bg-light-surface/60 text-primary-text hover:border-[#7C3AED]/40',
+                ? 'dp-btn-primary'
+                : 'border border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] text-[var(--dp-text)] hover:border-[color:var(--dp-accent-border)]',
             )}
           >
             DevPulse Built-in AI (Free)
@@ -104,7 +104,7 @@ export function AIEngineSection() {
             Use My API Key
           </HoverNeonAIButton>
         </div>
-        <p className="mt-2 text-[11px] text-secondary-text">
+        <p className="mt-2 text-[11px] text-[var(--dp-text-secondary)]">
           {mode === 'builtin'
             ? 'Built-in AI is active. Free daily caps apply.'
             : 'Your personal key is active. It stays in this browser.'}
@@ -112,7 +112,7 @@ export function AIEngineSection() {
       </section>
 
       <section className="dp-settings-card p-5">
-        <h3 className="text-[14px] font-semibold text-primary-text">
+        <h3 className="text-[14px] font-semibold text-[var(--dp-text)]">
           Your Personal API Key
         </h3>
 
@@ -120,7 +120,7 @@ export function AIEngineSection() {
           <div>
             <label
               htmlFor="settings-ai-provider"
-              className="mb-1.5 block text-[12.5px] font-semibold text-primary-text"
+              className="mb-1.5 block text-[12.5px] font-semibold text-[var(--dp-text)]"
             >
               Provider
             </label>
@@ -131,7 +131,7 @@ export function AIEngineSection() {
               onChange={(event) =>
                 chooseProvider(event.target.value as AiProviderId)
               }
-              className={settingsInputClass}
+              className={cn(settingsInputClass, 'dp-input')}
             >
               {AI_PROVIDER_OPTIONS.map((option) => (
                 <option key={option.id} value={option.id}>
@@ -144,13 +144,13 @@ export function AIEngineSection() {
           <div>
             <label
               htmlFor="settings-ai-key"
-              className="mb-1.5 block text-[12.5px] font-semibold text-primary-text"
+              className="mb-1.5 block text-[12.5px] font-semibold text-[var(--dp-text)]"
             >
               API Key
             </label>
             <div className="relative">
               <KeyRound
-                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary-text"
+                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--dp-text-secondary)]"
                 aria-hidden="true"
               />
               <input
@@ -163,14 +163,14 @@ export function AIEngineSection() {
                 onChange={(event) => handleKeyChange(event.target.value)}
                 onBlur={() => writeAiKey(provider, key)}
                 placeholder={`Paste your ${getProviderLabel(provider)} key`}
-                className={cn(settingsInputClass, 'pl-9 pr-10')}
+                className={cn(settingsInputClass, 'dp-input pl-9 pr-10')}
               />
               <button
                 type="button"
                 onClick={() => setShowKey((value) => !value)}
                 aria-label={showKey ? 'Hide API key' : 'Show API key'}
                 aria-pressed={showKey}
-                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-secondary-text transition-colors hover:bg-light-surface-subtle hover:text-primary-text"
+                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--dp-text-secondary)] transition-colors hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)]"
               >
                 {showKey ? (
                   <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -212,7 +212,7 @@ export function AIEngineSection() {
           )}
         </div>
 
-        <p className="mt-3 text-[11px] leading-relaxed text-secondary-text">
+        <p className="mt-3 text-[11px] leading-relaxed text-[var(--dp-text-secondary)]">
           Stored locally in your browser only — falls back to DevPulse AI if
           turned off.
         </p>

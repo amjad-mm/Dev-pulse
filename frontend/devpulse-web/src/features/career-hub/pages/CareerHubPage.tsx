@@ -24,6 +24,7 @@ import { useLiveBoardJobs } from "../hooks/useLiveBoardJobs";
 import { usePriorityLocation } from "../hooks/usePriorityLocation";
 import { filterRealApplications } from "../lib/application-records";
 import { mapEnrichedJobToListing } from "../lib/map-job-adapter";
+import "../styles/career-hub.css";
 
 const CAREER_TAB_TO_PARAM: Partial<Record<CareerTab, string>> = {
   jobs: "jobs",
@@ -67,18 +68,18 @@ class MapTabErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex h-full w-full items-center justify-center bg-light-surface p-6 text-center">
-          <div className="max-w-sm rounded-2xl border border-border bg-light-surface p-6">
-            <h2 className="font-headline-md text-primary-text">
+        <div className="flex h-full w-full items-center justify-center bg-[var(--dp-card-bg-solid)] p-6 text-center">
+          <div className="dp-card max-w-sm p-6">
+            <h2 className="font-headline-md text-[var(--dp-text)]">
               Could not initialize India Map
             </h2>
-            <p className="mt-2 font-body-sm text-secondary-text">
+            <p className="mt-2 font-body-sm text-[var(--dp-text-secondary)]">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => this.setState({ hasError: false, message: "" })}
-              className="mt-4 h-9 rounded-full bg-accent px-4 font-body-sm text-accent-contrast hover:opacity-90 cursor-pointer"
+              className="dp-btn-primary mt-4 h-9 px-4 font-body-sm font-semibold cursor-pointer"
             >
               Retry Map
             </button>
@@ -339,11 +340,11 @@ export const CareerHubView: React.FC = () => {
   );
 
   return (
-    <div className="flex flex-col gap-5 overflow-x-clip">
+    <div className="career-hub-root flex flex-col gap-5 overflow-x-clip text-[var(--dp-text)]">
       {/* Page Header */}
       <div>
-        <h1 className="font-headline-lg text-primary-text">Career Hub</h1>
-        <p className="text-sm text-secondary-text">
+        <h1 className="font-headline-lg text-[var(--dp-text)]">Career Hub</h1>
+        <p className="text-sm text-[var(--dp-text-secondary)]">
           Bridgeon partner roles, live India &amp; Kerala jobs, and resume tools.
         </p>
       </div>
@@ -351,7 +352,7 @@ export const CareerHubView: React.FC = () => {
       {/* Sub-Tabs */}
       <nav
         aria-label="Career Hub sections"
-        className="flex flex-wrap items-center gap-2 border-b border-border pb-3.5"
+        className="flex flex-wrap items-center gap-2 border-b border-[var(--dp-inset-border)] pb-3.5"
       >
         {(
           [
@@ -375,8 +376,8 @@ export const CareerHubView: React.FC = () => {
               onClick={() => handleSelectCareerTab(tab.id)}
               className={`rounded-full px-4 py-2 text-sm font-medium transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
                 active
-                  ? "bg-accent text-accent-contrast"
-                  : "bg-light-surface text-secondary-text border border-border hover:text-primary-text"
+                  ? "border border-transparent bg-[var(--dp-accent-deep)] text-white shadow-sm"
+                  : "border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] text-[var(--dp-text-secondary)] hover:border-[var(--dp-accent-border)] hover:text-[var(--dp-text)]"
               }`}
             >
               <span>{tab.label}</span>
@@ -384,8 +385,8 @@ export const CareerHubView: React.FC = () => {
                 <span
                   className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${
                     active
-                      ? "bg-accent-contrast/20 text-accent-contrast"
-                      : "bg-light-surface-subtle text-secondary-text"
+                      ? "bg-[rgba(255,255,255,0.22)] text-white"
+                      : "bg-[var(--dp-inset-bg)] text-[var(--dp-text-secondary)]"
                   }`}
                 >
                   {tab.count}
@@ -442,21 +443,21 @@ export const CareerHubView: React.FC = () => {
           aria-label="Interactive 2.5D India and Kerala Job Map"
           className={
             isMapFullscreen
-              ? "fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-light-surface"
-              : "relative w-full overflow-hidden rounded-2xl border border-border bg-light-surface shadow-2xs"
+              ? "fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-[var(--dp-canvas)]"
+              : "relative w-full overflow-hidden rounded-2xl border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] shadow-2xs"
           }
         >
           <MapTabErrorBoundary>
             <Suspense
               fallback={
                 <div
-                  className="flex h-full min-h-[420px] w-full items-center justify-center jm-map-viewport text-secondary-text"
+                  className="jm-map-viewport flex h-full min-h-[420px] w-full items-center justify-center text-[var(--dp-text-secondary)]"
                   role="status"
                   aria-live="polite"
                 >
                   <div className="flex flex-col items-center gap-3">
-                    <div className="h-9 w-9 rounded-full border-2 border-border border-t-accent animate-spin" />
-                    <p className="text-xs font-medium text-primary-text">
+                    <div className="h-9 w-9 rounded-full border-2 border-[var(--dp-inset-border)] border-t-[var(--dp-accent)] animate-spin" />
+                    <p className="text-xs font-medium text-[var(--dp-text)]">
                       Loading 3D All-India &amp; Kerala Job Map…
                     </p>
                   </div>

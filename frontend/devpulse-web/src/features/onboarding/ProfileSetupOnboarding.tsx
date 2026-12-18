@@ -71,7 +71,7 @@ const PASSWORD_MIN_LENGTH = 8;
  * Email+Password signups). Continue persists the profile fields and marks
  * `onboarding_completed = true`.
  * Step 2 (optional): Short Bio, Core Skills pills and a GitHub/Portfolio URL,
- * with a ghost Skip action and the violet Enter DevPulse action.
+ * with a ghost Skip action and the burnt terracotta Enter DevPulse action.
  */
 export function ProfileSetupOnboarding({
   onFinished,
@@ -530,7 +530,7 @@ export function ProfileSetupOnboarding({
 
       <main className="dp-onboarding-stage">
         <section
-          className="dp-onboarding-card"
+          className="dp-card dp-onboarding-card"
           aria-labelledby="onboarding-title"
           data-onboarding-card
         >
@@ -546,7 +546,7 @@ export function ProfileSetupOnboarding({
           </div>
 
           <div
-            className="dp-onboarding-progress"
+            className="dp-inset dp-onboarding-progress"
             role="progressbar"
             aria-label="Profile setup progress"
             aria-valuemin={0}
@@ -583,9 +583,6 @@ export function ProfileSetupOnboarding({
               <h1 id="onboarding-title" className="dp-onboarding-title">
                 Set up your profile
               </h1>
-              <p className="dp-onboarding-subtitle">
-                A few details to personalize your DevPulse space.
-              </p>
 
               <form
                 className="dp-onboarding-form"
@@ -620,7 +617,7 @@ export function ProfileSetupOnboarding({
                         : undefined
                     }
                     className={cn(
-                      'dp-onboarding-input',
+                      'dp-input dp-onboarding-input',
                       fullNameError && 'is-invalid',
                     )}
                   />
@@ -644,7 +641,7 @@ export function ProfileSetupOnboarding({
                   </label>
                   <div
                     className={cn(
-                      'dp-onboarding-username-shell',
+                      'dp-input dp-onboarding-username-shell',
                       usernameInvalid && 'is-invalid',
                     )}
                   >
@@ -679,7 +676,7 @@ export function ProfileSetupOnboarding({
                         className="dp-onboarding-check-status is-available"
                         data-username-status="available"
                       >
-                        <span aria-hidden="true">✓</span> Available
+                        <Check aria-hidden="true" /> Available
                       </span>
                     )}
                   </div>
@@ -701,7 +698,7 @@ export function ProfileSetupOnboarding({
                   </label>
                   <div
                     className={cn(
-                      'dp-onboarding-location-shell',
+                      'dp-input dp-onboarding-location-shell',
                       shownLocationError && 'is-invalid',
                     )}
                   >
@@ -771,7 +768,7 @@ export function ProfileSetupOnboarding({
                     </label>
                     <div
                       className={cn(
-                        'dp-onboarding-password-shell',
+                        'dp-input dp-onboarding-password-shell',
                         shownPasswordError && 'is-invalid',
                       )}
                     >
@@ -827,7 +824,7 @@ export function ProfileSetupOnboarding({
                         id="onboarding-password-hint"
                         className="dp-onboarding-helper"
                       >
-                        Minimum 8 characters.
+                        8+ characters.
                       </p>
                     )}
                   </div>
@@ -841,7 +838,7 @@ export function ProfileSetupOnboarding({
 
                 <button
                   type="submit"
-                  className="dp-onboarding-primary-btn"
+                  className="dp-btn-primary dp-onboarding-primary-btn"
                   disabled={!canContinue}
                 >
                   {saving ? (
@@ -853,10 +850,6 @@ export function ProfileSetupOnboarding({
                     </>
                   )}
                 </button>
-
-                <p className="dp-onboarding-footnote">
-                  Step 2 (Bio, Skills &amp; Links) can be skipped
-                </p>
               </form>
             </div>
           ) : (
@@ -870,10 +863,6 @@ export function ProfileSetupOnboarding({
                 >
                   Add your developer details
                 </h1>
-                <p className="dp-onboarding-subtitle">
-                  Optional — tell people what you build and where to find your
-                  work.
-                </p>
               </div>
 
               <form
@@ -907,7 +896,7 @@ export function ProfileSetupOnboarding({
                     placeholder="Full-stack developer building calm, useful interfaces."
                     maxLength={BIO_MAX_LENGTH}
                     disabled={saving}
-                    className="dp-onboarding-textarea"
+                    className="dp-input dp-onboarding-textarea"
                   />
                 </div>
 
@@ -972,7 +961,7 @@ export function ProfileSetupOnboarding({
                         : 'onboarding-portfolio-hint'
                     }
                     className={cn(
-                      'dp-onboarding-input',
+                      'dp-input dp-onboarding-input',
                       urlError && 'is-invalid',
                     )}
                   />
@@ -989,7 +978,7 @@ export function ProfileSetupOnboarding({
                       id="onboarding-portfolio-hint"
                       className="dp-onboarding-helper"
                     >
-                      Optional — shown on your public profile.
+                      Optional
                     </p>
                   )}
                 </div>
@@ -1003,7 +992,7 @@ export function ProfileSetupOnboarding({
                 <div className="dp-onboarding-step2-actions">
                   <button
                     type="submit"
-                    className="dp-onboarding-primary-btn"
+                    className="dp-btn-primary dp-onboarding-primary-btn"
                     disabled={saving}
                   >
                     {saving ? (

@@ -583,7 +583,7 @@ export function SupportTicketsTab({
                         </p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           {selectedTicket.entity_type ? (
-                            <span className="sa-pill sa-pill-violet">
+                            <span className="sa-pill sa-pill-accent">
                               {formatLabel(selectedTicket.entity_type)}
                             </span>
                           ) : null}
@@ -596,7 +596,7 @@ export function SupportTicketsTab({
                       </>
                     ) : (
                       <p className="mt-1 text-xs text-[var(--sa-text-muted)]">
-                        No linked item attached to this ticket.
+                        No linked item.
                       </p>
                     )}
                   </div>
@@ -657,7 +657,7 @@ export function SupportTicketsTab({
 
                       {diagnosticsEntries.length === 0 ? (
                         <p className="text-xs text-[var(--sa-text-muted)]">
-                          No additional diagnostics were attached.
+                          No extra diagnostics attached.
                         </p>
                       ) : (
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -686,7 +686,7 @@ export function SupportTicketsTab({
                     DevPulse Team Reply
                   </label>
                   <p className="mt-0.5 text-[11px] text-[var(--sa-text-muted)]">
-                    This reply is saved to the ticket record and shown to the reporter.
+                    Saved to this ticket · visible to reporter.
                   </p>
                   <textarea
                     id="admin-reply-textarea"

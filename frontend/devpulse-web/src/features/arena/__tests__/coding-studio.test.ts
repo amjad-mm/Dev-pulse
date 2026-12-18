@@ -624,8 +624,8 @@ describe('CodingStudioLedger presentation', () => {
     expect(markup).toContain('bg-emerald-50 text-emerald-700');
     expect(markup).toContain('bg-amber-50 text-amber-700');
     expect(markup).toContain('bg-rose-50 text-rose-700');
-    expect(markup).toContain('bg-violet-50');
-    expect(markup).toContain('text-violet-700');
+    expect(markup).toContain('dp-pill-xp');
+    expect(markup).toContain('dp-card');
     expect(markup).toContain('bg-[#111317]');
     expect(markup).not.toContain('Local preview data.');
     expect(markup).not.toContain('Reset filters');

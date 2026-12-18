@@ -189,10 +189,10 @@ export const CommunityView: React.FC = () => {
           </h1>
           <p className="font-body-sm text-secondary-text">
             {communityTab === "opportunities"
-              ? "Discover student-led projects, pitch your own idea, and request to join a team."
+              ? "Discover and join student-led projects."
               : communityTab === "my-projects"
-                ? "Manage the projects you own, the teams you joined, and your join requests."
-                : "Share build logs, show off demos, and team up with fellow developers."}
+                ? "Manage your projects and join requests."
+                : "Share builds, demos, and ideas with fellow developers."}
           </p>
         </div>
 
@@ -200,7 +200,7 @@ export const CommunityView: React.FC = () => {
           <button
             type="button"
             onClick={() => setCreatePostOpen(true)}
-            className="h-9 inline-flex items-center justify-center gap-1.5 rounded-full bg-dark-card text-white px-5 font-body-sm hover:bg-[#202124] shrink-0"
+            className="dp-btn-dark h-9 inline-flex items-center justify-center gap-1.5 px-5 font-body-sm shrink-0"
           >
             <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
               edit_square

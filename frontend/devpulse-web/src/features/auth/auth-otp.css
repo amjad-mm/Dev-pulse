@@ -1,28 +1,72 @@
 /* ============================================================================
-   Auth glass surfaces + pure 6-digit Email OTP screen.
-   macOS frosted lavender-white glass; full `[data-theme="dark"]` support.
+   Auth surfaces — warm vanilla / matte obsidian glass + burnt terracotta
+   accent — and the pure 6-digit Email OTP screen.
+   Light default; `[data-theme="dark"]` and `.dark` are driven by theme tokens.
    ============================================================================ */
+
+/* ------------------ Auth layout: obsidian left, canvas right -------------- */
+
+aside.auth-hero {
+  background-color: var(--dp-obsidian);
+  background-image:
+    radial-gradient(circle at 72% 22%, rgba(56, 189, 248, 0.1), transparent 42%),
+    radial-gradient(circle at 24% 84%, rgba(255, 255, 255, 0.06), transparent 46%);
+  color: var(--dp-obsidian-text);
+}
+
+aside.auth-hero::before {
+  background:
+    radial-gradient(32% 32% at 38% 42%, rgba(255, 255, 255, 0.1), transparent 70%),
+    radial-gradient(30% 30% at 66% 62%, rgba(56, 189, 248, 0.16), transparent 70%);
+  filter: blur(30px);
+}
+
+/* Right-hand auth column inherits the warm vanilla / obsidian canvas. */
+.auth-hero ~ div {
+  background-color: var(--dp-canvas);
+  background-image: var(--dp-canvas-glow);
+  color: var(--dp-text);
+}
 
 /* ------------------------- login right-side glass card -------------------- */
 
-.auth-login-card {
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  background: rgba(255, 255, 255, 0.66);
-  box-shadow:
-    0 26px 64px -30px rgba(70, 52, 132, 0.3),
-    0 10px 24px -16px rgba(70, 52, 132, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  -webkit-backdrop-filter: blur(26px) saturate(170%);
-  backdrop-filter: blur(26px) saturate(170%);
+section.auth-login-card {
+  color: var(--dp-text);
+  border: 1px solid var(--dp-card-stroke);
+  border-radius: var(--dp-radius-card);
+  background: var(--dp-card-bg);
+  box-shadow: var(--dp-shadow-card);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
 }
 
-[data-theme='dark'] .auth-login-card {
-  border-color: rgba(255, 255, 255, 0.11);
-  background: rgba(20, 21, 30, 0.68);
-  box-shadow:
-    0 30px 70px -32px rgba(0, 0, 0, 0.8),
-    0 10px 26px -18px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+/* ------------------------- inset segmented switcher ----------------------- */
+
+.auth-segmented {
+  border-radius: 9999px;
+}
+
+.auth-segment-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dp-text-secondary);
+}
+
+.auth-segment-tab:hover {
+  color: var(--dp-text);
+}
+
+.auth-segment-tab.is-active,
+.auth-segment-tab[aria-selected='true'] {
+  border-color: var(--dp-card-stroke);
+  background: var(--dp-card-bg-solid);
+  box-shadow: var(--dp-shadow-card);
+  color: var(--dp-text);
+}
+
+.auth-segment-tab:focus-visible {
+  outline: 2px solid var(--dp-accent);
+  outline-offset: 2px;
 }
 
 /* ------------------------------ OTP boxes --------------------------------- */
@@ -34,27 +78,25 @@
   width: 100%;
 }
 
-.dp-otp-box {
+.dp-input.dp-otp-box {
   width: 100%;
   min-width: 0;
   aspect-ratio: 1 / 1;
   max-height: 66px;
   padding: 0;
-  border: 1px solid rgba(203, 206, 228, 0.9);
-  border-radius: 16px;
+  border: 1px solid var(--dp-inset-border);
+  border-radius: var(--dp-radius-control);
   outline: none;
-  background: rgba(255, 255, 255, 0.76);
-  box-shadow:
-    0 2px 6px rgba(30, 22, 70, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  color: #171724;
+  background: var(--dp-input-bg);
+  box-shadow: var(--dp-shadow-inset);
+  color: var(--dp-text);
   font-family: var(--font-display);
   font-size: clamp(20px, 4.4vw, 25px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: center;
-  caret-color: #7c3aed;
+  caret-color: var(--dp-accent);
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease,
@@ -62,61 +104,38 @@
     transform 160ms ease;
 }
 
-.dp-otp-box:hover:not(:disabled) {
-  border-color: rgba(172, 175, 214, 0.95);
+.dp-otp-inputs .dp-otp-box:hover:not(:disabled) {
+  border-color: var(--dp-accent-border);
 }
 
-.dp-otp-box:focus {
-  border-color: #7c3aed;
-  background: rgba(255, 255, 255, 0.94);
+.dp-otp-inputs .dp-otp-box:focus {
+  border-color: var(--dp-accent);
+  background: var(--dp-card-bg-solid);
   box-shadow:
-    0 0 0 4px rgba(124, 58, 237, 0.16),
-    0 8px 18px -12px rgba(109, 40, 217, 0.5);
+    0 0 0 4px var(--dp-accent-soft),
+    0 8px 18px -12px rgba(68, 48, 30, 0.35);
   transform: translateY(-1px);
 }
 
-.dp-otp-box:disabled {
+.dp-otp-inputs .dp-otp-box:disabled {
   cursor: not-allowed;
   opacity: 0.55;
-}
-
-[data-theme='dark'] .dp-otp-box {
-  border-color: rgba(255, 255, 255, 0.13);
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow:
-    0 2px 8px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  color: #f4f5f8;
-  caret-color: #a78bfa;
-}
-
-[data-theme='dark'] .dp-otp-box:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.24);
-}
-
-[data-theme='dark'] .dp-otp-box:focus {
-  border-color: #a78bfa;
-  background: rgba(255, 255, 255, 0.11);
-  box-shadow: 0 0 0 4px rgba(167, 139, 250, 0.22);
 }
 
 /* --------------------------- OTP verification screen ---------------------- */
 
 .dp-otp-root {
-  --otp-text: #171724;
-  --otp-text-secondary: #4f5265;
-  --otp-text-muted: #666a7d;
-  --otp-accent: #6d28d9;
-  --otp-danger: #b91c1c;
-  --otp-card-bg: rgba(255, 255, 255, 0.62);
-  --otp-card-border: rgba(255, 255, 255, 0.84);
-  --otp-card-shadow:
-    0 30px 80px -32px rgba(71, 49, 140, 0.36),
-    0 12px 32px -18px rgba(71, 49, 140, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --otp-medallion-border: rgba(255, 255, 255, 0.95);
-  --otp-link-bg: rgba(255, 255, 255, 0.5);
-  --otp-link-border: rgba(255, 255, 255, 0.75);
+  --otp-text: var(--dp-text);
+  --otp-text-secondary: var(--dp-text-secondary);
+  --otp-text-muted: var(--dp-text-muted);
+  --otp-accent: var(--dp-accent);
+  --otp-danger: var(--dp-danger);
+  --otp-card-bg: var(--dp-card-bg);
+  --otp-card-border: var(--dp-card-stroke);
+  --otp-card-shadow: var(--dp-shadow-card);
+  --otp-medallion-border: var(--dp-card-border);
+  --otp-link-bg: var(--dp-accent-soft);
+  --otp-link-border: var(--dp-accent-border);
 
   position: fixed;
   inset: 0;
@@ -130,7 +149,8 @@
   max-width: 100%;
   overflow-x: hidden;
   overflow-y: auto;
-  background-color: #f8f7fd;
+  background-color: var(--dp-canvas);
+  background-image: var(--dp-canvas-glow);
   color: var(--otp-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -143,27 +163,8 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(
-      46% 52% at 12% 10%,
-      rgba(196, 181, 253, 0.5) 0%,
-      rgba(196, 181, 253, 0) 70%
-    ),
-    radial-gradient(
-      40% 48% at 86% 16%,
-      rgba(191, 219, 254, 0.52) 0%,
-      rgba(191, 219, 254, 0) 72%
-    ),
-    radial-gradient(
-      38% 42% at 72% 82%,
-      rgba(221, 214, 254, 0.42) 0%,
-      rgba(221, 214, 254, 0) 72%
-    ),
-    radial-gradient(
-      44% 46% at 10% 88%,
-      rgba(209, 250, 229, 0.62) 0%,
-      rgba(209, 250, 229, 0) 72%
-    ),
-    linear-gradient(155deg, #fbfaff 0%, #f4f2fd 46%, #eef4ff 100%);
+    radial-gradient(40% 44% at 86% 14%, var(--dp-accent-soft) 0%, transparent 72%),
+    radial-gradient(38% 42% at 12% 86%, var(--dp-inset-bg) 0%, transparent 74%);
 }
 
 .dp-otp-topbar {
@@ -174,8 +175,10 @@
   align-items: center;
   height: 56px;
   padding: 0 32px;
-  border-bottom: 1px solid rgba(124, 58, 237, 0.06);
-  background: rgba(255, 255, 255, 0.32);
+  border-bottom: 1px solid var(--dp-card-stroke);
+  background: var(--dp-card-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
 }
 
 .dp-otp-brand {
@@ -207,17 +210,17 @@
   padding: 24px 16px 48px;
 }
 
-.dp-otp-card {
+.dp-card.dp-otp-card {
   position: relative;
   width: 100%;
   max-width: 460px;
   padding: 28px 32px 28px;
   border: 1px solid var(--otp-card-border);
-  border-radius: 30px;
+  border-radius: var(--dp-radius-card);
   background: var(--otp-card-bg);
   box-shadow: var(--otp-card-shadow);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
-  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(140%);
   animation: dp-otp-card-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -239,15 +242,15 @@
   background: radial-gradient(
     circle at 32% 26%,
     #ffffff 0%,
-    #f3f1ff 40%,
-    #e2ddfc 76%,
-    #cdc6f4 100%
+    #fbf9f5 40%,
+    #f1e7db 76%,
+    #e7d8c7 100%
   );
   box-shadow:
-    0 20px 34px -16px rgba(84, 60, 170, 0.42),
-    0 5px 12px -5px rgba(84, 60, 170, 0.22),
+    0 20px 34px -16px rgba(68, 48, 30, 0.34),
+    0 5px 12px -5px rgba(68, 48, 30, 0.18),
     inset 0 2px 5px rgba(255, 255, 255, 0.96),
-    inset 0 -10px 18px rgba(151, 134, 224, 0.2);
+    inset 0 -10px 18px rgba(217, 83, 30, 0.08);
 }
 
 .dp-otp-medallion::after {
@@ -256,7 +259,7 @@
   inset: 5px;
   border: 1px solid rgba(255, 255, 255, 0.65);
   border-radius: inherit;
-  box-shadow: inset 0 -3px 8px rgba(163, 148, 228, 0.16);
+  box-shadow: inset 0 -3px 8px rgba(68, 48, 30, 0.08);
   pointer-events: none;
 }
 
@@ -300,16 +303,16 @@
 .dp-otp-error {
   margin: -4px 0 0;
   padding: 9px 12px;
-  border: 1px solid rgba(185, 28, 28, 0.24);
+  border: 1px solid rgba(220, 38, 38, 0.24);
   border-radius: 11px;
-  background: rgba(254, 242, 242, 0.9);
+  background: var(--dp-danger-soft);
   color: var(--otp-danger);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
 }
 
-.dp-otp-primary-btn {
+.dp-btn-primary.dp-otp-primary-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -317,13 +320,6 @@
   width: 100%;
   min-height: 50px;
   padding: 0 18px;
-  border: 0;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #7c3aed 0%, #6d28d9 100%);
-  box-shadow:
-    0 14px 26px -14px rgba(109, 40, 217, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  color: #ffffff;
   font-family: var(--font-sans);
   font-size: 14.5px;
   font-weight: 700;
@@ -337,24 +333,21 @@
     opacity 160ms ease;
 }
 
-.dp-otp-primary-btn:hover:not(:disabled) {
-  filter: saturate(1.06) brightness(0.96);
+.dp-btn-primary.dp-otp-primary-btn:hover:not(:disabled) {
+  filter: brightness(1.05);
   transform: translateY(-1px);
-  box-shadow:
-    0 18px 30px -14px rgba(109, 40, 217, 0.78),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
-.dp-otp-primary-btn:active:not(:disabled) {
-  transform: translateY(0);
+.dp-btn-primary.dp-otp-primary-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
 }
 
-.dp-otp-primary-btn:focus-visible {
-  outline: 2px solid #7c3aed;
+.dp-btn-primary.dp-otp-primary-btn:focus-visible {
+  outline: 2px solid var(--dp-accent);
   outline-offset: 3px;
 }
 
-.dp-otp-primary-btn:disabled {
+.dp-btn-primary.dp-otp-primary-btn:disabled {
   cursor: not-allowed;
   opacity: 0.55;
   box-shadow: none;
@@ -407,7 +400,7 @@
 }
 
 .dp-otp-link-btn:focus-visible {
-  outline: 2px solid #7c3aed;
+  outline: 2px solid var(--dp-accent);
   outline-offset: 2px;
 }
 
@@ -418,79 +411,32 @@
 
 /* ------------------------------- dark mode -------------------------------- */
 
-[data-theme='dark'] .dp-otp-root {
-  --otp-text: #f4f5f8;
-  --otp-text-secondary: #b6bac9;
-  --otp-text-muted: #9ea3b7;
-  --otp-accent: #c4b5fd;
-  --otp-danger: #fca5a5;
-  --otp-card-bg: rgba(20, 21, 30, 0.62);
-  --otp-card-border: rgba(255, 255, 255, 0.11);
-  --otp-card-shadow:
-    0 34px 90px -32px rgba(0, 0, 0, 0.82),
-    0 10px 30px -18px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  --otp-medallion-border: rgba(255, 255, 255, 0.14);
-  --otp-link-bg: rgba(255, 255, 255, 0.06);
-  --otp-link-border: rgba(255, 255, 255, 0.12);
-
-  background-color: #0b0c12;
-}
-
-[data-theme='dark'] .dp-otp-root::before {
-  background:
-    radial-gradient(
-      46% 52% at 12% 10%,
-      rgba(109, 40, 217, 0.34) 0%,
-      rgba(109, 40, 217, 0) 70%
-    ),
-    radial-gradient(
-      40% 48% at 86% 16%,
-      rgba(37, 99, 235, 0.24) 0%,
-      rgba(37, 99, 235, 0) 72%
-    ),
-    radial-gradient(
-      38% 42% at 72% 82%,
-      rgba(124, 58, 237, 0.2) 0%,
-      rgba(124, 58, 237, 0) 72%
-    ),
-    radial-gradient(
-      44% 46% at 10% 88%,
-      rgba(16, 185, 129, 0.14) 0%,
-      rgba(16, 185, 129, 0) 72%
-    ),
-    linear-gradient(155deg, #0c0d14 0%, #0e0f18 48%, #0a0c14 100%);
-}
-
-[data-theme='dark'] .dp-otp-topbar {
-  border-bottom-color: rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.02);
-}
-
-[data-theme='dark'] .dp-otp-medallion {
+[data-theme='dark'] .dp-otp-medallion,
+.dark .dp-otp-medallion {
   border-color: var(--otp-medallion-border);
   background: radial-gradient(
     circle at 32% 26%,
-    #2b2942 0%,
-    #211f37 42%,
-    #191829 78%,
-    #121120 100%
+    #2a2623 0%,
+    #221f1c 42%,
+    #191715 78%,
+    #121110 100%
   );
   box-shadow:
     0 22px 38px -18px rgba(0, 0, 0, 0.8),
-    0 0 0 1px rgba(167, 139, 250, 0.12),
+    0 0 0 1px var(--dp-accent-border),
     inset 0 2px 5px rgba(255, 255, 255, 0.08),
     inset 0 -10px 18px rgba(0, 0, 0, 0.35);
 }
 
-[data-theme='dark'] .dp-otp-medallion::after {
+[data-theme='dark'] .dp-otp-medallion::after,
+.dark .dp-otp-medallion::after {
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 -3px 8px rgba(0, 0, 0, 0.25);
 }
 
-[data-theme='dark'] .dp-otp-error {
-  border-color: rgba(252, 165, 165, 0.3);
-  background: rgba(239, 68, 68, 0.12);
+[data-theme='dark'] .dp-otp-medallion .companion-bot,
+.dark .dp-otp-medallion .companion-bot {
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
 }
 
 /* ------------------------------- responsive ------------------------------- */
@@ -506,9 +452,9 @@
     padding: 14px 14px 32px;
   }
 
-  .dp-otp-card {
+  .dp-card.dp-otp-card {
     padding: 22px 18px 22px;
-    border-radius: 24px;
+    border-radius: 22px;
   }
 
   .dp-otp-medallion {
@@ -530,7 +476,7 @@
   }
 
   .dp-otp-box {
-    border-radius: 13px;
+    border-radius: 12px;
   }
 
   .dp-otp-footer-row {

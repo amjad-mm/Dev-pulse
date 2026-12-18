@@ -279,7 +279,7 @@ export function ResetPasswordPage() {
 
   if (success) {
     return (
-      <section className="rounded-3xl border border-border bg-light-surface p-6 shadow-xl shadow-slate-900/5 sm:p-8">
+      <section className="auth-login-card dp-card rounded-3xl p-6 sm:p-8">
         <div className="flex flex-col items-center gap-3 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-mint text-on-mint">
             <span className="material-symbols-outlined text-[28px]" aria-hidden="true">
@@ -293,7 +293,7 @@ export function ResetPasswordPage() {
           </p>
           <Link
             to="/login"
-            className="mt-2 inline-flex h-11 items-center justify-center rounded-full bg-dark-card px-6 font-body-sm font-semibold text-white hover:bg-[#202124]"
+            className="dp-btn-primary mt-2 inline-flex h-11 items-center justify-center px-6 font-body-sm font-semibold"
           >
             Back to sign in
           </Link>
@@ -304,7 +304,7 @@ export function ResetPasswordPage() {
 
   if (checkingLink) {
     return (
-      <section className="rounded-3xl border border-border bg-light-surface p-6 shadow-xl shadow-slate-900/5 sm:p-8">
+      <section className="auth-login-card dp-card rounded-3xl p-6 sm:p-8">
         <div className="flex flex-col items-center gap-3 text-center">
           <span
             className="h-8 w-8 animate-spin rounded-full border-[3px] border-primary-text/15 border-t-primary-text"
@@ -322,7 +322,7 @@ export function ResetPasswordPage() {
   const codeSent = codeSentTo === normalizedEmail;
 
   return (
-    <section className="rounded-3xl border border-border bg-light-surface p-6 shadow-xl shadow-slate-900/5 sm:p-8">
+    <section className="auth-login-card dp-card rounded-3xl p-6 sm:p-8">
       <h1 className="mb-2 font-headline-lg text-primary-text">
         Reset password
       </h1>
@@ -346,7 +346,7 @@ export function ResetPasswordPage() {
               placeholder="you@example.com"
               disabled={submitting || sending}
               required
-              className="h-11 w-full rounded-xl border border-border bg-light-surface-subtle px-3.5 font-body-sm text-primary-text placeholder:text-secondary-text/70 focus:border-primary-text focus:outline-none focus:ring-2 focus:ring-lavender disabled:opacity-60"
+              className="dp-input h-11 w-full px-3.5 font-body-sm placeholder:text-[var(--dp-text-muted)] disabled:opacity-60"
             />
           </label>
         )}
@@ -364,7 +364,7 @@ export function ResetPasswordPage() {
                 type="button"
                 onClick={() => void sendRecoveryCode()}
                 disabled={submitting || sending || resendIn > 0}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3 font-label-sm font-semibold text-primary-text transition-colors hover:bg-light-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[color:var(--dp-accent-border)] bg-[var(--dp-accent-soft)] px-3 font-label-sm font-semibold text-[var(--dp-accent)] transition-colors hover:border-[color:var(--dp-accent)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {sending && (
                   <span
@@ -429,7 +429,7 @@ export function ResetPasswordPage() {
         <button
           type="submit"
           disabled={submitting || sending || checkingLink}
-          className="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-dark-card px-6 font-body-sm font-semibold text-white transition-colors hover:bg-[#202124] disabled:cursor-not-allowed disabled:opacity-60"
+          className="dp-btn-primary mt-1 inline-flex h-11 items-center justify-center gap-2 px-6 font-body-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
         >
           {sending ? (
             <>
@@ -453,7 +453,7 @@ export function ResetPasswordPage() {
         Remembered your password?{' '}
         <Link
           to="/login"
-          className="font-semibold text-primary-text underline underline-offset-2 hover:text-on-lavender"
+          className="font-semibold text-[var(--dp-text)] underline underline-offset-2 hover:text-[var(--dp-accent)]"
         >
           Sign in
         </Link>

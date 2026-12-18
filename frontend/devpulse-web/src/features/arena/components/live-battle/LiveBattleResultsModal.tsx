@@ -29,10 +29,10 @@ const COPY_FEEDBACK_MS = 2_000;
 
 const CONFETTI_COLORS = [
   '#34d399',
-  '#a78bfa',
+  '#e8632b',
   '#fbbf24',
-  '#38bdf8',
-  '#f472b6',
+  '#f43f5e',
+  '#d9531e',
   '#fde68a',
   '#6ee7b7',
 ] as const;

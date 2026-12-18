@@ -76,10 +76,10 @@ const EMPTY_RESUME: SavedResumeState = {
 };
 
 const fieldInputClass =
-  'h-10 w-full rounded-xl border border-border bg-light-surface px-3.5 text-[13.5px] text-primary-text placeholder:text-secondary-text outline-none transition-colors duration-150 focus:border-primary-text';
+  'dp-input h-10 w-full px-3.5 text-[13.5px] placeholder:text-[var(--dp-text-muted)]';
 
-const fieldLabelClass = 'mb-1.5 block text-[13.5px] font-semibold text-primary-text';
-const helperClass = 'mt-1 text-[12.5px] leading-relaxed text-secondary-text';
+const fieldLabelClass = 'mb-1.5 block text-[13.5px] font-semibold text-[var(--dp-text)]';
+const helperClass = 'mt-1 text-[11.5px] text-[var(--dp-text-muted)]';
 
 function completionItems({
   fullName,
@@ -175,9 +175,9 @@ function PersonalDetailsCard({
   ].filter((value) => value.trim()).length;
 
   return (
-    <InteractiveBentoCard index={index} className="p-5 sm:p-6">
+    <InteractiveBentoCard index={index} className="dp-card p-5 sm:p-6">
       <div className="flex flex-col gap-4">
-        <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-primary-text">
+        <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[var(--dp-text)]">
           Profile Details
         </h2>
 
@@ -238,7 +238,7 @@ function PersonalDetailsCard({
                   disabled={loading}
                   className={fieldInputClass}
                 />
-                <p className={helperClass}>Shown on your public profile.</p>
+                <p className={helperClass}>Shown publicly.</p>
               </div>
 
               <div>
@@ -290,12 +290,8 @@ function PersonalDetailsCard({
                   rows={3}
                   placeholder="Full-stack developer building calm, useful interfaces."
                   disabled={loading}
-                  className="w-full resize-y rounded-xl border border-border bg-light-surface px-3.5 py-2.5 text-[13.5px] leading-relaxed text-primary-text placeholder:text-secondary-text outline-none transition-colors duration-150 focus:border-primary-text disabled:opacity-60"
+                  className="dp-input w-full resize-y px-3.5 py-2.5 text-[13.5px] leading-relaxed placeholder:text-[var(--dp-text-muted)] disabled:opacity-60"
                 />
-                <p className={helperClass}>
-                  A short introduction — where you are, what you build, and what
-                  you want to learn next.
-                </p>
               </div>
             </div>
           </SmoothAccordionRow>
@@ -383,7 +379,7 @@ function PersonalDetailsCard({
               </div>
             </div>
             <p className={helperClass}>
-              Shared publicly only when enabled in Privacy.
+              Public only when enabled in Privacy.
             </p>
           </SmoothAccordionRow>
         </div>
@@ -428,7 +424,7 @@ function ProfileSaveBar() {
   };
 
   return (
-    <div className="sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-light-surface px-4 py-3 shadow-xl">
+    <div className="dp-card sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-[13.5px] font-semibold text-primary-text">
           <span
@@ -459,7 +455,7 @@ function ProfileSaveBar() {
           type="button"
           onClick={() => void handleSave()}
           disabled={loading || saving}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:opacity-50"
+          className="dp-btn-primary inline-flex h-9 items-center gap-1.5 px-4 text-[13px] font-semibold disabled:opacity-50"
         >
           <Check className="h-3.5 w-3.5" aria-hidden="true" />
           {saving ? 'Saving…' : 'Save Changes'}
@@ -481,25 +477,25 @@ function ProfileCompletionCard({
   onFocusMissing: () => void;
 }) {
   return (
-    <InteractiveBentoCard index={index} className="h-full p-5 sm:p-6">
+    <InteractiveBentoCard index={index} className="dp-card h-full p-5 sm:p-6">
       <div className="flex h-full flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-[15px] font-semibold text-primary-text">
+            <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
               Profile Completion
             </h2>
             <p className={cn(helperClass, 'mt-0.5')}>
-              Finish your profile to stand out to teams and mentors
+              Finish your profile
             </p>
           </div>
-          <span className="shrink-0 rounded-full border border-border bg-light-surface-subtle px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-primary-text">
+          <span className="dp-pill-xp shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums">
             {completionPct}%
           </span>
         </div>
 
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-light-surface-subtle">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--dp-card-stroke)]">
           <div
-            className="h-full rounded-full bg-primary-text transition-all duration-500 ease-out"
+            className="dp-vault-progress h-full rounded-full"
             style={{ width: `${completionPct}%` }}
           />
         </div>
@@ -638,18 +634,18 @@ function SavedResumeCard({
   const wordCount = countWords(resume.text);
 
   return (
-    <InteractiveBentoCard index={index} className="p-5 sm:p-6">
+    <InteractiveBentoCard index={index} className="dp-card p-5 sm:p-6">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-[15px] font-semibold text-primary-text">
+            <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
               Saved Resume
             </h2>
             <p className={cn(helperClass, 'mt-0.5')}>
-              Powers Best Fit matching and the Prep Kit.
+              Used for job matching.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-border bg-light-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-primary-text">
+          <span className="dp-pill-xp inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold">
             <Lock className="h-3 w-3" aria-hidden="true" />
             Private
           </span>
@@ -670,7 +666,7 @@ function SavedResumeCard({
           <div className="h-24 animate-pulse rounded-xl bg-light-surface-subtle" />
         ) : resume.text ? (
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-start gap-3 rounded-xl border border-border bg-light-surface-subtle p-3.5">
+            <div className="dp-inset flex flex-wrap items-start gap-3 rounded-xl p-3.5">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-light-surface text-secondary-text">
                 <FileText className="h-4.5 w-4.5" aria-hidden="true" />
               </span>
@@ -752,14 +748,14 @@ function SavedResumeCard({
                     value={draftText}
                     onChange={(event) => setDraftText(event.target.value)}
                     rows={7}
-                    className="w-full resize-y rounded-xl border border-border bg-light-surface px-3.5 py-3 text-[12.5px] leading-relaxed text-primary-text outline-none transition-colors duration-150 focus:border-primary-text"
+                    className="dp-input w-full resize-y px-3.5 py-3 text-[12.5px] leading-relaxed"
                   />
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => void handleSaveText()}
                       disabled={savingText || !draftText.trim()}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[12px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:opacity-50"
+                      className="dp-btn-primary inline-flex h-8 items-center gap-1.5 px-3.5 text-[12px] font-semibold disabled:opacity-50"
                     >
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       {savingText ? 'Saving…' : 'Save text'}
@@ -775,7 +771,7 @@ function SavedResumeCard({
                 </div>
               ) : (
                 <div>
-                  <div className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-light-surface p-3 text-[12.5px] leading-relaxed text-secondary-text">
+                  <div className="dp-inset max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl p-3 text-[12.5px] leading-relaxed text-[var(--dp-text-secondary)]">
                     {resume.text}
                   </div>
                   <button
@@ -799,15 +795,14 @@ function SavedResumeCard({
             <p className="text-[13.5px] font-semibold text-primary-text">
               No resume saved yet
             </p>
-            <p className="max-w-sm text-[12.5px] leading-relaxed text-secondary-text">
-              Upload a text-based PDF to unlock personalized Best Fit scores.
-              The file stays private to your account.
+            <p className="max-w-sm text-[12px] text-[var(--dp-text-secondary)]">
+              Upload a text-based PDF to unlock Best Fit scores. Kept private.
             </p>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={readingFile}
-              className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:opacity-50"
+              className="dp-btn-primary mt-1 inline-flex h-9 items-center gap-1.5 px-4 text-[13px] font-semibold disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               {readingFile ? 'Reading…' : 'Upload PDF'}
@@ -861,14 +856,14 @@ function CoreTechStackCard({ index }: { index: number }) {
   );
 
   return (
-    <InteractiveBentoCard index={index} className="p-5 sm:p-6">
+    <InteractiveBentoCard index={index} className="dp-card p-5 sm:p-6">
       <div className="flex flex-col gap-4">
         <div>
-          <h2 className="text-[15px] font-semibold text-primary-text">
+          <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
             Core Tech Stack
           </h2>
           <p className={cn(helperClass, 'mt-0.5')}>
-            Used for Best Fit before a resume is added. Synced to your profile.
+            Used for job matching. Synced to your profile.
           </p>
         </div>
 
@@ -997,14 +992,14 @@ function CareerDefaultsCard({ index }: { index: number }) {
     setOpenRow((prev) => (prev === id ? null : id));
 
   return (
-    <InteractiveBentoCard index={index} className="p-5 sm:p-6">
+    <InteractiveBentoCard index={index} className="dp-card p-5 sm:p-6">
       <div className="flex flex-col gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-primary-text">
+          <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
             Job Discovery &amp; Map Defaults
           </h2>
           <p className={cn(helperClass, 'mt-0.5')}>
-            How Career Hub and the India job map open for you.
+            Defaults for Career Hub and Job Map.
           </p>
         </div>
 
@@ -1074,10 +1069,7 @@ function CareerDefaultsCard({ index }: { index: number }) {
                   <p className="text-[13px] font-semibold text-primary-text">
                     Enable radius filter by default
                   </p>
-                  <p className={helperClass}>
-                    Off keeps every hub visible until you opt in to distance
-                    filtering.
-                  </p>
+                  <p className={helperClass}>Off until you opt in.</p>
                 </div>
                 <button
                   type="button"
@@ -1303,13 +1295,13 @@ export const ProfileView: React.FC = () => {
           <p className="text-[15px] font-semibold text-primary-text">
             We couldn&apos;t load your profile
           </p>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-secondary-text">
-            Check your connection and try again.
+          <p className="mt-1 text-[12px] text-[var(--dp-text-secondary)]">
+            Check your connection.
           </p>
           <button
             type="button"
             onClick={() => void refreshProfile()}
-            className="mt-4 inline-flex h-9 items-center rounded-xl bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985]"
+            className="dp-btn-primary mt-4 inline-flex h-9 items-center px-4 text-[13px] font-semibold"
           >
             Retry
           </button>
@@ -1477,7 +1469,7 @@ export const ProfileView: React.FC = () => {
   return (
     <div className="dp-profile mx-auto w-full max-w-[1180px] pb-10">
       {/* Profile Header */}
-      <section className="dp-stagger mb-5 rounded-2xl border border-border bg-light-surface p-5 sm:p-6">
+      <section className="dp-card dp-stagger mb-5 p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
             <div className="flex shrink-0 flex-col items-center gap-1.5">
@@ -1532,7 +1524,7 @@ export const ProfileView: React.FC = () => {
             <button
               type="button"
               onClick={() => void handleCopyProfileLink()}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-light-surface px-3.5 text-[13px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+              className="dp-inset inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold text-[var(--dp-text)] transition-colors duration-150 active:scale-[0.985]"
             >
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
               Copy Profile Link
@@ -1566,7 +1558,7 @@ export const ProfileView: React.FC = () => {
             {statCards.map((stat, index) => (
               <div
                 key={stat.label}
-                className="dp-stagger dp-interactive-card rounded-2xl border border-border bg-light-surface p-4 sm:p-5"
+                className="dp-card dp-card-interactive dp-stagger p-4 sm:p-5"
                 style={{ animationDelay: `${index * 35}ms` }}
               >
                 <span className="text-[12.5px] font-medium text-secondary-text">
@@ -1651,8 +1643,8 @@ export const ProfileView: React.FC = () => {
 
             {/* Right Column: Account + Recent Activity */}
             <aside className="flex min-w-0 flex-col gap-5 xl:col-span-5">
-              <InteractiveBentoCard index={5} className="p-5 sm:p-6">
-                <h2 className="text-[15px] font-semibold text-primary-text">
+              <InteractiveBentoCard index={5} className="dp-card p-5 sm:p-6">
+                <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
                   Account
                 </h2>
                 <dl className="mt-3 flex flex-col gap-2.5">
@@ -1700,10 +1692,10 @@ export const ProfileView: React.FC = () => {
                 </dl>
               </InteractiveBentoCard>
 
-              <InteractiveBentoCard index={6} className="p-5 sm:p-6">
+              <InteractiveBentoCard index={6} className="dp-card p-5 sm:p-6">
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-[15px] font-semibold text-primary-text">
+                    <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
                       Recent Activity
                     </h2>
                     {activityQuery.isSuccess && (
@@ -1723,14 +1715,13 @@ export const ProfileView: React.FC = () => {
                     </div>
                   )}
                   {activityQuery.isError && (
-                    <p className="text-[12.5px] leading-relaxed text-secondary-text">
-                      Activity history is unavailable right now.
+                    <p className="text-[12px] text-[var(--dp-text-secondary)]">
+                      Activity unavailable.
                     </p>
                   )}
                   {activityQuery.isSuccess && logs.length === 0 && (
-                    <p className="text-[12.5px] leading-relaxed text-secondary-text">
-                      No activity logged yet. Solve a challenge, ask a question,
-                      or share a community post to get started.
+                    <p className="text-[12px] text-[var(--dp-text-secondary)]">
+                      No activity yet.
                     </p>
                   )}
                   {activityQuery.isSuccess && logs.length > 0 && (
@@ -1738,7 +1729,7 @@ export const ProfileView: React.FC = () => {
                       {logs.slice(0, 6).map((log) => (
                         <li
                           key={log.id}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-border bg-light-surface-subtle px-3 py-2"
+                          className="dp-inset flex items-center justify-between gap-3 rounded-xl px-3 py-2"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-[12.5px] font-medium text-primary-text">
@@ -1751,7 +1742,7 @@ export const ProfileView: React.FC = () => {
                               )}
                             </p>
                           </div>
-                          <span className="shrink-0 rounded-full border border-border bg-light-surface px-2.5 py-0.5 text-[11.5px] font-semibold tabular-nums text-primary-text">
+                          <span className="dp-pill-xp shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold tabular-nums">
                             +{log.points} XP
                           </span>
                         </li>

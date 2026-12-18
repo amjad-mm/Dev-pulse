@@ -251,7 +251,7 @@ export function PostDetailModal({
                 aria-pressed={post.likedByMe}
                 className={`inline-flex items-center gap-1.5 font-label-sm hover:underline tabular-nums disabled:opacity-60 ${
                   post.likedByMe
-                    ? 'text-[#DC2626] font-semibold'
+                    ? 'text-danger-text font-semibold'
                     : 'text-primary-text'
                 }`}
               >

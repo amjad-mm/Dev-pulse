@@ -108,14 +108,16 @@ export function AdvancedFilters({
       >
         <SlidersHorizontal
           className={`h-[15px] w-[15px] shrink-0 transition-colors duration-200 ${
-            activeCount > 0 || open ? 'text-[#6b5a99]' : 'text-[#6f7280]'
+            activeCount > 0 || open
+              ? 'text-[var(--dp-accent)]'
+              : 'text-[var(--dp-text-secondary)]'
           }`}
           strokeWidth={1.9}
           aria-hidden="true"
         />
         <span>More Filters</span>
         {activeCount > 0 && (
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#111216] px-1.5 text-[10.5px] font-semibold tabular-nums text-white">
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--dp-obsidian)] px-1.5 text-[10.5px] font-semibold tabular-nums text-white">
             {activeCount}
           </span>
         )}
@@ -124,8 +126,8 @@ export function AdvancedFilters({
             open ? 'rotate-180' : ''
           } ${
             activeCount > 0 || open
-              ? 'text-[#5c468f]'
-              : 'text-[#7b7e8c]'
+              ? 'text-[var(--dp-accent)]'
+              : 'text-[var(--dp-text-muted)]'
           }`}
           strokeWidth={2}
           aria-hidden="true"
@@ -145,8 +147,8 @@ export function AdvancedFilters({
             placement,
           )}`}
         >
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#eef0f6] px-3.5 py-2.5">
-            <span className="text-[12.5px] font-semibold text-[#18191d]">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3.5 py-2.5">
+            <span className="text-[12.5px] font-semibold text-[var(--dp-text)]">
               More Filters
             </span>
             {activeCount > 0 && (
@@ -156,7 +158,7 @@ export function AdvancedFilters({
                   onTopicChange('all');
                   closeAndFocusTrigger();
                 }}
-                className={`inline-flex h-7 items-center rounded-[7px] px-2 text-[11.5px] font-semibold text-[#5b3a9e] transition-colors duration-150 hover:bg-[#f4f1ff] ${FOCUS_RING}`}
+                className={`inline-flex h-7 items-center rounded-[7px] px-2 text-[11.5px] font-semibold text-[var(--dp-accent)] transition-colors duration-150 hover:bg-[var(--dp-accent-soft)] ${FOCUS_RING}`}
               >
                 Clear
               </button>
@@ -165,7 +167,7 @@ export function AdvancedFilters({
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="px-1.5 py-2">
-              <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#7b7e8c]">
+              <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dp-text-muted)]">
                 Topic
               </p>
               <div
@@ -180,8 +182,8 @@ export function AdvancedFilters({
                       key={option.value}
                       className={`flex cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[12.5px] transition-colors duration-150 ${
                         selected
-                          ? 'bg-[#f4f1fb] font-medium text-[#3f2a73]'
-                          : 'text-[#30323e] hover:bg-[#f7f7fb]'
+                          ? 'bg-[var(--dp-accent-soft)] font-medium text-[var(--dp-accent)]'
+                          : 'text-[var(--dp-text-secondary)] hover:bg-[var(--dp-inset-bg)]'
                       }`}
                     >
                       <input
@@ -200,10 +202,10 @@ export function AdvancedFilters({
                       />
                       <span
                         aria-hidden="true"
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-[background-color,border-color,color] duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-primary-text peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white ${
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-[background-color,border-color,color] duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-primary-text peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[var(--dp-card-bg-solid)] ${
                           selected
-                            ? 'border-[#111216] bg-[#111216] text-white'
-                            : 'border-[#c9ccdb] bg-white'
+                            ? 'border-[var(--dp-accent)] bg-[var(--dp-accent)] text-white'
+                            : 'border-border bg-light-surface'
                         }`}
                       >
                         {selected && (
@@ -217,7 +219,7 @@ export function AdvancedFilters({
               </div>
             </div>
 
-            <p className="border-t border-[#eef0f6] bg-[#fcfcfe] px-3.5 py-2 text-[11px] leading-relaxed text-secondary-text">
+            <p className="border-t border-border bg-[var(--dp-inset-bg)] px-3.5 py-2 text-[11px] leading-relaxed text-secondary-text">
               Topic narrows the current feed alongside search and stack filters.
             </p>
           </div>

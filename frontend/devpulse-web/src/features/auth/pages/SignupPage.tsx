@@ -316,8 +316,8 @@ export function SignupPage() {
   }
 
   return (
-    <section className="auth-login-card rounded-3xl p-6 sm:p-8">
-      <h1 className="mb-6 font-headline-lg text-primary-text">
+    <section className="auth-login-card dp-card rounded-3xl p-6 sm:p-8">
+      <h1 className="mb-6 font-headline-lg text-[var(--dp-text)]">
         Create your account
       </h1>
 
@@ -331,11 +331,11 @@ export function SignupPage() {
 
       <OAuthButtons disabled={submitting || !configured} onError={setError} />
 
-      <div className="my-5 h-px bg-border" />
+      <div className="my-5 h-px bg-[var(--dp-inset-border)]" />
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
         <label className="flex flex-col gap-1.5" htmlFor="signup-name">
-          <span className="font-label-sm text-secondary-text">Full name</span>
+          <span className="font-label-sm text-[var(--dp-text-secondary)]">Full name</span>
           <input
             id="signup-name"
             name="fullName"
@@ -346,12 +346,12 @@ export function SignupPage() {
             placeholder="Your full name"
             disabled={submitting}
             required
-            className="h-11 w-full rounded-xl border border-border bg-light-surface-subtle px-3.5 font-body-sm text-primary-text placeholder:text-secondary-text/70 focus:border-primary-text focus:outline-none focus:ring-2 focus:ring-lavender disabled:opacity-60"
+            className="dp-input h-11 w-full px-3.5 font-body-sm placeholder:text-[var(--dp-text-muted)] disabled:opacity-60"
           />
         </label>
 
         <label className="flex flex-col gap-1.5" htmlFor="signup-email">
-          <span className="font-label-sm text-secondary-text">Email address</span>
+          <span className="font-label-sm text-[var(--dp-text-secondary)]">Email address</span>
           <input
             id="signup-email"
             name="email"
@@ -362,12 +362,12 @@ export function SignupPage() {
             placeholder="you@example.com"
             disabled={submitting}
             required
-            className="h-11 w-full rounded-xl border border-border bg-light-surface-subtle px-3.5 font-body-sm text-primary-text placeholder:text-secondary-text/70 focus:border-primary-text focus:outline-none focus:ring-2 focus:ring-lavender disabled:opacity-60"
+            className="dp-input h-11 w-full px-3.5 font-body-sm placeholder:text-[var(--dp-text-muted)] disabled:opacity-60"
           />
         </label>
 
         <label className="flex flex-col gap-1.5" htmlFor="signup-password">
-          <span className="font-label-sm text-secondary-text">Password</span>
+          <span className="font-label-sm text-[var(--dp-text-secondary)]">Password</span>
           <PasswordInput
             id="signup-password"
             name="password"
@@ -385,7 +385,7 @@ export function SignupPage() {
         <button
           type="submit"
           disabled={submitting || !configured}
-          className="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-dark-card px-6 font-body-sm font-semibold text-white transition-colors hover:bg-[#202124] disabled:cursor-not-allowed disabled:opacity-60"
+          className="dp-btn-primary mt-1 inline-flex h-11 items-center justify-center gap-2 px-6 font-body-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? (
             <>
@@ -401,11 +401,11 @@ export function SignupPage() {
         </button>
       </form>
 
-      <p className="mt-6 text-center font-body-sm text-secondary-text">
+      <p className="mt-6 text-center font-body-sm text-[var(--dp-text-secondary)]">
         Have an account?{' '}
         <Link
           to="/login"
-          className="font-semibold text-primary-text underline underline-offset-2 hover:text-on-lavender"
+          className="font-semibold text-[var(--dp-text)] underline underline-offset-2 hover:text-[var(--dp-accent)]"
         >
           Sign in
         </Link>

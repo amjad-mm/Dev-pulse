@@ -17,9 +17,8 @@ export interface AdminIdentity {
 }
 
 /**
- * Result of the server-side admin-gate Edge Function. `degraded` is only set
- * when the Edge Function is unreachable and the client fell back to the
- * Supabase RPC check (offline / local development).
+ * Result of the server-side admin-gate Edge Function. The gate fails closed
+ * when the function is unreachable or misconfigured.
  */
 export interface AdminGateResult {
   ok: boolean;
@@ -27,7 +26,6 @@ export interface AdminGateResult {
   attemptsRemaining?: number;
   error?: string;
   identity?: AdminIdentity;
-  degraded?: boolean;
 }
 
 export interface OverviewStats {

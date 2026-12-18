@@ -148,14 +148,14 @@ export function CommunitySidebar({
         <h2 className="font-title-md text-on-soft-blue">
           Find your next project team
         </h2>
-        <p className="font-body-sm text-[#202124]">
+        <p className="font-body-sm text-on-soft-blue">
           Discover student-led opportunities, pitch your own idea, and request to
           join a team that matches your skills.
         </p>
         <button
           type="button"
           onClick={() => setCommunityTab('opportunities')}
-          className="h-9 inline-flex items-center justify-center rounded-full bg-dark-card px-4 font-body-sm text-white hover:bg-[#202124]"
+          className="dp-btn-dark h-9 inline-flex items-center justify-center px-4 font-body-sm"
         >
           Explore projects
         </button>

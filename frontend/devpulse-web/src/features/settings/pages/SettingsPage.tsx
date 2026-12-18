@@ -2,19 +2,26 @@ import { useCallback } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import { SettingsModal } from '../components/SettingsModal';
-import type { SettingsLocationState, SettingsSectionId } from '../types';
+import type { LearningHubSettingsSectionId } from '../lib/settings-service';
+import type { SettingsLocationState } from '../types';
 
-const SECTION_IDS: SettingsSectionId[] = [
+const SECTION_IDS: LearningHubSettingsSectionId[] = [
   'appearance',
   'arena',
+  'learning-hub',
   'ai-engine',
   'notifications',
   'privacy',
   'security',
 ];
 
-function isSectionId(value: string | undefined): value is SettingsSectionId {
-  return Boolean(value) && SECTION_IDS.includes(value as SettingsSectionId);
+function isSectionId(
+  value: string | undefined,
+): value is LearningHubSettingsSectionId {
+  return (
+    Boolean(value) &&
+    SECTION_IDS.includes(value as LearningHubSettingsSectionId)
+  );
 }
 
 /**
@@ -42,7 +49,7 @@ export function SettingsPage() {
   }, [backgroundLocation, navigate]);
 
   const changeTab = useCallback(
-    (tab: SettingsSectionId) => {
+    (tab: LearningHubSettingsSectionId) => {
       navigate(`/settings/${tab}`, {
         replace: true,
         state: backgroundLocation ? { backgroundLocation } : undefined,

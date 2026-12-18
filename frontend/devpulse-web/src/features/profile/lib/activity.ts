@@ -178,7 +178,7 @@ export function deriveStreakDays(
   return Math.max(safeProfileStreak, calendar.computedStreak);
 }
 
-/** 5-level violet intensity scale (0 = empty, 4 = most active). */
+/** 5-level burnt terracotta intensity scale (0 = empty, 4 = most active). */
 export function heatLevelForDay(day: DayCell): 0 | 1 | 2 | 3 | 4 {
   if (day.future || day.count <= 0) return 0;
   if (day.count === 1) return 1;

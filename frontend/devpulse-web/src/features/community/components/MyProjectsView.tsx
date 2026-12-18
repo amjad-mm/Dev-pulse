@@ -398,7 +398,7 @@ export function MyProjectsView() {
                             'accepted',
                           )
                         }
-                        className="rounded-full bg-dark-card px-4 py-1.5 font-label-sm text-white hover:bg-[#202124] disabled:opacity-60"
+                        className="dp-btn-dark px-4 py-1.5 font-label-sm disabled:opacity-60"
                       >
                         {isPendingThis ? 'Working…' : 'Accept'}
                       </button>

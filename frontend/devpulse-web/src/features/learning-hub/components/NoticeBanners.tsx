@@ -48,11 +48,11 @@ export function RefreshErrorNotice({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-start justify-between gap-3 rounded-[12px] border border-error/25 bg-light-surface px-4 py-3"
+      className="flex flex-wrap items-start justify-between gap-3 rounded-[12px] border border-danger-border bg-light-surface px-4 py-3"
     >
       <div className="flex min-w-0 items-start gap-3">
         <span
-          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-error/10 text-[#b42318]"
+          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-danger-surface text-danger-text"
           aria-hidden="true"
         >
           <span className="material-symbols-outlined text-[17px]">error</span>
@@ -99,7 +99,7 @@ export function InitialErrorPanel({
       className="flex flex-col items-center gap-3 rounded-[14px] border border-border bg-light-surface px-6 py-12 text-center sm:py-16"
     >
       <span
-        className="flex h-11 w-11 items-center justify-center rounded-full bg-error/10 text-[#b42318]"
+        className="flex h-11 w-11 items-center justify-center rounded-full bg-danger-surface text-danger-text"
         aria-hidden="true"
       >
         <span className="material-symbols-outlined text-[22px]">cloud_off</span>
@@ -116,7 +116,7 @@ export function InitialErrorPanel({
         type="button"
         onClick={onRetry}
         disabled={refreshing}
-        className={`mt-1 inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-dark-card px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#24262c] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
+        className={`dp-btn-dark mt-1 inline-flex h-10 items-center justify-center gap-2 px-4 text-[13px] font-medium disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
       >
         {refreshing && (
           <span

@@ -11,6 +11,7 @@ import {
   PasswordInput,
 } from '../components/AuthControls';
 import { EmailOtpScreen } from '../components/EmailOtpScreen';
+import { LoginCompanionBot } from '../components/LoginCompanionBot';
 import { useAuth } from '../context/AuthContext';
 import { friendlyAuthError } from '../lib/auth-errors';
 import { markAuthMethod, rememberOtpSignin } from '../lib/auth-method';
@@ -269,8 +270,11 @@ export function LoginPage() {
   }
 
   return (
-    <section className="auth-login-card rounded-3xl p-6 sm:p-8">
-      <h1 className="mb-6 font-headline-lg text-primary-text">Sign in</h1>
+    <section className="auth-login-card dp-card rounded-3xl p-6 sm:p-8">
+      <div className="mb-4 flex justify-center lg:hidden">
+        <LoginCompanionBot size={132} />
+      </div>
+      <h1 className="mb-6 font-headline-lg text-[var(--dp-text)]">Sign in</h1>
 
       {!configured && (
         <div className="mb-4">
@@ -282,10 +286,10 @@ export function LoginPage() {
 
       <OAuthButtons disabled={submitting || !configured} onError={setError} />
 
-      <div className="my-5 h-px bg-border" />
+      <div className="my-5 h-px bg-[var(--dp-inset-border)]" />
 
       <div
-        className="mb-4 flex gap-1.5 rounded-full border border-border bg-light-surface-subtle p-1"
+        className="dp-inset auth-segmented mb-4 flex gap-1.5 rounded-full p-1"
         role="tablist"
         aria-label="Sign-in method"
       >
@@ -297,10 +301,8 @@ export function LoginPage() {
             setMode('password');
             setError(null);
           }}
-          className={`flex-1 rounded-full px-3 py-1.5 font-label-sm font-semibold transition-colors ${
-            mode === 'password'
-              ? 'bg-dark-card text-white'
-              : 'text-secondary-text hover:text-primary-text'
+          className={`auth-segment-tab flex-1 rounded-full px-3 py-1.5 font-label-sm font-semibold transition-colors ${
+            mode === 'password' ? 'is-active' : ''
           }`}
         >
           Password
@@ -313,10 +315,8 @@ export function LoginPage() {
             setMode('otp');
             setError(null);
           }}
-          className={`flex-1 rounded-full px-3 py-1.5 font-label-sm font-semibold transition-colors ${
-            mode === 'otp'
-              ? 'bg-dark-card text-white'
-              : 'text-secondary-text hover:text-primary-text'
+          className={`auth-segment-tab flex-1 rounded-full px-3 py-1.5 font-label-sm font-semibold transition-colors ${
+            mode === 'otp' ? 'is-active' : ''
           }`}
         >
           Email code
@@ -325,7 +325,7 @@ export function LoginPage() {
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
         <label className="flex flex-col gap-1.5" htmlFor="login-email">
-          <span className="font-label-sm text-secondary-text">Email address</span>
+          <span className="font-label-sm text-[var(--dp-text-secondary)]">Email address</span>
           <input
             id="login-email"
             name="email"
@@ -336,7 +336,7 @@ export function LoginPage() {
             placeholder="you@example.com"
             disabled={submitting}
             required
-            className="h-11 w-full rounded-xl border border-border bg-light-surface-subtle px-3.5 font-body-sm text-primary-text placeholder:text-secondary-text/70 focus:border-primary-text focus:outline-none focus:ring-2 focus:ring-lavender disabled:opacity-60"
+            className="dp-input h-11 w-full px-3.5 font-body-sm placeholder:text-[var(--dp-text-muted)] disabled:opacity-60"
           />
         </label>
 
@@ -344,14 +344,14 @@ export function LoginPage() {
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <label
-                className="font-label-sm text-secondary-text"
+                className="font-label-sm text-[var(--dp-text-secondary)]"
                 htmlFor="login-password"
               >
                 Password
               </label>
               <Link
                 to="/reset-password"
-                className="font-label-sm font-semibold text-primary-text underline underline-offset-2 hover:text-on-lavender"
+                className="font-label-sm font-semibold text-[var(--dp-text)] underline underline-offset-2 hover:text-[var(--dp-accent)]"
               >
                 Forgot password?
               </Link>
@@ -369,14 +369,14 @@ export function LoginPage() {
         ) : (
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-label-sm text-secondary-text">
+              <span className="font-label-sm text-[var(--dp-text-secondary)]">
                 One-time password (OTP)
               </span>
               <button
                 type="button"
                 onClick={() => void handleSendOtp()}
                 disabled={submitting || sendingOtp || resendIn > 0}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-light-surface px-3 font-label-sm font-semibold text-primary-text transition-colors hover:bg-light-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[color:var(--dp-accent-border)] bg-[var(--dp-accent-soft)] px-3 font-label-sm font-semibold text-[var(--dp-accent)] transition-colors hover:border-[color:var(--dp-accent)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {sendingOtp && (
                   <span
@@ -391,7 +391,7 @@ export function LoginPage() {
                     : 'Send code'}
               </button>
             </div>
-            <p className="font-label-sm text-secondary-text">
+            <p className="font-label-sm text-[var(--dp-text-secondary)]">
               We&apos;ll email you a single-use 6-digit verification code.
             </p>
           </div>
@@ -406,7 +406,7 @@ export function LoginPage() {
             (mode === 'otp' && sendingOtp) ||
             !configured
           }
-          className="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-dark-card px-6 font-body-sm font-semibold text-white transition-colors hover:bg-[#202124] disabled:cursor-not-allowed disabled:opacity-60"
+          className="dp-btn-primary mt-1 inline-flex h-11 items-center justify-center gap-2 px-6 font-body-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? (
             <>
@@ -432,11 +432,11 @@ export function LoginPage() {
         </button>
       </form>
 
-      <p className="mt-6 text-center font-body-sm text-secondary-text">
+      <p className="mt-6 text-center font-body-sm text-[var(--dp-text-secondary)]">
         New here?{' '}
         <Link
           to="/signup"
-          className="font-semibold text-primary-text underline underline-offset-2 hover:text-on-lavender"
+          className="font-semibold text-[var(--dp-text)] underline underline-offset-2 hover:text-[var(--dp-accent)]"
         >
           Create account
         </Link>

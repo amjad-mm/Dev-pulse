@@ -730,14 +730,14 @@ export function JobMapPortal({
       : 'overview';
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-light-surface">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--dp-canvas)] text-[var(--dp-text)]">
       {/* Single-Row Unified Map Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-light-surface px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-4 py-3">
         {/* Left: Search + Compact Location Popover */}
-        <div className="flex flex-1 min-w-[220px] flex-wrap items-center gap-2.5">
-          <div className="relative flex flex-1 min-w-[180px] max-w-sm items-center">
+        <div className="flex min-w-[220px] flex-1 flex-wrap items-center gap-2.5">
+          <div className="relative flex min-w-[180px] max-w-sm flex-1 items-center">
             <Search
-              className="pointer-events-none absolute left-3.5 h-4 w-4 text-secondary-text"
+              className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--dp-text-muted)]"
               aria-hidden="true"
             />
             <input
@@ -748,7 +748,7 @@ export function JobMapPortal({
               onChange={(e) => setDirectorySearch(e.target.value)}
               placeholder={searchPlaceholder}
               aria-label="Search roles, companies, or skills"
-              className="h-10 w-full rounded-full border border-border bg-workspace pl-10 pr-4 text-sm text-primary-text placeholder:text-secondary-text focus:border-accent-border focus:bg-light-surface focus:outline-none"
+              className="dp-input h-10 w-full rounded-full pl-10 pr-4 text-sm placeholder:text-[var(--dp-text-muted)]"
             />
           </div>
 
@@ -776,10 +776,10 @@ export function JobMapPortal({
             type="button"
             onClick={() => setFiltersOpen((prev) => !prev)}
             aria-expanded={filtersOpen}
-            className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] ${
               filtersOpen || activeFilterCount > 0
-                ? 'border-accent bg-accent text-accent-contrast'
-                : 'border-border bg-light-surface text-primary-text hover:bg-workspace'
+                ? 'border-transparent bg-[var(--dp-accent-deep)] text-white shadow-sm'
+                : 'border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] text-[var(--dp-text)] hover:border-[var(--dp-accent)] hover:bg-[var(--dp-inset-bg)]'
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -819,7 +819,7 @@ export function JobMapPortal({
       </div>
 
       {effectiveFilters.recommendedOnly && !hasMapMatchSignal && !bestFitHintDismissed && (
-        <div className="flex items-center justify-between gap-2 border-b border-border bg-workspace px-4 py-2 text-xs text-primary-text">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-4 py-2 text-xs text-[var(--dp-text)]">
           <span className="min-w-0">
             Showing top verified IT roles — add your resume in Prep Kit for personalized skill matching
           </span>
@@ -828,7 +828,7 @@ export function JobMapPortal({
               <button
                 type="button"
                 onClick={onOpenPrepKit}
-                className="rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast hover:opacity-90 cursor-pointer whitespace-nowrap"
+                className="dp-btn-primary whitespace-nowrap px-3 py-1.5 text-xs font-semibold cursor-pointer"
               >
                 Open Prep Kit →
               </button>
@@ -837,7 +837,7 @@ export function JobMapPortal({
               type="button"
               onClick={() => setBestFitHintDismissed(true)}
               aria-label="Dismiss Best Fit hint"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-secondary-text hover:bg-light-surface-subtle hover:text-primary-text cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--dp-text-secondary)] transition-colors hover:bg-[var(--dp-card-bg-solid)] hover:text-[var(--dp-text)] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -901,7 +901,7 @@ export function JobMapPortal({
             <div
               role="group"
               aria-label="Filter map roles by signal"
-              className="flex flex-wrap items-center gap-0.5 rounded-full border border-border bg-light-surface/95 p-1 shadow-sm backdrop-blur-xs"
+              className="flex flex-wrap items-center gap-0.5 rounded-xl border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg)] p-1 shadow-sm backdrop-blur-xs"
             >
               {MAP_SIGNALS.map((signal) => {
                 const count = signalCounts[signal.key];
@@ -916,28 +916,26 @@ export function JobMapPortal({
                     title={`${signal.label} · ${count} ${
                       count === 1 ? 'role' : 'roles'
                     }`}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] ${
                       isActive
-                        ? 'bg-accent text-accent-contrast shadow-sm'
+                        ? 'bg-[var(--dp-accent-deep)] text-white shadow-sm'
                         : isZero
-                          ? 'text-secondary-text hover:bg-light-surface-subtle'
-                          : 'text-primary-text hover:bg-light-surface-subtle'
+                          ? 'text-[var(--dp-text-muted)] hover:bg-[var(--dp-inset-bg)]'
+                          : 'text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)]'
                     }`}
                   >
                     <span
                       className="inline-block h-1.5 w-1.5 rounded-full"
                       style={{
-                        backgroundColor: isActive
-                          ? 'var(--color-accent-contrast)'
-                          : signal.dotBg,
+                        backgroundColor: isActive ? '#ffffff' : signal.dotBg,
                         opacity: isZero ? 0.45 : 1,
                       }}
                       aria-hidden="true"
                     />
                     <span>{signal.label}</span>
                     <span
-                      className={`tabular-nums ${
-                        isActive ? 'text-accent-contrast/80' : 'text-secondary-text'
+                      className={`text-[10px] font-medium tabular-nums ${
+                        isActive ? 'text-white' : 'text-[var(--dp-text-muted)]'
                       }`}
                     >
                       {count}
@@ -955,7 +953,7 @@ export function JobMapPortal({
               onClick={handleToggleFullscreen}
               aria-label={isFullscreen ? 'Exit Fullscreen' : 'Expand Map'}
               title={isFullscreen ? 'Exit Fullscreen' : 'Expand Map'}
-              className="pointer-events-auto inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border bg-light-surface/95 px-3.5 text-xs font-semibold text-primary-text shadow-sm backdrop-blur-xs transition-colors hover:border-accent-border hover:text-accent-border cursor-pointer"
+              className="pointer-events-auto inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg)] px-3.5 text-xs font-semibold text-[var(--dp-text)] shadow-sm backdrop-blur-xs transition-colors hover:border-[var(--dp-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] cursor-pointer"
             >
               {isFullscreen ? (
                 <>
@@ -1088,7 +1086,7 @@ export function JobMapPortal({
         {/* Right 35% Live Hub Directory (Desktop) */}
         <aside
           aria-label="Live hub directory"
-          className="hidden lg:flex lg:w-[35%] h-full min-h-0 flex-col border-l border-border bg-light-surface"
+          className="hidden h-full min-h-0 flex-col border-l border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] lg:flex lg:w-[35%]"
         >
           <HubDirectoryPanel
             hubTitle={hubTitle}
@@ -1108,20 +1106,20 @@ export function JobMapPortal({
         </aside>
 
         {/* Mobile Stacked Directory Trigger Bar (< 1024px) */}
-        <div className="flex items-center justify-between border-t border-border bg-light-surface px-4 py-3 lg:hidden">
+        <div className="flex items-center justify-between border-t border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-4 py-3 lg:hidden">
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-primary-text">
+            <p className="truncate text-sm font-semibold text-[var(--dp-text)]">
               {hubTitle} · {directoryJobs.length}{' '}
               {directoryJobs.length === 1 ? 'Role' : 'Roles'}
             </p>
-            <p className="truncate text-xs text-secondary-text">
+            <p className="truncate text-xs text-[var(--dp-text-secondary)]">
               Tap a hub pillar or open the directory
             </p>
           </div>
           <button
             type="button"
             onClick={() => setMobileSheetOpen(true)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-contrast cursor-pointer"
+            className="dp-btn-primary inline-flex shrink-0 items-center gap-1.5 px-4 py-2 text-xs font-semibold cursor-pointer"
           >
             <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Browse Roles</span>

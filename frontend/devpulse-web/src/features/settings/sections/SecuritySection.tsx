@@ -63,13 +63,13 @@ const DANGER_COPY: Record<
 };
 
 const dangerButtonClass =
-  'inline-flex h-8 items-center gap-1.5 rounded-lg border border-danger-border bg-danger-surface px-3 text-[12px] font-semibold text-danger-text transition-colors duration-150 hover:border-danger-text/60 active:scale-[0.985] disabled:opacity-50 max-sm:min-h-10';
+  'inline-flex h-8 items-center gap-1.5 rounded-lg border border-[color:var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 text-[12px] font-semibold text-danger-text transition-colors duration-150 hover:brightness-95 active:scale-[0.985] disabled:opacity-50 max-sm:min-h-10';
 
 const primaryDangerButtonClass =
-  'inline-flex h-8 items-center gap-1.5 rounded-lg bg-danger-strong px-3 text-[12px] font-semibold text-workspace transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:opacity-50 max-sm:min-h-10';
+  'inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--dp-danger)] px-3 text-[12px] font-semibold text-white transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:opacity-50 max-sm:min-h-10';
 
 const errorTextClass =
-  'rounded-lg border border-danger-border bg-danger-surface px-3 py-2 text-[12.5px] leading-relaxed text-danger-text';
+  'rounded-lg border border-[color:var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 text-[12.5px] leading-relaxed text-danger-text';
 
 function EyeField({
   id,
@@ -96,7 +96,7 @@ function EyeField({
     <div>
       <label
         htmlFor={id}
-        className="mb-1.5 block text-[12.5px] font-semibold text-primary-text"
+        className="mb-1.5 block text-[12.5px] font-semibold text-[var(--dp-text)]"
       >
         {label}
       </label>
@@ -110,7 +110,7 @@ function EyeField({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
-          className={cn(settingsInputClass, 'pr-10')}
+          className={cn(settingsInputClass, 'dp-input pr-10')}
         />
         <button
           type="button"
@@ -119,7 +119,7 @@ function EyeField({
             visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`
           }
           aria-pressed={visible}
-          className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-secondary-text transition-colors duration-150 hover:bg-light-surface-subtle hover:text-primary-text active:scale-[0.985]"
+          className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--dp-text-secondary)] transition-colors duration-150 hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)] active:scale-[0.985]"
         >
           {visible ? (
             <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -327,10 +327,10 @@ export function SecuritySection() {
   return (
     <div className="space-y-4">
       <section className="dp-settings-card p-5">
-        <h2 className="text-[14px] font-semibold text-primary-text">
+        <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
           Sign-in &amp; Security
         </h2>
-        <div className="mt-2 rounded-xl border border-border bg-light-surface-subtle/40 p-1">
+        <div className="dp-inset mt-2 rounded-xl p-1">
           <SmoothAccordionRow
             id="security-email"
             open={openRow === 'email'}
@@ -343,7 +343,7 @@ export function SecuritySection() {
               <div>
                 <label
                   htmlFor="settings-new-email"
-                  className="mb-1.5 block text-[12.5px] font-semibold text-primary-text"
+                  className="mb-1.5 block text-[12.5px] font-semibold text-[var(--dp-text)]"
                 >
                   New Email Address
                 </label>
@@ -360,19 +360,19 @@ export function SecuritySection() {
                       setEmailNotice(null);
                     }}
                     placeholder="you@example.com"
-                    className={settingsInputClass}
+                    className={cn(settingsInputClass, 'dp-input')}
                   />
                   <button
                     type="button"
                     onClick={() => void handleChangeEmail()}
                     disabled={savingEmail || !newEmail.trim()}
-                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:opacity-50"
+                    className="dp-btn-primary inline-flex h-10 shrink-0 items-center justify-center gap-1.5 px-4 text-[13px] font-semibold active:scale-[0.985] disabled:opacity-50"
                   >
                     <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                     {savingEmail ? 'Sending…' : 'Change Email'}
                   </button>
                 </div>
-                <p className="mt-1.5 text-[11.5px] text-secondary-text">
+                <p className="mt-1.5 text-[11.5px] text-[var(--dp-text-secondary)]">
                   We send a confirmation link before the change takes effect.
                 </p>
               </div>
@@ -446,13 +446,13 @@ export function SecuritySection() {
                           className={cn(
                             'h-1 rounded-full transition-colors duration-150',
                             index < strength.score
-                              ? 'bg-[#7C3AED]'
-                              : 'bg-border',
+                              ? 'bg-[var(--dp-accent)]'
+                              : 'bg-[var(--dp-inset-border)]',
                           )}
                         />
                       ))}
                     </div>
-                    <p className="mt-1 text-[11px] text-secondary-text">
+                    <p className="mt-1 text-[11px] text-[var(--dp-text-secondary)]">
                       Strength: {strength.label}
                     </p>
                   </div>
@@ -483,7 +483,7 @@ export function SecuritySection() {
                 type="button"
                 onClick={() => void handleChangePassword()}
                 disabled={savingPassword}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-accent-contrast transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:opacity-50"
+                className="dp-btn-primary inline-flex h-9 items-center justify-center gap-1.5 px-4 text-[13px] font-semibold active:scale-[0.985] disabled:opacity-50"
               >
                 {savingPassword ? 'Updating…' : 'Update Password'}
               </button>
@@ -493,17 +493,17 @@ export function SecuritySection() {
       </section>
 
       <section className="dp-settings-card p-5">
-        <h2 className="text-[14px] font-semibold text-primary-text">
+        <h2 className="text-[14px] font-semibold text-[var(--dp-text)]">
           Log Out &amp; Devices
         </h2>
-        <p className="mt-0.5 text-[11.5px] text-secondary-text">
+        <p className="mt-0.5 text-[11.5px] text-[var(--dp-text-secondary)]">
           End this session or sign out everywhere.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setLogoutScope('local')}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-light-surface px-4 text-[12.5px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-4 text-[12.5px] font-semibold text-[var(--dp-text)] transition-colors duration-150 hover:border-[color:var(--dp-accent-border)] hover:bg-[var(--dp-inset-bg)] active:scale-[0.985]"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             Log out
@@ -511,7 +511,7 @@ export function SecuritySection() {
           <button
             type="button"
             onClick={() => setLogoutScope('global')}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-light-surface px-4 text-[12.5px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-4 text-[12.5px] font-semibold text-[var(--dp-text)] transition-colors duration-150 hover:border-[color:var(--dp-accent-border)] hover:bg-[var(--dp-inset-bg)] active:scale-[0.985]"
           >
             <UserX className="h-3.5 w-3.5" aria-hidden="true" />
             Log out on all devices
@@ -521,7 +521,7 @@ export function SecuritySection() {
 
       <section
         aria-labelledby="settings-danger-title"
-        className="settings-card rounded-2xl border border-danger-border bg-light-surface p-5"
+        className="settings-card rounded-2xl border border-[color:var(--dp-danger)]/35 bg-[var(--dp-card-bg)] p-5"
       >
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-danger-text" aria-hidden="true" />
@@ -533,13 +533,13 @@ export function SecuritySection() {
           </h2>
         </div>
 
-        <div className="mt-2 divide-y divide-danger-border/60">
+        <div className="mt-2 divide-y divide-[color:var(--dp-danger)]/20">
           <div className="flex flex-wrap items-center justify-between gap-2.5 py-3">
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-primary-text">
+              <p className="text-[13px] font-semibold text-[var(--dp-text)]">
                 Clear Tracked Applications
               </p>
-              <p className="mt-0.5 text-[11.5px] text-secondary-text">
+              <p className="mt-0.5 text-[11.5px] text-[var(--dp-text-secondary)]">
                 Removes every application stage you have tracked.
               </p>
             </div>
@@ -555,10 +555,10 @@ export function SecuritySection() {
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 py-3">
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-primary-text">
+              <p className="text-[13px] font-semibold text-[var(--dp-text)]">
                 Reset Settings
               </p>
-              <p className="mt-0.5 text-[11.5px] text-secondary-text">
+              <p className="mt-0.5 text-[11.5px] text-[var(--dp-text-secondary)]">
                 Restores every preference to its default value.
               </p>
             </div>
@@ -574,10 +574,10 @@ export function SecuritySection() {
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 py-3">
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-primary-text">
+              <p className="text-[13px] font-semibold text-[var(--dp-text)]">
                 Delete Account
               </p>
-              <p className="mt-0.5 text-[11.5px] text-secondary-text">
+              <p className="mt-0.5 text-[11.5px] text-[var(--dp-text-secondary)]">
                 Verify with a 6-digit email code, then delete permanently.
               </p>
             </div>

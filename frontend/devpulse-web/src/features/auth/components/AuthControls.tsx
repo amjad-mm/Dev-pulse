@@ -59,7 +59,7 @@ export function OAuthButtons({ disabled, onError }: OAuthButtonsProps) {
         type="button"
         onClick={() => void handleClick('google')}
         disabled={Boolean(pending) || disabled}
-        className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border bg-light-surface px-4 font-body-sm font-medium text-primary-text transition-colors hover:bg-light-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-4 font-body-sm font-medium text-[var(--dp-text)] transition-colors hover:border-[color:var(--dp-accent-border)] hover:bg-[var(--dp-inset-bg)] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending === 'google' ? (
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-text/25 border-t-primary-text" aria-hidden="true" />
@@ -72,7 +72,7 @@ export function OAuthButtons({ disabled, onError }: OAuthButtonsProps) {
         type="button"
         onClick={() => void handleClick('github')}
         disabled={Boolean(pending) || disabled}
-        className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border bg-light-surface px-4 font-body-sm font-medium text-primary-text transition-colors hover:bg-light-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-4 font-body-sm font-medium text-[var(--dp-text)] transition-colors hover:border-[color:var(--dp-accent-border)] hover:bg-[var(--dp-inset-bg)] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending === 'github' ? (
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-text/25 border-t-primary-text" aria-hidden="true" />
@@ -121,13 +121,13 @@ export function PasswordInput({
         disabled={disabled}
         minLength={minLength}
         required
-        className="h-11 w-full rounded-xl border border-border bg-light-surface-subtle px-3.5 pr-11 font-body-sm text-primary-text placeholder:text-secondary-text/70 focus:border-primary-text focus:outline-none focus:ring-2 focus:ring-lavender disabled:opacity-60"
+        className="dp-input h-11 w-full px-3.5 pr-11 font-body-sm placeholder:text-[var(--dp-text-muted)] disabled:opacity-60"
       />
       <button
         type="button"
         onClick={() => setVisible((prev) => !prev)}
         aria-label={visible ? 'Hide password' : 'Show password'}
-        className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-secondary-text transition-colors hover:bg-white hover:text-primary-text"
+        className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[var(--dp-text-secondary)] transition-colors hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)]"
       >
         <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
           {visible ? 'visibility_off' : 'visibility'}
@@ -146,10 +146,10 @@ export function AuthNotice({
 }) {
   const toneClass =
     tone === 'error'
-      ? 'border-error/25 bg-red-50 text-error'
+      ? 'border-[color:var(--dp-danger)] bg-[var(--dp-danger-soft)] text-[var(--dp-danger)]'
       : tone === 'success'
-        ? 'border-green/30 bg-mint text-on-mint'
-        : 'border-border bg-light-surface-subtle text-secondary-text';
+        ? 'border-[color:var(--dp-success)] bg-[var(--dp-success-soft)] text-[var(--dp-success)]'
+        : 'border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] text-[var(--dp-text-secondary)]';
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
