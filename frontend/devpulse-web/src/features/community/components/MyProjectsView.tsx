@@ -10,6 +10,7 @@ import type {
   CreateProjectInput,
 } from '../api/projects.api';
 import {
+  useDeleteProject,
   useMyCommunityProjects,
   useOwnerJoinRequests,
   useReviewJoinRequest,
@@ -17,6 +18,7 @@ import {
   useUpdateProject,
   useWithdrawJoinRequest,
 } from '../hooks/useCommunityProjects';
+import { DeleteProjectModal } from './DeleteProjectModal';
 import { ProjectFormModal } from './ProjectFormModal';
 
 const PROJECT_STATUS_BADGE: Record<CommunityProjectStatus, string> = {
@@ -55,10 +57,14 @@ export function MyProjectsView() {
   const withdrawMutation = useWithdrawJoinRequest();
   const updateProjectMutation = useUpdateProject();
   const closeProjectMutation = useSetProjectClosed();
+  const deleteProjectMutation = useDeleteProject();
 
   const [editingProject, setEditingProject] = useState<CommunityProject | null>(
     null,
   );
+  const [deletingProject, setDeletingProject] =
+    useState<CommunityProject | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const projects = projectsQuery.data ?? [];
   const ownedProjects = projects.filter((project) => project.isOwner);
@@ -130,6 +136,21 @@ export function MyProjectsView() {
             : 'Unable to reopen this project.',
         ),
       );
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!deletingProject || deleteProjectMutation.isPending) return;
+    setDeleteError(null);
+    try {
+      await deleteProjectMutation.mutateAsync({
+        projectId: deletingProject.id,
+      });
+      pushToast('Project deleted.');
+      setDeletingProject(null);
+      setDeleteError(null);
+    } catch (error) {
+      setDeleteError(describeError(error, 'Unable to delete this project.'));
     }
   };
 
@@ -283,6 +304,21 @@ export function MyProjectsView() {
                           : project.isOpen
                             ? 'Close'
                             : 'Reopen'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          deleteProjectMutation.isPending &&
+                          deleteProjectMutation.variables?.projectId ===
+                            project.id
+                        }
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeletingProject(project);
+                        }}
+                        className="rounded-full border border-error/40 px-3 py-1 font-label-sm text-error hover:bg-error/10 disabled:opacity-60"
+                      >
+                        Delete
                       </button>
                       <Link
                         to={`/projects/${project.id}/workspace`}
@@ -545,6 +581,22 @@ export function MyProjectsView() {
           submitting={updateProjectMutation.isPending}
           onClose={() => setEditingProject(null)}
           onSubmit={handleEditSubmit}
+        />
+      )}
+
+      {deletingProject && (
+        <DeleteProjectModal
+          open
+          projectTitle={deletingProject.title}
+          pending={deleteProjectMutation.isPending}
+          error={deleteError}
+          onConfirm={() => void handleDeleteProject()}
+          onClose={() => {
+            if (!deleteProjectMutation.isPending) {
+              setDeletingProject(null);
+              setDeleteError(null);
+            }
+          }}
         />
       )}
     </div>

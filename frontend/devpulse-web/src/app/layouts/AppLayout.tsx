@@ -168,8 +168,9 @@ export function AppLayout() {
       {/* Fixed full-height sidebar — the page itself never scrolls. */}
       <aside
         data-app-sidebar
-        className="dp-sidebar hidden h-full w-[228px] shrink-0 flex-col justify-between overflow-hidden px-3.5 py-3 text-white md:flex"
+        className="dp-sidebar relative hidden h-full w-[228px] shrink-0 flex-col justify-between overflow-hidden bg-black px-3.5 py-3 text-white md:flex"
       >
+        <ArenaSnowfall />
         <div>
           {/* Brand */}
           <div className="mb-3.5 flex items-center gap-2.5 px-2">
@@ -185,54 +186,25 @@ export function AppLayout() {
 
           {/* Primary Navigation — exactly five links. */}
           <nav aria-label="Primary" className="sidebar-primary-nav space-y-0.5">
-            {NAV_ITEMS.map((item) => {
-              const link = (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    cn(
-                      'group flex items-center gap-3 rounded-lg border px-3 py-2 text-[13px] transition-colors duration-200 active:scale-[0.985]',
-                      isActive
-                        ? 'border-white/[0.08] bg-white/[0.08] font-semibold text-white'
-                        : 'border-transparent font-medium text-[#9E988F] hover:bg-white/[0.04] hover:text-[#F7F4EF]',
-                    )
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <span
-                        className={cn(
-                          'material-symbols-outlined text-[18px] transition-colors duration-200',
-                          isActive
-                            ? 'text-[#E8632B]'
-                            : 'text-[#9E988F] group-hover:text-[#F7F4EF]',
-                        )}
-                        aria-hidden="true"
-                      >
-                        {item.icon}
-                      </span>
-                      <span>{item.label}</span>
-                      {isActive && (
-                        <span
-                          className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-[#E8632B]"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </>
-                  )}
-                </NavLink>
-              );
-
-              if (item.to !== '/arena') return link;
-
-              return (
-                <div key={item.to} className="arena-nav-slot">
-                  <ArenaSnowfall />
-                  {link}
-                </div>
-              );
-            })}
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors active:scale-[0.985]',
+                    isActive
+                      ? 'bg-[#1F2128] font-semibold text-white'
+                      : 'font-medium text-[#A1A5B2] hover:bg-white/[0.06] hover:text-white',
+                  )
+                }
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  {item.icon}
+                </span>
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
           </nav>
         </div>
 
