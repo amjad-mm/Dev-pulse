@@ -30,7 +30,7 @@ const NAV_ITEMS: Array<{ mode: ArenaMode; label: string; icon: string }> = [
 // positioned descendants (e.g. sr-only labels) inside the Arena scroll
 // container so they cannot expand the document and scroll the app shell.
 const ARENA_SHELL_CLASS =
-  'relative mx-auto flex min-h-[calc(100dvh_-_6rem)] w-full min-w-0 max-w-[1536px] flex-col pb-14 md:min-h-[calc(100dvh_-_6.5rem)]';
+  'relative mx-auto flex min-h-[calc(100dvh_-_6rem)] w-full min-w-0 max-w-[1536px] flex-col md:min-h-[calc(100dvh_-_6.5rem)]';
 
 const ArenaScreen: React.FC = () => {
   const { snapshot, loading, loadError, saveError, reload, clearSaveError } = useArena();
