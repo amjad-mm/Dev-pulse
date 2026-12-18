@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { BackButton, FOCUS_RING, Pill } from '../ui';
+import { BackButton, FOCUS_RING } from '../ui';
 import { TypingArena } from '../TypingArena';
 import {
   TypingDashboard,
@@ -56,9 +56,6 @@ export const TypingHub: React.FC<{ onExit: () => void }> = ({ onExit }) => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone="lavender" className="hidden sm:inline-flex">
-              Live Supabase scores
-            </Pill>
             <BackButton label="Arena" onClick={onExit} />
           </div>
         </div>
