@@ -12,7 +12,7 @@ import { getStarterCode } from './drafts';
  *  1. JavaScript algorithm challenges run locally in an ephemeral Web Worker
  *     (Blob URL) with a hard 2,000ms timeout, so infinite loops cannot freeze
  *     the page.
- *  2. TypeScript, Python, Java, C++ (and environments without Worker, plus the
+ *  2. Python, Java, Go, and C# (and environments without Worker, plus the
  *     React `debounce-hook` challenge) fall back to deterministic structural
  *     verification. No external paid APIs are called.
  *  3. `createJudge0Adapter` is the single-file plug-in point for a future
@@ -85,6 +85,10 @@ function snakeCase(name: string): string {
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
     .replace(/[-\s]+/g, '_')
     .toLowerCase();
+}
+
+function pascalCase(name: string): string {
+  return name.length > 0 ? `${name[0].toUpperCase()}${name.slice(1)}` : name;
 }
 
 function stripEsmExportSyntax(code: string): string {
@@ -354,10 +358,10 @@ function timeoutResult(
 function isLanguageId(value: unknown): value is CodingLanguageId {
   return (
     value === 'javascript' ||
-    value === 'typescript' ||
     value === 'python' ||
     value === 'java' ||
-    value === 'cpp'
+    value === 'go' ||
+    value === 'csharp'
   );
 }
 
@@ -574,32 +578,57 @@ function hasAny(source: string, patterns: RegExp[]): boolean {
   return patterns.some((pattern) => pattern.test(source));
 }
 
+function lruMethodPattern(
+  language: CodingLanguageId,
+  name: 'get' | 'put',
+): RegExp {
+  const pascal = pascalCase(name);
+  switch (language) {
+    case 'python':
+      return new RegExp(`\\bdef\\s+${name}\\s*\\(`);
+    case 'go':
+      return new RegExp(`\\bfunc\\s*\\([^)]*\\)\\s*${pascal}\\s*\\(`);
+    case 'csharp':
+      return new RegExp(`\\b${pascal}\\s*\\(`);
+    case 'java':
+      return new RegExp(`\\b${name}\\s*\\(`);
+    case 'javascript':
+    default:
+      return new RegExp(
+        `(?:\\b${name}\\s*\\(|\\.${name}\\s*=\\s*(?:async\\s+)?function\\b)`,
+      );
+  }
+}
+
 function signatureChecks(
   challenge: CodingProblemDefinition,
   language: CodingLanguageId,
   source: string,
 ): StructuralCheckResult[] {
   if (challenge.id === 'lru-cache') {
-    const methodDef = (name: string) =>
-      language === 'python'
-        ? new RegExp(`\\bdef\\s+${escapeRegExp(name)}\\s*\\(`)
-        : new RegExp(`\\b${escapeRegExp(name)}\\s*\\(`);
+    const definesLru =
+      language === 'go'
+        ? /\btype\s+LRUCache\s+struct\b/.test(source)
+        : /\bclass\s+LRUCache\b/.test(source) ||
+          (language === 'javascript' &&
+            /\b(?:var|let|const)\s+LRUCache\s*=\s*function\b/.test(source));
     return [
       {
-        label: 'Defines class LRUCache',
-        passed: /\bclass\s+LRUCache\b/.test(source),
-        input: 'class LRUCache',
+        label:
+          language === 'go' ? 'Defines LRUCache struct' : 'Defines class LRUCache',
+        passed: definesLru,
+        input: language === 'go' ? 'type LRUCache struct' : 'class LRUCache',
         expected: 'Declared',
       },
       {
         label: 'Implements get(key)',
-        passed: methodDef('get').test(source),
+        passed: lruMethodPattern(language, 'get').test(source),
         input: 'get(key)',
         expected: 'Declared',
       },
       {
         label: 'Implements put(key, value)',
-        passed: methodDef('put').test(source),
+        passed: lruMethodPattern(language, 'put').test(source),
         input: 'put(key, value)',
         expected: 'Declared',
       },
@@ -621,11 +650,14 @@ function signatureChecks(
   }
   const names = [entry];
   if (language === 'python') names.push(snakeCase(entry));
+  if (language === 'csharp') names.splice(0, names.length, pascalCase(entry));
   const namePattern = names.map(escapeRegExp).join('|');
   let passed = false;
-  if (language === 'javascript' || language === 'typescript') {
+  if (language === 'javascript') {
+    // Allow optional TypeScript generic parameters such as `useDebounce<T>(`
+    // so valid typed reference solutions pass structural verification.
     passed = new RegExp(
-      `(?:\\bfunction\\s+(?:${namePattern})\\s*(?:<[^>\\n]*>)?\\s*\\(|\\b(?:const|let|var)\\s+(?:${namePattern})\\s*(?::[^=\\n]+)?=\\s*(?:async\\s+)?(?:function\\b|<[^>\\n]*>\\s*\\(|\\())`,
+      `(?:\\bfunction\\s+(?:${namePattern})\\s*(?:<[^<>()]*>)?\\s*\\(|\\b(?:const|let|var)\\s+(?:${namePattern})\\s*=\\s*(?:async\\s+)?(?:<[^=()]*>\\s*)?(?:function\\b|\\())`,
     ).test(source);
   } else if (language === 'python') {
     passed = new RegExp(`\\bdef\\s+(?:${namePattern})\\s*\\(`).test(source);
@@ -633,14 +665,14 @@ function signatureChecks(
     passed =
       /\bclass\s+Solution\b/.test(source) &&
       new RegExp(`\\b(?:${namePattern})\\s*\\(`).test(source);
+  } else if (language === 'go') {
+    passed = new RegExp(
+      `\\bfunc\\s+(?:\\([^)]*\\)\\s*)?(?:${namePattern})\\s*\\(`,
+    ).test(source);
   } else {
-    const freeCppDebounce =
-      challenge.id === 'debounce-hook' &&
-      new RegExp(`\\b(?:${namePattern})\\s*(?:<[^>\\n]*>)?\\s*\\(`).test(source);
     passed =
-      freeCppDebounce ||
-      (/\bclass\s+Solution\b/.test(source) &&
-        new RegExp(`\\b(?:${namePattern})\\s*\\(`).test(source));
+      /\bclass\s+Solution\b/.test(source) &&
+      new RegExp(`\\b(?:${namePattern})\\s*\\(`).test(source);
   }
 
   return [
@@ -657,62 +689,84 @@ function twoSumChecks(
   language: CodingLanguageId,
   source: string,
 ): StructuralCheckResult[] {
-  const jsLike = language === 'javascript' || language === 'typescript';
-  const loops = hasAny(source, [/\b(?:for|while)\b/, /\.forEach\s*\(/]);
-  const mapStructure = jsLike
-    ? hasAny(source, [
-        /new\s+(?:Map|Set)(?:\s*<[^>\n]*>)?\s*\(/,
-        /=\s*\{\s*\}/,
-        /Object\.create\s*\(\s*null\s*\)/,
-      ])
-    : language === 'python'
-      ? hasAny(source, [/\{\s*\}/, /\bdict\s*\(/, /defaultdict/, /Counter/])
-      : language === 'java'
-        ? hasAny(source, [/HashMap/, /LinkedHashMap/, /TreeMap/, /\bMap\s*</])
-        : hasAny(source, [/unordered_map/, /std::map/, /\bmap\s*</]);
-  const complement = /target\s*-\s*/.test(source);
-  const lookup = jsLike
-    ? hasAny(source, [
-        /\.has\s*\(/,
-        /!==?\s*(?:undefined|null)/,
-        /\bin\s+\w+/,
-      ])
-    : language === 'python'
-      ? hasAny(source, [/\bin\s+\w+/, /\.get\s*\(/, /if\s+[^:\n]*\bin\b/])
-      : language === 'java'
-        ? hasAny(source, [/containsKey\s*\(/, /\.get\s*\(/])
-        : hasAny(source, [/\.count\s*\(/, /\.find\s*\(/, /\.at\s*\(/]);
-  const stores = jsLike
-    ? hasAny(source, [/\.set\s*\(/, /\[[^\n;]+\]\s*=/])
-    : language === 'python'
+  const loops = hasAny(source, [/\b(?:for|foreach|while)\b/, /\.forEach\s*\(/]);
+  const mapStructure =
+    language === 'javascript'
       ? hasAny(source, [
-          /\[[^\n;]+\]\s*=/,
-          /\.setdefault\s*\(/,
-          /\.update\s*\(/,
+          /new\s+(?:Map|Set)\s*\(/,
+          /=\s*\{\s*\}/,
+          /Object\.create\s*\(\s*null\s*\)/,
         ])
-      : language === 'java'
-        ? /\.put\s*\(/.test(source)
-        : hasAny(source, [
-            /\[[^\n;]+\]\s*=/,
-            /\.insert\s*\(/,
-            /\.emplace\s*\(/,
-            /\.try_emplace\s*\(/,
-          ]);
-  const returnsPair = jsLike
-    ? hasAny(source, [/return\s*\[/, /\.push\s*\(/])
-    : language === 'python'
-      ? hasAny(source, [/return\s*[\[(]/, /\.append\s*\(/])
-      : language === 'java'
+      : language === 'python'
+        ? hasAny(source, [/\{\s*\}/, /\bdict\s*\(/, /defaultdict/, /Counter/])
+        : language === 'java'
+          ? hasAny(source, [/HashMap/, /LinkedHashMap/, /TreeMap/, /\bMap\s*</])
+          : language === 'go'
+            ? hasAny(source, [/\bmap\s*\[/, /\bmake\s*\(\s*map\s*\[/])
+            : hasAny(source, [
+                /\bDictionary\s*</,
+                /\bIDictionary\s*</,
+                /\bnew\s+Dictionary\b/,
+                /\bHashtable\b/,
+              ]);
+  const complement = /target\s*-\s*/.test(source);
+  const lookup =
+    language === 'javascript'
+      ? hasAny(source, [
+          /\.has\s*\(/,
+          /!==?\s*(?:undefined|null)/,
+          /\bin\s+\w+/,
+        ])
+      : language === 'python'
+        ? hasAny(source, [/\bin\s+\w+/, /\.get\s*\(/, /if\s+[^:\n]*\bin\b/])
+        : language === 'java'
+          ? hasAny(source, [/containsKey\s*\(/, /\.get\s*\(/])
+          : language === 'go'
+            ? hasAny(source, [
+                /,\s*\w+\s*:=\s*[\w.]+\s*\[/,
+                /\bif\s+[^\n]*\[[^\]]+\][^\n]*;/,
+              ])
+            : hasAny(source, [/ContainsKey\s*\(/, /TryGetValue\s*\(/]);
+  const stores =
+    language === 'javascript'
+      ? hasAny(source, [/\.set\s*\(/, /\[[^\n;]+\]\s*=/])
+      : language === 'python'
         ? hasAny(source, [
-            /return\s+new\s+int\s*\[/,
-            /return\s+[A-Za-z_$][\w$]*\s*;/,
-            /Arrays\.copyOf/,
+            /\[[^\n;]+\]\s*=/,
+            /\.setdefault\s*\(/,
+            /\.update\s*\(/,
           ])
-        : hasAny(source, [
-            /return\s*\{/,
-            /return\s+[A-Za-z_$][\w$]*\s*;/,
-            /return\s+std::/,
-          ]);
+        : language === 'java'
+          ? /\.put\s*\(/.test(source)
+          : language === 'go'
+            ? /\[[^\n;]+\]\s*=/.test(source)
+            : hasAny(source, [
+                /\[[^\n;]+\]\s*=/,
+                /\.Add\s*\(/,
+                /\.TryAdd\s*\(/,
+              ]);
+  const returnsPair =
+    language === 'javascript'
+      ? hasAny(source, [/return\s*\[/, /\.push\s*\(/])
+      : language === 'python'
+        ? hasAny(source, [/return\s*[\[(]/, /\.append\s*\(/])
+        : language === 'java'
+          ? hasAny(source, [
+              /return\s+new\s+int\s*\[/,
+              /return\s+[A-Za-z_$][\w$]*\s*;/,
+              /Arrays\.copyOf/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /return\s+\[\]int\s*\{/,
+                /\bappend\s*\(/,
+                /return\s+[A-Za-z_]\w*\s*$/m,
+              ])
+            : hasAny(source, [
+                /return\s+new\s+int\s*\[\s*\]/,
+                /return\s+new\s*\[\s*\]/,
+                /return\s+[A-Za-z_]\w*\s*;/,
+              ]);
 
   return [
     { label: 'Scans the numbers with a loop', passed: loops },
@@ -731,99 +785,133 @@ function validAnagramChecks(
   language: CodingLanguageId,
   source: string,
 ): StructuralCheckResult[] {
-  const jsLike = language === 'javascript' || language === 'typescript';
-  const lengthOrSort = jsLike
-    ? hasAny(source, [/\.length\s*(?:===?|!==?)/, /\.sort\s*\(/, /\[\.\.\./])
-    : language === 'python'
-      ? hasAny(source, [
-          /len\s*\([^)]*\)\s*(?:==|!=)/,
-          /\bsorted\s*\(/,
-          /\.sort\s*\(/,
-          /\bCounter\s*\(/,
-        ])
-      : language === 'java'
+  const lengthOrSort =
+    language === 'javascript'
+      ? hasAny(source, [/\.length\s*(?:===?|!==?)/, /\.sort\s*\(/, /\[\.\.\./])
+      : language === 'python'
         ? hasAny(source, [
-            /\.length\s*\(\s*\)\s*(?:===?|!==?)/,
-            /Arrays\.sort\s*\(/,
+            /len\s*\([^)]*\)\s*(?:==|!=)/,
+            /\bsorted\s*\(/,
             /\.sort\s*\(/,
-            /Arrays\.equals\s*\(/,
+            /\bCounter\s*\(/,
           ])
-        : hasAny(source, [
-            /\.(?:size|length)\s*\(\s*\)\s*(?:==|!=)/,
-            /\bsort\s*\(/,
-          ]);
+        : language === 'java'
+          ? hasAny(source, [
+              /\.length\s*\(\s*\)\s*(?:===?|!==?)/,
+              /Arrays\.sort\s*\(/,
+              /\.sort\s*\(/,
+              /Arrays\.equals\s*\(/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /len\s*\([^)]*\)\s*(?:==|!=)/,
+                /\bsort\.(?:Strings|Ints|Slice)\b/,
+                /\bslices\.Sort\b/,
+              ])
+            : hasAny(source, [
+                /\.Length\s*(?:==|!=)/,
+                /Array\.Sort\s*\(/,
+                /\.Sort\s*\(/,
+                /\.OrderBy\s*\(/,
+              ]);
   const loopsOrSort = hasAny(source, [
-    /\b(?:for|while)\b/,
+    /\b(?:for|foreach|while)\b/,
     /\.forEach\s*\(/,
     /\bsorted\s*\(/,
     /\bsort\s*\(/,
     /\bCounter\s*\(/,
+    /\bsort\.(?:Strings|Ints|Slice)\b/,
+    /\bslices\.Sort\b/,
+    /\.Sort\s*\(/,
+    /\.OrderBy\s*\(/,
   ]);
-  const countsStructure = jsLike
-    ? hasAny(source, [
-        /new\s+(?:Map|Set)(?:\s*<[^>\n]*>)?\s*\(/,
-        /charCodeAt\s*\(/,
-        /\{\s*\}/,
-        /Array\s*\(\s*26\s*\)/,
-        /Int32Array/,
-        /\.sort\s*\(/,
-        /\[\.\.\./,
-      ])
-    : language === 'python'
+  const countsStructure =
+    language === 'javascript'
       ? hasAny(source, [
-          /Counter/,
-          /defaultdict/,
+          /new\s+(?:Map|Set)\s*\(/,
+          /charCodeAt\s*\(/,
           /\{\s*\}/,
-          /\bdict\s*\(/,
-          /\[\s*0\s*\]\s*\*\s*26/,
-          /\bsorted\s*\(/,
+          /Array\s*\(\s*26\s*\)/,
+          /Int32Array/,
           /\.sort\s*\(/,
+          /\[\.\.\./,
         ])
-      : language === 'java'
+      : language === 'python'
         ? hasAny(source, [
-            /HashMap/,
-            /\bMap\s*</,
-            /new\s+int\s*\[\s*26\s*\]/,
-            /int\s*\w*\s*\[\s*26\s*\]/,
-            /Arrays\.sort\s*\(/,
+            /Counter/,
+            /defaultdict/,
+            /\{\s*\}/,
+            /\bdict\s*\(/,
+            /\[\s*0\s*\]\s*\*\s*26/,
+            /\bsorted\s*\(/,
             /\.sort\s*\(/,
           ])
-        : hasAny(source, [
-            /unordered_map/,
-            /\bmap\s*</,
-            /int\s+\w+\s*\[\s*26\s*\]/,
-            /array\s*<\s*int\s*,\s*26\s*>/,
-            /\bsort\s*\(/,
-          ]);
-  const updatesOrCompares = jsLike
-    ? hasAny(source, [
-        /\.(?:set|get|has|delete)\s*\(/,
-        /charCodeAt\s*\(/,
-        /\+\+|--|\+=|-=/,
-        /\.sort\s*\(/,
-      ])
-    : language === 'python'
+        : language === 'java'
+          ? hasAny(source, [
+              /HashMap/,
+              /\bMap\s*</,
+              /new\s+int\s*\[\s*26\s*\]/,
+              /int\s*\w*\s*\[\s*26\s*\]/,
+              /Arrays\.sort\s*\(/,
+              /\.sort\s*\(/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /\bmap\s*\[/,
+                /\bmake\s*\(\s*map\s*\[/,
+                /\bmake\s*\(\s*\[\s*\]int/,
+                /\[\s*(?:26|128|256)\s*\]int\b/,
+                /\bsort\.(?:Strings|Ints|Slice)\b/,
+                /\bslices\.Sort\b/,
+              ])
+            : hasAny(source, [
+                /\bDictionary\s*</,
+                /\bnew\s+Dictionary\b/,
+                /new\s+int\s*\[\s*26\s*\]/,
+                /Array\.Sort\s*\(/,
+                /\.Sort\s*\(/,
+                /\.OrderBy\s*\(/,
+              ]);
+  const updatesOrCompares =
+    language === 'javascript'
       ? hasAny(source, [
-          /\[[^\n;]+\]\s*[+\-]?=/,
-          /\.get\s*\(/,
+          /\.(?:set|get|has|delete)\s*\(/,
+          /charCodeAt\s*\(/,
           /\+\+|--|\+=|-=/,
-          /Counter/,
-          /\bsorted\s*\(/,
           /\.sort\s*\(/,
         ])
-      : language === 'java'
+      : language === 'python'
         ? hasAny(source, [
-            /\.(?:put|get|merge|getOrDefault)\s*\(/,
+            /\[[^\n;]+\]\s*[+\-]?=/,
+            /\.get\s*\(/,
             /\+\+|--|\+=|-=/,
-            /Arrays\.sort\s*\(/,
+            /Counter/,
+            /\bsorted\s*\(/,
             /\.sort\s*\(/,
           ])
-        : hasAny(source, [
-            /\[[^\n;]+\]\s*[+\-]?=/,
-            /\.(?:count|find|at)\s*\(/,
-            /\+\+|--|\+=|-=/,
-            /\bsort\s*\(/,
-          ]);
+        : language === 'java'
+          ? hasAny(source, [
+              /\.(?:put|get|merge|getOrDefault)\s*\(/,
+              /\+\+|--|\+=|-=/,
+              /Arrays\.sort\s*\(/,
+              /\.sort\s*\(/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /\[[^\n;]+\]\s*[+\-]?=/,
+                /\.(?:count|find|at)\s*\(/,
+                /\+\+|--|\+=|-=/,
+                /\bdelete\s*\(/,
+                /\bsort\.(?:Strings|Ints|Slice)\b/,
+                /\bslices\.Sort\b/,
+              ])
+            : hasAny(source, [
+                /\[[^\n;]+\]\s*[+\-]?=/,
+                /\.(?:Add|TryGetValue|GetValueOrDefault|ContainsKey|Remove)\s*\(/,
+                /\+\+|--|\+=|-=/,
+                /Array\.Sort\s*\(/,
+                /\.Sort\s*\(/,
+              ]);
   const returnsBoolean = hasAny(source, [
     /return\s+(?:true|false|True|False)\b/,
     /return\s+[^;\n]*(?:===?|!==?|==|!=)/,
@@ -855,50 +943,58 @@ function balancedBracketsChecks(
   language: CodingLanguageId,
   source: string,
 ): StructuralCheckResult[] {
-  const jsLike = language === 'javascript' || language === 'typescript';
-  const stackPush = jsLike
-    ? /\.push\s*\(/.test(source)
-    : language === 'python'
-      ? hasAny(source, [/\.append\s*\(/, /\.appendleft\s*\(/])
-      : language === 'java'
-        ? hasAny(source, [/\.push\s*\(/, /\.add\s*\(/, /\.addLast\s*\(/])
-        : hasAny(source, [
-            /\.push_back\s*\(/,
-            /\.push\s*\(/,
-            /\.emplace_back\s*\(/,
-          ]);
-  const stackPop = jsLike
-    ? /\.pop\s*\(/.test(source)
-    : language === 'python'
+  const stackPush =
+    language === 'javascript'
+      ? /\.push\s*\(/.test(source)
+      : language === 'python'
+        ? hasAny(source, [/\.append\s*\(/, /\.appendleft\s*\(/])
+        : language === 'java'
+          ? hasAny(source, [/\.push\s*\(/, /\.add\s*\(/, /\.addLast\s*\(/])
+          : language === 'go'
+            ? /\bappend\s*\(\s*\w+\s*,/.test(source)
+            : hasAny(source, [/\.Push\s*\(/, /\.Add\s*\(/]);
+  const stackPop =
+    language === 'javascript'
       ? /\.pop\s*\(/.test(source)
-      : language === 'java'
-        ? hasAny(source, [
-            /\.pop\s*\(/,
-            /\.poll\s*\(/,
-            /\.removeLast\s*\(/,
-            /\.pollLast\s*\(/,
-          ])
-        : hasAny(source, [/\.pop_back\s*\(/, /\.pop\s*\(/]);
+      : language === 'python'
+        ? /\.pop\s*\(/.test(source)
+        : language === 'java'
+          ? hasAny(source, [
+              /\.pop\s*\(/,
+              /\.poll\s*\(/,
+              /\.removeLast\s*\(/,
+              /\.pollLast\s*\(/,
+            ])
+          : language === 'go'
+            ? /\[\s*:\s*len\s*\([^)]*\)\s*-\s*1\s*\]/.test(source)
+            : hasAny(source, [/\.Pop\s*\(/, /\.RemoveAt\s*\(/]);
   const handlesAllBrackets = ['(', ')', '[', ']', '{', '}'].every((char) =>
     source.includes(char),
   );
-  const loops = /\b(?:for|while)\b|\.forEach\s*\(/.test(source);
+  const loops = /\b(?:for|foreach|while)\b|\.forEach\s*\(/.test(source);
   const checksMismatch =
     stackPop &&
     hasAny(source, [/\bif\s*[\( ]/, /matching\s*\[/, /switch\s*\(/]);
-  const emptyCheck = jsLike
-    ? hasAny(source, [
-        /\.length\s*(?:===?\s*0|!==?\s*0)/,
-        /!\s*\w+\s*\.length\b/,
-      ])
-    : language === 'python'
+  const emptyCheck =
+    language === 'javascript'
       ? hasAny(source, [
-          /return\s+not\s+\w+/,
-          /len\s*\([^)]*\)\s*(?:==|!=)\s*0/,
+          /\.length\s*(?:===?\s*0|!==?\s*0)/,
+          /!\s*\w+\s*\.length\b/,
         ])
-      : language === 'java'
-        ? hasAny(source, [/\.isEmpty\s*\(/, /\.size\s*\(\s*\)\s*(?:==|!=)\s*0/])
-        : hasAny(source, [/\.empty\s*\(/, /\.size\s*\(\s*\)\s*(?:==|!=)\s*0/]);
+      : language === 'python'
+        ? hasAny(source, [
+            /return\s+not\s+\w+/,
+            /len\s*\([^)]*\)\s*(?:==|!=)\s*0/,
+          ])
+        : language === 'java'
+          ? hasAny(source, [/\.isEmpty\s*\(/, /\.size\s*\(\s*\)\s*(?:==|!=)\s*0/])
+          : language === 'go'
+            ? hasAny(source, [/len\s*\([^)]*\)\s*(?:==|!=)\s*0/])
+            : hasAny(source, [
+                /\.Count\s*(?:==|!=)\s*0/,
+                /\.Any\s*\(\s*\)/,
+                /\.Length\s*(?:==|!=)\s*0/,
+              ]);
 
   return [
     { label: 'Uses a stack with push and pop', passed: stackPush && stackPop },
@@ -919,92 +1015,126 @@ function lruCacheChecks(
   language: CodingLanguageId,
   source: string,
 ): StructuralCheckResult[] {
-  const jsLike = language === 'javascript' || language === 'typescript';
-  const mapStructure = jsLike
-    ? hasAny(source, [/new\s+Map(?:\s*<[^>\n]*>)?\s*\(/, /=\s*\{\s*\}/])
-    : language === 'python'
-      ? hasAny(source, [
-          /OrderedDict/,
-          /\bdict\s*\(/,
-          /\{\s*\}/,
-          /self\.\w+\s*=/,
-        ])
-      : language === 'java'
-        ? hasAny(source, [/LinkedHashMap/, /HashMap/, /\bMap\s*</])
-        : hasAny(source, [/list\s*</, /unordered_map/, /\bmap\s*</, /std::list/]);
-  const recency = jsLike
-    ? /\.delete\s*\(/.test(source) &&
-      /\.set\s*\(/.test(source) &&
-      /\.get\s*\(/.test(source)
-    : language === 'python'
-      ? hasAny(source, [
-          /move_to_end\s*\(/,
-          /\.pop\s*\(/,
-          /\bdel\s+/,
-          /popitem\s*\(/,
-          /\.appendleft\s*\(/,
-          /\.append\s*\(/,
-          /next\s*\(\s*iter\s*\(/,
-          /self\.(?:prev|next)\b/,
-        ])
-      : language === 'java'
+  const mapStructure =
+    language === 'javascript'
+      ? hasAny(source, [/new\s+Map\s*\(/, /=\s*\{\s*\}/])
+      : language === 'python'
         ? hasAny(source, [
-            /\.remove\s*\(/,
-            /removeEldestEntry/,
-            /addFirst\s*\(/,
-            /removeLast\s*\(/,
-            /LinkedHashMap/,
-            /\bprev\b/,
-            /\bnext\b/,
+            /OrderedDict/,
+            /\bdict\s*\(/,
+            /\{\s*\}/,
+            /self\.\w+\s*=/,
           ])
-        : hasAny(source, [
-            /\.erase\s*\(/,
-            /splice\s*\(/,
-            /pop_back\s*\(/,
-            /pop_front\s*\(/,
-            /push_front\s*\(/,
-            /\bprev\b/,
-            /\bnext\b/,
-          ]);
-  const capacity = jsLike
-    ? hasAny(source, [
-        /\.size\s*(?:>|>=)\s*(?:this\.)?capacity\b/,
-        /capacity\s*<\s*(?:this\.)?\w+\.size\b/,
-        /\.size\b[\s\S]*\bcapacity\b/,
-      ])
-    : language === 'python'
-      ? hasAny(source, [
-          /len\s*\([^)]*\)\s*(?:>|>=)\s*(?:self\.)?capacity\b/,
-          /(?:self\.)?capacity\s*<\s*len\s*\(/,
-          /len\s*\([\s\S]*capacity/,
-        ])
-      : language === 'java'
+        : language === 'java'
+          ? hasAny(source, [/LinkedHashMap/, /HashMap/, /\bMap\s*</])
+          : language === 'go'
+            ? hasAny(source, [/\bmap\s*\[/, /\bmake\s*\(\s*map\s*\[/])
+            : hasAny(source, [
+                /\bDictionary\s*</,
+                /\bnew\s+Dictionary\b/,
+                /\bHashtable\b/,
+                /\bSortedDictionary\b/,
+              ]);
+  const recency =
+    language === 'javascript'
+      ? /\.delete\s*\(/.test(source) &&
+        /\.set\s*\(/.test(source) &&
+        /\.get\s*\(/.test(source)
+      : language === 'python'
         ? hasAny(source, [
-            /size\s*\(\s*\)\s*(?:>|>=)\s*capacity\b/,
-            /capacity\s*<\s*\w+\.size\s*\(/,
-            /size\s*\([\s\S]*capacity/,
+            /move_to_end\s*\(/,
+            /\.pop\s*\(/,
+            /\bdel\s+/,
+            /popitem\s*\(/,
+            /\.appendleft\s*\(/,
+            /\.append\s*\(/,
+            /next\s*\(\s*iter\s*\(/,
+            /self\.(?:prev|next)\b/,
           ])
-        : hasAny(source, [
-            /size\s*\(\s*\)\s*(?:>|>=)\s*capacity\b/,
-            /capacity\s*<\s*\w+\.size\s*\(/,
-            /size\s*\([\s\S]*capacity/,
-          ]);
-  const updatesValues = jsLike
-    ? hasAny(source, [/\.set\s*\(/, /\.get\s*\(/])
-    : language === 'python'
+        : language === 'java'
+          ? hasAny(source, [
+              /\.remove\s*\(/,
+              /removeEldestEntry/,
+              /addFirst\s*\(/,
+              /removeLast\s*\(/,
+              /LinkedHashMap/,
+              /\bprev\b/,
+              /\bnext\b/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /\bdelete\s*\(/,
+                /container\/list/,
+                /MoveToFront\s*\(/,
+                /PushFront\s*\(/,
+                /\.Remove\s*\(/,
+                /\bprev\b/,
+                /\bnext\b/,
+              ])
+            : hasAny(source, [
+                /\.Remove\s*\(/,
+                /AddFirst\s*\(/,
+                /AddLast\s*\(/,
+                /RemoveFirst\s*\(/,
+                /RemoveLast\s*\(/,
+                /LinkedList/,
+                /MoveToFront/,
+                /\bprev\b/,
+                /\bnext\b/,
+              ]);
+  const capacity =
+    language === 'javascript'
       ? hasAny(source, [
-          /\[[^\n;]+\]\s*=/,
-          /\.get\s*\(/,
-          /\.put\s*\(/,
+          /\.size\s*(?:>|>=)\s*(?:this\.)?capacity\b/,
+          /capacity\s*<\s*(?:this\.)?\w+\.size\b/,
+          /\.size\b[\s\S]*\bcapacity\b/,
         ])
-      : language === 'java'
-        ? hasAny(source, [/\.put\s*\(/, /\.get\s*\(/])
-        : hasAny(source, [
+      : language === 'python'
+        ? hasAny(source, [
+            /len\s*\([^)]*\)\s*(?:>|>=)\s*(?:self\.)?capacity\b/,
+            /(?:self\.)?capacity\s*<\s*len\s*\(/,
+            /len\s*\([\s\S]*capacity/,
+          ])
+        : language === 'java'
+          ? hasAny(source, [
+              /size\s*\(\s*\)\s*(?:>|>=)\s*capacity\b/,
+              /capacity\s*<\s*\w+\.size\s*\(/,
+              /size\s*\([\s\S]*capacity/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /len\s*\([^)]*\)\s*(?:>|>=)\s*(?:l\.)?capacity\b/,
+                /(?:l\.)?capacity\s*<\s*len\s*\(/,
+                /len\s*\([\s\S]*capacity/,
+              ])
+            : hasAny(source, [
+                /\.Count\s*(?:>|>=)\s*capacity\b/,
+                /capacity\s*<\s*\w+\.Count\b/,
+                /\bCount\b[\s\S]*\bcapacity\b/,
+              ]);
+  const updatesValues =
+    language === 'javascript'
+      ? hasAny(source, [/\.set\s*\(/, /\.get\s*\(/])
+      : language === 'python'
+        ? hasAny(source, [
             /\[[^\n;]+\]\s*=/,
-            /\.insert\s*\(/,
-            /\.emplace\s*\(/,
-            /\.find\s*\(/,
-          ]);
+            /\.get\s*\(/,
+            /\.put\s*\(/,
+          ])
+        : language === 'java'
+          ? hasAny(source, [/\.put\s*\(/, /\.get\s*\(/])
+          : language === 'go'
+            ? hasAny(source, [
+                /\[[^\n;]+\]\s*=/,
+                /\bdelete\s*\(/,
+                /\w+\s*,\s*\w+\s*:=\s*[\w.]+\s*\[/,
+              ])
+            : hasAny(source, [
+                /\[[^\n;]+\]\s*=/,
+                /\.(?:Add|Remove|TryGetValue|ContainsKey|GetValueOrDefault)\s*\(/,
+                /\.Get\s*\(/,
+                /\.Put\s*\(/,
+              ]);
 
   return [
     {
@@ -1024,78 +1154,108 @@ function longestSubstringChecks(
   language: CodingLanguageId,
   source: string,
 ): StructuralCheckResult[] {
-  const jsLike = language === 'javascript' || language === 'typescript';
-  const loops = /\b(?:for|while)\b|\.forEach\s*\(/.test(source);
-  const tracksCharacters = jsLike
-    ? hasAny(source, [
-        /new\s+(?:Map|Set)(?:\s*<[^>\n]*>)?\s*\(/,
-        /charCodeAt\s*\(/,
-        /new\s+Int32Array\s*\(/,
-        /Array\s*\(/,
-        /=\s*\{\s*\}/,
-      ])
-    : language === 'python'
+  const loops = /\b(?:for|foreach|while)\b|\.forEach\s*\(/.test(source);
+  const tracksCharacters =
+    language === 'javascript'
       ? hasAny(source, [
-          /\{\s*\}/,
-          /\bdict\s*\(/,
-          /\bset\s*\(/,
-          /defaultdict/,
-          /\[\s*-?1\s*\]\s*\*\s*\d+/,
+          /new\s+(?:Map|Set)\s*\(/,
+          /charCodeAt\s*\(/,
+          /new\s+Int32Array\s*\(/,
+          /Array\s*\(/,
+          /=\s*\{\s*\}/,
         ])
-      : language === 'java'
+      : language === 'python'
         ? hasAny(source, [
-            /HashMap/,
-            /\bMap\s*</,
-            /\bSet\s*</,
-            /int\s*\[\s*\]/,
-            /new\s+int\s*\[\s*\d+\s*\]/,
+            /\{\s*\}/,
+            /\bdict\s*\(/,
+            /\bset\s*\(/,
+            /defaultdict/,
+            /\[\s*-?1\s*\]\s*\*\s*\d+/,
           ])
-        : hasAny(source, [
-            /unordered_map/,
-            /unordered_set/,
-            /\bmap\s*</,
-            /\bset\s*</,
-            /vector\s*<\s*int\s*>/,
-            /int\s+\w+\s*\[\s*\d+\s*\]/,
-          ]);
-  const lookup = jsLike
-    ? hasAny(source, [/\.has\s*\(/, /\.get\s*\(/, /\.delete\s*\(/, /\.add\s*\(/, /\bin\s+\w+/])
-    : language === 'python'
-      ? hasAny(source, [/\bin\s+\w+/, /\.get\s*\(/, /\.pop\s*\(/, /\bdel\s+/])
-      : language === 'java'
-        ? hasAny(source, [
-            /containsKey\s*\(/,
-            /\.get\s*\(/,
-            /\.put\s*\(/,
-            /\.contains\s*\(/,
-            /\.add\s*\(/,
-          ])
-        : hasAny(source, [/\.count\s*\(/, /\.find\s*\(/, /\.erase\s*\(/, /\[[^\]\n]+\]/]);
-  const movesWindow = jsLike
-    ? hasAny(source, [
-        /\b(?:left|start|windowStart|l)\s*(?:\+?=|\+\+|--)/i,
-        /\.delete\s*\(/,
-      ])
-    : language === 'python'
+        : language === 'java'
+          ? hasAny(source, [
+              /HashMap/,
+              /\bMap\s*</,
+              /\bSet\s*</,
+              /int\s*\[\s*\]/,
+              /new\s+int\s*\[\s*\d+\s*\]/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /\bmap\s*\[/,
+                /\bmake\s*\(\s*map\s*\[/,
+                /\[\s*(?:128|256)\s*\]int\b/,
+                /\bmake\s*\(\s*\[\s*\]int/,
+              ])
+            : hasAny(source, [
+                /\bDictionary\s*</,
+                /\bHashSet\s*</,
+                /\bnew\s+Dictionary\b/,
+                /\bnew\s+HashSet\b/,
+                /\bint\s*\[\s*\]/,
+                /new\s+int\s*\[/,
+              ]);
+  const lookup =
+    language === 'javascript'
       ? hasAny(source, [
-          /\b(?:left|start|window_start|l)\s*(?:\+?=|\+\+|--)/i,
-          /\bdel\s+/,
-          /\.popleft\s*\(/,
+          /\.has\s*\(/,
+          /\.get\s*\(/,
+          /\.delete\s*\(/,
+          /\.add\s*\(/,
+          /\bin\s+\w+/,
         ])
-      : language === 'java'
+      : language === 'python'
+        ? hasAny(source, [/\bin\s+\w+/, /\.get\s*\(/, /\.pop\s*\(/, /\bdel\s+/])
+        : language === 'java'
+          ? hasAny(source, [
+              /containsKey\s*\(/,
+              /\.get\s*\(/,
+              /\.put\s*\(/,
+              /\.contains\s*\(/,
+              /\.add\s*\(/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /\w+\s*,\s*\w+\s*:=\s*[\w.]+\s*\[/,
+                /\bdelete\s*\(/,
+                /\bif\s+[^\n]*\[[^\]]+\][^\n]*;/,
+              ])
+            : hasAny(source, [
+                /\b(?:ContainsKey|TryGetValue|Contains)\s*\(/,
+                /\.Add\s*\(/,
+                /\[[^\]\n]+\]/,
+              ]);
+  const movesWindow =
+    language === 'javascript'
+      ? hasAny(source, [
+          /\b(?:left|start|windowStart|l)\s*(?::?\+?=|\+\+|--)/i,
+          /\.delete\s*\(/,
+        ])
+      : language === 'python'
         ? hasAny(source, [
-            /\b(?:left|start|windowStart|l)\s*(?:\+?=|\+\+|--)/i,
-            /\.remove\s*\(/,
-            /\.poll\s*\(/,
+            /\b(?:left|start|window_start|l)\s*(?::?\+?=|\+\+|--)/i,
+            /\bdel\s+/,
+            /\.popleft\s*\(/,
           ])
-        : hasAny(source, [
-            /\b(?:left|start|windowStart|l)\s*(?:\+?=|\+\+|--)/i,
-            /\.erase\s*\(/,
-          ]);
+        : language === 'java'
+          ? hasAny(source, [
+              /\b(?:left|start|windowStart|l)\s*(?::?\+?=|\+\+|--)/i,
+              /\.remove\s*\(/,
+              /\.poll\s*\(/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /\b(?:left|start|windowStart|l)\s*(?::?\+?=|\+\+|--)/i,
+                /\bdelete\s*\(/,
+              ])
+            : hasAny(source, [
+                /\b(?:left|start|windowStart|l)\s*(?::?\+?=|\+\+|--)/i,
+                /\.Remove\s*\(/,
+              ]);
   const updatesBest = hasAny(source, [
-    /Math\.max\s*\(/,
+    /Math\.(?:max|Max)\s*\(/,
     /\bmax\s*\(/,
-    /\b(?:best|maxLen|max_?len(?:gth)?|longest|ans|res(?:ult)?)\w*\s*=/i,
+    /\b(?:best|maxLen|max_?len(?:gth)?|longest|ans|res(?:ult)?)\w*\s*:?=/i,
   ]);
   const returnsBest = /return\s+[A-Za-z_$][\w$]*(?:\s*;)?/.test(source);
 
@@ -1119,47 +1279,67 @@ function mergeIntervalsChecks(
   language: CodingLanguageId,
   source: string,
 ): StructuralCheckResult[] {
-  const jsLike = language === 'javascript' || language === 'typescript';
-  const sorts = jsLike
-    ? /\.sort\s*\(/.test(source)
-    : language === 'python'
-      ? hasAny(source, [/\.sort\s*\(/, /\bsorted\s*\(/])
-      : language === 'java'
-        ? hasAny(source, [/Arrays\.sort\s*\(/, /\.sort\s*\(/, /Collections\.sort/])
-        : /\bsort\s*\(/.test(source);
-  const worksOnCopy = jsLike
-    ? hasAny(source, [
-        /\[\s*\.\.\.\s*intervals\s*\]/,
-        /intervals\s*\.\s*(?:slice|map|concat|toSorted)\s*\(/,
-        /Array\.from\s*\(\s*intervals\s*\)/,
-        /structuredClone\s*\(\s*intervals\s*\)/,
-      ])
-    : language === 'python'
+  const sorts =
+    language === 'javascript'
+      ? /\.sort\s*\(/.test(source)
+      : language === 'python'
+        ? hasAny(source, [/\.sort\s*\(/, /\bsorted\s*\(/])
+        : language === 'java'
+          ? hasAny(source, [/Arrays\.sort\s*\(/, /\.sort\s*\(/, /Collections\.sort/])
+          : language === 'go'
+            ? hasAny(source, [
+                /\bsort\.Slice(?:Stable)?\s*\(/,
+                /\bslices\.Sort/,
+              ])
+            : hasAny(source, [
+                /Array\.Sort\s*\(/,
+                /\.Sort\s*\(/,
+                /\.OrderBy\s*\(/,
+              ]);
+  const worksOnCopy =
+    language === 'javascript'
       ? hasAny(source, [
-          /\bsorted\s*\(\s*intervals/,
-          /\blist\s*\(\s*intervals/,
-          /intervals\s*\.\s*copy\s*\(/,
-          /\[\s*\w+\s+for\s+\w+\s+in\s+intervals/,
-          /deepcopy\s*\(\s*intervals/,
+          /\[\s*\.\.\.\s*intervals\s*\]/,
+          /intervals\s*\.\s*(?:slice|map|concat|toSorted)\s*\(/,
+          /Array\.from\s*\(\s*intervals\s*\)/,
+          /structuredClone\s*\(\s*intervals\s*\)/,
         ])
-      : language === 'java'
+      : language === 'python'
         ? hasAny(source, [
-            /intervals\s*\.\s*clone\s*\(/,
-            /\.clone\s*\(/,
-            /new\s+int\s*\[/,
-            /Arrays\.copyOf\s*\(\s*intervals/,
-            /Arrays\.stream\s*\(\s*intervals/,
-            /new\s+ArrayList/,
+            /\bsorted\s*\(\s*intervals/,
+            /\blist\s*\(\s*intervals/,
+            /intervals\s*\.\s*copy\s*\(/,
+            /\[\s*\w+\s+for\s+\w+\s+in\s+intervals/,
+            /deepcopy\s*\(\s*intervals/,
           ])
-        : hasAny(source, [
-            /=\s*intervals\s*;/,
-            /\bvector\s*<\s*vector\s*<\s*int\s*>\s*>\s+\w+\s*\(/,
-            /intervals\s*\.begin\s*\(\s*\)/,
-            /vector\s*<\s*vector\s*<\s*int\s*>\s*>\s+\w+\s*\(\s*intervals\s*\)/,
-          ]);
+        : language === 'java'
+          ? hasAny(source, [
+              /intervals\s*\.\s*clone\s*\(/,
+              /\.clone\s*\(/,
+              /new\s+int\s*\[/,
+              /Arrays\.copyOf\s*\(\s*intervals/,
+              /Arrays\.stream\s*\(\s*intervals/,
+              /new\s+ArrayList/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /append\s*\([^\n]*intervals\s*\.\.\.\s*\)/,
+                /\bcopy\s*\(/,
+                /make\s*\(\s*\[\]\[\]int/,
+              ])
+            : hasAny(source, [
+                /\.Select\s*\(/,
+                /\.ToArray\s*\(/,
+                /intervals\s*\.\s*Clone\s*\(/,
+                /Array\.ConvertAll/,
+                /new\s+int\s*\[/,
+                /new\s+List\s*</,
+                /\.OrderBy\s*\(/,
+              ]);
   const comparesBounds =
     (source.includes('[0]') && source.includes('[1]')) ||
     (source.includes('.first') && source.includes('.second')) ||
+    (source.includes('.Item1') && source.includes('.Item2')) ||
     /\bfor\s+\w+\s*,\s*\w+\s+in\s+intervals\b/.test(source);
   const mergesOverlaps =
     /\bif\b/.test(source) && /(?:<=?|>=?)/.test(source);
@@ -1168,13 +1348,15 @@ function mergeIntervalsChecks(
     /\.push_back\s*\(/,
     /\.emplace_back\s*\(/,
     /\.append\s*\(/,
+    /\bappend\s*\(/,
     /\.add\s*\(/,
+    /\.Add\s*\(/,
     /\+=\s*\[/,
   ]);
   const extendsEnd = hasAny(source, [
-    /(?:Math\.max|std::max|\bmax)\s*\(/,
-    /(?:\[1\]|\.second)\s*=/,
-    /\b(?:lastEnd|currentEnd|mergedEnd|end)\s*=\s*(?:max|Math\.max|std::max)/,
+    /(?:Math\.(?:max|Max)|std::max|\bmax)\s*\(/,
+    /(?:\[1\]|\.second|\.Item2)\s*=/,
+    /\b(?:lastEnd|currentEnd|mergedEnd|end)\s*=\s*:?(?:max|Math\.(?:max|Max)|std::max)/,
   ]);
   const returnsResult = /return\s+[A-Za-z_$][\w$]*\s*;?/.test(source);
 
@@ -1199,94 +1381,119 @@ function minimumWindowChecks(
   language: CodingLanguageId,
   source: string,
 ): StructuralCheckResult[] {
-  const jsLike = language === 'javascript' || language === 'typescript';
-  const countsTarget = jsLike
-    ? hasAny(source, [
-        /new\s+Map(?:\s*<[^>\n]*>)?\s*\(/,
-        /charCodeAt\s*\(/,
-        /\{\s*\}/,
-        /new\s+Int32Array\s*\(/,
-      ])
-    : language === 'python'
+  const countsTarget =
+    language === 'javascript'
       ? hasAny(source, [
-          /Counter/,
-          /defaultdict/,
+          /new\s+Map\s*\(/,
+          /charCodeAt\s*\(/,
           /\{\s*\}/,
-          /\bdict\s*\(/,
-          /\bord\s*\(/,
-          /\[\s*0\s*\]\s*\*\s*\d+/,
+          /new\s+Int32Array\s*\(/,
         ])
-      : language === 'java'
+      : language === 'python'
         ? hasAny(source, [
-            /HashMap/,
-            /\bMap\s*</,
-            /int\s*\[\s*\]/,
-            /new\s+int\s*\[\s*\d+\s*\]/,
+            /Counter/,
+            /defaultdict/,
+            /\{\s*\}/,
+            /\bdict\s*\(/,
+            /\bord\s*\(/,
+            /\[\s*0\s*\]\s*\*\s*\d+/,
           ])
-        : hasAny(source, [
-            /unordered_map/,
-            /\bmap\s*</,
-            /int\s+\w+\s*\[\s*\d+\s*\]/,
-            /array\s*</,
-          ]);
-  const loops = /\b(?:for|while)\b/.test(source);
-  const tracksCounts = jsLike
-    ? hasAny(source, [
-        /\.(?:get|set|has|delete)\s*\(/,
-        /\+\+|--|\+=|-=/,
-      ])
-    : language === 'python'
+        : language === 'java'
+          ? hasAny(source, [
+              /HashMap/,
+              /\bMap\s*</,
+              /int\s*\[\s*\]/,
+              /new\s+int\s*\[\s*\d+\s*\]/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /\bmap\s*\[/,
+                /\bmake\s*\(\s*map\s*\[/,
+                /\bmake\s*\(\s*\[\s*\]int/,
+                /\[\s*(?:128|256)\s*\]int\b/,
+              ])
+            : hasAny(source, [
+                /\bDictionary\s*</,
+                /\bnew\s+Dictionary\b/,
+                /\bint\s*\[\s*\]/,
+                /new\s+int\s*\[/,
+              ]);
+  const loops = /\b(?:for|foreach|while)\b/.test(source);
+  const tracksCounts =
+    language === 'javascript'
       ? hasAny(source, [
-          /\.get\s*\(/,
-          /Counter/,
-          /\[[^\n;]+\]\s*[+\-]?=/,
+          /\.(?:get|set|has|delete)\s*\(/,
           /\+\+|--|\+=|-=/,
         ])
-      : language === 'java'
+      : language === 'python'
         ? hasAny(source, [
-            /\.(?:get|put|getOrDefault|containsKey)\s*\(/,
+            /\.get\s*\(/,
+            /Counter/,
             /\[[^\n;]+\]\s*[+\-]?=/,
             /\+\+|--|\+=|-=/,
           ])
-        : hasAny(source, [
-            /\.(?:count|find)\s*\(/,
-            /\[[^\n;]+\]\s*[+\-]?=/,
-            /\+\+|--|\+=|-=/,
-          ]);
-  const shrinks = /\bwhile\b/.test(source);
-  const movesLeft = jsLike
-    ? /\b(?:left|start|l)\s*(?:\+?=|\+\+|--)/i.test(source) ||
-      /\.delete\s*\(/.test(source)
-    : language === 'python'
-      ? /\b(?:left|start|l)\s*(?:\+?=|\+\+|--)/i.test(source) ||
-        /\bdel\s+/.test(source)
-      : language === 'java'
-        ? /\b(?:left|start|l)\s*(?:\+?=|\+\+|--)/i.test(source) ||
-          /\.remove\s*\(/.test(source)
-        : /\b(?:left|start|l)\s*(?:\+?=|\+\+|--)/i.test(source) ||
-          /\.erase\s*\(/.test(source);
+        : language === 'java'
+          ? hasAny(source, [
+              /\.(?:get|put|getOrDefault|containsKey)\s*\(/,
+              /\[[^\n;]+\]\s*[+\-]?=/,
+              /\+\+|--|\+=|-=/,
+            ])
+          : language === 'go'
+            ? hasAny(source, [
+                /[A-Za-z_]\w*\s*\[[^\]]+\]\s*[+\-]?=/,
+                /\+\+|--|\+=|-=/,
+                /\bdelete\s*\(/,
+                /\w+\s*,\s*\w+\s*:=\s*[\w.]+\s*\[/,
+              ])
+            : hasAny(source, [
+                /\.(?:ContainsKey|TryGetValue|GetValueOrDefault|Add|Remove)\s*\(/,
+                /\[[^\n;]+\]\s*[+\-]?=/,
+                /\+\+|--|\+=|-=/,
+              ]);
+  const shrinks =
+    language === 'go' ? /\bfor\b/.test(source) : /\bwhile\b/.test(source);
+  const movesLeft =
+    language === 'javascript'
+      ? /\b(?:left|start|l)\s*(?::?\+?=|\+\+|--)/i.test(source) ||
+        /\.delete\s*\(/.test(source)
+      : language === 'python'
+        ? /\b(?:left|start|l)\s*(?::?\+?=|\+\+|--)/i.test(source) ||
+          /\bdel\s+/.test(source)
+        : language === 'java'
+          ? /\b(?:left|start|l)\s*(?::?\+?=|\+\+|--)/i.test(source) ||
+            /\.remove\s*\(/.test(source)
+          : language === 'go'
+            ? /\b(?:left|start|l)\s*(?::?\+?=|\+\+|--)/i.test(source) ||
+              /\bdelete\s*\(/.test(source)
+            : /\b(?:left|start|l)\s*(?::?\+?=|\+\+|--)/i.test(source) ||
+              /\.Remove\s*\(/.test(source);
   const recordsShortest = hasAny(source, [
     /Infinity/,
-    /Math\.min\s*\(/,
+    /Math\.(?:min|Min)\s*\(/,
     /\bINT_MAX\b/,
     /\bInteger\.MAX_VALUE\b/,
+    /\bint\.MaxValue\b/,
     /numeric_limits\s*<\s*int\s*>\s*::\s*max/,
     /float\s*\(\s*['"](?:inf|infinity)['"]\s*\)/i,
     /\bmath\.inf\b/i,
-    /\b(?:shortest|best|min_?len(?:gth)?|minimum|ans|res(?:ult)?|bestStart|minStart|windowLen|windowSize)\w*\s*=/i,
+    /\b(?:shortest|best|min_?len(?:gth)?|minimum|ans|res(?:ult)?|bestStart|minStart|windowLen|windowSize)\w*\s*:?=/i,
   ]);
-  const returnsWindow = jsLike
-    ? /\.(?:slice|substring|substr)\s*\(/.test(source)
-    : language === 'python'
-      ? /\w+\s*\[[^\]\n]*:[^\]\n]*\]/.test(source)
-      : language === 'java'
-        ? /\.substring\s*\(/.test(source)
-        : /\.substr\s*\(/.test(source);
+  const returnsWindow =
+    language === 'javascript'
+      ? /\.(?:slice|substring|substr)\s*\(/.test(source)
+      : language === 'python'
+        ? /\w+\s*\[[^\]\n]*:[^\]\n]*\]/.test(source)
+        : language === 'java'
+          ? /\.substring\s*\(/.test(source)
+          : language === 'go'
+            ? /\w+\s*\[[^\]\n]*:[^\]\n]*\]/.test(source)
+            : /\.Substring\s*\(/.test(source);
   const returnsEmpty = hasAny(source, [
     /return\s+(?:""|'')/,
+    /return\s+string\.Empty\b/,
     /:\s*(?:""|'')/,
     /\?\s*(?:""|'')/,
-    /\.(?:slice|substring|substr)\s*\(\s*0\s*,\s*0\s*\)/,
+    /\.(?:slice|substring|Substring)\s*\(\s*0\s*,\s*0\s*\)/,
   ]);
 
   return [
@@ -1305,8 +1512,7 @@ function debounceHookChecks(
   language: CodingLanguageId,
   source: string,
 ): StructuralCheckResult[] {
-  const jsLike = language === 'javascript' || language === 'typescript';
-  if (jsLike) {
+  if (language === 'javascript') {
     const usesState = /\buseState\s*[<(]/.test(source);
     const schedules = /\bsetTimeout\s*\(/.test(source);
     const cancels = /\bclearTimeout\s*\(/.test(source);
@@ -1341,29 +1547,49 @@ function debounceHookChecks(
             /\bScheduledExecutorService\b/,
             /\bpostDelayed\s*\(/,
           ])
-        : hasAny(source, [
-            /\bthread\b/,
-            /\basync\s*\(/,
-            /\bsleep_for\s*\(/,
-            /\bsteady_clock\b/,
-            /\bchrono\b/,
-          ]);
+        : language === 'go'
+          ? hasAny(source, [
+              /\btime\.AfterFunc\s*\(/,
+              /\btime\.NewTimer\s*\(/,
+              /\btime\.After\s*\(/,
+              /\btime\.Sleep\s*\(/,
+              /\bAfterFunc\s*\(/,
+            ])
+          : hasAny(source, [
+              /\bTask\.Delay\s*\(/,
+              /\bnew\s+Timer\s*\(/,
+              /\bSystem\.Threading\.Timer\b/,
+              /\bCancellationTokenSource\b/,
+              /\bSetTimeout\s*\(/,
+            ]);
   const cancels =
     language === 'python'
       ? hasAny(source, [/\.cancel\s*\(/, /\bcancel\s*\(/])
       : language === 'java'
         ? hasAny(source, [/\.cancel\s*\(/, /\bcancel\s*\(/, /removeCallbacks\s*\(/])
-        : hasAny(source, [/\.join\s*\(/, /\bcancel\s*\(/, /\bclearTimeout\s*\(/]);
+        : language === 'go'
+          ? hasAny(source, [
+              /\btimer\.Stop\s*\(/,
+              /\.Stop\s*\(/,
+              /\.Cancel\s*\(/,
+              /\bcancel\s*\(/,
+            ])
+          : hasAny(source, [
+              /\.Cancel\s*\(/,
+              /\bCancel\s*\(/,
+              /\.Dispose\s*\(/,
+              /\.Stop\s*\(/,
+            ]);
   const storesValue = hasAny(source, [
-    /\bdebounced\w*\s*=/i,
-    /\blatest\w*\s*=/i,
-    /\bresult\w*\s*=/i,
-    /\bvalue\w*\s*=/i,
+    /\bdebounced\w*\s*:?=/i,
+    /\blatest\w*\s*:?=/i,
+    /\bresult\w*\s*:?=/i,
+    /\bvalue\w*\s*:?=/i,
   ]);
   const returnsValue =
     language === 'python'
       ? /return\s+[A-Za-z_]\w*/.test(source)
-      : /return\s+[A-Za-z_$][\w$]*\s*;/.test(source);
+      : /return\s+[A-Za-z_$][\w$]*(?:\s*;)?/.test(source);
 
   return [
     {

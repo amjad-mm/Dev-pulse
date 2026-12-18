@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArenaProvider, useArena } from '../store/arena-store';
 import { useArenaNavigation, type ArenaMode } from '../hooks/useArenaNavigation';
 import { DashboardMode } from '../components/DashboardMode';
-import { TypingArena } from '../components/TypingArena';
+import { TypingHub } from '../components/typing/TypingHub';
 import { CodingArena } from '../components/CodingArena';
 import { ChoiceArena } from '../components/ChoiceArena';
 import { LeaderboardArena } from '../components/LeaderboardArena';
@@ -314,7 +314,7 @@ const ArenaScreen: React.FC = () => {
           onOpenMode={go}
         />
       )}
-      {mode === 'typing' && <TypingArena onBack={() => go('dashboard')} />}
+      {mode === 'typing' && <TypingHub onExit={() => go('dashboard')} />}
       {mode === 'coding' && (
         <CodingArena
           activeChallengeId={activeChallengeId}

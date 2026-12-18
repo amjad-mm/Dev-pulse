@@ -127,7 +127,7 @@ const ENTRY_FUNCTION_NAMES: Record<string, string> = {
 };
 
 const REFERENCES: Record<string, string> = {
-  'two-sum': `function twoSum(nums, target) {
+  'two-sum': `var twoSum = function(nums, target) {
   const seen = new Map();
   for (let i = 0; i < nums.length; i += 1) {
     const complement = target - nums[i];
@@ -137,11 +137,11 @@ const REFERENCES: Record<string, string> = {
     seen.set(nums[i], i);
   }
   return [];
-}`,
-  'balanced-brackets': `export function isBalanced(input: string): boolean {
-  const stack: string[] = [];
+};`,
+  'balanced-brackets': `var isBalanced = function(input) {
+  const stack = [];
   const open = '([{';
-  const matching: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+  const matching = { ')': '(', ']': '[', '}': '{' };
   for (const char of input) {
     if (open.includes(char)) {
       stack.push(char);
@@ -152,8 +152,8 @@ const REFERENCES: Record<string, string> = {
     }
   }
   return stack.length === 0;
-}`,
-  'valid-anagram': `function isAnagram(s, t) {
+};`,
+  'valid-anagram': `var isAnagram = function(s, t) {
   if (s.length !== t.length) return false;
   const counts = new Map();
   for (const char of s) {
@@ -165,41 +165,39 @@ const REFERENCES: Record<string, string> = {
     counts.set(char, current - 1);
   }
   return true;
-}`,
-  'lru-cache': `class LRUCache {
-  constructor(capacity) {
-    this.capacity = capacity;
-    this.map = new Map();
-  }
+};`,
+  'lru-cache': `var LRUCache = function(capacity) {
+  this.capacity = capacity;
+  this.map = new Map();
+};
 
-  get(key) {
-    if (!this.map.has(key)) return -1;
-    const value = this.map.get(key);
-    this.map.delete(key);
-    this.map.set(key, value);
-    return value;
-  }
+LRUCache.prototype.get = function(key) {
+  if (!this.map.has(key)) return -1;
+  const value = this.map.get(key);
+  this.map.delete(key);
+  this.map.set(key, value);
+  return value;
+};
 
-  put(key, value) {
-    if (this.map.has(key)) this.map.delete(key);
-    this.map.set(key, value);
-    if (this.map.size > this.capacity) {
-      const oldest = this.map.keys().next().value;
-      this.map.delete(oldest);
-    }
+LRUCache.prototype.put = function(key, value) {
+  if (this.map.has(key)) this.map.delete(key);
+  this.map.set(key, value);
+  if (this.map.size > this.capacity) {
+    const oldest = this.map.keys().next().value;
+    this.map.delete(oldest);
   }
-}`,
+};`,
   'debounce-hook': `import { useEffect, useState } from 'react';
 
-export function useDebounce<T>(value: T, delay = 300): T {
+var useDebounce = function(value, delay = 300) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
     const id = setTimeout(() => setDebounced(value), delay);
     return () => clearTimeout(id);
   }, [value, delay]);
   return debounced;
-}`,
-  'longest-substring-without-repeating-characters': `function lengthOfLongestSubstring(s) {
+};`,
+  'longest-substring-without-repeating-characters': `var lengthOfLongestSubstring = function(s) {
   const lastSeen = new Map();
   let left = 0;
   let best = 0;
@@ -212,8 +210,8 @@ export function useDebounce<T>(value: T, delay = 300): T {
     best = Math.max(best, right - left + 1);
   }
   return best;
-}`,
-  'merge-intervals': `function mergeIntervals(intervals) {
+};`,
+  'merge-intervals': `var mergeIntervals = function(intervals) {
   const sorted = intervals.map((interval) => [...interval]).sort((a, b) => a[0] - b[0]);
   const merged = [];
   for (const interval of sorted) {
@@ -225,8 +223,8 @@ export function useDebounce<T>(value: T, delay = 300): T {
     }
   }
   return merged;
-}`,
-  'minimum-window-substring': `function minWindow(s, t) {
+};`,
+  'minimum-window-substring': `var minWindow = function(s, t) {
   if (!s || !t || s.length < t.length) return '';
   const need = new Map();
   for (const char of t) {
@@ -255,7 +253,7 @@ export function useDebounce<T>(value: T, delay = 300): T {
     }
   }
   return bestLength === Infinity ? '' : s.slice(bestStart, bestStart + bestLength);
-}`,
+};`,
 };
 
 const filtersWith = (overrides: Partial<CodingLedgerFilters>): CodingLedgerFilters => ({
@@ -275,37 +273,39 @@ describe('coding language registry', () => {
   it('registers the five curated languages with stable metadata', () => {
     expect(CODING_LANGUAGES.map((language) => language.id)).toEqual([
       'javascript',
-      'typescript',
       'python',
       'java',
-      'cpp',
+      'go',
+      'csharp',
     ]);
     expect(CODING_LANGUAGES.map((language) => language.label)).toEqual([
       'JavaScript',
-      'TypeScript',
-      'Python 3',
+      'Python',
       'Java',
-      'C++',
+      'Go',
+      'C#',
     ]);
     expect(CODING_LANGUAGES.map((language) => language.shortLabel)).toEqual([
       'JS',
-      'TS',
       'PY',
       'JAVA',
-      'C++',
+      'GO',
+      'C#',
     ]);
     expect(CODING_LANGUAGES.map((language) => language.fileName)).toEqual([
       'solution.js',
-      'solution.ts',
       'solution.py',
       'Solution.java',
-      'solution.cpp',
+      'solution.go',
+      'Solution.cs',
     ]);
     expect(CODING_LANGUAGES.map((language) => language.judge0Id)).toEqual([
-      63, 74, 71, 62, 54,
+      63, 71, 62, 60, 51,
     ]);
     expect(new Set(CODING_LANGUAGES.map((language) => language.judge0Id)).size).toBe(5);
-    expect(getCodingLanguage('python').label).toBe('Python 3');
+    expect(getCodingLanguage('python').label).toBe('Python');
+    expect(getCodingLanguage('typescript').id).toBe('javascript');
+    expect(getCodingLanguage('cpp').id).toBe('javascript');
     expect(getCodingLanguage(DEFAULT_CODING_LANGUAGE).id).toBe('javascript');
   });
 });
@@ -330,8 +330,8 @@ describe('curated coding catalog', () => {
       expect(challenge.topic).toBe(expected.topic);
       expect(challenge.estimatedMinutes).toBe(expected.estimatedMinutes);
       expect(challenge.duration).toBe(`${expected.estimatedMinutes} mins`);
-      expect(challenge.xp).toBe(50);
-      expect(challenge.xpReward).toBe(50);
+      expect(challenge.xp).toBe(10);
+      expect(challenge.xpReward).toBe(10);
       expect(challenge.actionType).toBe('challenge_solved');
       expect(challenge.xp).toBe(XP_RULES.challenge_solved);
       expect(challenge.xpReward).toBe(XP_RULES.challenge_solved);
@@ -417,7 +417,7 @@ describe('curated coding catalog', () => {
     expect(new Set(CODING.map((challenge) => challenge.topic)).size).toBe(8);
   });
 
-  it('accepts reference solutions, rejects starters, and awards 50 XP once for all eight challenges', async () => {
+  it('accepts reference solutions, rejects starters, and awards 10 XP once for all eight challenges', async () => {
     for (const expected of EXPECTED_CATALOG) {
       const challenge = findChallenge(expected.id);
       expect(challenge, `missing reference challenge ${expected.id}`).toBeDefined();
@@ -458,10 +458,10 @@ describe('curated coding catalog', () => {
 });
 
 describe('coding ledger filter and selection helpers', () => {
-  it('formats problem numbers with two digits', () => {
-    expect(formatProblemNumber(1)).toBe('#01');
-    expect(formatProblemNumber(8)).toBe('#08');
-    expect(formatProblemNumber(12)).toBe('#12');
+  it('formats problem numbers with a trailing period', () => {
+    expect(formatProblemNumber(1)).toBe('1.');
+    expect(formatProblemNumber(8)).toBe('8.');
+    expect(formatProblemNumber(12)).toBe('12.');
   });
 
   it('computes header stats from the catalog and solved ids', () => {
@@ -473,7 +473,7 @@ describe('coding ledger filter and selection helpers', () => {
       medium: { solved: 0, total: 3 },
       hard: { solved: 0, total: 1 },
       earnedXp: 0,
-      totalXp: 400,
+      totalXp: 80,
     });
 
     const partial = computeLedgerStats(CODING, [
@@ -487,8 +487,8 @@ describe('coding ledger filter and selection helpers', () => {
     expect(partial.easy).toEqual({ solved: 1, total: 4 });
     expect(partial.medium).toEqual({ solved: 1, total: 3 });
     expect(partial.hard).toEqual({ solved: 1, total: 1 });
-    expect(partial.earnedXp).toBe(150);
-    expect(partial.totalXp).toBe(400);
+    expect(partial.earnedXp).toBe(30);
+    expect(partial.totalXp).toBe(80);
   });
 
   it('filters by problem number, title, tag, difficulty, status, and topic', () => {
@@ -549,7 +549,7 @@ describe('coding ledger filter and selection helpers', () => {
 });
 
 describe('CodingStudioLedger presentation', () => {
-  it('renders the header card, stats strip, filter bar, and seven-column table', () => {
+  it('renders the compact header, stats strip, filter bar, and six-column table', () => {
     const markup = renderToStaticMarkup(
       React.createElement(CodingStudioLedger, {
         challenges: CODING,
@@ -559,20 +559,20 @@ describe('CodingStudioLedger presentation', () => {
     );
 
     expect(markup).toContain('data-coding-ledger="true"');
-    expect(markup).toContain('DevPulse Coding Studio');
-    expect(markup).toContain(
-      'Curated algorithmic &amp; frontend challenges · 8 problems',
-    );
+    expect(markup).toContain('Coding Challenges');
+    expect(markup).not.toContain('Coding Challenge · Problemset');
+    expect(markup).not.toContain('Curated algorithmic');
     expect(markup).toContain('Solved: 0 / 8 (0%)');
     expect(markup).toContain('Easy: 0/4');
     expect(markup).toContain('Medium: 0/3');
     expect(markup).toContain('Hard: 0/1');
-    expect(markup).toContain('Total XP: 0 / 400');
+    expect(markup).toContain('Total XP: 0 / 80');
     expect(markup).toContain('tabular-nums');
 
     expect(markup).toContain('Focus Mode');
     expect(markup).toContain('Alt+F');
     expect(markup).toContain('aria-keyshortcuts="Alt+F"');
+    expect(markup).not.toContain('<kbd');
     expect(markup).toContain('Quick Pick Unsolved');
     expect(markup).not.toContain('disabled=""');
 
@@ -595,17 +595,10 @@ describe('CodingStudioLedger presentation', () => {
     expect(markup).toContain('hidden md:block');
     expect(markup).toContain('md:hidden');
     expect(markup).toContain('hover:bg-slate-50/80');
-    for (const heading of [
-      'Status',
-      '# &amp; Title',
-      'Topic',
-      'Difficulty',
-      'Est. Time',
-      'Reward',
-      'Action',
-    ]) {
-      expect(markup).toContain(`>${heading}</th>`);
-    }
+    expect(markup).not.toContain('<thead');
+    expect(markup).not.toContain('>Status</th>');
+    expect(markup).not.toContain('># &amp; Title</th>');
+    expect(markup).not.toContain('>Topic</th>');
 
     for (const expected of EXPECTED_CATALOG) {
       expect(markup).toContain(
@@ -613,9 +606,10 @@ describe('CodingStudioLedger presentation', () => {
       );
       expect(markup).toContain(`data-challenge-id="${expected.id}"`);
     }
-    expect(markup).toContain('#01 Two Sum');
-    expect(markup).toContain('#08 Minimum Window Substring');
-    expect((markup.match(/\+50 XP/g) ?? []).length).toBeGreaterThanOrEqual(8);
+    expect(markup).toContain('1. Two Sum');
+    expect(markup).toContain('8. Minimum Window Substring');
+    expect((markup.match(/\+10 XP/g) ?? []).length).toBeGreaterThanOrEqual(8);
+    expect(markup).not.toContain('+50 XP');
     expect(markup).toContain('Solve');
     expect(markup).not.toContain('Review');
     expect(markup).toContain('aria-label="Unsolved"');
@@ -641,7 +635,7 @@ describe('CodingStudioLedger presentation', () => {
     );
     expect(partial).toContain('Solved: 1 / 8 (13%)');
     expect(partial).toContain('Easy: 1/4');
-    expect(partial).toContain('Total XP: 50 / 400');
+    expect(partial).toContain('Total XP: 10 / 80');
     expect(partial).toContain('Review');
     expect(partial).toContain('aria-label="Solved"');
     expect(partial).toContain('data-solved="true"');
@@ -657,7 +651,7 @@ describe('CodingStudioLedger presentation', () => {
     expect(allSolved).toContain('Easy: 4/4');
     expect(allSolved).toContain('Medium: 3/3');
     expect(allSolved).toContain('Hard: 1/1');
-    expect(allSolved).toContain('Total XP: 400 / 400');
+    expect(allSolved).toContain('Total XP: 80 / 80');
     expect(allSolved).toContain('Review');
     expect((allSolved.match(/disabled=""/g) ?? []).length).toBe(1);
     expect(allSolved).toMatch(
@@ -689,7 +683,7 @@ describe('CodingStudioLedger presentation', () => {
     expect(empty).toContain('No challenges match these filters');
     expect(empty).toContain('Reset filters');
     expect(empty).not.toContain('data-challenge-id=');
-    expect(empty).toContain('DevPulse Coding Studio');
+    expect(empty).toContain('Coding Challenges');
   });
 });
 

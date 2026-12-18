@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -40,6 +41,7 @@ import {
 import {
   CODING_LANGUAGES,
   getCodingLanguage,
+  isCodingLanguageId,
   type CodingLanguageId,
 } from '../../lib/coding/languages';
 import {
@@ -150,8 +152,8 @@ function clampPercent(value: number, min: number, max: number): number {
 }
 
 /** Maps the settings language onto an executable editor language. */
-function toCodingLanguage(language: ArenaEditorLanguage): CodingLanguageId {
-  return language === 'sql' ? 'javascript' : language;
+export function toCodingLanguage(language: ArenaEditorLanguage): CodingLanguageId {
+  return isCodingLanguageId(language) ? language : 'javascript';
 }
 
 /** Maps the Arena learning difficulty preference onto the drawer filter. */
@@ -255,6 +257,77 @@ function formatAttemptTime(iso: string): string {
   }
 }
 
+interface PromptSegments {
+  problem: string;
+  examples: string;
+  constraints: string;
+}
+
+/** Splits the inline `Examples:` / `Constraints:` prose into readable blocks. */
+function parsePromptDetails(details: string): PromptSegments {
+  const trimmed = details.trim();
+  const boundaries = (
+    [
+      { key: 'examples', regex: /\bExamples:\s*/i },
+      { key: 'constraints', regex: /\bConstraints:\s*/i },
+    ] as const
+  )
+    .map(({ key, regex }) => {
+      const match = regex.exec(trimmed);
+      return match
+        ? { key, start: match.index, contentStart: match.index + match[0].length }
+        : null;
+    })
+    .filter((entry): entry is { key: 'examples' | 'constraints'; start: number; contentStart: number } => entry !== null)
+    .sort((a, b) => a.start - b.start);
+
+  const segments: PromptSegments = {
+    problem: trimmed.slice(0, boundaries[0]?.start ?? trimmed.length).trim(),
+    examples: '',
+    constraints: '',
+  };
+
+  boundaries.forEach((boundary, index) => {
+    const next = boundaries[index + 1];
+    segments[boundary.key] = trimmed
+      .slice(boundary.contentStart, next?.start ?? trimmed.length)
+      .trim();
+  });
+
+  return segments;
+}
+
+// Monospace chips for backticked tokens, calls, bracket literals, and bounds.
+const INLINE_CODE_PATTERN =
+  /(`[^`]+`|[A-Za-z_$][\w$]*(?:<[^>\n]+>)?\((?:[^()]|\([^()]*\))*\)|\[[^\[\]\n]+\]|-?\d[\d,^]*(?:\s*<=\s*[^;.\n]+?)(?=\s*(?:;|\.(?:\s|$)|$)))/g;
+
+const INLINE_CODE_CLASS =
+  'bg-slate-100 text-slate-900 font-mono text-[13px] px-1.5 py-0.5 rounded border border-slate-200/80';
+
+function renderInlineCode(text: string): React.ReactNode {
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  INLINE_CODE_PATTERN.lastIndex = 0;
+  let match: RegExpExecArray | null = INLINE_CODE_PATTERN.exec(text);
+  while (match !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    const raw = match[0].startsWith('`') ? match[0].slice(1, -1) : match[0];
+    nodes.push(
+      <code key={`${match.index}-${raw}`} className={INLINE_CODE_CLASS}>
+        {raw}
+      </code>,
+    );
+    lastIndex = match.index + match[0].length;
+    match = INLINE_CODE_PATTERN.exec(text);
+  }
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+
 export interface CodingWorkspaceProps {
   challenge: CodingProblemDefinition;
   solved: boolean;
@@ -309,6 +382,14 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
       preferredLanguage ?? resolveInitialLanguage(challenge),
     ),
   );
+  const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
+  const [highlightedLanguageIndex, setHighlightedLanguageIndex] = useState(() => {
+    const index = CODING_LANGUAGES.findIndex((entry) => entry.id === language);
+    return index >= 0 ? index : 0;
+  });
+  const languageDropdownRef = useRef<HTMLDivElement>(null);
+  const languageTriggerRef = useRef<HTMLButtonElement>(null);
+  const languageOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [leftTab, setLeftTab] = useState<LeftTab>('description');
   const [hintExpanded, setHintExpanded] = useState(false);
   const [mobilePane, setMobilePane] = useState<MobilePane>('problem');
@@ -654,6 +735,147 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
     [cancelPendingDraft, challenge, code, language, resetRunState],
   );
 
+  useEffect(() => {
+    const index = CODING_LANGUAGES.findIndex((entry) => entry.id === language);
+    if (index >= 0) setHighlightedLanguageIndex(index);
+  }, [language]);
+
+  useEffect(() => {
+    if (submitting) setLanguageMenuOpen(false);
+  }, [submitting]);
+
+  useEffect(() => {
+    if (!languageMenuOpen) return;
+    if (typeof document === 'undefined') return;
+    const handleOutsidePointerDown = (event: MouseEvent) => {
+      const dropdown = languageDropdownRef.current;
+      if (!dropdown) return;
+      const target = event.target as Node | null;
+      if (target && typeof dropdown.contains === 'function' && dropdown.contains(target)) {
+        return;
+      }
+      setLanguageMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsidePointerDown);
+    return () => document.removeEventListener('mousedown', handleOutsidePointerDown);
+  }, [languageMenuOpen]);
+
+  useEffect(() => {
+    if (!languageMenuOpen) return;
+    const option = languageOptionRefs.current[highlightedLanguageIndex];
+    if (option && typeof option.focus === 'function') {
+      try {
+        option.focus({ preventScroll: true });
+      } catch {
+        option.focus();
+      }
+    }
+  }, [highlightedLanguageIndex, languageMenuOpen]);
+
+  const openLanguageMenu = useCallback(
+    (startIndex?: number) => {
+      if (submitting) return;
+      const currentIndex = CODING_LANGUAGES.findIndex((entry) => entry.id === language);
+      setHighlightedLanguageIndex(
+        startIndex ?? (currentIndex >= 0 ? currentIndex : 0),
+      );
+      setLanguageMenuOpen(true);
+    },
+    [language, submitting],
+  );
+
+  const closeLanguageMenu = useCallback(() => {
+    setLanguageMenuOpen(false);
+  }, []);
+
+  const selectLanguage = useCallback(
+    (nextLanguage: CodingLanguageId) => {
+      handleLanguageChange(nextLanguage);
+      const nextIndex = CODING_LANGUAGES.findIndex((entry) => entry.id === nextLanguage);
+      setHighlightedLanguageIndex(nextIndex >= 0 ? nextIndex : 0);
+      setLanguageMenuOpen(false);
+      const trigger = languageTriggerRef.current;
+      if (trigger && typeof trigger.focus === 'function') {
+        try {
+          trigger.focus({ preventScroll: true });
+        } catch {
+          trigger.focus();
+        }
+      }
+    },
+    [handleLanguageChange],
+  );
+
+  const handleLanguageTriggerClick = useCallback(() => {
+    if (submitting) return;
+    if (languageMenuOpen) {
+      closeLanguageMenu();
+    } else {
+      openLanguageMenu();
+    }
+  }, [closeLanguageMenu, languageMenuOpen, openLanguageMenu, submitting]);
+
+  const handleLanguageDropdownKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const count = CODING_LANGUAGES.length;
+      if (count === 0) return;
+      if (event.key === 'Escape') {
+        if (languageMenuOpen) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeLanguageMenu();
+          const trigger = languageTriggerRef.current;
+          if (trigger && typeof trigger.focus === 'function') {
+            try {
+              trigger.focus({ preventScroll: true });
+            } catch {
+              trigger.focus();
+            }
+          }
+        }
+        return;
+      }
+      if (submitting) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const currentIndex = Math.max(
+          0,
+          CODING_LANGUAGES.findIndex((entry) => entry.id === language),
+        );
+        if (!languageMenuOpen) {
+          const startIndex =
+            event.key === 'ArrowDown'
+              ? currentIndex
+              : (currentIndex - 1 + count) % count;
+          openLanguageMenu(startIndex);
+          return;
+        }
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        setHighlightedLanguageIndex((index) => (index + delta + count) % count);
+        return;
+      }
+      if (event.key === 'Enter') {
+        if (!languageMenuOpen) {
+          event.preventDefault();
+          openLanguageMenu();
+          return;
+        }
+        event.preventDefault();
+        const option = CODING_LANGUAGES[highlightedLanguageIndex] ?? CODING_LANGUAGES[0];
+        if (option) selectLanguage(option.id);
+      }
+    },
+    [
+      closeLanguageMenu,
+      highlightedLanguageIndex,
+      language,
+      languageMenuOpen,
+      openLanguageMenu,
+      selectLanguage,
+      submitting,
+    ],
+  );
+
   const handleResetStarter = useCallback(() => {
     cancelPendingDraft();
     resetRunState();
@@ -859,6 +1081,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
     challenge.sampleTestCases.length > 0
       ? challenge.sampleTestCases
       : challenge.testCases;
+  const promptSegments = parsePromptDetails(challenge.promptDetails);
   const mentorHint = challenge.mentorHint || challenge.hint;
 
   const navigationList = challenges ?? [];
@@ -1056,7 +1279,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
 
       <section
         aria-label="Coding workspace controls"
-        className="coding-workspace__toolbar dp-card flex shrink-0 flex-wrap items-center gap-2 rounded-2xl px-2.5 py-2 backdrop-blur sm:px-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center lg:gap-2"
+        className="coding-workspace__toolbar dp-card relative z-20 flex shrink-0 flex-wrap items-center gap-2 rounded-2xl px-2.5 py-2 backdrop-blur sm:px-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center lg:gap-2"
       >
         <div className="order-1 flex min-w-0 flex-1 flex-wrap items-center gap-1 lg:flex-none">
           <button
@@ -1138,7 +1361,8 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
             aria-busy={runStatus === 'running'}
             aria-keyshortcuts="Control+Enter Meta+Enter"
             title="Run checks (Ctrl+Enter)"
-            className={`dp-inset inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-label-sm text-[color:var(--dp-text)] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none ${FOCUS_RING}`}
+            data-tooltip="Ctrl+Enter"
+            className={`coding-shortcut-tip dp-inset inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-label-sm text-[color:var(--dp-text)] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none ${FOCUS_RING}`}
           >
             {runStatus === 'running' ? (
               <Loader2
@@ -1149,9 +1373,6 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
               <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
             Run
-            <kbd className="hidden rounded-md border border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-1.5 py-0.5 font-code text-[10px] leading-none text-[color:var(--dp-text-secondary)] xl:inline">
-              Ctrl+Enter
-            </kbd>
           </button>
 
           <button
@@ -1163,7 +1384,8 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
             aria-busy={submitting}
             aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
             title="Submit solution (Ctrl+Shift+Enter)"
-            className={`dp-btn-primary inline-flex h-8 items-center gap-1.5 px-3.5 font-label-sm text-white disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:brightness-100 motion-reduce:transition-none ${FOCUS_RING}`}
+            data-tooltip="Ctrl+Shift+Enter"
+            className={`coding-shortcut-tip dp-btn-primary inline-flex h-8 items-center gap-1.5 px-3.5 font-label-sm text-white disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:brightness-100 motion-reduce:transition-none ${FOCUS_RING}`}
           >
             {submitting ? (
               <Loader2
@@ -1174,9 +1396,6 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
               <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
             {submitting ? 'Submitting…' : coolingDown ? 'Please wait…' : 'Submit'}
-            <kbd className="hidden rounded-md border border-white/25 bg-[rgba(255,255,255,0.15)] px-1.5 py-0.5 font-code text-[10px] leading-none text-white/85 xl:inline">
-              Ctrl+Shift+Enter
-            </kbd>
           </button>
 
           <div className="dp-inset inline-flex h-8 items-center rounded-full pl-0.5 pr-0.5 text-[color:var(--dp-text)]">
@@ -1216,7 +1435,8 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
             aria-pressed={isFocusMode}
             aria-keyshortcuts="Alt+F"
             title={isFocusMode ? 'Exit focus mode (Alt+F)' : 'Enter focus mode (Alt+F)'}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-label-sm transition-colors duration-150 motion-reduce:transition-none ${
+            data-tooltip="Alt+F"
+            className={`coding-shortcut-tip inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-label-sm transition-colors duration-150 motion-reduce:transition-none ${
               isFocusMode
                 ? 'dp-btn-dark border-transparent text-white'
                 : 'dp-inset border-transparent text-[color:var(--dp-text)] hover:bg-[var(--dp-card-bg-solid)]'
@@ -1228,15 +1448,6 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
               <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
             Focus
-            <kbd
-              className={`hidden rounded-md border px-1.5 py-0.5 font-code text-[10px] leading-none sm:inline ${
-                isFocusMode
-                  ? 'border-white/20 bg-[rgba(255,255,255,0.1)] text-white/80'
-                  : 'border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] text-[color:var(--dp-text-secondary)]'
-              }`}
-            >
-              Alt+F
-            </kbd>
           </button>
 
           {solved ? (
@@ -1307,7 +1518,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
           <div
             role="tablist"
             aria-label="Problem views"
-            className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-2 pt-1 sm:px-3"
+            className="coding-tab-strip flex shrink-0 items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-2 sm:px-3"
           >
             {LEFT_TABS.map((tab) => {
               const active = leftTab === tab.id;
@@ -1320,7 +1531,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                   aria-selected={active}
                   aria-controls={`coding-panel-${tab.id}`}
                   onClick={() => setLeftTab(tab.id)}
-                  className={`-mb-px inline-flex h-10 shrink-0 items-center border-b-2 px-2.5 font-label-sm transition-colors duration-150 motion-reduce:transition-none ${
+                  className={`inline-flex h-10 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 font-label-sm transition-colors duration-150 motion-reduce:transition-none ${
                     active
                       ? 'border-[color:var(--dp-accent)] text-[color:var(--dp-text)]'
                       : 'border-transparent text-[color:var(--dp-text-secondary)] hover:text-[color:var(--dp-text)]'
@@ -1341,7 +1552,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                 className="flex flex-col gap-5"
               >
                 <div className="min-w-0">
-                  <h1 className="break-words font-headline-md text-[color:var(--dp-text)]">
+                  <h1 className="break-words text-xl font-bold tracking-tight text-slate-900">
                     {`${formatProblemNumber(challenge.number)} ${challenge.title}`}
                   </h1>
                   <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-2">
@@ -1360,44 +1571,52 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                       {`${challenge.estimatedMinutes} min`}
                     </span>
                   </div>
-                  <p className="mt-3 break-words font-body-sm text-[color:var(--dp-text-secondary)]">
+                  <p className="mt-3 break-words text-[15px] leading-7 text-slate-800">
                     {challenge.description}
                   </p>
                 </div>
 
-                <p className="break-words whitespace-pre-wrap font-body-md leading-relaxed text-[color:var(--dp-text)]">
-                  {challenge.promptDetails}
-                </p>
+                <section aria-label="Problem" className="flex flex-col gap-2">
+                  <h2 className="text-base font-bold text-slate-900">Problem</h2>
+                  <p className="break-words whitespace-pre-wrap text-[15px] leading-7 text-slate-800">
+                    {renderInlineCode(promptSegments.problem)}
+                  </p>
+                </section>
 
                 <section aria-label="Examples" className="flex flex-col gap-2.5">
-                  <h2 className="font-title-md text-[color:var(--dp-text)]">Examples</h2>
+                  <h2 className="text-base font-bold text-slate-900">Examples</h2>
+                  {promptSegments.examples && (
+                    <p className="break-words text-[15px] leading-7 text-slate-800">
+                      {renderInlineCode(promptSegments.examples)}
+                    </p>
+                  )}
                   {examples.map((example, index) => (
                     <div
                       key={`${example.label}-${index}`}
-                      className="dp-inset flex min-w-0 flex-col gap-2 rounded-r-lg py-2 pl-3.5 pr-3 font-code text-xs"
+                      className="dp-inset flex min-w-0 flex-col gap-2 rounded-xl p-3"
                     >
-                      <span className="break-words font-semibold text-[color:var(--dp-text)]">
+                      <span className="break-words text-sm font-bold text-slate-900">
                         {example.label}
                       </span>
-                      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-                        <dt className="font-label-sm uppercase tracking-wide text-[color:var(--dp-text-muted)]">
+                      <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2">
+                        <dt className="pt-0.5 font-label-sm font-semibold uppercase tracking-wide text-slate-500">
                           Input
                         </dt>
-                        <dd className="min-w-0 break-words whitespace-pre-wrap text-[color:var(--dp-text)]">
+                        <dd className="min-w-0 break-words whitespace-pre-wrap font-mono text-[13px] leading-6 text-slate-900">
                           {example.input}
                         </dd>
-                        <dt className="font-label-sm uppercase tracking-wide text-[color:var(--dp-text-muted)]">
+                        <dt className="pt-0.5 font-label-sm font-semibold uppercase tracking-wide text-slate-500">
                           Expected
                         </dt>
-                        <dd className="min-w-0 break-words whitespace-pre-wrap text-[color:var(--dp-text)]">
+                        <dd className="min-w-0 break-words whitespace-pre-wrap font-mono text-[13px] leading-6 text-slate-900">
                           {example.expected}
                         </dd>
                         {example.explanation && (
                           <>
-                            <dt className="font-label-sm uppercase tracking-wide text-[color:var(--dp-text-muted)]">
+                            <dt className="pt-0.5 font-label-sm font-semibold uppercase tracking-wide text-slate-500">
                               Explanation
                             </dt>
-                            <dd className="min-w-0 break-words whitespace-pre-wrap text-[color:var(--dp-text-secondary)]">
+                            <dd className="min-w-0 break-words whitespace-pre-wrap text-[13px] leading-6 text-slate-700">
                               {example.explanation}
                             </dd>
                           </>
@@ -1408,18 +1627,23 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                 </section>
 
                 <section aria-label="Constraints" className="flex flex-col gap-2">
-                  <h2 className="font-title-md text-[color:var(--dp-text)]">Constraints</h2>
+                  <h2 className="text-base font-bold text-slate-900">Constraints</h2>
+                  {promptSegments.constraints && (
+                    <p className="break-words text-[15px] leading-7 text-slate-800">
+                      {renderInlineCode(promptSegments.constraints)}
+                    </p>
+                  )}
                   <ul className="dp-inset flex flex-col gap-1.5 rounded-xl px-3.5 py-3">
                     {challenge.constraints.map((constraint) => (
                       <li
                         key={constraint}
-                        className="flex items-start gap-2 break-words font-code text-xs leading-relaxed text-[color:var(--dp-text-secondary)]"
+                        className="flex items-start gap-2 break-words font-code text-[13px] leading-relaxed text-slate-700"
                       >
                         <span
-                          className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--dp-text-muted)]"
+                          className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400"
                           aria-hidden="true"
                         />
-                        <span className="min-w-0">{constraint}</span>
+                        <span className="min-w-0">{renderInlineCode(constraint)}</span>
                       </li>
                     ))}
                   </ul>
@@ -1593,36 +1817,76 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
 
             <div className="flex shrink-0 min-w-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[rgba(255,255,255,0.05)] px-2.5 py-1.5 sm:px-3">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <label className="relative inline-flex min-w-0 items-center">
-                  <span className="sr-only">Language</span>
-                  <Code2
-                    className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-white/60"
-                    aria-hidden="true"
-                  />
-                  <select
+                <div
+                  ref={languageDropdownRef}
+                  onKeyDown={handleLanguageDropdownKeyDown}
+                  className="relative inline-flex min-w-0 items-center"
+                >
+                  <button
+                    ref={languageTriggerRef}
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={languageMenuOpen}
+                    aria-controls="coding-language-menu"
                     aria-label="Programming language"
-                    value={language}
                     disabled={submitting}
-                    onChange={(event) =>
-                      handleLanguageChange(event.target.value as CodingLanguageId)
-                    }
-                    className={`h-8 max-w-full appearance-none rounded-lg border border-white/15 bg-[rgba(255,255,255,0.1)] pl-7 pr-7 font-label-sm text-white transition-colors duration-150 hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dp-accent)] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none`}
+                    onClick={handleLanguageTriggerClick}
+                    className={`inline-flex h-8 max-w-full items-center gap-1.5 rounded-lg border border-white/15 bg-[rgba(255,255,255,0.1)] px-2.5 font-label-sm text-white transition-colors duration-150 hover:border-white/30 hover:bg-[rgba(255,255,255,0.15)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dp-accent)] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none ${FOCUS_RING_DARK}`}
                   >
-                    {CODING_LANGUAGES.map((option) => (
-                      <option
-                        key={option.id}
-                        value={option.id}
-                        className="bg-[#111317] text-white"
-                      >
-                        {`${option.label} · ${option.fileName}`}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-white/60"
-                    aria-hidden="true"
-                  />
-                </label>
+                    <Code2
+                      className="h-3.5 w-3.5 shrink-0 text-white/60"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{languageMeta.label}</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 shrink-0 text-white/60 transition-transform duration-150 motion-reduce:transition-none ${
+                        languageMenuOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <div
+                    id="coding-language-menu"
+                    role="listbox"
+                    aria-label="Available programming languages"
+                    hidden={!languageMenuOpen}
+                    style={{ backgroundColor: '#262626' }}
+                    className="absolute left-0 top-full z-50 mt-1.5 w-44 overflow-hidden rounded-xl border border-white/10 bg-neutral-900 p-1 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+                  >
+                    {CODING_LANGUAGES.map((option, index) => {
+                      const selected = option.id === language;
+                      const highlighted = index === highlightedLanguageIndex;
+                      return (
+                        <button
+                          key={option.id}
+                          ref={(element) => {
+                            languageOptionRefs.current[index] = element;
+                          }}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          tabIndex={-1}
+                          data-language-option={option.id}
+                          onMouseEnter={() => setHighlightedLanguageIndex(index)}
+                          onClick={() => selectLanguage(option.id)}
+                          className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-label-sm transition-colors duration-100 hover:bg-white/10 motion-reduce:transition-none ${
+                            highlighted
+                              ? 'bg-white/10 text-white'
+                              : 'text-white/80 hover:text-white'
+                          }`}
+                        >
+                          <span
+                            className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-[11px] text-emerald-400"
+                            aria-hidden="true"
+                          >
+                            {selected ? '✓' : ''}
+                          </span>
+                          <span className="min-w-0 truncate">{option.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 <button
                   type="button"
@@ -1987,251 +2251,243 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                 <span className="truncate">{statusLabel}</span>
               </span>
               <span className="hidden truncate font-code text-[11px] text-[color:var(--dp-text-muted)] sm:inline">
-                {`${languageMeta.label} · ${languageMeta.fileName}`}
+                {languageMeta.label}
               </span>
             </div>
           </div>
         </section>
       </div>
 
-      {problemListOpen && (
-        <div
-          className="coding-drawer fixed inset-0 z-50"
-          data-coding-drawer-root="true"
-        >
+      {problemListOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            data-coding-drawer-backdrop="true"
-            aria-hidden="true"
-            onClick={closeProblemList}
-            className="coding-drawer__backdrop absolute inset-0 bg-black/45"
-          />
-          <aside
-            ref={drawerPanelRef}
-            id="coding-problem-list-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="coding-problem-list-title"
-            tabIndex={-1}
-            onKeyDown={handleDrawerKeyDown}
-            data-coding-drawer="true"
-            className="coding-drawer__panel absolute inset-y-0 left-0 flex w-[380px] sm:w-[440px] max-w-[92vw] flex-col overflow-hidden border-r border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] text-[color:var(--dp-text)] shadow-[0_24px_60px_rgba(15,23,42,0.32)] outline-none"
+            className="coding-drawer fixed inset-0 z-[100]"
+            data-coding-drawer-root="true"
           >
-            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] px-3.5 py-3">
-              <div className="flex min-w-0 items-center gap-1">
-                <h2
-                  id="coding-problem-list-title"
-                  className="truncate font-title-md text-[color:var(--dp-text)]"
-                >
-                  Problem List
-                </h2>
-                <ChevronRight
-                  className="h-4 w-4 shrink-0 text-[color:var(--dp-text-muted)]"
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <div
-                  role="group"
-                  aria-label={drawerProgressLabel}
-                  className="dp-inset flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2"
-                >
-                  <CodingProgressRing
-                    value={drawerStats.solved}
-                    total={drawerStats.total}
-                    size={26}
-                    strokeWidth={3.25}
-                    ariaLabel={drawerProgressLabel}
-                  />
-                  <span className="font-label-sm text-[11px] tabular-nums text-[color:var(--dp-text-secondary)]">
-                    {drawerStats.solved} / {drawerStats.total}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={closeProblemList}
-                  aria-label="Close problem list"
-                  title="Close problem list"
-                  className={`${ICON_BUTTON_CLASS}`}
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </header>
-
-            <div className="shrink-0 border-b border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-3 py-2.5">
-              <div className="relative">
-                <Search
-                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[color:var(--dp-text-muted)]"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={drawerSearch}
-                  onChange={(event) => setDrawerSearch(event.target.value)}
-                  placeholder="Search problems..."
-                  aria-label="Search problems"
-                  className={`dp-input h-8 w-full pl-8 pr-2.5 font-body-sm placeholder:text-[color:var(--dp-text-muted)] ${FOCUS_RING}`}
-                />
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <div
-                  role="group"
-                  aria-label="Filter by difficulty"
-                  className="flex flex-wrap items-center gap-1"
-                >
-                  {DIFFICULTY_FILTERS.map((difficulty) => {
-                    const active = drawerDifficulty === difficulty;
-                    return (
-                      <button
-                        key={difficulty}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setDrawerDifficulty(difficulty)}
-                        className={`inline-flex h-7 items-center rounded-full border px-2.5 font-label-sm text-[11px] transition-colors duration-150 motion-reduce:transition-none ${
-                          active
-                            ? DRAWER_DIFFICULTY_ACTIVE_CLASS[difficulty]
-                            : 'border-[color:var(--dp-inset-border)] bg-[var(--dp-input-bg)] text-[color:var(--dp-text-secondary)] hover:bg-[var(--dp-card-bg-solid)] hover:text-[color:var(--dp-text)]'
-                        } ${FOCUS_RING}`}
-                      >
-                        {difficulty}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div
-                  role="group"
-                  aria-label="Filter by status"
-                  className="dp-inset inline-flex items-center rounded-full p-0.5"
-                >
-                  {STATUS_FILTERS.map((status) => {
-                    const active = drawerStatus === status;
-                    return (
-                      <button
-                        key={status}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setDrawerStatus(status)}
-                        className={`inline-flex h-6 items-center rounded-full px-2 font-label-sm text-[11px] transition-colors duration-150 motion-reduce:transition-none ${
-                          active
-                            ? 'bg-[var(--dp-card-bg-solid)] text-[color:var(--dp-text)] shadow-xs'
-                            : 'text-[color:var(--dp-text-secondary)] hover:text-[color:var(--dp-text)]'
-                        } ${FOCUS_RING}`}
-                      >
-                        {status}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <div className="coding-drawer__list min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-              {drawerFiltered.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center">
-                  <span
-                    className="dp-inset inline-flex h-10 w-10 items-center justify-center rounded-full text-[color:var(--dp-text-muted)]"
-                    aria-hidden="true"
+            <div
+              data-coding-drawer-backdrop="true"
+              aria-hidden="true"
+              onClick={closeProblemList}
+              className="coding-drawer__backdrop fixed inset-0 bg-slate-900/45 backdrop-blur-[2px]"
+            />
+            <aside
+              ref={drawerPanelRef}
+              id="coding-problem-list-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="coding-problem-list-title"
+              tabIndex={-1}
+              onKeyDown={handleDrawerKeyDown}
+              data-coding-drawer="true"
+              className="coding-drawer__panel fixed inset-y-0 left-0 flex w-[380px] max-w-[92vw] flex-col overflow-hidden bg-white shadow-2xl border-r border-slate-200 text-slate-900 outline-none sm:w-[440px]"
+            >
+              <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 py-3">
+                <div className="flex min-w-0 items-center gap-1">
+                  <h2
+                    id="coding-problem-list-title"
+                    className="truncate text-base font-bold text-slate-900"
                   >
-                    <Search className="h-4 w-4" />
-                  </span>
-                  <p className="font-title-md text-[color:var(--dp-text)]">
-                    No problems match these filters
-                  </p>
-                  <p className="max-w-xs break-words font-body-sm text-[color:var(--dp-text-secondary)]">
-                    Try a different search or difficulty, or reset the filters to see all{' '}
-                    {drawerChallenges.length} problems.
-                  </p>
+                    Problem List
+                  </h2>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-slate-400"
+                    aria-hidden="true"
+                  />
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <div
+                    role="group"
+                    aria-label={drawerProgressLabel}
+                    className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-0.5 pl-1 pr-2"
+                  >
+                    <CodingProgressRing
+                      value={drawerStats.solved}
+                      total={drawerStats.total}
+                      size={26}
+                      strokeWidth={3.25}
+                      ariaLabel={drawerProgressLabel}
+                    />
+                    <span className="font-label-sm text-[11px] tabular-nums text-slate-600">
+                      {drawerStats.solved} / {drawerStats.total}
+                    </span>
+                  </div>
                   <button
                     type="button"
-                    onClick={resetDrawerFilters}
-                    className={`dp-inset mt-1 inline-flex h-8 items-center gap-1.5 px-3 font-label-sm text-[color:var(--dp-text)] transition-colors duration-150 hover:bg-[var(--dp-card-bg-solid)] motion-reduce:transition-none ${FOCUS_RING}`}
+                    onClick={closeProblemList}
+                    aria-label="Close problem list"
+                    title="Close problem list"
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none ${FOCUS_RING}`}
                   >
-                    <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    Reset filters
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
-              ) : (
-                <ul className="flex flex-col gap-0.5" aria-label="Problems">
-                  {drawerFiltered.map((item) => {
-                    const isActive = item.id === challenge.id;
-                    const isSolved = isChallengeSolved(item, drawerSolvedIds);
-                    return (
-                      <li key={item.id} className="min-w-0">
+              </header>
+
+              <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-3 py-2.5">
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={drawerSearch}
+                    onChange={(event) => setDrawerSearch(event.target.value)}
+                    placeholder="Search problems..."
+                    aria-label="Search problems"
+                    className={`dp-input h-8 w-full bg-white pl-8 pr-2.5 font-body-sm text-slate-900 placeholder:text-slate-400 ${FOCUS_RING}`}
+                  />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <div
+                    role="group"
+                    aria-label="Filter by difficulty"
+                    className="flex flex-wrap items-center gap-1"
+                  >
+                    {DIFFICULTY_FILTERS.map((difficulty) => {
+                      const active = drawerDifficulty === difficulty;
+                      return (
                         <button
+                          key={difficulty}
                           type="button"
-                          onClick={() => handleDrawerSelect(item.id)}
-                          aria-current={isActive ? 'true' : undefined}
-                          data-challenge-id={item.id}
-                          data-difficulty={item.difficulty}
-                          data-solved={isSolved ? 'true' : 'false'}
-                          data-active={isActive ? 'true' : 'false'}
-                          data-source={item.dataSource ?? 'unknown'}
-                          className={`coding-drawer__row group flex w-full min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dp-accent)] motion-reduce:transition-none ${
-                            isActive
-                              ? 'dp-card-obsidian rounded-xl text-white shadow-xs'
-                              : 'text-[color:var(--dp-text)] hover:bg-[var(--dp-inset-bg)]'
-                          }`}
+                          aria-pressed={active}
+                          onClick={() => setDrawerDifficulty(difficulty)}
+                          className={`inline-flex h-7 items-center rounded-full border px-2.5 font-label-sm text-[11px] transition-colors duration-150 motion-reduce:transition-none ${
+                            active
+                              ? DRAWER_DIFFICULTY_ACTIVE_CLASS[difficulty]
+                              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          } ${FOCUS_RING}`}
                         >
-                          {isSolved ? (
-                            <CheckCircle2
-                              className={`h-4 w-4 shrink-0 ${
-                                isActive ? 'text-emerald-300' : 'text-emerald-500'
-                              }`}
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Circle
-                              className={`h-4 w-4 shrink-0 ${
-                                isActive
-                                  ? 'text-white/55'
-                                  : 'text-[color:var(--dp-text-muted)]'
-                              }`}
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span className="sr-only">
-                            {isSolved ? 'Solved' : 'Unsolved'}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-label-sm font-semibold">
-                              {`${formatProblemNumber(item.number)} ${item.title}`}
-                            </span>
-                            <span
-                              className={`mt-0.5 block truncate font-label-sm ${
-                                isActive
-                                  ? 'text-white/70'
-                                  : 'text-[color:var(--dp-text-muted)]'
-                              }`}
-                            >
-                              {item.topic}
-                            </span>
-                          </span>
-                          <span
-                            className={`shrink-0 whitespace-nowrap font-label-sm font-medium ${
+                          {difficulty}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div
+                    role="group"
+                    aria-label="Filter by status"
+                    className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 p-0.5"
+                  >
+                    {STATUS_FILTERS.map((status) => {
+                      const active = drawerStatus === status;
+                      return (
+                        <button
+                          key={status}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setDrawerStatus(status)}
+                          className={`inline-flex h-6 items-center rounded-full px-2 font-label-sm text-[11px] transition-colors duration-150 motion-reduce:transition-none ${
+                            active
+                              ? 'bg-white text-slate-900 shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          } ${FOCUS_RING}`}
+                        >
+                          {status}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="coding-drawer__list min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+                {drawerFiltered.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center">
+                    <span
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"
+                      aria-hidden="true"
+                    >
+                      <Search className="h-4 w-4" />
+                    </span>
+                    <p className="text-base font-bold text-slate-900">
+                      No problems match these filters
+                    </p>
+                    <p className="max-w-xs break-words font-body-sm text-slate-600">
+                      Try a different search or difficulty, or reset the filters to see all{' '}
+                      {drawerChallenges.length} problems.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={resetDrawerFilters}
+                      className={`mt-1 inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 font-label-sm text-slate-900 transition-colors duration-150 hover:bg-slate-50 motion-reduce:transition-none ${FOCUS_RING}`}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      Reset filters
+                    </button>
+                  </div>
+                ) : (
+                  <ul className="flex flex-col gap-0.5" aria-label="Problems">
+                    {drawerFiltered.map((item) => {
+                      const isActive = item.id === challenge.id;
+                      const isSolved = isChallengeSolved(item, drawerSolvedIds);
+                      return (
+                        <li key={item.id} className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => handleDrawerSelect(item.id)}
+                            aria-current={isActive ? 'true' : undefined}
+                            data-challenge-id={item.id}
+                            data-difficulty={item.difficulty}
+                            data-solved={isSolved ? 'true' : 'false'}
+                            data-active={isActive ? 'true' : 'false'}
+                            data-source={item.dataSource ?? 'unknown'}
+                            className={`coding-drawer__row group flex w-full min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dp-accent)] motion-reduce:transition-none ${
                               isActive
-                                ? DRAWER_ACTIVE_DIFFICULTY_TEXT_CLASS[item.difficulty]
-                                : DRAWER_DIFFICULTY_TEXT_CLASS[item.difficulty]
+                                ? 'bg-slate-900 text-white shadow-sm'
+                                : 'text-slate-900 hover:bg-slate-100'
                             }`}
                           >
-                            {item.difficulty}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
+                            {isSolved ? (
+                              <CheckCircle2
+                                className={`h-4 w-4 shrink-0 ${
+                                  isActive ? 'text-emerald-300' : 'text-emerald-500'
+                                }`}
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Circle
+                                className={`h-4 w-4 shrink-0 ${
+                                  isActive ? 'text-white/55' : 'text-slate-400'
+                                }`}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="sr-only">
+                              {isSolved ? 'Solved' : 'Unsolved'}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-label-sm font-semibold">
+                                {`${formatProblemNumber(item.number)} ${item.title}`}
+                              </span>
+                            </span>
+                            <span
+                              className={`shrink-0 whitespace-nowrap font-label-sm font-medium ${
+                                isActive
+                                  ? DRAWER_ACTIVE_DIFFICULTY_TEXT_CLASS[item.difficulty]
+                                  : DRAWER_DIFFICULTY_TEXT_CLASS[item.difficulty]
+                              }`}
+                            >
+                              {item.difficulty}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
 
-            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-3.5 py-2 font-label-sm text-[11px] text-[color:var(--dp-text-muted)]">
-              <span className="truncate">Click a problem to switch</span>
-              <span className="shrink-0 font-code text-[10px] uppercase tracking-wide">
-                Esc to close
-              </span>
-            </div>
-          </aside>
-        </div>
-      )}
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3.5 py-2 font-label-sm text-[11px] text-slate-500">
+                <span className="truncate">Click a problem to switch</span>
+                <span className="shrink-0 font-code text-[10px] uppercase tracking-wide">
+                  Esc to close
+                </span>
+              </div>
+            </aside>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };

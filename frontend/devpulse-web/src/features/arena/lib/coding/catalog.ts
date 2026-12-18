@@ -3,6 +3,7 @@ import type {
   ArenaChallengeDefinition,
   CodingProblemDefinition,
 } from '../../types/arena';
+import { XP_RULES } from '../../data/xp-rules';
 import { CODING_LANGUAGES, type CodingLanguageId } from './languages';
 
 /**
@@ -94,6 +95,11 @@ function synthesizeCodingProblemFromDb(
     typeof metadata.topic === 'string' && metadata.topic.trim().length > 0
       ? metadata.topic.trim()
       : 'Supabase Catalog';
+  // Legacy Coding Challenge rows may still carry the old 50 XP seed value.
+  const xpReward =
+    challenge.actionType === 'challenge_solved'
+      ? Math.min(Math.max(0, challenge.xp), XP_RULES.challenge_solved)
+      : challenge.xp;
 
   return {
     id: challenge.id,
@@ -102,8 +108,8 @@ function synthesizeCodingProblemFromDb(
     category: 'coding',
     difficulty: challenge.difficulty,
     topic,
-    xp: challenge.xp,
-    xpReward: challenge.xp,
+    xp: xpReward,
+    xpReward,
     actionType: challenge.actionType,
     duration: challenge.duration,
     estimatedMinutes,

@@ -362,7 +362,9 @@ describe('fallback surfacing in Arena mode UIs', () => {
         onCloseChallenge: noop,
       }),
     );
-    expect(reasoningEmpty).toContain('No reasoning puzzles yet');
+    expect(reasoningEmpty).toContain('Logical Reasoning');
+    expect(reasoningEmpty).toContain('0 / 40 Solved');
+    expect(reasoningEmpty).not.toContain('No reasoning puzzles yet');
 
     const dashboardEmpty = renderToStaticMarkup(
       React.createElement(DashboardMode, {
@@ -380,6 +382,14 @@ describe('fallback surfacing in Arena mode UIs', () => {
       }),
     );
     expect(leaderboardEmpty).toContain('No standings yet');
+    expect(leaderboardEmpty).not.toContain(
+      'Live cohort standings calculated from profiles and activity on the server.',
+    );
+    expect(leaderboardEmpty).not.toContain(
+      'Rankings and XP are computed server-side from live profiles and activity logs.',
+    );
+    expect(leaderboardEmpty).not.toContain('Solved counts are a known schema gap');
+    expect(leaderboardEmpty).not.toContain('active developer');
   });
 
   it('flags the Live Battle static fallback pool only when Supabase has no pool title for the difficulty', () => {
