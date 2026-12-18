@@ -13,7 +13,6 @@ export interface RegionConfig {
   label: string;
   subtitle: string;
   geojsonPath: string;
-  status: "active" | "coming_soon";
   center: [number, number];
   projectionScale: number;
   slabDepth: number;
@@ -32,7 +31,6 @@ export const REGION_CONFIGS: Record<RegionId, RegionConfig> = {
     label: "All India",
     subtitle: "Pan-India Tech Corridors & Tier-1/2 Hubs",
     geojsonPath: "/geo/india-states.geojson",
-    status: "active",
     center: [CENTER_LNG, CENTER_LAT],
     projectionScale: 27,
     slabDepth: 0.32,
@@ -49,7 +47,6 @@ export const REGION_CONFIGS: Record<RegionId, RegionConfig> = {
     label: "South India",
     subtitle: "KL · KA · TN · TS · AP · GA",
     geojsonPath: "/geo/south-india-states.geojson",
-    status: "active",
     center: [CENTER_LNG, CENTER_LAT],
     projectionScale: 56,
     slabDepth: 0.32,
@@ -66,7 +63,6 @@ export const REGION_CONFIGS: Record<RegionId, RegionConfig> = {
     label: "Kerala",
     subtitle: "14 Districts · Infopark, Technopark, Cyberpark",
     geojsonPath: "/geo/kerala-districts.geojson",
-    status: "active",
     center: [CENTER_LNG, CENTER_LAT],
     projectionScale: 165,
     slabDepth: 0.34,
@@ -77,23 +73,6 @@ export const REGION_CONFIGS: Record<RegionId, RegionConfig> = {
     clusterExpandDistance: 5.9,
     svgScale: 6200,
     bounds: { minLat: 8.1, maxLat: 12.85, minLng: 74.8, maxLng: 77.6 },
-  },
-  global: {
-    id: "global",
-    label: "Global",
-    subtitle: "Remote & International Tech Hubs · Coming Soon",
-    geojsonPath: "",
-    status: "coming_soon",
-    center: [CENTER_LNG, CENTER_LAT],
-    projectionScale: 10,
-    slabDepth: 0.32,
-    defaultCameraPos: [0, 8, 8],
-    defaultTarget: [0, 0, 0],
-    minDistance: 3,
-    maxDistance: 20,
-    clusterExpandDistance: 5.5,
-    svgScale: 300,
-    bounds: { minLat: -90, maxLat: 90, minLng: -180, maxLng: 180 },
   },
 };
 

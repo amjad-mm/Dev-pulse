@@ -16,11 +16,7 @@ import * as THREE from 'three';
 import type { GeoProjection } from 'd3-geo';
 import type { RegionConfig } from '../../constants/regions';
 import { repelClusterWorldPositions } from '../../lib/clustering';
-import {
-  createRegionProjection,
-  kmToWorldRadius,
-  latLngToWorld,
-} from '../../lib/geo-projection';
+import { createRegionProjection, latLngToWorld } from '../../lib/geo-projection';
 import {
   clampPointToLandmass,
   extractProjectedPolygons,
@@ -36,7 +32,7 @@ import {
 import { wheelZoomScale } from '../../lib/map-zoom';
 import { useIsDarkTheme } from '../../hooks/use-is-dark-theme';
 import type { HubCluster, MapLod } from '../../types/job';
-import { getBeaconLabelLift, HexBeaconPillar } from './HexBeaconPillar';
+import { HexBeaconPillar } from './HexBeaconPillar';
 import { KeralaSvgFallbackMap } from './KeralaSvgFallbackMap';
 import { RadiusRingOverlay } from './RadiusRingOverlay';
 import { RegionSlabMesh } from './RegionSlabMesh';
@@ -99,17 +95,6 @@ export interface CameraGoal {
   nonce: number;
 }
 
-interface ProjectedOverlayItem {
-  id: string;
-  worldPos: [number, number, number];
-  screenOffset?: [number, number];
-  /** Extra screen-space gap between the pill's bottom edge and its projected anchor. */
-  labelGap?: number;
-}
-
-/** Keeps hub pills cleanly above their disc beacon at every zoom level. */
-const HUB_LABEL_GAP_PX = 12;
-
 interface SceneZoomApi {
   zoomByWheel: (
     deltaY: number,
@@ -160,131 +145,12 @@ function computeResponsiveCameraPos(
   ];
 }
 
-function OverlayProjector({
-  items,
-  domRefs,
-}: {
-  items: ProjectedOverlayItem[];
-  domRefs: MutableRefObject<Map<string, HTMLDivElement>>;
-}) {
-  const { camera, size } = useThree();
-
-  useFrame(() => {
-    const halfW = size.width / 2;
-    const halfH = size.height / 2;
-
-    const projected: Array<{
-      id: string;
-      el: HTMLDivElement;
-      sx: number;
-      sy: number;
-      w: number;
-      h: number;
-      hw: number;
-      hh: number;
-      gap: number;
-    }> = [];
-
-    // Read layout dimensions first before mutating transforms to avoid layout thrashing
-    for (const item of items) {
-      const el = domRefs.current.get(item.id);
-      if (!el) continue;
-      _projVec.set(item.worldPos[0], item.worldPos[1], item.worldPos[2]);
-      _projVec.project(camera);
-
-      if (_projVec.z > 1) {
-        el.style.opacity = '0';
-        el.style.pointerEvents = 'none';
-        continue;
-      }
-
-      const [ox, oy] = item.screenOffset ?? [0, 0];
-      const sx = _projVec.x * halfW + halfW + ox;
-      const sy = -_projVec.y * halfH + halfH + oy;
-      const w = el.offsetWidth || 96;
-      const h = el.offsetHeight || 28;
-      projected.push({
-        id: item.id,
-        el,
-        sx,
-        sy,
-        w,
-        h,
-        hw: w / 2 + 6,
-        hh: h / 2 + 5,
-        gap: item.labelGap ?? 0,
-      });
-    }
-
-    // Iterative 2D screen-space label repulsion across ALL visible hub pills & radius-rim-label
-    const marginX = 8;
-    const marginTop = 10;
-    const marginBottom = 14;
-    const maxW = Math.max(size.width, 120);
-    const maxH = Math.max(size.height, 120);
-
-    for (let iter = 0; iter < 8; iter += 1) {
-      let moved = false;
-      for (let i = 0; i < projected.length; i += 1) {
-        const a = projected[i];
-        for (let j = i + 1; j < projected.length; j += 1) {
-          const b = projected[j];
-          const dx = a.sx - b.sx;
-          const acy = a.sy - a.gap - a.h / 2;
-          const bcy = b.sy - b.gap - b.h / 2;
-          const dy = acy - bcy;
-
-          const minW = a.hw + b.hw;
-          const minH = a.hh + b.hh;
-          const overlapX = minW - Math.abs(dx);
-          const overlapY = minH - Math.abs(dy);
-
-          if (overlapX > 0 && overlapY > 0) {
-            moved = true;
-            if (overlapY <= overlapX * 0.9) {
-              const dirY = dy === 0 ? (i % 2 === 0 ? -1 : 1) : Math.sign(dy);
-              const shiftY = overlapY * 0.55 * dirY;
-              a.sy += shiftY;
-              b.sy -= shiftY;
-            } else {
-              const dirX = dx === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dx);
-              const shiftX = overlapX * 0.52 * dirX;
-              a.sx += shiftX;
-              b.sx -= shiftX;
-            }
-          }
-        }
-      }
-
-      for (const entry of projected) {
-        const minSx = entry.hw + marginX;
-        const maxSx = Math.max(minSx, maxW - entry.hw - marginX);
-        const minSy = entry.h + entry.gap + marginTop;
-        const maxSy = Math.max(minSy, maxH - marginBottom);
-        entry.sx = Math.min(maxSx, Math.max(minSx, entry.sx));
-        entry.sy = Math.min(maxSy, Math.max(minSy, entry.sy));
-      }
-
-      if (!moved) break;
-    }
-
-    for (const entry of projected) {
-      entry.el.style.opacity = '1';
-      entry.el.style.pointerEvents = '';
-      entry.el.style.transform = `translate3d(${entry.sx.toFixed(1)}px, ${entry.sy.toFixed(1)}px, 0) translate(-50%, -100%) translateY(-${entry.gap}px)`;
-    }
-  });
-
-  return null;
-}
-
 interface SceneContentProps {
   region: RegionConfig;
   projection: GeoProjection;
   hubs: HubCluster[];
   hubWorldPositions: Map<string, [number, number]>;
-  overlayItems: ProjectedOverlayItem[];
-  domRefs: MutableRefObject<Map<string, HTMLDivElement>>;
+  tooltipAnchorRef: MutableRefObject<HTMLDivElement | null>;
   selectedHubId: string | null;
   hoveredHubId: string | null;
   activeCenter: { lat: number; lng: number; label: string } | null;
@@ -309,8 +175,7 @@ function SceneContent({
   projection,
   hubs,
   hubWorldPositions,
-  overlayItems,
-  domRefs,
+  tooltipAnchorRef,
   selectedHubId,
   hoveredHubId,
   activeCenter,
@@ -480,6 +345,58 @@ function SceneContent({
     applyZoomDelta(zoomStepRequest.delta);
   }, [zoomStepRequest, applyZoomDelta]);
 
+  // Reposition the single hover tooltip from the beacon's world position.
+  // Runs only on hover, control changes and animation completion — never per frame.
+  const updateHoverTooltip = useCallback(() => {
+    const anchor = tooltipAnchorRef.current;
+    if (!anchor) return;
+    if (!hoveredHubId) {
+      anchor.style.opacity = '0';
+      return;
+    }
+    const pos = hubWorldPositions.get(hoveredHubId);
+    if (!pos) {
+      anchor.style.opacity = '0';
+      return;
+    }
+    _projVec.set(pos[0], region.slabDepth + 0.22, pos[1]).project(camera);
+    if (_projVec.z > 1) {
+      anchor.style.opacity = '0';
+      return;
+    }
+    const x = (_projVec.x * size.width) / 2 + size.width / 2;
+    const y = (-_projVec.y * size.height) / 2 + size.height / 2;
+    anchor.style.opacity = '1';
+    anchor.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+  }, [
+    camera,
+    hoveredHubId,
+    hubWorldPositions,
+    region.slabDepth,
+    size.height,
+    size.width,
+    tooltipAnchorRef,
+  ]);
+
+  useEffect(() => {
+    updateHoverTooltip();
+  }, [updateHoverTooltip]);
+
+  const reportCameraDistance = useCallback(() => {
+    const ctrl = controlsRef.current;
+    if (!ctrl) return;
+    const dist = camera.position.distanceTo(ctrl.target);
+    if (Math.abs(dist - lastReportedDistRef.current) <= 0.6) return;
+    lastReportedDistRef.current = dist;
+    onCameraDistanceChange(dist);
+  }, [camera, onCameraDistanceChange]);
+
+  const handleControlsChange = useCallback(() => {
+    updateHoverTooltip();
+    reportCameraDistance();
+    invalidate();
+  }, [invalidate, reportCameraDistance, updateHoverTooltip]);
+
   // Demand mode needs an explicit invalidation when scene data changes.
   useEffect(() => {
     invalidate();
@@ -509,15 +426,11 @@ function SceneContent({
         ctrl.target.distanceTo(goalTargetRef.current) < 0.04
       ) {
         isAnimatingRef.current = false;
+        reportCameraDistance();
+        updateHoverTooltip();
       } else {
         invalidate();
       }
-    }
-
-    const dist = camera.position.distanceTo(ctrl.target);
-    if (Math.abs(dist - lastReportedDistRef.current) > 0.6) {
-      lastReportedDistRef.current = dist;
-      onCameraDistanceChange(dist);
     }
   });
 
@@ -593,22 +506,24 @@ function SceneContent({
         );
       })}
 
-      <OverlayProjector items={overlayItems} domRefs={domRefs} />
-
       <OrbitControls
         ref={controlsRef}
         makeDefault
         enableDamping
-        enableZoom={false}        dampingFactor={0.07}
-        minPolarAngle={0.25}
-        maxPolarAngle={0.72}
-        minAzimuthAngle={-0.35}
-        maxAzimuthAngle={0.35}
+        enableZoom={false}
+        dampingFactor={0.08}
+        zoomToCursor
+        minPolarAngle={0.28}
+        maxPolarAngle={1.22}
+        minAzimuthAngle={-Infinity}
+        maxAzimuthAngle={Infinity}
         minDistance={region.minDistance}
         maxDistance={region.maxDistance}
         onStart={() => {
           isAnimatingRef.current = false;
         }}
+        onChange={handleControlsChange}
+        onEnd={handleControlsChange}
       />
     </>
   );
@@ -657,7 +572,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
   const [hoveredHubId, setHoveredHubId] = useState<string | null>(null);
   const [contextLost, setContextLost] = useState(false);
   const [webglReady] = useState(() => isWebGLSupported());
-  const domRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const tooltipAnchorRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const sceneApiRef = useRef<SceneZoomApi | null>(null);
 
@@ -724,16 +639,12 @@ export const JobMapCanvas = memo(function JobMapCanvas({
     return () => el.removeEventListener('wheel', handleWheel);
   }, []);
 
-  const hoveredHubBreakdown = hoveredHubId
-    ? hubBreakdowns.get(hoveredHubId) ?? []
-    : [];
-
-  const registerDomRef = useCallback(
-    (id: string) => (el: HTMLDivElement | null) => {
-      if (el) domRefs.current.set(id, el);
-      else domRefs.current.delete(id);
-    },
-    [],
+  const hoveredHub = useMemo(
+    () =>
+      hoveredHubId
+        ? hubs.find((hub) => hub.id === hoveredHubId) ?? null
+        : null,
+    [hubs, hoveredHubId],
   );
 
   const hubWorldPositions = useMemo(() => {
@@ -753,81 +664,6 @@ export const JobMapCanvas = memo(function JobMapCanvas({
           : 0.5;
     return repelClusterWorldPositions(rawItems, minSep, landmassPolygons, 0.1);
   }, [hubs, projection, landmassPolygons, region.id]);
-
-  // Zoom-level priority reveal: at overview only high-priority hubs keep a
-  // label; zooming in progressively reveals standard/fresher city beacons.
-  const isHubLabelVisible = useCallback(
-    (hub: HubCluster) =>
-      lod === 'detail' ||
-      hub.priorityTier === 'high' ||
-      selectedHubId === hub.id ||
-      hoveredHubId === hub.id,
-    [lod, selectedHubId, hoveredHubId],
-  );
-
-  // Project crisp floating white pill labels right above each visible beacon
-  const overlayItems = useMemo<ProjectedOverlayItem[]>(() => {
-    const items: ProjectedOverlayItem[] = [];
-    const baseTop = region.slabDepth + 0.012;
-    const labelLift = getBeaconLabelLift();
-
-    for (const hub of hubs) {
-      if (!isHubLabelVisible(hub)) continue;
-      const clamped = hubWorldPositions.get(hub.id);
-      const [bx, by, bz] = clamped
-        ? [clamped[0], baseTop, clamped[1]]
-        : latLngToWorld(projection, hub.lat, hub.lng, baseTop);
-      const isBengaluru = hub.id === 'cluster-bengaluru';
-      const isKerala = hub.id === 'cluster-kerala-all';
-      items.push({
-        id: `hub-pill-${hub.id}`,
-        worldPos: [
-          bx + (isBengaluru ? 0.14 : isKerala ? -0.16 : 0),
-          by + labelLift + (isBengaluru ? 0.14 : 0.08),
-          bz + (isBengaluru ? -0.1 : isKerala ? 0.12 : 0),
-        ],
-        screenOffset: isBengaluru
-          ? [18, -10]
-          : isKerala
-            ? [-20, -6]
-            : undefined,
-        labelGap: HUB_LABEL_GAP_PX,
-      });
-    }
-
-    if (radiusEnabled && activeCenter) {
-      const [rx, ry, rz] = latLngToWorld(
-        projection,
-        activeCenter.lat,
-        activeCenter.lng,
-        region.slabDepth + 0.03,
-      );
-      const worldR = Math.max(
-        0.2,
-        kmToWorldRadius(
-          projection,
-          activeCenter.lat,
-          activeCenter.lng,
-          radiusKm,
-        ),
-      );
-      items.push({
-        id: 'radius-rim-label',
-        worldPos: [rx + worldR * 0.72, ry + 0.04, rz + worldR * 0.58],
-      });
-    }
-
-    return items;
-  }, [
-    hubs,
-    hubWorldPositions,
-    projection,
-    region.slabDepth,
-    radiusEnabled,
-    activeCenter,
-    radiusKm,
-    isHubLabelVisible,
-  ]);
 
   const fallbackMap = (
     <KeralaSvgFallbackMap
@@ -893,8 +729,7 @@ export const JobMapCanvas = memo(function JobMapCanvas({
             projection={projection}
             hubs={hubs}
             hubWorldPositions={hubWorldPositions}
-            overlayItems={overlayItems}
-            domRefs={domRefs}
+            tooltipAnchorRef={tooltipAnchorRef}
             selectedHubId={selectedHubId}
             hoveredHubId={hoveredHubId}
             activeCenter={activeCenter}
@@ -915,123 +750,21 @@ export const JobMapCanvas = memo(function JobMapCanvas({
           />
         </Canvas>
 
-        {/* Crisp floating count pills — high-priority hubs stay labelled at overview, standard hubs reveal on zoom */}
-        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-          {hubs.map((hub) => {
-            if (!isHubLabelVisible(hub)) return null;
-            const isSel = selectedHubId === hub.id;
-            const isHov = hoveredHubId === hub.id;
-            const roleLabel = `${hub.totalRoles} ${
-              hub.totalRoles === 1 ? 'role' : 'roles'
-            }`;
-            return (
-              <div
-                key={hub.id}
-                ref={registerDomRef(`hub-pill-${hub.id}`)}
-                className={`pointer-events-auto absolute top-0 left-0 ${
-                  isSel ? 'z-30' : isHov ? 'z-25' : 'z-10'
-                }`}
-                onMouseEnter={() => setHoveredHubId(hub.id)}
-                onMouseLeave={() =>
-                  setHoveredHubId((prev) => (prev === hub.id ? null : prev))
-                }
-              >
-                <div className="flex flex-col items-center gap-1.5">
-                  {isHov && (
-                    <div className="pointer-events-none w-max max-w-[240px] rounded-xl border border-[var(--dp-card-stroke)] bg-[var(--dp-card-bg)] px-3 py-2 text-left shadow-lg backdrop-blur-sm">
-                      <p className="text-[11px] font-bold leading-tight text-[var(--dp-text)]">
-                        {hub.label} · {roleLabel}
-                      </p>
-                      {hoveredHubBreakdown.length > 0 && (
-                        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
-                          {hoveredHubBreakdown.map((item) => (
-                            <span
-                              key={item.key}
-                              className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold text-[var(--dp-text-secondary)]"
-                            >
-                              <span
-                                className="inline-block h-1.5 w-1.5 rounded-full"
-                                style={{ backgroundColor: item.dotBg }}
-                                aria-hidden="true"
-                              />
-                              <span className="tabular-nums">{item.count}</span>
-                              <span>{item.label}</span>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectCluster(hub)}
-                    aria-label={`${hub.label}, ${hub.totalRoles} open roles${
-                      activeSignal === 'all'
-                        ? ''
-                        : `, ${activeSignalColor ? `${activeSignal} view` : ''}`
-                    }`}
-                    className={`pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-all cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] ring-offset-1 ${
-                      isSel
-                        ? 'border-transparent text-white shadow-md scale-105'
-                        : 'border-[var(--dp-inset-border)] bg-[var(--dp-card-bg)] text-[var(--dp-text)] shadow-sm hover:border-[var(--dp-accent)]'
-                    }`}
-                    style={
-                      isSel
-                        ? {
-                            backgroundColor: isDark ? '#C74A17' : '#B84214',
-                            borderColor: isDark ? '#C74A17' : '#B84214',
-                          }
-                        : undefined
-                    }
-                  >
-                    <span
-                      className="relative inline-block h-1.5 w-1.5 rounded-full"
-                      style={{
-                        backgroundColor: isSel
-                          ? '#ffffff'
-                          : activeSignalColor ?? (isDark ? '#B4ADA4' : '#3A3530'),
-                      }}
-                      aria-hidden="true"
-                    >
-                      {!isSel && closingSoonHubIds.has(hub.id) && (
-                        <span
-                          className="absolute inset-0 rounded-full animate-ping opacity-60"
-                          style={{
-                            backgroundColor: activeSignalColor ?? '#EF4444',
-                          }}
-                        />
-                      )}
-                    </span>
-                    <span>{hub.label}</span>
-                    <span
-                      className={isSel ? 'text-white/80' : 'text-[var(--dp-text-secondary)]'}
-                      aria-hidden="true"
-                    >
-                      ·
-                    </span>
-                    <span
-                      className={`tabular-nums ${
-                        isSel ? 'text-white' : 'text-[var(--dp-text-secondary)]'
-                      }`}
-                    >
-                      {hub.totalRoles}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-
-          {radiusEnabled && activeCenter && (
+        {/* Single hover tooltip — positioned from the hovered beacon on hover/controls change */}
+        {hoveredHub && (
+          <div
+            ref={tooltipAnchorRef}
+            className="pointer-events-none absolute left-0 top-0 z-30 opacity-0"
+          >
             <div
-              ref={registerDomRef('radius-rim-label')}
-              className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-full border border-success-border bg-[var(--dp-card-bg)] px-2.5 py-0.5 text-xs font-medium text-success-text shadow-xs"
+              className="whitespace-nowrap rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--dp-text)] shadow-sm"
+              style={{ transform: 'translate(-50%, calc(-100% - 6px))' }}
             >
-              {radiusKm} km radius
+              {hoveredHub.label} · {hoveredHub.totalRoles}{' '}
+              {hoveredHub.totalRoles === 1 ? 'role' : 'roles'}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </WebGLErrorBoundary>
   );

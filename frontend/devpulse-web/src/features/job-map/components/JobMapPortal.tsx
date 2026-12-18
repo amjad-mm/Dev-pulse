@@ -1,6 +1,7 @@
 import '../styles/tokens.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   ChevronDown,
   ChevronUp,
@@ -29,8 +30,8 @@ import { haversineKm } from '../lib/filter-engine';
 import { createRegionProjection, latLngToWorld } from '../lib/geo-projection';
 import {
   computeSignalCounts,
-  MAP_SIGNALS,
   matchesSignal,
+  parseSignalParam,
   type MapSignalKey,
 } from '../lib/job-signals';
 import {
@@ -270,7 +271,32 @@ export function JobMapPortal({
   );
 
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [activeSignal, setActiveSignal] = useState<MapSignalKey>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const signalParam = searchParams.get('signal');
+  const [activeSignal, setActiveSignalState] = useState<MapSignalKey>(() =>
+    parseSignalParam(searchParams.get('signal')),
+  );
+
+  useEffect(() => {
+    const nextSignal = parseSignalParam(signalParam);
+    setActiveSignalState((prev) => (prev === nextSignal ? prev : nextSignal));
+  }, [signalParam]);
+
+  const updateActiveSignal = useCallback(
+    (signal: MapSignalKey) => {
+      setActiveSignalState(signal);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (signal === 'all') next.delete('signal');
+          else next.set('signal', signal);
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
   const [selectedHubId, setSelectedHubId] = useState<string | null>(null);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(
     null,
@@ -415,11 +441,14 @@ export function JobMapPortal({
     return filteredHubs;
   }, [baseHubs, activeSignal]);
 
-  const handleSelectSignal = useCallback((signal: MapSignalKey) => {
-    setActiveSignal(signal);
-    setSelectedHubId(null);
-    setSelectedCompanyId(null);
-  }, []);
+  const handleSelectSignal = useCallback(
+    (signal: MapSignalKey) => {
+      updateActiveSignal(signal);
+      setSelectedHubId(null);
+      setSelectedCompanyId(null);
+    },
+    [updateActiveSignal],
+  );
 
   const selectedHub = useMemo(
     () => hubs.find((h) => h.id === selectedHubId) ?? null,
@@ -543,7 +572,6 @@ export function JobMapPortal({
 
   const handleSelectRegion = useCallback(
     (nextRegion: RegionId) => {
-      if (nextRegion === 'global') return;
       setRegion(nextRegion);
       setSelectedHubId(null);
       setSelectedCompanyId(null);
@@ -691,6 +719,7 @@ export function JobMapPortal({
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (activeJobSource !== 'all') count += 1;
+    if (activeSignal !== 'all') count += 1;
     if (activeDomain !== 'all') count += 1;
     if (effectiveFilters.experienceLevel) count += 1;
     if (effectiveFilters.workMode) count += 1;
@@ -699,6 +728,7 @@ export function JobMapPortal({
     return count;
   }, [
     activeJobSource,
+    activeSignal,
     activeDomain,
     effectiveFilters.experienceLevel,
     effectiveFilters.workMode,
@@ -893,59 +923,6 @@ export function JobMapPortal({
             />
           )}
 
-          {/* Floating live-signal filter bar (all pins + directory react) */}
-          <div
-            className="absolute left-[14px] top-[14px] z-20 max-w-[calc(100%-7rem)]"
-            style={{ overscrollBehavior: 'contain' }}
-          >
-            <div
-              role="group"
-              aria-label="Filter map roles by signal"
-              className="flex flex-wrap items-center gap-0.5 rounded-xl border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg)] p-1 shadow-sm backdrop-blur-xs"
-            >
-              {MAP_SIGNALS.map((signal) => {
-                const count = signalCounts[signal.key];
-                const isActive = activeSignal === signal.key;
-                const isZero = signal.key !== 'all' && count === 0;
-                return (
-                  <button
-                    key={signal.key}
-                    type="button"
-                    onClick={() => handleSelectSignal(signal.key)}
-                    aria-pressed={isActive}
-                    title={`${signal.label} · ${count} ${
-                      count === 1 ? 'role' : 'roles'
-                    }`}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] ${
-                      isActive
-                        ? 'bg-[var(--dp-accent-deep)] text-white shadow-sm'
-                        : isZero
-                          ? 'text-[var(--dp-text-muted)] hover:bg-[var(--dp-inset-bg)]'
-                          : 'text-[var(--dp-text)] hover:bg-[var(--dp-inset-bg)]'
-                    }`}
-                  >
-                    <span
-                      className="inline-block h-1.5 w-1.5 rounded-full"
-                      style={{
-                        backgroundColor: isActive ? '#ffffff' : signal.dotBg,
-                        opacity: isZero ? 0.45 : 1,
-                      }}
-                      aria-hidden="true"
-                    />
-                    <span>{signal.label}</span>
-                    <span
-                      className={`text-[10px] font-medium tabular-nums ${
-                        isActive ? 'text-white' : 'text-[var(--dp-text-muted)]'
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Floating Expand Map / Exit Fullscreen pill (top-right inside the viewport) */}
           <div className="pointer-events-none absolute right-3.5 top-3.5 z-20">
             <button
@@ -975,11 +952,14 @@ export function JobMapPortal({
               open={filtersOpen}
               filters={effectiveFilters}
               jobSource={activeJobSource}
+              activeSignal={activeSignal}
+              signalCounts={signalCounts}
               matchingRolesCount={jobs.length}
               hasUserProfile={hasMapMatchSignal}
               profileCity={profileCity}
               onClose={() => setFiltersOpen(false)}
               onChangeJobSource={handleChangeJobSource}
+              onSelectSignal={handleSelectSignal}
               onCityChange={(val) => {
                 setCityQuery(val);
                 const matched = matchPlaceByQuery(val);
@@ -1043,7 +1023,7 @@ export function JobMapPortal({
                 handleChangeDomain('all');
                 priorityLoc.clearNearMe();
                 priorityLoc.setActivePlaceChip(null);
-                setActiveSignal('all');
+                updateActiveSignal('all');
                 setSelectedHubId(null);
                 setSelectedCompanyId(null);
                 setDirectorySearch('');

@@ -29,6 +29,20 @@ export const MAP_SIGNALS: SignalMeta[] = [
  * (`jobs.application_deadline`). `expiresAt` is accepted as an optional alias
  * for callers that already normalise the value — no DB column is added.
  */
+const MAP_SIGNAL_KEYS = new Set<MapSignalKey>(
+  MAP_SIGNALS.map((signal) => signal.key),
+);
+
+/** Parses a URL `signal` param, falling back to `all` for unknown/missing values. */
+export function parseSignalParam(
+  value: string | null | undefined,
+): MapSignalKey {
+  if (value && MAP_SIGNAL_KEYS.has(value as MapSignalKey)) {
+    return value as MapSignalKey;
+  }
+  return 'all';
+}
+
 export type SignalJobInput = Pick<
   JobVacancy,
   | 'title'
