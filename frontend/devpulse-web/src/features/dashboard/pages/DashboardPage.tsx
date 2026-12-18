@@ -19,6 +19,7 @@ import { useOptionalUserSettings } from '@/features/settings/context/SettingsCon
 import { fetchLeaderboardHiddenUserIds } from '@/features/settings/lib/settings-service';
 import type { DashboardLeaderboardRow } from '../api/dashboard.api';
 import { UserProfileLink } from '@/shared/components/UserProfileLink';
+import { CardListSkeleton, PageSkeleton } from '@/shared/ui/LoadingState';
 import {
   useDashboardActivity,
   useDashboardChallenges,
@@ -120,19 +121,8 @@ export const DashboardView: React.FC = () => {
 
   if (profileLoading && !profile) {
     return (
-      <main className="flex-1 p-4 sm:p-6">
-        <div className="animate-pulse space-y-5">
-          <div className="dp-inset h-14 w-72 rounded-2xl" />
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((item) => (
-              <div key={item} className="dp-card h-28" />
-            ))}
-          </div>
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-            <div className="dp-card xl:col-span-8 h-80" />
-            <div className="dp-card xl:col-span-4 h-80" />
-          </div>
-        </div>
+      <main className="dp-dashboard flex-1 p-4 sm:p-6">
+        <PageSkeleton label="Loading dashboard" />
       </main>
     );
   }
@@ -343,7 +333,7 @@ export const DashboardView: React.FC = () => {
         {activityQuery.isPending && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-hidden="true">
             {[0, 1, 2, 3].map((index) => (
-              <div key={index} className="dp-inset h-14 rounded-xl animate-pulse" />
+              <div key={index} className="dp-skeleton h-14 rounded-xl" />
             ))}
           </div>
         )}
@@ -406,7 +396,7 @@ export const DashboardView: React.FC = () => {
             {challengesQuery.isPending && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3" aria-hidden="true">
                 {[0, 1, 2].map((index) => (
-                  <div key={index} className="dp-inset h-32 rounded-xl animate-pulse" />
+                  <div key={index} className="dp-skeleton h-32 rounded-xl" />
                 ))}
               </div>
             )}
@@ -510,11 +500,7 @@ export const DashboardView: React.FC = () => {
             </div>
 
             {postsQuery.isPending && (
-              <div className="space-y-2" aria-hidden="true">
-                {[0, 1, 2].map((index) => (
-                  <div key={index} className="dp-inset h-16 rounded-xl animate-pulse" />
-                ))}
-              </div>
+              <CardListSkeleton count={3} itemClassName="h-16 rounded-xl" />
             )}
 
             {postsQuery.isError && renderErrorRow("We couldn't load community posts.", () => void postsQuery.refetch())}
@@ -630,11 +616,7 @@ export const DashboardView: React.FC = () => {
             )}
 
             {leaderboardQuery.isPending && (
-              <div className="space-y-2" aria-hidden="true">
-                {[0, 1, 2, 3, 4].map((index) => (
-                  <div key={index} className="dp-inset h-11 rounded-xl animate-pulse" />
-                ))}
-              </div>
+              <CardListSkeleton count={5} itemClassName="h-11 rounded-xl" />
             )}
 
             {leaderboardQuery.isError && renderErrorRow("We couldn't load the leaderboard.", () => void leaderboardQuery.refetch())}
@@ -735,11 +717,7 @@ export const DashboardView: React.FC = () => {
             </div>
 
             {projectsQuery.isPending && (
-              <div className="space-y-2" aria-hidden="true">
-                {[0, 1, 2].map((index) => (
-                  <div key={index} className="dp-inset h-16 rounded-xl animate-pulse" />
-                ))}
-              </div>
+              <CardListSkeleton count={3} itemClassName="h-16 rounded-xl" />
             )}
 
             {projectsQuery.isError && renderErrorRow("We couldn't load project teams.", () => void projectsQuery.refetch())}

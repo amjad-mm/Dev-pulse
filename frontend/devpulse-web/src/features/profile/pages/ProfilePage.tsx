@@ -49,6 +49,7 @@ import {
   type QuickMailTone,
 } from '@/features/settings/types';
 import { cn } from '@/utils/cn';
+import { CardListSkeleton, PageSkeleton } from '@/shared/ui/LoadingState';
 import type { ProfileProject } from '../api/profile.api';
 import { AchievementsCard } from '../components/AchievementsCard';
 import { CompanionVaultCard } from '../components/CompanionVaultCard';
@@ -663,7 +664,7 @@ function SavedResumeCard({
         />
 
         {loadingResume ? (
-          <div className="h-24 animate-pulse rounded-xl bg-light-surface-subtle" />
+          <div className="dp-skeleton h-24 rounded-xl" aria-hidden="true" />
         ) : resume.text ? (
           <div className="flex flex-col gap-3">
             <div className="dp-inset flex flex-wrap items-start gap-3 rounded-xl p-3.5">
@@ -1096,7 +1097,7 @@ function CareerDefaultsCard({ index }: { index: number }) {
                 >
                   <span
                     className={cn(
-                      'dp-switch-thumb inline-block h-[18px] w-[18px] rounded-full shadow-sm',
+                      'dp-switch-thumb inline-block h-[18px] w-[18px] rounded-full',
                       settings.career.radiusEnabledByDefault
                         ? 'translate-x-[22px] bg-accent-contrast'
                         : 'translate-x-[3px] bg-secondary-text',
@@ -1272,18 +1273,7 @@ export const ProfileView: React.FC = () => {
   if (profileLoading && !profile) {
     return (
       <div className="mx-auto w-full max-w-[1180px] pb-10">
-        <div className="animate-pulse space-y-4">
-          <div className="h-36 rounded-xl border border-border bg-light-surface" />
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((item) => (
-              <div
-                key={item}
-                className="h-24 rounded-xl border border-border bg-light-surface"
-              />
-            ))}
-          </div>
-          <div className="h-72 rounded-xl border border-border bg-light-surface" />
-        </div>
+        <PageSkeleton label="Loading profile" />
       </div>
     );
   }
@@ -1705,14 +1695,7 @@ export const ProfileView: React.FC = () => {
                     )}
                   </div>
                   {activityQuery.isPending && (
-                    <div className="space-y-2" aria-hidden="true">
-                      {[0, 1, 2].map((index) => (
-                        <div
-                          key={index}
-                          className="h-10 animate-pulse rounded-lg bg-light-surface-subtle"
-                        />
-                      ))}
-                    </div>
+                    <CardListSkeleton count={3} itemClassName="h-10 rounded-xl" />
                   )}
                   {activityQuery.isError && (
                     <p className="text-[12px] text-[var(--dp-text-secondary)]">

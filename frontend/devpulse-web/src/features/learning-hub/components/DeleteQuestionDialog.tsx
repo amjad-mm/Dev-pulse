@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Trash2 } from 'lucide-react';
+import { InlinePulseDots } from '@/shared/ui/LoadingState';
 import { FOCUS_RING } from '../utils/focus';
 import { ERROR_BANNER, SECONDARY_BUTTON } from '../utils/styles';
 
@@ -162,12 +163,7 @@ export function DeleteQuestionDialog({
             aria-busy={pending}
             className={`inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#b42318] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#912018] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
           >
-            {pending && (
-              <span
-                className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-white/30 border-t-white"
-                aria-hidden="true"
-              />
-            )}
+            {pending && <InlinePulseDots className="h-4 w-4" />}
             {pending ? 'Deleting...' : 'Delete Question'}
           </button>
         </div>
