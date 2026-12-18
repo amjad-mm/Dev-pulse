@@ -73,16 +73,21 @@
     box-shadow 210ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 200ms ease,
     background-color 200ms ease;
-  will-change: transform;
 }
 
 @media (hover: hover) {
   .lh-question-card:hover {
-    transform: translateY(-2px) scale(1.011);
+    transform: translateY(-3px);
     background: var(--dp-card-bg);
     border-color: var(--dp-accent-border);
     box-shadow: var(--dp-shadow-card-hover);
   }
+}
+
+.lh-question-card:active {
+  transform: translateY(0) scale(0.99);
+  border-color: var(--dp-accent-border);
+  box-shadow: var(--dp-shadow-card-pressed);
 }
 
 .lh-modal-panel {
@@ -90,19 +95,37 @@
 }
 
 .lh-skeleton {
-  background-color: var(--dp-inset-bg);
+  background-color: var(--dp-skeleton-base);
   background-image: linear-gradient(
     100deg,
-    var(--dp-inset-bg) 20%,
-    var(--dp-card-bg-solid) 42%,
-    var(--dp-inset-bg) 64%
+    transparent 22%,
+    var(--dp-skeleton-highlight) 44%,
+    transparent 66%
   );
   background-size: 240% 100%;
-  animation: lh-skeleton-shimmer 1.35s ease-in-out infinite;
+  background-repeat: no-repeat;
+  animation: lh-skeleton-shimmer 1.4s ease-in-out infinite;
 }
 
 .lh-spinner {
   animation: lh-spin 700ms linear infinite;
+}
+
+[data-reduce-motion="true"] .lh-skeleton,
+[data-reduce-motion="true"] .lh-spinner {
+  animation: none !important;
+  background-image: none;
+}
+
+[data-reduce-motion="true"] .lh-modal-panel {
+  animation: none !important;
+}
+
+[data-reduce-motion="true"] .lh-question-card,
+[data-reduce-motion="true"] .lh-question-card:hover,
+[data-reduce-motion="true"] .lh-question-card:active {
+  transition: none !important;
+  transform: none !important;
 }
 
 .lh-search-input::-webkit-search-cancel-button {
@@ -153,7 +176,8 @@
     animation: none;
   }
 
-  .lh-question-card:hover {
+  .lh-question-card:hover,
+  .lh-question-card:active {
     transform: none;
   }
 

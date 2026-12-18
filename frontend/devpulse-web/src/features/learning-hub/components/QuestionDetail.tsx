@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { InlinePulseDots } from '@/shared/ui/LoadingState';
 import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
   ArrowLeft,
@@ -140,10 +141,7 @@ export function QuestionDetail({
             }`}
           >
             {savePending ? (
-              <span
-                className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
-                aria-hidden="true"
-              />
+              <InlinePulseDots className="h-4 w-4" />
             ) : (
               <Bookmark
                 className="h-3.5 w-3.5"
@@ -289,10 +287,7 @@ export function QuestionDetail({
             }`}
           >
             {votePending ? (
-              <span
-                className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
-                aria-hidden="true"
-              />
+              <InlinePulseDots className="h-4 w-4" />
             ) : (
               <ArrowUp className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
             )}
@@ -436,10 +431,7 @@ export function QuestionDetail({
                         }`}
                       >
                         {accepting ? (
-                          <span
-                            className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
-                            aria-hidden="true"
-                          />
+                          <InlinePulseDots className="h-4 w-4" />
                         ) : answer.accepted ? (
                           <MinusCircle className="h-3.5 w-3.5" aria-hidden="true" />
                         ) : (
@@ -485,10 +477,7 @@ export function QuestionDetail({
                       }`}
                     >
                       {answerVotePending ? (
-                        <span
-                          className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
-                          aria-hidden="true"
-                        />
+                        <InlinePulseDots className="h-4 w-4" />
                       ) : (
                         <ArrowUp
                           className="h-3.5 w-3.5"

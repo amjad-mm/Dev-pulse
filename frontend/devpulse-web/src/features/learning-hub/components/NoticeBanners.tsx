@@ -1,3 +1,4 @@
+import { InlinePulseDots } from '@/shared/ui/LoadingState';
 import type { LearningHubStorageNotice } from '../types';
 import { FOCUS_RING } from '../utils/focus';
 
@@ -72,12 +73,7 @@ export function RefreshErrorNotice({
         disabled={refreshing}
         className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-light-surface px-3 text-[12.5px] font-medium text-primary-text transition-colors hover:bg-light-surface-subtle disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
       >
-        {refreshing && (
-          <span
-            className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-border border-t-primary-text"
-            aria-hidden="true"
-          />
-        )}
+        {refreshing && <InlinePulseDots className="h-4 w-4" />}
         {refreshing ? 'Refreshing...' : 'Try again'}
       </button>
     </div>
@@ -118,12 +114,7 @@ export function InitialErrorPanel({
         disabled={refreshing}
         className={`dp-btn-dark mt-1 inline-flex h-10 items-center justify-center gap-2 px-4 text-[13px] font-medium disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
       >
-        {refreshing && (
-          <span
-            className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-white/30 border-t-white"
-            aria-hidden="true"
-          />
-        )}
+        {refreshing && <InlinePulseDots className="h-4 w-4" />}
         {refreshing ? 'Trying again...' : 'Try again'}
       </button>
     </div>

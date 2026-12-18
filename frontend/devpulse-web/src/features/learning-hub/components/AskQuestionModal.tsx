@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, MessageSquarePlus, X } from 'lucide-react';
+import { InlinePulseDots } from '@/shared/ui/LoadingState';
 import {
   DIFFICULTY_FILTER_OPTIONS,
   STACK_OPTIONS,
@@ -499,12 +500,7 @@ export function AskQuestionModal({
               aria-busy={publishing}
               className={`dp-btn-primary inline-flex h-10 items-center justify-center gap-2 px-5 text-[13px] font-semibold disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING}`}
             >
-              {publishing && (
-                <span
-                  className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-white/30 border-t-white"
-                  aria-hidden="true"
-                />
-              )}
+              {publishing && <InlinePulseDots className="h-4 w-4" />}
               {publishing ? 'Publishing...' : 'Publish question'}
             </button>
           </div>

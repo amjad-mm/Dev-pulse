@@ -5,6 +5,7 @@ import type {
   LearningDifficulty,
   LearningHubMutationResult,
   LearningHubSnapshot,
+  LearningQuestion,
   LearningStatusFilter,
   LearningTab,
   LearningTopic,
@@ -24,7 +25,14 @@ export interface LearningHubSnapshotQuery {
   status?: LearningStatusFilter;
   category?: string;
   tab?: LearningTab;
-  /** Maximum number of feed rows to load from the start (pagination limit). */
+  /**
+   * Zero-based row offset for paginated feed queries. Load-more requests pass
+   * `offset = loadedRows` with `pageSize` so only the next page is fetched.
+   */
+  offset?: number;
+  /** Rows per feed page. Takes precedence over the legacy `limit` alias. */
+  pageSize?: number;
+  /** @deprecated Use `pageSize`. Maximum number of feed rows to load. */
   limit?: number;
   /** Question opened in the detail view, which may sit outside the page. */
   focusQuestionId?: string | null;
@@ -46,6 +54,15 @@ export interface LearningHubService {
     actor: LearningActor | null,
     query?: LearningHubSnapshotQuery,
   ): Promise<LearningHubSnapshot>;
+  /**
+   * Refreshes only the requested question rows (realtime row-level updates)
+   * without reloading the rest of the feed. Optional so lightweight mocks do
+   * not need to implement it; callers fall back to a page refresh.
+   */
+  refreshQuestionRows?(
+    questionIds: string[],
+    actor: LearningActor | null,
+  ): Promise<LearningQuestion[]>;
   /** Inserts a question with the current actor as author and a generated ID. */
   createQuestion(
     input: CreateLearningQuestionInput,
