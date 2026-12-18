@@ -45,7 +45,7 @@ export const DIFFICULTY_FILTERS: readonly DifficultyFilter[] = [
 export const STATUS_FILTERS: readonly StatusFilter[] = ['All', 'Solved', 'Unsolved'];
 
 export function formatProblemNumber(number: number): string {
-  return `#${String(number).padStart(2, '0')}`;
+  return `${number}.`;
 }
 
 export interface LedgerTierStats {
@@ -132,6 +132,8 @@ export function filterCodingChallenges(
     const haystack = [
       formatProblemNumber(challenge.number),
       String(challenge.number),
+      // Keep legacy `#03` searches working even though the UI now displays `3.`.
+      `#${String(challenge.number).padStart(2, '0')}`,
       challenge.title,
       challenge.topic,
       challenge.difficulty,
@@ -369,7 +371,6 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
     : previewTopics;
   const hasMoreTopics = topics.length - 1 > TOPIC_PREVIEW_COUNT;
 
-  const subtitle = `Curated algorithmic & frontend challenges · ${stats.total} problems`;
   const solvedStatLabel = `Solved: ${stats.solved} / ${stats.total} (${stats.percent}%)`;
   const easyStatLabel = `Easy: ${stats.easy.solved}/${stats.easy.total}`;
   const mediumStatLabel = `Medium: ${stats.medium.solved}/${stats.medium.total}`;
@@ -396,35 +397,25 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
       <section
         aria-labelledby="coding-studio-heading"
         data-focus-mode={focusMode ? 'true' : 'false'}
-        className={`${CARD_CLASS} flex min-w-0 flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between`}
+        className={`${CARD_CLASS} relative z-20 flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4`}
       >
         <div className="min-w-0">
-          <p className="font-label-sm uppercase tracking-[0.16em] text-[color:var(--dp-text-muted)]">
-            Coding Challenge · Problemset
-          </p>
           <h1
             id="coding-studio-heading"
-            className="mt-1 break-words font-headline-lg text-[color:var(--dp-text)]"
+            className="break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl"
           >
-            DevPulse Coding Studio
+            Coding Challenges
           </h1>
-          {!focusMode && (
-            <>
-              <p className="mt-1 max-w-2xl break-words font-body-sm text-[color:var(--dp-text-secondary)]">
-                {subtitle}
-              </p>
-              {hasStaticFallback && (
-                <p
-                  role="status"
-                  data-coding-fallback="true"
-                  className="mt-2 max-w-2xl break-words rounded-xl border border-[color:var(--dp-inset-border)] bg-amber-50 px-3 py-2 font-body-sm text-amber-800"
-                >
-                  Static fallback · {fallbackCount} of {stats.total} problems have no
-                  matching Supabase challenge row yet. They stay read-only: local checks
-                  run in your browser and submissions are not saved.
-                </p>
-              )}
-            </>
+          {!focusMode && hasStaticFallback && (
+            <p
+              role="status"
+              data-coding-fallback="true"
+              className="mt-2 max-w-2xl break-words rounded-xl border border-[color:var(--dp-inset-border)] bg-amber-50 px-3 py-2 font-body-sm text-amber-800"
+            >
+              Static fallback · {fallbackCount} of {stats.total} problems have no
+              matching Supabase challenge row yet. They stay read-only: local checks
+              run in your browser and submissions are not saved.
+            </p>
           )}
         </div>
 
@@ -435,7 +426,8 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
             aria-pressed={focusMode}
             aria-keyshortcuts="Alt+F"
             title={focusMode ? 'Exit focus mode (Alt+F)' : 'Enter focus mode (Alt+F)'}
-            className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3.5 font-body-sm transition-colors duration-150 motion-reduce:transition-none ${
+            data-tooltip="Alt+F"
+            className={`coding-shortcut-tip inline-flex h-9 items-center gap-2 rounded-lg border px-3.5 font-body-sm transition-colors duration-150 motion-reduce:transition-none ${
               focusMode
                 ? 'dp-btn-dark border-transparent text-white'
                 : 'dp-inset text-[color:var(--dp-text)] hover:bg-[var(--dp-card-bg-solid)]'
@@ -447,15 +439,6 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
               <Maximize2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
             Focus Mode
-            <kbd
-              className={`rounded-md border px-1.5 py-0.5 font-code text-[10px] leading-none ${
-                focusMode
-                  ? 'border-white/20 bg-white/10 text-white/80'
-                  : 'border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] text-[color:var(--dp-text-secondary)]'
-              }`}
-            >
-              Alt+F
-            </kbd>
           </button>
         </div>
       </section>
@@ -739,55 +722,11 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                   <colgroup>
                     <col className="w-11" />
                     <col />
-                    <col className="w-32" />
                     <col className="w-24" />
                     <col className="w-24" />
                     <col className="w-24" />
                     <col className="w-9" />
                   </colgroup>
-                  <thead>
-                    <tr className="border-b border-[color:var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)]">
-                      <th
-                        scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
-                      >
-                        Status
-                      </th>
-                      <th
-                        scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
-                      >
-                        {'# & Title'}
-                      </th>
-                      <th
-                        scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
-                      >
-                        Topic
-                      </th>
-                      <th
-                        scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
-                      >
-                        Difficulty
-                      </th>
-                      <th
-                        scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
-                      >
-                        Est. Time
-                      </th>
-                      <th
-                        scope="col"
-                        className="px-3 py-2.5 font-label-sm uppercase tracking-[0.08em] text-[color:var(--dp-text-muted)]"
-                      >
-                        Reward
-                      </th>
-                      <th scope="col" className="sr-only">
-                        Action
-                      </th>
-                    </tr>
-                  </thead>
                   <tbody>
                     {sorted.map((challenge) => {
                       const solved = isChallengeSolved(challenge, solvedIds);
@@ -814,20 +753,12 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                           </td>
                           <td className="min-w-0 px-3 py-2.5 align-middle">
                             <span className="flex min-w-0 flex-wrap items-center gap-2">
-                              <span className="break-words font-title-md font-semibold text-[color:var(--dp-text)]">
+                              <span className="break-words font-title-md font-semibold text-slate-900">
                                 {`${formatProblemNumber(challenge.number)} ${challenge.title}`}
                               </span>
                               {challenge.dataSource === 'static-fallback' && (
                                 <FallbackPill />
                               )}
-                            </span>
-                          </td>
-                          <td className="min-w-0 px-3 py-2.5 align-middle">
-                            <span
-                              className="block truncate font-body-sm text-[color:var(--dp-text-secondary)]"
-                              title={challenge.topic}
-                            >
-                              {challenge.topic}
                             </span>
                           </td>
                           <td className="px-3 py-2.5 align-middle">
@@ -888,7 +819,7 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                         <span className="flex min-w-0 items-start justify-between gap-3">
                           <span className="flex min-w-0 items-start gap-2.5">
                             <StatusIcon solved={solved} className="mt-0.5" />
-                            <span className="min-w-0 break-words font-title-md font-semibold text-[color:var(--dp-text)]">
+                            <span className="min-w-0 break-words font-title-md font-semibold text-slate-900">
                               {`${formatProblemNumber(challenge.number)} ${challenge.title}`}
                             </span>
                           </span>
@@ -901,9 +832,6 @@ export const CodingStudioLedger: React.FC<CodingStudioLedgerProps> = ({
                         <span className="flex min-w-0 flex-wrap items-center gap-2 pl-7">
                           <DifficultyPill difficulty={challenge.difficulty} />
                           {challenge.dataSource === 'static-fallback' && <FallbackPill />}
-                          <span className="break-words font-body-sm text-[color:var(--dp-text-secondary)]">
-                            {challenge.topic}
-                          </span>
                           <span className="whitespace-nowrap font-body-sm tabular-nums text-[color:var(--dp-text-muted)]">
                             {`${challenge.estimatedMinutes} min`}
                           </span>

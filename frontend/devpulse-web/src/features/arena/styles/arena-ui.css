@@ -2896,6 +2896,51 @@
   }
 }
 
+/* Hover/focus-visible shortcut tooltip pill; replaces inline key badges. */
+.coding-shortcut-tip {
+  position: relative;
+}
+
+.coding-shortcut-tip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 40;
+  transform: translate(-50%, -2px);
+  padding: 4px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  background-color: #111317;
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease,
+    visibility 140ms ease;
+}
+
+.coding-shortcut-tip:hover::after,
+.coding-shortcut-tip:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+/* Lift the hovered control above sibling buttons inside the same toolbar. */
+.coding-shortcut-tip:hover,
+.coding-shortcut-tip:focus-visible {
+  z-index: 10;
+}
+
 /* ------------------------------------------------------------------------- */
 /* Coding Studio workspace (Step 2)                                          */
 /* ------------------------------------------------------------------------- */
@@ -3101,6 +3146,42 @@
 
 .coding-codemirror .cm-editor .cm-placeholder {
   color: rgba(255, 255, 255, 0.3);
+}
+
+/* Dark IDE scrollbars: slim, arrow-free, and subtle on the matte editor surface */
+.coding-codemirror .cm-editor .cm-scroller {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(121, 121, 121, 0.45) transparent;
+}
+
+.coding-codemirror .cm-editor .cm-scroller::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.coding-codemirror .cm-editor .cm-scroller::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 0;
+}
+
+.coding-codemirror .cm-editor .cm-scroller::-webkit-scrollbar-thumb {
+  background: rgba(121, 121, 121, 0.45);
+  border-radius: 2px;
+}
+
+.coding-codemirror .cm-editor .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: rgba(121, 121, 121, 0.72);
+}
+
+.coding-codemirror .cm-editor .cm-scroller::-webkit-scrollbar-corner {
+  background: transparent;
+  border-radius: 0;
+}
+
+.coding-codemirror .cm-editor .cm-scroller::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .coding-editor-skeleton {
@@ -3513,12 +3594,84 @@
   display: none;
 }
 
+/* Horizontal tab strips keep a single scroll axis and hide native scrollbars. */
+.coding-tab-strip {
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.coding-tab-strip::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* ------------------------------------------------------------------------- */
 /* Coding Studio workspace: LeetCode-style split IDE                         */
 /* ------------------------------------------------------------------------- */
 
 .coding-prose {
   overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
+}
+
+/* Description and Testcases panes: arrow-free subtle scrollbars on light/dark surfaces */
+.coding-prose::-webkit-scrollbar,
+.coding-console__body::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.coding-prose::-webkit-scrollbar-track,
+.coding-console__body::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 0;
+}
+
+.coding-prose::-webkit-scrollbar-thumb,
+.coding-console__body::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.5);
+  border-radius: 2px;
+}
+
+.coding-prose::-webkit-scrollbar-thumb:hover,
+.coding-console__body::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.72);
+}
+
+.coding-prose::-webkit-scrollbar-corner,
+.coding-console__body::-webkit-scrollbar-corner {
+  background: transparent;
+  border-radius: 0;
+}
+
+.coding-prose::-webkit-scrollbar-button,
+.coding-console__body::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.coding-console__body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
+}
+
+[data-theme='dark'] .coding-prose,
+[data-theme='dark'] .coding-console__body {
+  scrollbar-color: rgba(121, 121, 121, 0.45) transparent;
+}
+
+[data-theme='dark'] .coding-prose::-webkit-scrollbar-thumb,
+[data-theme='dark'] .coding-console__body::-webkit-scrollbar-thumb {
+  background: rgba(121, 121, 121, 0.45);
+}
+
+[data-theme='dark'] .coding-prose::-webkit-scrollbar-thumb:hover,
+[data-theme='dark'] .coding-console__body::-webkit-scrollbar-thumb:hover {
+  background: rgba(121, 121, 121, 0.72);
 }
 
 @media (min-width: 1024px) {
@@ -3742,6 +3895,26 @@
   color: #94a3b8;
 }
 
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-scroller {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-scroller::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 2px;
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.6);
+}
+
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-scroller::-webkit-scrollbar-track,
+.coding-codemirror[data-coding-theme='light'] .cm-editor .cm-scroller::-webkit-scrollbar-corner {
+  background: transparent;
+  border-radius: 0;
+}
+
 .coding-codemirror[data-coding-theme='light'] .cm-editor .cm-activeLine {
   background-color: rgba(15, 23, 42, 0.04);
 }
@@ -3832,7 +4005,8 @@
   .coding-draft-indicator,
   .coding-status-strip,
   .coding-result-status,
-  .coding-drawer__row {
+  .coding-drawer__row,
+  .coding-shortcut-tip::after {
     transition: none;
   }
 
@@ -3915,7 +4089,113 @@
   background-color: var(--dp-inset-bg);
 }
 
+/* Keep the new high-contrast slate type readable under the dark theme. */
+[data-theme="dark"] .coding-problemset .text-slate-900,
+[data-theme="dark"] .coding-workspace .text-slate-900,
+[data-theme="dark"] .coding-problemset .text-neutral-900,
+[data-theme="dark"] .coding-workspace .text-neutral-900 {
+  color: var(--dp-text);
+}
+
+[data-theme="dark"] .coding-workspace .text-slate-800,
+[data-theme="dark"] .coding-workspace .text-slate-700,
+[data-theme="dark"] .coding-workspace .text-slate-600,
+[data-theme="dark"] .coding-workspace .text-slate-500 {
+  color: var(--dp-text-secondary);
+}
+
+[data-theme="dark"] .coding-workspace code.bg-slate-100 {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--dp-text);
+}
+
+/* The portaled Problem List drawer is intentionally opaque white in all themes. */
+.coding-drawer .dp-input {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+.coding-drawer .dp-input::placeholder {
+  color: #94a3b8;
+}
+
+/* Global dark pastel overrides live outside the portal; restore light-surface contrast. */
+[data-theme="dark"] .coding-drawer .bg-emerald-50 {
+  background-color: #ecfdf5;
+}
+
+[data-theme="dark"] .coding-drawer .bg-amber-50 {
+  background-color: #fffbeb;
+}
+
+[data-theme="dark"] .coding-drawer .bg-rose-50 {
+  background-color: #fff1f2;
+}
+
+[data-theme="dark"] .coding-drawer .text-emerald-700 {
+  color: #047857;
+}
+
+[data-theme="dark"] .coding-drawer .text-amber-700 {
+  color: #b45309;
+}
+
+[data-theme="dark"] .coding-drawer .text-rose-700 {
+  color: #be123c;
+}
+
+[data-theme="dark"] .coding-drawer .border-emerald-300 {
+  border-color: #6ee7b7;
+}
+
+[data-theme="dark"] .coding-drawer .border-amber-300 {
+  border-color: #fcd34d;
+}
+
+[data-theme="dark"] .coding-drawer .border-rose-300 {
+  border-color: #fda4af;
+}
+
 /* Drawer rows keep their compact radius even with the obsidian card shell */
 .coding-drawer__row[data-active='true'] {
   border-radius: 12px;
+}
+
+/* Logical Reasoning: subtle arrow-free scrollbar on the dark code preview. */
+.logic-code-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(158, 152, 143, 0.45) transparent;
+}
+
+.logic-code-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.logic-code-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.logic-code-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 9999px;
+  background: rgba(158, 152, 143, 0.45);
+  background-clip: padding-box;
+}
+
+.logic-code-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(247, 244, 239, 0.55);
+  background-clip: padding-box;
+}
+
+.logic-code-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.logic-code-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }

@@ -20,8 +20,8 @@ export const codingChallenges: CodingProblemDefinition[] = [
     category: 'coding',
     difficulty: 'Easy',
     topic: 'Arrays & Hashing',
-    xp: 50,
-    xpReward: 50,
+    xp: 10,
+    xpReward: 10,
     actionType: 'challenge_solved',
     duration: '15 mins',
     estimatedMinutes: 15,
@@ -30,36 +30,35 @@ export const codingChallenges: CodingProblemDefinition[] = [
     description: 'Return the indices of two numbers that add up to a target value.',
     promptDetails:
       'Given an array of integers nums and an integer target, return the indices of the two numbers that add up to target. Each input has exactly one solution, and you may not use the same element twice. Return the pair as [i, j] with i < j. Examples: twoSum([2,7,11,15], 9) returns [0,1]; twoSum([3,2,4], 6) returns [1,2]. Constraints: 2 <= nums.length <= 10^4; -10^9 <= nums[i], target <= 10^9; exactly one valid answer exists and the same index cannot be reused. Aim for O(n) time with a hash map.',
-    starterCode: `function twoSum(nums, target) {
+    starterCode: `var twoSum = function(nums, target) {
   // TODO: scan once while storing each value's index in a Map.
   return [];
-}`,
+};`,
     starterCodeByLanguage: {
-      javascript: `function twoSum(nums, target) {
+      javascript: `var twoSum = function(nums, target) {
   // TODO: scan once while storing each value's index in a Map.
   return [];
-}`,
-      typescript: `function twoSum(nums: number[], target: number): number[] {
-  // TODO: scan once while storing each value's index in a Map.
-  return [];
-}`,
-      python: `class Solution:
-    def twoSum(self, nums: list[int], target: int) -> list[int]:
+};`,
+      python: `class Solution(object):
+    def twoSum(self, nums, target):
         # TODO: scan once while storing each value's index in a dict.
         return []`,
       java: `class Solution {
     public int[] twoSum(int[] nums, int target) {
         // TODO: scan once while storing each value's index in a HashMap.
-        return new int[] {};
+        return new int[0];
     }
 }`,
-      cpp: `class Solution {
-public:
-    vector<int> twoSum(vector<int>& nums, int target) {
-        // TODO: scan once while storing each value's index in an unordered_map.
-        return {};
+      go: `func twoSum(nums []int, target int) []int {
+  // TODO: scan once while storing each value's index in a map.
+  return []int{}
+}`,
+      csharp: `public class Solution {
+    public int[] TwoSum(int[] nums, int target) {
+        // TODO: scan once while storing each value's index in a Dictionary.
+        return new int[0];
     }
-};`,
+}`,
     },
     constraints: [
       '2 <= nums.length <= 10^4',
@@ -166,31 +165,27 @@ public:
     category: 'coding',
     difficulty: 'Easy',
     topic: 'Stacks',
-    xp: 50,
-    xpReward: 50,
+    xp: 10,
+    xpReward: 10,
     actionType: 'challenge_solved',
     duration: '15 mins',
     estimatedMinutes: 15,
-    language: 'typescript',
+    language: 'javascript',
     executionMode: 'run',
     description: 'Check whether every bracket in a string closes in the correct order.',
     promptDetails:
       "Implement isBalanced(input: string): boolean. Consider only the bracket characters (), [], and {}. Return true when every opener has a matching closer in the right order, and false when a closer is unmatched or brackets are crossed. Ignore all other characters. Examples: isBalanced('([{}])') is true, isBalanced('([)]') is false, and isBalanced('a(b[c]{d})e') is true. Empty strings and text without brackets return true. Constraints: input length is up to 100,000 characters; aim for O(n) time using a stack. Edge cases: empty input, unmatched opener, unmatched closer, and mismatched bracket types.",
-    starterCode: `export function isBalanced(input: string): boolean {
+    starterCode: `var isBalanced = function(input) {
   // TODO: use a stack to match each closing bracket with its opener.
   return false;
-}`,
+};`,
     starterCodeByLanguage: {
-      javascript: `export function isBalanced(input) {
+      javascript: `var isBalanced = function(input) {
   // TODO: use a stack to match each closing bracket with its opener.
   return false;
-}`,
-      typescript: `export function isBalanced(input: string): boolean {
-  // TODO: use a stack to match each closing bracket with its opener.
-  return false;
-}`,
-      python: `class Solution:
-    def isBalanced(self, input: str) -> bool:
+};`,
+      python: `class Solution(object):
+    def isBalanced(self, input):
         # TODO: use a stack to match each closing bracket with its opener.
         return False`,
       java: `class Solution {
@@ -199,13 +194,16 @@ public:
         return false;
     }
 }`,
-      cpp: `class Solution {
-public:
-    bool isBalanced(string input) {
+      go: `func isBalanced(input string) bool {
+  // TODO: use a stack to match each closing bracket with its opener.
+  return false
+}`,
+      csharp: `public class Solution {
+    public bool IsBalanced(string input) {
         // TODO: use a stack to match each closing bracket with its opener.
         return false;
     }
-};`,
+}`,
     },
     constraints: [
       '0 <= input.length <= 100,000',
@@ -317,8 +315,8 @@ public:
     category: 'coding',
     difficulty: 'Easy',
     topic: 'Strings & Arrays',
-    xp: 50,
-    xpReward: 50,
+    xp: 10,
+    xpReward: 10,
     actionType: 'challenge_solved',
     duration: '15 mins',
     estimatedMinutes: 15,
@@ -328,21 +326,17 @@ public:
       'Check whether two strings contain exactly the same characters in a different order.',
     promptDetails:
       'Given two strings s and t, return true when t is an anagram of s, meaning it uses every character the same number of times. Otherwise return false. Examples: isAnagram("anagram", "nagaram") returns true; isAnagram("rat", "car") returns false. Constraints: 1 <= s.length, t.length <= 5 * 10^4; inputs contain lowercase English letters; different lengths can immediately return false. Aim for O(n) time using a frequency map.',
-    starterCode: `function isAnagram(s, t) {
+    starterCode: `var isAnagram = function(s, t) {
   // TODO: compare character counts for both strings.
   return false;
-}`,
+};`,
     starterCodeByLanguage: {
-      javascript: `function isAnagram(s, t) {
+      javascript: `var isAnagram = function(s, t) {
   // TODO: compare character counts for both strings.
   return false;
-}`,
-      typescript: `function isAnagram(s: string, t: string): boolean {
-  // TODO: compare character counts for both strings.
-  return false;
-}`,
-      python: `class Solution:
-    def isAnagram(self, s: str, t: str) -> bool:
+};`,
+      python: `class Solution(object):
+    def isAnagram(self, s, t):
         # TODO: compare character counts for both strings.
         return False`,
       java: `class Solution {
@@ -351,13 +345,16 @@ public:
         return false;
     }
 }`,
-      cpp: `class Solution {
-public:
-    bool isAnagram(string s, string t) {
+      go: `func isAnagram(s string, t string) bool {
+  // TODO: compare character counts for both strings.
+  return false
+}`,
+      csharp: `public class Solution {
+    public bool IsAnagram(string s, string t) {
         // TODO: compare character counts for both strings.
         return false;
     }
-};`,
+}`,
     },
     constraints: [
       '1 <= s.length, t.length <= 5 * 10^4',
@@ -466,8 +463,8 @@ public:
     category: 'coding',
     difficulty: 'Medium',
     topic: 'Hash Map & Design',
-    xp: 50,
-    xpReward: 50,
+    xp: 10,
+    xpReward: 10,
     actionType: 'challenge_solved',
     duration: '25 mins',
     estimatedMinutes: 25,
@@ -477,62 +474,44 @@ public:
       'Implement a Least Recently Used cache where get and put both stay O(1) on average.',
     promptDetails:
       'Complete the LRUCache class. get(key) returns -1 when the key is missing. put(key, value) evicts the least recently used entry when capacity is exceeded. Move a key to the most-recently-used position whenever it is read or written.',
-    starterCode: `class LRUCache {
-  constructor(capacity) {
-    this.capacity = capacity;
-    this.map = new Map();
-  }
+    starterCode: `var LRUCache = function(capacity) {
+  this.capacity = capacity;
+  this.map = new Map();
+};
 
-  get(key) {
-    // TODO
-  }
+LRUCache.prototype.get = function(key) {
+  // TODO
+  return -1;
+};
 
-  put(key, value) {
-    // TODO
-  }
-}`,
+LRUCache.prototype.put = function(key, value) {
+  // TODO
+};`,
     starterCodeByLanguage: {
-      javascript: `class LRUCache {
-  constructor(capacity) {
-    this.capacity = capacity;
-    this.map = new Map();
-  }
+      javascript: `var LRUCache = function(capacity) {
+  this.capacity = capacity;
+  this.map = new Map();
+};
 
-  get(key) {
-    // TODO
-  }
+LRUCache.prototype.get = function(key) {
+  // TODO
+  return -1;
+};
 
-  put(key, value) {
-    // TODO
-  }
-}`,
-      typescript: `class LRUCache {
-  private capacity: number;
-  private map: Map<number, number>;
-
-  constructor(capacity: number) {
-    this.capacity = capacity;
-    this.map = new Map();
-  }
-
-  get(key: number): number {
-    // TODO
-    return -1;
-  }
-
-  put(key: number, value: number): void {
-    // TODO
-  }
-}`,
-      python: `class LRUCache:
-    def __init__(self, capacity: int):
+LRUCache.prototype.put = function(key, value) {
+  // TODO
+};`,
+      python: `class LRUCache(object):
+    def __init__(self, capacity):
         # TODO: use an OrderedDict or a dict plus doubly linked list.
         self.capacity = capacity
 
-    def get(self, key: int) -> int:
+    def get(self, key):
+        # TODO
         return -1
 
-    def put(self, key: int, value: int) -> None:
+    def put(self, key, value):
+        # TODO
         pass`,
       java: `class LRUCache {
     public LRUCache(int capacity) {
@@ -540,25 +519,46 @@ public:
     }
 
     public int get(int key) {
+        // TODO
         return -1;
     }
 
     public void put(int key, int value) {
+        // TODO
     }
 }`,
-      cpp: `class LRUCache {
-public:
-    LRUCache(int capacity) {
+      go: `type LRUCache struct {
+  capacity int
+  cache    map[int]int
+}
+
+func Constructor(capacity int) LRUCache {
+  // TODO: initialize the cache and recency tracking.
+  return LRUCache{capacity: capacity, cache: make(map[int]int)}
+}
+
+func (l *LRUCache) Get(key int) int {
+  // TODO
+  return -1
+}
+
+func (l *LRUCache) Put(key int, value int) {
+  // TODO
+}`,
+      csharp: `public class LRUCache {
+    public LRUCache(int capacity) {
         // TODO
     }
 
-    int get(int key) {
+    public int Get(int key) {
+        // TODO
         return -1;
     }
 
-    void put(int key, int value) {
+    public void Put(int key, int value) {
+        // TODO
     }
-};`,
+}`,
     },
     constraints: [
       '1 <= capacity <= 3000',
@@ -685,52 +685,45 @@ public:
     category: 'coding',
     difficulty: 'Easy',
     topic: 'React Hooks',
-    xp: 50,
-    xpReward: 50,
+    xp: 10,
+    xpReward: 10,
     actionType: 'challenge_solved',
     duration: '20 mins',
     estimatedMinutes: 20,
-    language: 'typescript',
+    language: 'javascript',
     executionMode: 'static',
     description:
       'Build a reusable React hook that delays a rapidly changing value until typing settles.',
     promptDetails:
       'Implement useDebounce<T>(value, delay) so the returned value only updates after `delay` milliseconds without a change. Cancel the pending timer when the value changes and when the component unmounts.',
-    starterCode: `import { useEffect, useState } from 'react';
-
-export function useDebounce<T>(value: T, delay = 300): T {
+    starterCode: `var useDebounce = function(value, delay = 300) {
   // TODO: hold a debounced copy of value.
   return value;
-}`,
+};`,
     starterCodeByLanguage: {
-      javascript: `import { useEffect, useState } from 'react';
-
-export function useDebounce(value, delay = 300) {
+      javascript: `var useDebounce = function(value, delay = 300) {
   // TODO: hold a debounced copy of value.
   return value;
-}`,
-      typescript: `import { useEffect, useState } from 'react';
-
-export function useDebounce<T>(value: T, delay = 300): T {
-  // TODO: hold a debounced copy of value.
-  return value;
-}`,
-      python: `# React Hooks is a frontend challenge; this Python starter mirrors the debounce idea.
-def use_debounce(value, delay=300):
-    # TODO: store the latest value and reset a timer on each change.
-    return value`,
-      java: `// React Hooks is a frontend challenge; this Java starter mirrors the debounce idea.
-class Solution {
-    public static <T> T useDebounce(T value, int delayMs) {
-        // TODO: store the latest value and reset a timer on each change.
+};`,
+      python: `class Solution(object):
+    def useDebounce(self, value, delay=300):
+        # TODO: hold a debounced copy of value with a resettable timer.
+        return value`,
+      java: `class Solution {
+    public Object useDebounce(Object value, int delayMs) {
+        // TODO: hold a debounced copy of value with a resettable timer.
         return value;
     }
 }`,
-      cpp: `// React Hooks is a frontend challenge; this C++ starter mirrors the debounce idea.
-template <typename T>
-T useDebounce(T value, int delayMs = 300) {
-  // TODO: store the latest value and reset a timer on each change.
-  return value;
+      go: `func useDebounce(value interface{}, delay int) interface{} {
+  // TODO: hold a debounced copy of value with a resettable timer.
+  return value
+}`,
+      csharp: `public class Solution {
+    public object UseDebounce(object value, int delay = 300) {
+        // TODO: hold a debounced copy of value with a resettable timer.
+        return value;
+    }
 }`,
     },
     constraints: [
@@ -787,8 +780,8 @@ T useDebounce(T value, int delayMs = 300) {
     category: 'coding',
     difficulty: 'Medium',
     topic: 'Sliding Window',
-    xp: 50,
-    xpReward: 50,
+    xp: 10,
+    xpReward: 10,
     actionType: 'challenge_solved',
     duration: '25 mins',
     estimatedMinutes: 25,
@@ -798,21 +791,17 @@ T useDebounce(T value, int delayMs = 300) {
       'Find the length of the longest substring that contains no repeated characters.',
     promptDetails:
       'Given a string s, return the length of the longest substring without repeating characters. A substring is a contiguous slice of s. Examples: lengthOfLongestSubstring("abcabcbb") returns 3 ("abc"); lengthOfLongestSubstring("bbbbb") returns 1 ("b"); lengthOfLongestSubstring("pwwkew") returns 3 ("wke"). Constraints: 0 <= s.length <= 5 * 10^4; s may contain English letters, digits, symbols, and spaces. Aim for O(n) time with a sliding window and a map of last-seen indices.',
-    starterCode: `function lengthOfLongestSubstring(s) {
+    starterCode: `var lengthOfLongestSubstring = function(s) {
   // TODO: expand the right edge and move the left edge past duplicates.
   return 0;
-}`,
+};`,
     starterCodeByLanguage: {
-      javascript: `function lengthOfLongestSubstring(s) {
+      javascript: `var lengthOfLongestSubstring = function(s) {
   // TODO: expand the right edge and move the left edge past duplicates.
   return 0;
-}`,
-      typescript: `function lengthOfLongestSubstring(s: string): number {
-  // TODO: expand the right edge and move the left edge past duplicates.
-  return 0;
-}`,
-      python: `class Solution:
-    def lengthOfLongestSubstring(self, s: str) -> int:
+};`,
+      python: `class Solution(object):
+    def lengthOfLongestSubstring(self, s):
         # TODO: expand the right edge and move the left edge past duplicates.
         return 0`,
       java: `class Solution {
@@ -821,13 +810,16 @@ T useDebounce(T value, int delayMs = 300) {
         return 0;
     }
 }`,
-      cpp: `class Solution {
-public:
-    int lengthOfLongestSubstring(string s) {
+      go: `func lengthOfLongestSubstring(s string) int {
+  // TODO: expand the right edge and move the left edge past duplicates.
+  return 0
+}`,
+      csharp: `public class Solution {
+    public int LengthOfLongestSubstring(string s) {
         // TODO: expand the right edge and move the left edge past duplicates.
         return 0;
     }
-};`,
+}`,
     },
     constraints: [
       '0 <= s.length <= 5 * 10^4',
@@ -934,8 +926,8 @@ public:
     category: 'coding',
     difficulty: 'Medium',
     topic: 'Sorting & Intervals',
-    xp: 50,
-    xpReward: 50,
+    xp: 10,
+    xpReward: 10,
     actionType: 'challenge_solved',
     duration: '20 mins',
     estimatedMinutes: 20,
@@ -944,21 +936,17 @@ public:
     description: 'Merge overlapping or touching intervals into one sorted list.',
     promptDetails:
       'Implement mergeIntervals(intervals) where each interval is [start, end] with start <= end. Merge any intervals that overlap or touch: [1, 3] and [3, 5] become [1, 5]. Return the merged intervals sorted by start ascending without modifying the input array. Examples: mergeIntervals([[1,3],[2,6],[8,10],[15,18]]) returns [[1,6],[8,10],[15,18]]; mergeIntervals([[1,4],[4,5]]) returns [[1,5]]; mergeIntervals([]) returns []. Constraints: 0 to 10,000 intervals; handle unsorted input, nested intervals, duplicate intervals, and intervals that only touch. Do not mutate the original intervals array or its inner interval arrays.',
-    starterCode: `function mergeIntervals(intervals) {
+    starterCode: `var mergeIntervals = function(intervals) {
   // TODO: sort a copy of the intervals by start, then merge overlapping ranges.
   return intervals;
-}`,
+};`,
     starterCodeByLanguage: {
-      javascript: `function mergeIntervals(intervals) {
+      javascript: `var mergeIntervals = function(intervals) {
   // TODO: sort a copy of the intervals by start, then merge overlapping ranges.
   return intervals;
-}`,
-      typescript: `function mergeIntervals(intervals: number[][]): number[][] {
-  // TODO: sort a copy of the intervals by start, then merge overlapping ranges.
-  return intervals;
-}`,
-      python: `class Solution:
-    def mergeIntervals(self, intervals: list[list[int]]) -> list[list[int]]:
+};`,
+      python: `class Solution(object):
+    def mergeIntervals(self, intervals):
         # TODO: sort a copy of the intervals by start, then merge overlapping ranges.
         return intervals`,
       java: `class Solution {
@@ -967,13 +955,16 @@ public:
         return intervals;
     }
 }`,
-      cpp: `class Solution {
-public:
-    vector<vector<int>> mergeIntervals(vector<vector<int>>& intervals) {
+      go: `func mergeIntervals(intervals [][]int) [][]int {
+  // TODO: sort a copy of the intervals by start, then merge overlapping ranges.
+  return intervals
+}`,
+      csharp: `public class Solution {
+    public int[][] MergeIntervals(int[][] intervals) {
         // TODO: sort a copy of the intervals by start, then merge overlapping ranges.
         return intervals;
     }
-};`,
+}`,
     },
     constraints: [
       '0 <= intervals.length <= 10^4',
@@ -1089,8 +1080,8 @@ public:
     category: 'coding',
     difficulty: 'Hard',
     topic: 'Sliding Window / Map',
-    xp: 50,
-    xpReward: 50,
+    xp: 10,
+    xpReward: 10,
     actionType: 'challenge_solved',
     duration: '35 mins',
     estimatedMinutes: 35,
@@ -1099,21 +1090,17 @@ public:
     description: 'Find the shortest substring of s that contains every character of t.',
     promptDetails:
       'Given strings s and t, return the shortest substring of s that contains every character of t, including duplicates. If no such substring exists, return an empty string "". Examples: minWindow("ADOBECODEBANC", "ABC") returns "BANC"; minWindow("a", "a") returns "a"; minWindow("a", "aa") returns "". Constraints: 1 <= s.length, t.length <= 10^5; s and t consist of uppercase and lowercase English letters. Aim for O(n + m) time with a sliding window and a character-count map.',
-    starterCode: `function minWindow(s, t) {
+    starterCode: `var minWindow = function(s, t) {
   // TODO: grow the window until it covers t, then shrink from the left.
   return '';
-}`,
+};`,
     starterCodeByLanguage: {
-      javascript: `function minWindow(s, t) {
+      javascript: `var minWindow = function(s, t) {
   // TODO: grow the window until it covers t, then shrink from the left.
   return '';
-}`,
-      typescript: `function minWindow(s: string, t: string): string {
-  // TODO: grow the window until it covers t, then shrink from the left.
-  return '';
-}`,
-      python: `class Solution:
-    def minWindow(self, s: str, t: str) -> str:
+};`,
+      python: `class Solution(object):
+    def minWindow(self, s, t):
         # TODO: grow the window until it covers t, then shrink from the left.
         return ""`,
       java: `class Solution {
@@ -1122,13 +1109,16 @@ public:
         return "";
     }
 }`,
-      cpp: `class Solution {
-public:
-    string minWindow(string s, string t) {
+      go: `func minWindow(s string, t string) string {
+  // TODO: grow the window until it covers t, then shrink from the left.
+  return ""
+}`,
+      csharp: `public class Solution {
+    public string MinWindow(string s, string t) {
         // TODO: grow the window until it covers t, then shrink from the left.
         return "";
     }
-};`,
+}`,
     },
     constraints: [
       '1 <= s.length, t.length <= 10^5',

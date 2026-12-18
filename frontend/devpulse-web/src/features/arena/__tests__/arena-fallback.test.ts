@@ -362,7 +362,9 @@ describe('fallback surfacing in Arena mode UIs', () => {
         onCloseChallenge: noop,
       }),
     );
-    expect(reasoningEmpty).toContain('No reasoning puzzles yet');
+    expect(reasoningEmpty).toContain('Logical Reasoning');
+    expect(reasoningEmpty).toContain('0 / 40 Solved');
+    expect(reasoningEmpty).not.toContain('No reasoning puzzles yet');
 
     const dashboardEmpty = renderToStaticMarkup(
       React.createElement(DashboardMode, {

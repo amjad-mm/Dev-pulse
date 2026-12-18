@@ -1,5 +1,6 @@
 import React from 'react';
 import { SmartImage } from '@/shared/components/SmartImage';
+import { getCodingLanguage } from '../lib/coding/languages';
 import type { ArenaLeaderboardRow } from '../types/arena';
 
 /**
@@ -211,17 +212,15 @@ export const CodingPreview: React.FC<{
   code: string;
 }> = ({ language, difficulty, testCaseCount, code }) => {
   const lines = code.split('\n').slice(0, 6);
-  const extension = language === 'typescript' ? 'ts' : language === 'javascript' ? 'js' : 'txt';
-  const languageLabel =
-    language === 'typescript' ? 'TypeScript' : language === 'javascript' ? 'JavaScript' : language;
+  const languageMeta = getCodingLanguage(language);
 
   return (
     <PreviewStage>
       <PreviewWindow
-        title={`solution.${extension}`}
+        title={languageMeta.fileName}
         icon="code"
         dark
-        meta={<MetaChip tone="dark">{languageLabel}</MetaChip>}
+        meta={<MetaChip tone="dark">{languageMeta.label}</MetaChip>}
         footer={
           <>
             <div className="flex min-w-0 items-center gap-1.5">

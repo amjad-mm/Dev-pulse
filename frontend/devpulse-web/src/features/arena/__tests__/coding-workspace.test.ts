@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import type { Root } from 'react-dom/client';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { codingChallenges } from '../data/fixtures/coding-challenges';
 import type { CodingProblemDefinition } from '../types/arena';
-import { CODING_LANGUAGES } from '../lib/coding/languages';
+import {
+  CODING_LANGUAGES,
+  type CodingLanguageId,
+} from '../lib/coding/languages';
 import {
   CODING_DRAFTS_STORAGE_KEY,
   DRAFT_SAVE_DEBOUNCE_MS,
@@ -30,7 +34,17 @@ import {
   type CodingAttemptRecord,
 } from '../lib/coding/attempts';
 import { CodingArena } from '../components/CodingArena';
-import { CodingWorkspace } from '../components/coding/CodingWorkspace';
+import {
+  CodingWorkspace,
+  toCodingLanguage,
+} from '../components/coding/CodingWorkspace';
+import {
+  clickElement,
+  installMinimalDom,
+  MinimalEvent,
+  type InstalledMinimalDom,
+  type MinimalElement,
+} from './helpers/minimal-dom';
 import codingArenaSource from '../components/CodingArena.tsx?raw';
 import codingWorkspaceSource from '../components/coding/CodingWorkspace.tsx?raw';
 import lazyCodeEditorSource from '../components/coding/LazyCodeEditor.tsx?raw';
@@ -54,6 +68,10 @@ const arenaMock = vi.hoisted(() => ({
 
 vi.mock('../store/arena-store', () => ({
   useArena: () => arenaMock,
+}));
+
+vi.mock('../components/coding/CodeMirrorEditorInner', () => ({
+  default: () => null,
 }));
 
 const CODING = codingChallenges as CodingProblemDefinition[];
@@ -89,9 +107,10 @@ describe('Coding workspace UI and wiring', () => {
     );
 
     expect(html).toContain('data-coding-workspace="true"');
-    expect(html).toContain('#01 Two Sum');
+    expect(html).toContain('1. Two Sum');
     expect(html).toContain('All Problems');
-    expect(html).toContain('+50 XP on first solve');
+    expect(html).toContain('+10 XP on first solve');
+    expect(html).not.toContain('+50 XP');
     expect(html).toContain('Easy');
     expect(html).toContain('Arrays &amp; Hashing');
 
@@ -102,8 +121,27 @@ describe('Coding workspace UI and wiring', () => {
       expect(html).toContain(pane);
     }
     for (const language of CODING_LANGUAGES) {
-      expect(html).toContain(`${language.label} · ${language.fileName}`);
+      expect(html).toContain(language.label);
+      expect(html).not.toContain(language.fileName);
+      expect(html).not.toContain(`${language.label} ·`);
     }
+    expect(html).not.toContain('<select');
+    expect(html).toContain('aria-haspopup="listbox"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-controls="coding-language-menu"');
+    expect(html).toContain('aria-label="Programming language"');
+    expect(html).toContain('role="listbox"');
+    expect(html).toContain('role="option"');
+    expect(html).toContain('aria-selected="true"');
+    expect(html).toContain('aria-selected="false"');
+    expect(html).toContain('✓');
+    expect(html).toContain('bg-neutral-900');
+    expect(html).toContain('#262626');
+    expect(html).toContain('border-white/10');
+    expect(html).toContain('rounded-xl');
+    expect(html).toContain('hover:bg-white/10');
+    const triggerTag = html.match(/<button[^>]*aria-haspopup="listbox"[^>]*>/)?.[0] ?? '';
+    expect(triggerTag).toContain('aria-expanded="false"');
 
     expect(html).toContain('data-coding-editor="true"');
     expect(html).toContain('data-coding-editor-skeleton="true"');
@@ -117,6 +155,7 @@ describe('Coding workspace UI and wiring', () => {
     expect(html).toContain('Submit');
     expect(html).toContain('Focus');
     expect(html).toContain('Alt+F');
+    expect(html).not.toContain('<kbd');
   });
 
   it('keeps the Coding Studio ledger without the workspace before a challenge is opened', () => {
@@ -127,7 +166,7 @@ describe('Coding workspace UI and wiring', () => {
         onCloseChallenge: noop,
       }),
     );
-    expect(html).toContain('DevPulse Coding Studio');
+    expect(html).toContain('Coding Challenges');
     expect(html).toContain('data-challenge-id="two-sum"');
     expect(html).not.toContain('data-coding-workspace="true"');
   });
@@ -143,7 +182,8 @@ describe('Coding workspace UI and wiring', () => {
       }),
     );
     expect(html).toContain('✓ Solved');
-    expect(html).not.toContain('+50 XP on first solve');
+    expect(html).not.toContain('+10 XP on first solve');
+    expect(html).not.toContain('+50 XP');
     expect(html).toContain('aria-label="Previous problem"');
     expect(html).toContain('aria-label="Next problem: Balanced Bracket Checker"');
   });
@@ -293,6 +333,72 @@ describe('language switching and draft persistence', () => {
     expect(readDraft(TWO_SUM.id, 'javascript', storage)).toBe('const jsDraft = true;');
   });
 
+  it('falls back to JavaScript for stale TypeScript/C++ drafts and settings languages', () => {
+    const storage = createMemoryStorage();
+    storage.setItem(
+      CODING_DRAFTS_STORAGE_KEY,
+      JSON.stringify({
+        'two-sum:typescript': 'const staleTsDraft = true;',
+        'two-sum:cpp': 'int staleCppDraft = 0;',
+        'two-sum:javascript': 'var jsDraft = true;',
+        'two-sum:python': 'py_draft = True',
+      }),
+    );
+
+    expect(readDrafts(storage)).toEqual({
+      'two-sum:javascript': 'var jsDraft = true;',
+      'two-sum:python': 'py_draft = True',
+    });
+    expect(readDraft(TWO_SUM.id, 'javascript', storage)).toBe('var jsDraft = true;');
+    expect(readDraft(TWO_SUM.id, 'typescript' as CodingLanguageId, storage)).toBe(
+      'var jsDraft = true;',
+    );
+    expect(readDraft(TWO_SUM.id, 'cpp' as CodingLanguageId, storage)).toBe(
+      'var jsDraft = true;',
+    );
+    expect(draftStorageKey(TWO_SUM.id, 'typescript' as CodingLanguageId)).toBe(
+      `${TWO_SUM.id}:javascript`,
+    );
+    expect(draftStorageKey(TWO_SUM.id, 'cpp' as CodingLanguageId)).toBe(
+      `${TWO_SUM.id}:javascript`,
+    );
+    expect(resolveLanguageCode(TWO_SUM, 'typescript' as CodingLanguageId, storage)).toBe(
+      'var jsDraft = true;',
+    );
+    expect(getStarterCode(TWO_SUM, 'cpp' as CodingLanguageId)).toBe(
+      getStarterCode(TWO_SUM, 'javascript'),
+    );
+
+    const staleOnlyStorage = createMemoryStorage();
+    staleOnlyStorage.setItem(
+      CODING_DRAFTS_STORAGE_KEY,
+      JSON.stringify({
+        'two-sum:typescript': 'const onlyStaleDraft = true;',
+        'two-sum:cpp': 'int onlyStaleCpp = 0;',
+      }),
+    );
+    expect(readDrafts(staleOnlyStorage)).toEqual({});
+    expect(readDraft(TWO_SUM.id, 'javascript', staleOnlyStorage)).toBeNull();
+    expect(
+      resolveLanguageCode(TWO_SUM, 'typescript' as CodingLanguageId, staleOnlyStorage),
+    ).toBe(getStarterCode(TWO_SUM, 'javascript'));
+
+    expect(
+      resolveInitialLanguage({
+        language: 'typescript' as CodingProblemDefinition['language'],
+      }),
+    ).toBe('javascript');
+    expect(
+      resolveInitialLanguage({
+        language: 'cpp' as CodingProblemDefinition['language'],
+      }),
+    ).toBe('javascript');
+    expect(toCodingLanguage('typescript')).toBe('javascript');
+    expect(toCodingLanguage('sql')).toBe('javascript');
+    expect(toCodingLanguage('python')).toBe('python');
+    expect(toCodingLanguage('java')).toBe('java');
+  });
+
   it('toggles Focus Mode state cleanly', () => {
     expect(nextFocusState(false)).toBe(true);
     expect(nextFocusState(true)).toBe(false);
@@ -342,7 +448,12 @@ describe('lazy loading, anti-cheat, and Focus Mode integration', () => {
     expect(codeMirrorInnerSource).toContain("import('@codemirror/lang-javascript')");
     expect(codeMirrorInnerSource).toContain("import('@codemirror/lang-python')");
     expect(codeMirrorInnerSource).toContain("import('@codemirror/lang-java')");
-    expect(codeMirrorInnerSource).toContain("import('@codemirror/lang-cpp')");
+    expect(codeMirrorInnerSource).not.toContain('@codemirror/lang-cpp');
+    expect(codeMirrorInnerSource).not.toContain('typescript');
+    expect(codeMirrorInnerSource).not.toContain('cpp');
+    expect(codeMirrorInnerSource).toContain('StreamLanguage.define');
+    expect(codeMirrorInnerSource).toContain('GO_LANGUAGE');
+    expect(codeMirrorInnerSource).toContain('CSHARP_LANGUAGE');
     expect(codeMirrorInnerSource).toContain('event.ctrlKey || event.metaKey');
     expect(codeMirrorInnerSource).toContain('event.shiftKey');
   });
@@ -372,5 +483,187 @@ describe('lazy loading, anti-cheat, and Focus Mode integration', () => {
     expect(arenaPageSource).toContain('setCodingFocusMode(false)');
     expect(arenaPageSource).toContain('focusMode={codingFocusMode}');
     expect(arenaPageSource).toContain('onFocusChange={setCodingFocusMode}');
+  });
+});
+
+describe('custom LeetCode-style language dropdown', () => {
+  let dom: InstalledMinimalDom;
+  let createRoot: typeof import('react-dom/client').createRoot;
+
+  beforeAll(async () => {
+    dom = installMinimalDom();
+    const reactDomClient = await import('react-dom/client');
+    createRoot = reactDomClient.createRoot;
+  });
+
+  afterAll(() => {
+    dom.restore();
+  });
+
+  async function mountWorkspace(): Promise<{
+    container: MinimalElement;
+    root: Root;
+  }> {
+    const container = dom.document.createElement('div');
+    dom.document.body.appendChild(container);
+    const root = createRoot(container as unknown as Element);
+    await act(async () => {
+      root.render(
+        React.createElement(CodingWorkspace, {
+          challenge: TWO_SUM,
+          challenges: CODING,
+          solved: false,
+          onBack: noop,
+          onOpenChallenge: noop,
+        }),
+      );
+    });
+    return { container, root };
+  }
+
+  async function unmountWorkspace(
+    root: Root,
+    container: MinimalElement,
+  ): Promise<void> {
+    await act(async () => {
+      root.unmount();
+    });
+    container.parentNode?.removeChild(container);
+  }
+
+  function getTrigger(container: MinimalElement): MinimalElement {
+    const trigger = container
+      .querySelectorAll('button')
+      .find(
+        (button) => button.getAttribute('aria-label') === 'Programming language',
+      );
+    if (!trigger) throw new Error('Expected language trigger to be rendered');
+    return trigger;
+  }
+
+  function getListbox(container: MinimalElement): MinimalElement {
+    const listbox = container.querySelector('[role="listbox"]');
+    if (!listbox) throw new Error('Expected language listbox to be rendered');
+    return listbox;
+  }
+
+  function dispatchKey(target: MinimalElement, key: string): void {
+    const event = new MinimalEvent('keydown', { bubbles: true, cancelable: true });
+    (event as MinimalEvent & { key: string }).key = key;
+    target.dispatchEvent(event);
+  }
+
+  it('opens a dark listbox, selects an option with click, and never shows filenames', async () => {
+    const { container, root } = await mountWorkspace();
+    try {
+      const trigger = getTrigger(container);
+      expect(trigger.textContent).toContain('JavaScript');
+      expect(trigger.getAttribute('aria-haspopup')).toBe('listbox');
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+      const listbox = getListbox(container);
+      expect(listbox.getAttribute('hidden')).not.toBeNull();
+      for (const language of CODING_LANGUAGES) {
+        expect(listbox.textContent).toContain(language.label);
+        expect(container.textContent).not.toContain(language.fileName);
+      }
+      expect(listbox.querySelectorAll('[role="option"]')).toHaveLength(5);
+
+      await act(async () => {
+        clickElement(trigger);
+      });
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(getListbox(container).getAttribute('hidden')).toBeNull();
+
+      const pythonOption = getListbox(container).querySelector(
+        '[data-language-option="python"]',
+      );
+      if (!pythonOption) throw new Error('Expected Python option');
+      expect(pythonOption.getAttribute('aria-selected')).toBe('false');
+
+      await act(async () => {
+        clickElement(pythonOption);
+      });
+      expect(getTrigger(container).textContent).toContain('Python');
+      expect(getTrigger(container).getAttribute('aria-expanded')).toBe('false');
+      expect(getListbox(container).getAttribute('hidden')).not.toBeNull();
+      expect(
+        getListbox(container)
+          .querySelector('[data-language-option="python"]')
+          ?.getAttribute('aria-selected'),
+      ).toBe('true');
+      expect(container.textContent).not.toContain('solution.py');
+    } finally {
+      await unmountWorkspace(root, container);
+    }
+  });
+
+  it('supports ArrowUp, ArrowDown, Enter, Escape, and click-outside dismissal', async () => {
+    const { container, root } = await mountWorkspace();
+    try {
+      const trigger = getTrigger(container);
+
+      await act(async () => {
+        dispatchKey(trigger, 'Enter');
+      });
+      expect(getTrigger(container).getAttribute('aria-expanded')).toBe('true');
+
+      await act(async () => {
+        dispatchKey(trigger, 'ArrowDown');
+      });
+      const highlighted = getListbox(container).querySelector(
+        '[data-language-option="python"]',
+      );
+      expect(highlighted?.className).toContain('bg-white/10');
+
+      await act(async () => {
+        dispatchKey(trigger, 'ArrowUp');
+      });
+      expect(
+        getListbox(container)
+          .querySelector('[data-language-option="javascript"]')
+          ?.className,
+      ).toContain('bg-white/10');
+
+      await act(async () => {
+        dispatchKey(trigger, 'ArrowDown');
+      });
+      await act(async () => {
+        dispatchKey(trigger, 'Enter');
+      });
+      expect(getTrigger(container).textContent).toContain('Python');
+      expect(getTrigger(container).getAttribute('aria-expanded')).toBe('false');
+
+      await act(async () => {
+        clickElement(getTrigger(container));
+      });
+      expect(getTrigger(container).getAttribute('aria-expanded')).toBe('true');
+      await act(async () => {
+        dispatchKey(getTrigger(container), 'Escape');
+      });
+      expect(getTrigger(container).getAttribute('aria-expanded')).toBe('false');
+      expect(getListbox(container).getAttribute('hidden')).not.toBeNull();
+
+      await act(async () => {
+        clickElement(getTrigger(container));
+      });
+      expect(getTrigger(container).getAttribute('aria-expanded')).toBe('true');
+      await act(async () => {
+        const outside = new MinimalEvent('mousedown', { bubbles: true, cancelable: true });
+        dom.document.body.dispatchEvent(outside);
+      });
+      expect(getTrigger(container).getAttribute('aria-expanded')).toBe('false');
+      expect(getListbox(container).getAttribute('hidden')).not.toBeNull();
+
+      expect(codingWorkspaceSource).toMatch(
+        /aria-haspopup="listbox"[\s\S]*?disabled=\{submitting\}/,
+      );
+      expect(codingWorkspaceSource).toContain("event.key === 'Escape'");
+      expect(codingWorkspaceSource).toContain("event.key === 'ArrowDown' || event.key === 'ArrowUp'");
+      expect(codingWorkspaceSource).toContain("event.key === 'Enter'");
+      expect(codingWorkspaceSource).toContain("document.addEventListener('mousedown'");
+    } finally {
+      await unmountWorkspace(root, container);
+    }
   });
 });
