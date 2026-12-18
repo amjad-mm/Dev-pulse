@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { LearningActivityCard } from '@/features/profile/components/LearningActivityCard';
@@ -15,6 +15,8 @@ import {
   getEquippedBotId,
   getHighestUnlockedBotId,
 } from '@/features/settings/lib/bot-avatars';
+import { useOptionalUserSettings } from '@/features/settings/context/SettingsContext';
+import { fetchLeaderboardHiddenUserIds } from '@/features/settings/lib/settings-service';
 import type { DashboardLeaderboardRow } from '../api/dashboard.api';
 import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
@@ -64,6 +66,9 @@ export const DashboardView: React.FC = () => {
   } = useDevPulse();
   const { user, profile, profileLoading, refreshProfile } = useAuth();
   const userId = user?.id ?? null;
+  const settingsContext = useOptionalUserSettings();
+  const localLeaderboardVisible =
+    settingsContext?.settings.privacy.leaderboardVisible;
 
   // Refresh the profile on mount so XP/streak changes from other modules show up.
   useEffect(() => {
@@ -75,6 +80,33 @@ export const DashboardView: React.FC = () => {
   const challengesQuery = useDashboardChallenges();
   const postsQuery = useDashboardPosts();
   const projectsQuery = useDashboardProjectTeams();
+
+  const leaderboardIdsKey = (leaderboardQuery.data?.rows ?? [])
+    .map((row) => row.id)
+    .filter(Boolean)
+    .join('|');
+  const [hiddenLeaderboardIds, setHiddenLeaderboardIds] = useState<Set<string>>(
+    () => new Set<string>(),
+  );
+  useEffect(() => {
+    if (!leaderboardIdsKey) {
+      setHiddenLeaderboardIds((prev) =>
+        prev.size === 0 ? prev : new Set<string>(),
+      );
+      return;
+    }
+    let cancelled = false;
+    void fetchLeaderboardHiddenUserIds(leaderboardIdsKey.split('|'))
+      .then((result) => {
+        if (!cancelled) setHiddenLeaderboardIds(result);
+      })
+      .catch(() => {
+        // Fail open: keep leaderboard rows visible if privacy lookup fails.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [leaderboardIdsKey]);
 
   const logs = useMemo(() => activityQuery.data ?? [], [activityQuery.data]);
   const activityCalendar = useMemo(
@@ -141,7 +173,17 @@ export const DashboardView: React.FC = () => {
   );
   const weeklyXp = activityCalendar.weeklyXp;
   const leaderboardData = leaderboardQuery.data;
-  const leaderboardRows = leaderboardData?.rows ?? [];
+  const allLeaderboardRows = leaderboardData?.rows ?? [];
+  const effectiveHiddenIds = new Set(hiddenLeaderboardIds);
+  if (localLeaderboardVisible === false && userId) {
+    effectiveHiddenIds.add(userId);
+  }
+  const leaderboardRows = allLeaderboardRows.filter(
+    (row) => !effectiveHiddenIds.has(row.id),
+  );
+  const viewerHidden =
+    localLeaderboardVisible === false ||
+    (userId ? hiddenLeaderboardIds.has(userId) : false);
   const myRank = leaderboardData?.myRank ?? null;
   const challenges = challengesQuery.data ?? [];
   const dailyChallenge = challenges.find((challenge) => challenge.is_daily) ?? challenges[0] ?? null;
@@ -205,9 +247,11 @@ export const DashboardView: React.FC = () => {
               ? 'Loading rank…'
               : leaderboardQuery.isError
                 ? 'Rank unavailable'
-                : myRank !== null
-                  ? `Rank #${myRank} on the leaderboard`
-                  : 'Not ranked yet'}
+                : viewerHidden
+                  ? 'Hidden from leaderboard'
+                  : myRank !== null
+                    ? `Rank #${myRank} on the leaderboard`
+                    : 'Not ranked yet'}
           </span>
         </div>
         <div className="dp-card dp-card-interactive dp-dash-kpi p-4 sm:p-5">
@@ -572,12 +616,18 @@ export const DashboardView: React.FC = () => {
                   Top developers by XP
                 </p>
               </div>
-              {myRank !== null && (
+              {!viewerHidden && myRank !== null && (
                 <span className="dp-pill-xp font-label-sm px-2.5 py-0.5 tabular-nums shrink-0">
                   You: #{myRank}
                 </span>
               )}
             </div>
+
+            {viewerHidden && (
+              <p className="inline-flex max-w-full items-center self-start rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-3 py-1 font-label-sm text-[var(--dp-text-secondary)]">
+                Hidden from leaderboard · Change in Settings → Privacy
+              </p>
+            )}
 
             {leaderboardQuery.isPending && (
               <div className="space-y-2" aria-hidden="true">

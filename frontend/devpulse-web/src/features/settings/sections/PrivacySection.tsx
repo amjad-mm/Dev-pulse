@@ -9,7 +9,7 @@ import { SettingsToggle } from '../components/SettingsPrimitives';
 
 export function PrivacySection() {
   const { pushToast } = useDevPulse();
-  const { settings, updateSettings } = useUserSettings();
+  const { settings, updatePrivacy } = useUserSettings();
   const privacy = settings.privacy;
 
   const handleExport = () => {
@@ -42,10 +42,7 @@ export function PrivacySection() {
             checked={privacy.leaderboardVisible}
             label="Show on Leaderboard"
             onChange={(checked) =>
-              updateSettings((prev) => ({
-                ...prev,
-                privacy: { ...prev.privacy, leaderboardVisible: checked },
-              }))
+              updatePrivacy({ leaderboardVisible: checked })
             }
           />
           <SettingsToggle
@@ -53,10 +50,7 @@ export function PrivacySection() {
             checked={privacy.publicProfileLinks}
             label="Show Public Links"
             onChange={(checked) =>
-              updateSettings((prev) => ({
-                ...prev,
-                privacy: { ...prev.privacy, publicProfileLinks: checked },
-              }))
+              updatePrivacy({ publicProfileLinks: checked })
             }
           />
         </div>
@@ -81,7 +75,7 @@ export function PrivacySection() {
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Download My Data
-            <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide">
+            <span className="rounded-full bg-[rgba(255,255,255,0.15)] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide">
               .json
             </span>
           </button>

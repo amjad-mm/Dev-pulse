@@ -32,8 +32,15 @@ import { UnavailableQuestionPanel } from '../components/UnavailableQuestionPanel
 import {
   DIFFICULTY_FILTER_OPTIONS,
   QUESTION_CATEGORIES,
+  TECH_STACK_GROUPS,
   TOPIC_FILTER_OPTIONS,
 } from '../config/learningHubTaxonomy';
+import { useOptionalUserSettings } from '@/features/settings/context/SettingsContext';
+import {
+  DEFAULT_LEARNING_HUB_SETTINGS,
+  type LearningHubSort,
+  type LearningHubTrack,
+} from '@/features/settings/lib/settings-service';
 import { useLearningHub } from '../hooks/useLearningHub';
 import type {
   CreateLearningQuestionInput,
@@ -60,22 +67,101 @@ function getUnexpectedMessage(error: unknown, fallback: string): string {
     : fallback;
 }
 
+interface DiscoverySeed {
+  stacks: string[];
+  status: QuestionStatusFilter;
+  tab: DiscoveryTab;
+}
+
+function groupStacks(groupId: string): string[] {
+  return TECH_STACK_GROUPS.find((group) => group.id === groupId)?.stacks ?? [];
+}
+
+function stacksForTrack(track: LearningHubTrack): string[] {
+  switch (track) {
+    case 'frontend':
+      return [...groupStacks('frontend')];
+    case 'backend':
+      return [...groupStacks('backend')];
+    case 'fullstack':
+      return Array.from(
+        new Set([
+          ...groupStacks('frontend'),
+          ...groupStacks('backend'),
+          ...groupStacks('database'),
+        ]),
+      );
+    case 'dsa':
+      return ['JavaScript', 'Python', 'SQL'];
+    case 'all':
+    default:
+      return [];
+  }
+}
+
+function discoverySeedFor(
+  track: LearningHubTrack,
+  sort: LearningHubSort,
+): DiscoverySeed {
+  return {
+    stacks: stacksForTrack(track),
+    status: sort === 'unanswered' ? 'open' : 'all',
+    tab: sort === 'popular' ? 'popular' : sort === 'recent' ? 'recent' : 'all',
+  };
+}
+
+function sameStacks(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
 export const LearningHubView = () => {
   const { pushToast } = useDevPulse();
+  const settingsContext = useOptionalUserSettings();
+  const learningHub =
+    settingsContext?.settings.learningHub ?? DEFAULT_LEARNING_HUB_SETTINGS;
+  const initialSeedRef = useRef<DiscoverySeed>(
+    discoverySeedFor(learningHub.defaultTrack, learningHub.defaultSort),
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedQuestionId = searchParams.get('question')?.trim() || null;
 
   // Discovery state drives server-side queries, filters, counts, and pagination.
   const [search, setSearch] = useState('');
-  const [selectedStacks, setSelectedStacks] = useState<string[]>([]);
+  const [selectedStacks, setSelectedStacks] = useState<string[]>(
+    () => initialSeedRef.current.stacks,
+  );
   const [topicFilter, setTopicFilter] = useState<'all' | LearningTopic>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<
     'all' | LearningDifficulty
   >('all');
-  const [statusFilter, setStatusFilter] =
-    useState<QuestionStatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<QuestionStatusFilter>(
+    () => initialSeedRef.current.status,
+  );
   const [categoryFilter, setCategoryFilter] = useState('all');
-  const [activeTab, setActiveTab] = useState<DiscoveryTab>('all');
+  const [activeTab, setActiveTab] = useState<DiscoveryTab>(
+    () => initialSeedRef.current.tab,
+  );
+
+  // Cloud settings may arrive after first paint. Apply them once only while the
+  // discovery controls still match the seeded defaults, never over user edits.
+  const appliedLearningHubRef = useRef(learningHub);
+  const seededDiscoveryRef = useRef<DiscoverySeed>(initialSeedRef.current);
+  useEffect(() => {
+    if (!settingsContext || settingsContext.loading) return;
+    const latest = settingsContext.settings.learningHub;
+    if (latest === appliedLearningHubRef.current) return;
+    appliedLearningHubRef.current = latest;
+    const nextSeed = discoverySeedFor(latest.defaultTrack, latest.defaultSort);
+    const previousSeed = seededDiscoveryRef.current;
+    seededDiscoveryRef.current = nextSeed;
+    setSelectedStacks((prev) =>
+      sameStacks(prev, previousSeed.stacks) ? nextSeed.stacks : prev,
+    );
+    setStatusFilter((prev) =>
+      prev === previousSeed.status ? nextSeed.status : prev,
+    );
+    setActiveTab((prev) => (prev === previousSeed.tab ? nextSeed.tab : prev));
+  }, [settingsContext]);
 
   const {
     questions,
@@ -802,7 +888,11 @@ export const LearningHubView = () => {
                   className="min-w-0 outline-none"
                 >
                   {questions.length > 0 ? (
-                    <div className="flex flex-col gap-3.5">
+                    <div
+                      className={`flex flex-col ${
+                        learningHub.compactFeed ? 'gap-2.5' : 'gap-3.5'
+                      }`}
+                    >
                       {questions.map((question) => (
                         <QuestionRow
                           key={question.id}
@@ -818,6 +908,8 @@ export const LearningHubView = () => {
                             void handleToggleSave(questionId);
                           }}
                           onDelete={requestDeleteQuestion}
+                          showGuidedHint={learningHub.showGuidedHints}
+                          compact={learningHub.compactFeed}
                         />
                       ))}
 

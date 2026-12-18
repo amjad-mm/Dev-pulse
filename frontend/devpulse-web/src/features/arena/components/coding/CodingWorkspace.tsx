@@ -58,6 +58,12 @@ import {
   resetWorkspaceStarter,
   switchWorkspaceLanguage,
 } from '../../lib/coding/workspace-state';
+import { useOptionalUserSettings } from '@/features/settings/context/SettingsContext';
+import {
+  DEFAULT_DEVPULSE_SETTINGS,
+  type ArenaEditorLanguage,
+  type LearningDifficulty,
+} from '@/features/settings/types';
 import { FOCUS_RING, FOCUS_RING_DARK } from '../ui';
 import {
   ALL_TOPICS,
@@ -141,6 +147,18 @@ const DRAWER_ACTIVE_DIFFICULTY_TEXT_CLASS: Record<
 function clampPercent(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
   return Math.min(max, Math.max(min, value));
+}
+
+/** Maps the settings language onto an executable editor language. */
+function toCodingLanguage(language: ArenaEditorLanguage): CodingLanguageId {
+  return language === 'sql' ? 'javascript' : language;
+}
+
+/** Maps the Arena learning difficulty preference onto the drawer filter. */
+function toDifficultyFilter(difficulty: LearningDifficulty): DifficultyFilter {
+  if (difficulty === 'intermediate') return 'Medium';
+  if (difficulty === 'advanced') return 'Hard';
+  return 'Easy';
 }
 
 function reconcileSubmitResult(
@@ -259,12 +277,37 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
   const { snapshot, submitChallenge } = useArena();
   const guard = useSubmissionGuard();
   const { submitting, coolingDown } = guard;
+  const settingsContext = useOptionalUserSettings();
+  const arenaSettings = settingsContext?.settings.arena;
+
+  // Editor settings fall back to product defaults outside SettingsProvider so
+  // isolated/SSR renders keep the familiar baseline behaviour.
+  const preferredLanguage = arenaSettings
+    ? toCodingLanguage(arenaSettings.defaultLanguage)
+    : null;
+  const editorFontSize =
+    arenaSettings?.editorFontSize ??
+    DEFAULT_DEVPULSE_SETTINGS.arena.editorFontSize;
+  const editorTabSize =
+    arenaSettings?.tabSize ?? DEFAULT_DEVPULSE_SETTINGS.arena.tabSize;
+  const editorWordWrap =
+    arenaSettings?.wordWrap ?? DEFAULT_DEVPULSE_SETTINGS.arena.wordWrap;
+  const autoSaveDrafts =
+    arenaSettings?.autoSaveDrafts ??
+    DEFAULT_DEVPULSE_SETTINGS.arena.autoSaveDrafts;
+  const learningDifficulty =
+    arenaSettings?.learningDifficulty ??
+    DEFAULT_DEVPULSE_SETTINGS.arena.learningDifficulty;
+  const defaultDrawerDifficulty = toDifficultyFilter(learningDifficulty);
 
   const [language, setLanguage] = useState<CodingLanguageId>(() =>
-    resolveInitialLanguage(challenge),
+    preferredLanguage ?? resolveInitialLanguage(challenge),
   );
   const [code, setCode] = useState<string>(() =>
-    resolveLanguageCode(challenge, resolveInitialLanguage(challenge)),
+    resolveLanguageCode(
+      challenge,
+      preferredLanguage ?? resolveInitialLanguage(challenge),
+    ),
   );
   const [leftTab, setLeftTab] = useState<LeftTab>('description');
   const [hintExpanded, setHintExpanded] = useState(false);
@@ -297,9 +340,12 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
   const [resizeAxis, setResizeAxis] = useState<ResizeAxis | null>(null);
   const [problemListOpen, setProblemListOpen] = useState(false);
   const [drawerSearch, setDrawerSearch] = useState('');
-  const [drawerDifficulty, setDrawerDifficulty] = useState<DifficultyFilter>('All');
+  const [drawerDifficulty, setDrawerDifficulty] =
+    useState<DifficultyFilter>(defaultDrawerDifficulty);
   const [drawerStatus, setDrawerStatus] = useState<StatusFilter>('All');
 
+  const autoSaveRef = useRef(autoSaveDrafts);
+  autoSaveRef.current = autoSaveDrafts;
   const saveTimerRef = useRef<number | null>(null);
   const pendingDraftRef = useRef<{
     challengeId: string;
@@ -332,7 +378,9 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
     }
     const pending = pendingDraftRef.current;
     if (pending) {
-      writeDraft(pending.challengeId, pending.language, pending.code);
+      if (autoSaveRef.current) {
+        writeDraft(pending.challengeId, pending.language, pending.code);
+      }
       pendingDraftRef.current = null;
     }
   }, []);
@@ -357,6 +405,15 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
     [flushPendingDraft],
   );
 
+  useEffect(() => {
+    if (autoSaveDrafts) return;
+    cancelPendingDraft();
+  }, [autoSaveDrafts, cancelPendingDraft]);
+
+  useEffect(() => {
+    setDrawerDifficulty(defaultDrawerDifficulty);
+  }, [defaultDrawerDifficulty]);
+
   const handleFocusToggle = useCallback(() => {
     if (onFocusChange) {
       requestFocusToggle(isFocusMode, onFocusChange);
@@ -369,16 +426,16 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
   const closeProblemList = useCallback(() => {
     setProblemListOpen(false);
     setDrawerSearch('');
-    setDrawerDifficulty('All');
+    setDrawerDifficulty(defaultDrawerDifficulty);
     setDrawerStatus('All');
-  }, []);
+  }, [defaultDrawerDifficulty]);
 
   const openProblemList = useCallback(() => {
     setDrawerSearch('');
-    setDrawerDifficulty('All');
+    setDrawerDifficulty(defaultDrawerDifficulty);
     setDrawerStatus('All');
     setProblemListOpen(true);
-  }, []);
+  }, [defaultDrawerDifficulty]);
 
   useEffect(() => {
     if (!problemListOpen) return;
@@ -540,6 +597,15 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
   const handleCodeChange = useCallback(
     (nextCode: string) => {
       setCode(nextCode);
+      if (!autoSaveRef.current) {
+        pendingDraftRef.current = null;
+        if (saveTimerRef.current !== null) {
+          window.clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+        }
+        setDraftSaving(false);
+        return;
+      }
       pendingDraftRef.current = {
         challengeId: challenge.id,
         language,
@@ -575,11 +641,12 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
       if (nextLanguage === language) return;
       cancelPendingDraft();
       resetRunState();
-      const next = switchWorkspaceLanguage(
-        { language, code },
-        nextLanguage,
-        challenge,
-      );
+      const next = autoSaveRef.current
+        ? switchWorkspaceLanguage({ language, code }, nextLanguage, challenge)
+        : {
+            language: nextLanguage,
+            code: resolveLanguageCode(challenge, nextLanguage),
+          };
       setLanguage(next.language);
       setCode(next.code);
       setAnnouncement(`Switched to ${getCodingLanguage(next.language).label}.`);
@@ -871,7 +938,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
 
   const resetDrawerFilters = () => {
     setDrawerSearch('');
-    setDrawerDifficulty('All');
+    setDrawerDifficulty(defaultDrawerDifficulty);
     setDrawerStatus('All');
   };
 
@@ -955,14 +1022,34 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
     '--coding-editor': `${editorPercent}%`,
   } as React.CSSProperties;
 
+  // Editor settings are scoped to this workspace because CodeMirror is loaded
+  // lazily in a shared wrapper; CSS keeps the live surface in sync immediately.
+  const editorSettingsStyle = `
+    [data-coding-workspace="true"] .coding-codemirror .cm-editor {
+      font-size: ${editorFontSize}px !important;
+    }
+    [data-coding-workspace="true"] .coding-codemirror .cm-editor .cm-content,
+    [data-coding-workspace="true"] .coding-codemirror .cm-editor .cm-line {
+      tab-size: ${editorTabSize};
+      -moz-tab-size: ${editorTabSize};
+      white-space: ${editorWordWrap ? 'pre-wrap' : 'pre'};
+      ${editorWordWrap ? 'overflow-wrap: anywhere;' : ''}
+    }
+  `;
+
   return (
     <div
       className="coding-workspace flex min-w-0 flex-col gap-3"
       data-coding-workspace="true"
       data-focus-mode={isFocusMode ? 'true' : 'false'}
       data-resizing={resizeAxis ?? undefined}
+      data-editor-font-size={editorFontSize}
+      data-editor-tab-size={editorTabSize}
+      data-editor-word-wrap={editorWordWrap ? 'true' : 'false'}
+      data-editor-auto-save={autoSaveDrafts ? 'true' : 'false'}
       style={splitStyle}
     >
+      <style>{editorSettingsStyle}</style>
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement}
       </p>
@@ -1087,7 +1174,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
               <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
             {submitting ? 'Submitting…' : coolingDown ? 'Please wait…' : 'Submit'}
-            <kbd className="hidden rounded-md border border-white/25 bg-white/15 px-1.5 py-0.5 font-code text-[10px] leading-none text-white/85 xl:inline">
+            <kbd className="hidden rounded-md border border-white/25 bg-[rgba(255,255,255,0.15)] px-1.5 py-0.5 font-code text-[10px] leading-none text-white/85 xl:inline">
               Ctrl+Shift+Enter
             </kbd>
           </button>
@@ -1144,7 +1231,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
             <kbd
               className={`hidden rounded-md border px-1.5 py-0.5 font-code text-[10px] leading-none sm:inline ${
                 isFocusMode
-                  ? 'border-white/20 bg-white/10 text-white/80'
+                  ? 'border-white/20 bg-[rgba(255,255,255,0.1)] text-white/80'
                   : 'border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] text-[color:var(--dp-text-secondary)]'
               }`}
             >
@@ -1504,7 +1591,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
           >
             <div className="coding-status-strip" data-status={runStatus} aria-hidden="true" />
 
-            <div className="flex shrink-0 min-w-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-white/5 px-2.5 py-1.5 sm:px-3">
+            <div className="flex shrink-0 min-w-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[rgba(255,255,255,0.05)] px-2.5 py-1.5 sm:px-3">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <label className="relative inline-flex min-w-0 items-center">
                   <span className="sr-only">Language</span>
@@ -1519,7 +1606,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                     onChange={(event) =>
                       handleLanguageChange(event.target.value as CodingLanguageId)
                     }
-                    className={`h-8 max-w-full appearance-none rounded-lg border border-white/15 bg-white/10 pl-7 pr-7 font-label-sm text-white transition-colors duration-150 hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dp-accent)] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none`}
+                    className={`h-8 max-w-full appearance-none rounded-lg border border-white/15 bg-[rgba(255,255,255,0.1)] pl-7 pr-7 font-label-sm text-white transition-colors duration-150 hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--dp-accent)] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none`}
                   >
                     {CODING_LANGUAGES.map((option) => (
                       <option
@@ -1543,7 +1630,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                   disabled={submitting}
                   title="Reset starter code for the active language"
                   aria-label={`Reset ${languageMeta.label} starter code`}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2 font-label-sm text-white/75 transition-colors duration-150 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none ${FOCUS_RING_DARK}`}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2 font-label-sm text-white/75 transition-colors duration-150 hover:bg-[rgba(255,255,255,0.1)] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none ${FOCUS_RING_DARK}`}
                 >
                   <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Reset starter
@@ -1555,7 +1642,11 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                   className="coding-draft-indicator inline-flex items-center whitespace-nowrap px-1 font-label-sm text-white/60"
                   data-draft-saving={draftSaving ? 'true' : 'false'}
                 >
-                  {draftSaving ? '• Saving draft…' : '• Draft saved'}
+                  {!autoSaveDrafts
+                    ? '• Auto-save off'
+                    : draftSaving
+                      ? '• Saving draft…'
+                      : '• Draft saved'}
                 </span>
                 <button
                   type="button"
@@ -1573,7 +1664,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                       : 'Switch to dark editor'
                   }
                   aria-pressed={editorTheme === 'light'}
-                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/75 transition-colors duration-150 hover:bg-white/10 hover:text-white motion-reduce:transition-none ${FOCUS_RING_DARK}`}
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/75 transition-colors duration-150 hover:bg-[rgba(255,255,255,0.1)] hover:text-white motion-reduce:transition-none ${FOCUS_RING_DARK}`}
                 >
                   {editorTheme === 'dark' ? (
                     <Sun className="h-4 w-4" aria-hidden="true" />
@@ -1587,7 +1678,7 @@ export const CodingWorkspace: React.FC<CodingWorkspaceProps> = ({
                   aria-label={editorExpanded ? 'Collapse code editor' : 'Expand code editor'}
                   title={editorExpanded ? 'Collapse code editor' : 'Expand code editor'}
                   aria-pressed={editorExpanded}
-                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/75 transition-colors duration-150 hover:bg-white/10 hover:text-white motion-reduce:transition-none ${FOCUS_RING_DARK}`}
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/75 transition-colors duration-150 hover:bg-[rgba(255,255,255,0.1)] hover:text-white motion-reduce:transition-none ${FOCUS_RING_DARK}`}
                 >
                   {editorExpanded ? (
                     <Minimize2 className="h-4 w-4" aria-hidden="true" />

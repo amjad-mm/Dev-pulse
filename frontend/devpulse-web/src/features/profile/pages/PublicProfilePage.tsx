@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -14,6 +14,7 @@ import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import type { ProfileRole } from '@/features/auth/types';
 import { UserAvatar } from '@/features/settings/components/UserAvatar';
+import { fetchProfileShowsPublicLinks } from '@/features/settings/lib/settings-service';
 import { getRankTitleForXp } from '@/features/settings/lib/voxel-avatars';
 import { toSafeHttpUrl } from '@/utils/career-safety';
 import { cn } from '@/utils/cn';
@@ -225,16 +226,74 @@ export const PublicProfilePage: React.FC = () => {
   const profileQuery = usePublicProfile(validId ? rawId : null);
   const profile = profileQuery.data ?? null;
   const loadedProfileId = profile?.id ?? null;
+  const isOwnProfile =
+    Boolean(user?.id) && Boolean(loadedProfileId) && user?.id === loadedProfileId;
 
   // Dependent queries only run after a real, non-banned profile is loaded.
   const rankQuery = useProfileRank(loadedProfileId);
   const statsQuery = usePublicProfileStats(loadedProfileId);
   const projectsQuery = useProfileProjects(loadedProfileId);
 
+  // Other viewers only see external links when the profile owner allows it.
+  // Own links always render; failed/legacy column reads fail open.
+  const [publicLinksState, setPublicLinksState] = useState<{
+    profileId: string | null;
+    allowed: boolean | null;
+    resolved: boolean;
+  }>({ profileId: null, allowed: null, resolved: false });
+
+  useEffect(() => {
+    if (!loadedProfileId || isOwnProfile) {
+      setPublicLinksState({
+        profileId: loadedProfileId,
+        allowed: isOwnProfile ? true : null,
+        resolved: Boolean(loadedProfileId && isOwnProfile),
+      });
+      return;
+    }
+    let cancelled = false;
+    setPublicLinksState({
+      profileId: loadedProfileId,
+      allowed: null,
+      resolved: false,
+    });
+    void fetchProfileShowsPublicLinks(loadedProfileId)
+      .then((value) => {
+        if (!cancelled) {
+          setPublicLinksState({
+            profileId: loadedProfileId,
+            allowed: value,
+            resolved: true,
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPublicLinksState({
+            profileId: loadedProfileId,
+            allowed: null,
+            resolved: true,
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadedProfileId, isOwnProfile]);
+
   const links = useMemo(
     () => (profile ? buildPublicLinks(profile) : []),
     [profile],
   );
+  const publicLinksChecked =
+    publicLinksState.profileId === loadedProfileId && publicLinksState.resolved;
+  const linksHiddenForViewer =
+    !isOwnProfile &&
+    Boolean(loadedProfileId) &&
+    publicLinksChecked &&
+    publicLinksState.allowed === false;
+  const linksPendingForViewer =
+    !isOwnProfile && Boolean(loadedProfileId) && !publicLinksChecked;
   const featuredProjects = useMemo(
     () => (projectsQuery.data ?? []).slice(0, 4),
     [projectsQuery.data],
@@ -319,7 +378,6 @@ export const PublicProfilePage: React.FC = () => {
   const totalXp = profile.total_xp;
   const rankTitle = getRankTitleForXp(totalXp);
   const roleLabel = roleLabelFor(profile.role);
-  const isOwnProfile = Boolean(user?.id) && user?.id === profile.id;
   const stats = statsQuery.data ?? null;
   const lastActiveLabel = formatActiveDate(profile.last_active_date);
   const lastActiveShort = formatShortDate(profile.last_active_date);
@@ -641,7 +699,13 @@ export const PublicProfilePage: React.FC = () => {
             <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
               Developer Links
             </h2>
-            {links.length === 0 ? (
+            {linksHiddenForViewer ? (
+              <p className={cn(helperClass, 'mt-2')}>
+                Links are hidden by this developer&apos;s privacy settings.
+              </p>
+            ) : linksPendingForViewer ? (
+              <p className={cn(helperClass, 'mt-2')}>Loading links…</p>
+            ) : links.length === 0 ? (
               <p className={cn(helperClass, 'mt-2')}>
                 No public links yet.
               </p>

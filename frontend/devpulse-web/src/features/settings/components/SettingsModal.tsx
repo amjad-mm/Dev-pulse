@@ -12,6 +12,7 @@ import {
   Check,
   Code2,
   Cpu,
+  GraduationCap,
   Lock,
   Palette,
   Search,
@@ -21,16 +22,17 @@ import {
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { useUserSettings } from '../context/SettingsContext';
-import type { SettingsSectionId } from '../types';
+import type { LearningHubSettingsSectionId } from '../lib/settings-service';
 import { AppearanceSection } from '../sections/AppearanceSection';
 import { ArenaSection } from '../sections/ArenaSection';
 import { AIEngineSection } from '../sections/AIEngineSection';
+import { LearningHubSection } from '../sections/LearningHubSection';
 import { NotificationsSection } from '../sections/NotificationsSection';
 import { PrivacySection } from '../sections/PrivacySection';
 import { SecuritySection } from '../sections/SecuritySection';
 
 interface SettingsTab {
-  id: SettingsSectionId;
+  id: LearningHubSettingsSectionId;
   label: string;
   icon: LucideIcon;
 }
@@ -38,13 +40,14 @@ interface SettingsTab {
 const TABS: SettingsTab[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'arena', label: 'Arena', icon: Code2 },
+  { id: 'learning-hub', label: 'Learning Hub', icon: GraduationCap },
   { id: 'ai-engine', label: 'AI Engine', icon: Cpu },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'privacy', label: 'Privacy', icon: Lock },
   { id: 'security', label: 'Security', icon: ShieldCheck },
 ];
 
-type SearchTarget = SettingsSectionId | 'profile' | 'profile-career';
+type SearchTarget = LearningHubSettingsSectionId | 'profile' | 'profile-career';
 
 interface SearchEntry {
   label: string;
@@ -65,15 +68,17 @@ const SEARCH_INDEX: SearchEntry[] = [
   { label: 'Code Editor', target: 'arena', group: 'Arena', keywords: 'language font indentation wrap autosave' },
   { label: 'Study Goals', target: 'arena', group: 'Arena', keywords: 'xp goal 50 100 200' },
   { label: 'Difficulty', target: 'arena', group: 'Arena', keywords: 'beginner intermediate advanced' },
+  { label: 'Default Track', target: 'learning-hub', group: 'Learning Hub', keywords: 'track frontend fullstack backend dsa filter' },
+  { label: 'Default Sort', target: 'learning-hub', group: 'Learning Hub', keywords: 'sort recent popular unanswered' },
+  { label: 'Guided Hints', target: 'learning-hub', group: 'Learning Hub', keywords: 'hints guidance tips' },
+  { label: 'Compact Feed', target: 'learning-hub', group: 'Learning Hub', keywords: 'compact density feed cards' },
   { label: 'Active AI Provider', target: 'ai-engine', group: 'AI Engine', keywords: 'built-in free personal key' },
   { label: 'Personal API Key', target: 'ai-engine', group: 'AI Engine', keywords: 'gemini groq openrouter key' },
   { label: 'Test & Verify Key', target: 'ai-engine', group: 'AI Engine', keywords: 'verify validate api key' },
   { label: 'Closing Soon', target: 'notifications', group: 'Notifications', keywords: 'deadline saved roles alerts' },
   { label: 'Matching Roles', target: 'notifications', group: 'Notifications', keywords: 'jobs skills alerts' },
   { label: 'Daily Streak', target: 'notifications', group: 'Notifications', keywords: 'streak reminder' },
-  { label: 'Weekly Rank', target: 'notifications', group: 'Notifications', keywords: 'leaderboard weekly' },
   { label: 'Replies & Mentions', target: 'notifications', group: 'Notifications', keywords: 'community comments' },
-  { label: 'Email Digest', target: 'notifications', group: 'Notifications', keywords: 'off weekly email' },
   { label: 'Show on Leaderboard', target: 'privacy', group: 'Privacy', keywords: 'visibility rank hide' },
   { label: 'Show Public Links', target: 'privacy', group: 'Privacy', keywords: 'github linkedin portfolio' },
   { label: 'Download My Data', target: 'privacy', group: 'Privacy', keywords: 'export json data' },
@@ -88,18 +93,20 @@ const SEARCH_INDEX: SearchEntry[] = [
 
 export interface SettingsModalProps {
   open: boolean;
-  activeTab: SettingsSectionId;
-  onTabChange: (tab: SettingsSectionId) => void;
+  activeTab: LearningHubSettingsSectionId;
+  onTabChange: (tab: LearningHubSettingsSectionId) => void;
   onClose: () => void;
   onNavigate?: (target: 'profile' | 'profile-career') => void;
 }
 
-function renderTab(tab: SettingsSectionId) {
+function renderTab(tab: LearningHubSettingsSectionId) {
   switch (tab) {
     case 'appearance':
       return <AppearanceSection />;
     case 'arena':
       return <ArenaSection />;
+    case 'learning-hub':
+      return <LearningHubSection />;
     case 'ai-engine':
       return <AIEngineSection />;
     case 'notifications':
@@ -129,7 +136,9 @@ export function SettingsModal({
   const [query, setQuery] = useState('');
   const [pill, setPill] = useState({ left: 0, width: 0, ready: false });
   const railRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef(new Map<SettingsSectionId, HTMLButtonElement>());
+  const tabRefs = useRef(
+    new Map<LearningHubSettingsSectionId, HTMLButtonElement>(),
+  );
   const searchRef = useRef<HTMLInputElement>(null);
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -144,6 +153,11 @@ export function SettingsModal({
     const measure = () => {
       const active = tabRefs.current.get(activeTab);
       if (!active) return;
+      if (rail.scrollWidth > rail.clientWidth + 1) {
+        const targetLeft =
+          active.offsetLeft - (rail.clientWidth - active.offsetWidth) / 2;
+        rail.scrollLeft = Math.max(0, targetLeft);
+      }
       setPill((prev) => {
         const next = {
           left: active.offsetLeft,
@@ -408,7 +422,7 @@ export function SettingsModal({
                       if (!active) onTabChange(tab.id);
                     }}
                     className={cn(
-                      'relative z-10 inline-flex min-w-[7.25rem] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[12.5px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)]',
+                      'relative z-10 inline-flex min-w-[6.5rem] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[12.5px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)] sm:min-w-[7.25rem]',
                       active
                         ? 'text-white'
                         : 'text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]',

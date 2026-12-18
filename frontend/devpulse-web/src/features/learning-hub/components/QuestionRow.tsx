@@ -36,6 +36,8 @@ interface QuestionRowProps {
   onToggleVote: (questionId: string) => void;
   onToggleSave: (questionId: string) => void;
   onDelete: (question: LearningQuestion, trigger?: HTMLElement | null) => void;
+  showGuidedHint?: boolean;
+  compact?: boolean;
 }
 
 const HIGHLIGHT_META: Record<
@@ -73,6 +75,8 @@ export function QuestionRow({
   onToggleVote,
   onToggleSave,
   onDelete,
+  showGuidedHint = false,
+  compact = false,
 }: QuestionRowProps) {
   const questionLocation = getQuestionLocation(question.id);
   const highlightKind = getQuestionHighlightKind(question);
@@ -84,10 +88,25 @@ export function QuestionRow({
   const answerAria = question.solved
     ? `Solved with ${formatAnswerCount(question.answersCount)}. View question: ${question.title}`
     : `${formatAnswerCount(question.answersCount)}. View question: ${question.title}`;
+  const guidedHint = question.solved
+    ? 'Guided hint: solved — open the thread to see the accepted approach.'
+    : question.answersCount === 0
+      ? 'Guided hint: no answers yet — be the first to help.'
+      : 'Guided hint: answers are in — see what the community suggested.';
 
   return (
-    <article className="lh-question-card group/card rounded-[18px] border px-4 py-4 sm:px-5 sm:py-4.5">
-      <div className="flex items-stretch gap-3.5 sm:gap-5">
+    <article
+      className={`lh-question-card group/card rounded-[18px] border ${
+        compact
+          ? 'px-3.5 py-3 sm:px-4 sm:py-3.5'
+          : 'px-4 py-4 sm:px-5 sm:py-4.5'
+      }`}
+    >
+      <div
+        className={`flex items-stretch ${
+          compact ? 'gap-2.5 sm:gap-3.5' : 'gap-3.5 sm:gap-5'
+        }`}
+      >
         {/* Left: Vertical voting column */}
         <div className="flex w-10 shrink-0 flex-col items-center justify-center gap-0.5 self-center rounded-xl py-1 sm:w-11">
           <button
@@ -145,11 +164,19 @@ export function QuestionRow({
         </div>
 
         {/* Middle + Right responsive container */}
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 sm:flex-row sm:items-stretch sm:gap-4">
+        <div
+          className={`flex min-w-0 flex-1 flex-col justify-between sm:flex-row sm:items-stretch ${
+            compact ? 'gap-2 sm:gap-3' : 'gap-3 sm:gap-4'
+          }`}
+        >
           {/* Middle: Badges, title, description, author metadata */}
           <div className="flex min-w-0 flex-1 flex-col justify-between">
             <div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div
+                className={`flex flex-wrap items-center ${
+                  compact ? 'gap-1.5' : 'gap-2'
+                }`}
+              >
                 <span
                   className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${STACK_BADGE_TONE[question.stackTone]}`}
                 >
@@ -184,7 +211,13 @@ export function QuestionRow({
                 </span>
               </div>
 
-              <h2 className="mt-2 font-display text-[16px] font-bold leading-[1.35] tracking-[-0.015em] text-[var(--dp-text)] sm:text-[17px]">
+              <h2
+                className={`font-display font-bold tracking-[-0.015em] text-[var(--dp-text)] ${
+                  compact
+                    ? 'mt-1.5 text-[15.5px] leading-[1.32] sm:text-[16px]'
+                    : 'mt-2 text-[16px] leading-[1.35] sm:text-[17px]'
+                }`}
+              >
                 <Link
                   to={questionLocation}
                   className={`block break-words rounded-sm decoration-[var(--dp-accent-border)] underline-offset-[3px] transition-colors hover:text-[var(--dp-accent)] hover:underline ${FOCUS_RING}`}
@@ -193,12 +226,32 @@ export function QuestionRow({
                 </Link>
               </h2>
 
-              <p className="mt-1 line-clamp-2 max-w-[74ch] text-[13px] leading-[1.58] text-[var(--dp-text-secondary)]">
+              <p
+                className={`mt-1 max-w-[74ch] text-[var(--dp-text-secondary)] ${
+                  compact
+                    ? 'line-clamp-1 text-[12.5px] leading-[1.5]'
+                    : 'line-clamp-2 text-[13px] leading-[1.58]'
+                }`}
+              >
                 {formatExcerpt(question.excerpt)}
               </p>
+
+              {showGuidedHint && (
+                <p className="mt-1.5 inline-flex max-w-full items-center gap-1.5 text-[11.5px] font-medium leading-snug text-[var(--dp-accent)]">
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--dp-accent)]"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{guidedHint}</span>
+                </p>
+              )}
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--dp-text-muted)]">
+            <div
+              className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--dp-text-muted)] ${
+                compact ? 'mt-2' : 'mt-3'
+              }`}
+            >
               <div className="flex min-w-0 items-center gap-2">
                 <AuthorAvatar
                   userId={question.authorId}
@@ -237,7 +290,11 @@ export function QuestionRow({
           </div>
 
           {/* Right: Popularity badge (top), Answer count + Bookmark + Arrow (bottom) */}
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border pt-2.5 sm:flex-col sm:items-end sm:justify-between sm:border-t-0 sm:pt-0">
+          <div
+            className={`flex shrink-0 items-center justify-between gap-2 border-t border-border sm:flex-col sm:items-end sm:justify-between sm:border-t-0 sm:pt-0 ${
+              compact ? 'pt-2' : 'pt-2.5'
+            }`}
+          >
             <span
               className={`hidden items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-semibold sm:inline-flex ${highlight.className}`}
             >
