@@ -11,6 +11,7 @@ export default defineConfig({
     environment: 'node',
     include: [
       'src/features/arena/__tests__/**/*.test.ts',
+      'src/features/christmas-intro/__tests__/**/*.test.ts',
       'src/features/community/__tests__/**/*.test.ts',
       'src/features/workspace/__tests__/**/*.test.ts',
     ],

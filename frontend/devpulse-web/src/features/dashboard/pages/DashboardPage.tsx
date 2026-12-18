@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { ChristmasIntro } from '@/features/christmas-intro';
 import { LearningActivityCard } from '@/features/profile/components/LearningActivityCard';
 import { WeeklyXpTrendCard } from '@/features/profile/components/WeeklyXpTrendCard';
 import {
@@ -796,3 +797,17 @@ export const DashboardView: React.FC = () => {
     </main>
   );
 };
+
+/**
+ * Dashboard route entry. The existing dashboard markup stays untouched; the
+ * isolated Christmas intro mounts alongside it as a fixed overlay and unmounts
+ * itself once the celebration finishes.
+ */
+export function DashboardPage() {
+  return (
+    <>
+      <DashboardView />
+      <ChristmasIntro />
+    </>
+  );
+}

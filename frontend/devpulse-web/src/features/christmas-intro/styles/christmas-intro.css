@@ -1,0 +1,790 @@
+/* ==========================================================================
+   DevPulse Christmas Sleigh Intro
+   A transparent foreground-only overlay. Every selector is prefixed with `ci-`
+   so it cannot leak into the rest of the application. The real Dashboard stays
+   fully visible and interactive underneath.
+   ========================================================================== */
+
+.ci-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: transparent;
+  color: #ffffff;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: var(--font-sans, "Inter", system-ui, -apple-system, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ci-overlay--leaving {
+  will-change: opacity;
+  animation: ci-overlay-fade-out var(--ci-fade-duration, 1200ms) ease-in forwards;
+}
+
+@keyframes ci-overlay-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Ambient golden sparkles
+   -------------------------------------------------------------------------- */
+
+.ci-sparkles {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ci-sparkle {
+  position: absolute;
+  left: var(--ci-x);
+  top: var(--ci-y);
+  width: var(--ci-size);
+  height: var(--ci-size);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  animation: ci-sparkle-twinkle var(--ci-duration) ease-in-out var(--ci-delay) infinite alternate;
+  will-change: transform, opacity;
+}
+
+.ci-sparkle--star {
+  background: linear-gradient(180deg, #fffbe8 0%, #ffe19a 46%, #f5b63f 100%);
+  clip-path: polygon(
+    50% 0%,
+    58% 42%,
+    100% 50%,
+    58% 58%,
+    50% 100%,
+    42% 58%,
+    0% 50%,
+    42% 42%
+  );
+  filter: drop-shadow(0 0 5px rgba(255, 203, 95, 0.72));
+}
+
+.ci-sparkle--dot {
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fffbea 0%, #ffe3a0 48%, #f6b948 100%);
+  box-shadow: 0 0 8px 1px rgba(255, 197, 86, 0.55);
+}
+
+@keyframes ci-sparkle-twinkle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--ci-drift) * -0.35), 0) scale(0.4) rotate(0deg);
+  }
+  42% {
+    opacity: var(--ci-opacity);
+    transform: translate3d(0, 0, 0) scale(1) rotate(12deg);
+  }
+  100% {
+    opacity: 0.06;
+    transform: translate3d(0, calc(var(--ci-drift) * 0.6), 0) scale(0.72) rotate(28deg);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Golden magical flight trail
+   -------------------------------------------------------------------------- */
+
+.ci-trail {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ci-trail__line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ci-trail__line--glow {
+  stroke: #ffb32e;
+  stroke-width: 20px;
+  opacity: 0.32;
+  filter: blur(8px);
+}
+
+.ci-trail__line--mid {
+  stroke: #ffd166;
+  stroke-width: 8.4px;
+  opacity: 0.38;
+}
+
+.ci-trail__line--core {
+  stroke: url(#ci-trail-gradient);
+  stroke-width: 3.8px;
+  opacity: 1;
+}
+
+/* Invisible reveal stroke driving the mask over the stardust layer */
+.ci-trail__line--mask {
+  stroke: #ffffff;
+  stroke-width: 38px;
+  opacity: 1;
+  filter: none;
+}
+
+.ci-trail__dust-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ci-trail__dust-line--a {
+  stroke-width: 2.8px;
+  stroke-dasharray: 0.1 24px;
+  stroke-dashoffset: 0;
+  opacity: 0.96;
+  animation: ci-trail-dust-a 1.9s linear infinite;
+}
+
+.ci-trail__dust-line--b {
+  stroke-width: 1.9px;
+  stroke-dasharray: 0.1 37px;
+  stroke-dashoffset: -13px;
+  opacity: 0.74;
+  animation: ci-trail-dust-b 2.8s linear infinite;
+}
+
+.ci-trail__dust-line--c {
+  stroke-width: 2.1px;
+  stroke-dasharray: 3.2px 62px;
+  stroke-dashoffset: -21px;
+  opacity: 0.62;
+  animation: ci-trail-dust-c 3.6s linear infinite;
+}
+
+@keyframes ci-trail-dust-a {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -24.1px;
+  }
+}
+
+@keyframes ci-trail-dust-b {
+  from {
+    stroke-dashoffset: -13px;
+  }
+  to {
+    stroke-dashoffset: -50.1px;
+  }
+}
+
+@keyframes ci-trail-dust-c {
+  from {
+    stroke-dashoffset: -21px;
+  }
+  to {
+    stroke-dashoffset: -86.2px;
+  }
+}
+
+.ci-trail-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: clamp(140px, 22vw, 260px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 236, 184, 0.5) 0%,
+    rgba(255, 206, 112, 0.24) 30%,
+    rgba(255, 178, 58, 0.08) 55%,
+    rgba(255, 178, 58, 0) 72%
+  );
+  opacity: 0.68;
+  pointer-events: none;
+  transform: translate3d(-1000px, -1000px, 0);
+  will-change: transform;
+}
+
+/* --------------------------------------------------------------------------
+   Santa, sleigh and reindeer
+   -------------------------------------------------------------------------- */
+
+.ci-sleigh {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: min(68vw, 360px);
+  aspect-ratio: 640 / 280;
+  visibility: hidden;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  isolation: isolate;
+  will-change: transform;
+  filter:
+    drop-shadow(0 8px 12px rgba(22, 13, 4, 0.3))
+    drop-shadow(0 0 16px rgba(255, 194, 84, 0.24));
+}
+
+@media (min-width: 640px) {
+  .ci-sleigh {
+    width: min(56vw, 560px);
+  }
+}
+
+.ci-sleigh-aura {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  z-index: -1;
+  width: 116%;
+  height: 150%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 220, 140, 0.24) 0%,
+    rgba(255, 190, 80, 0.11) 40%,
+    rgba(255, 170, 60, 0) 70%
+  );
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.ci-sleigh-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ci-reindeer--far {
+  opacity: 0.94;
+}
+
+/* One full stride (two half-cycles) matches the sleigh's ~1.04s flight bob,
+   so the team appears to pull in rhythm with the runners. */
+.ci-reindeer-bob {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: ci-reindeer-bob 520ms ease-in-out infinite alternate;
+}
+
+.ci-reindeer--lead .ci-reindeer-bob {
+  animation-duration: 450ms;
+}
+
+.ci-reindeer--far .ci-reindeer-bob {
+  animation-duration: 500ms;
+  animation-delay: -110ms;
+}
+
+@keyframes ci-reindeer-bob {
+  from {
+    transform: translateY(-2.2px) rotate(-0.55deg);
+  }
+  to {
+    transform: translateY(2px) rotate(0.55deg);
+  }
+}
+
+.ci-reindeer-leg {
+  transform-box: fill-box;
+  animation: ci-leg-gallop 520ms ease-in-out infinite alternate;
+}
+
+/* Pivots sit at the shoulder / hip inside each leg's fill-box */
+.ci-reindeer-leg--front-near {
+  transform-origin: 35% 7%;
+}
+
+.ci-reindeer-leg--front-far {
+  transform-origin: 33% 7%;
+  animation-delay: -260ms;
+}
+
+.ci-reindeer-leg--hind-near {
+  transform-origin: 85% 4%;
+  animation-delay: -260ms;
+}
+
+.ci-reindeer-leg--hind-far {
+  transform-origin: 85% 4%;
+}
+
+.ci-reindeer--far .ci-reindeer-leg {
+  animation-duration: 500ms;
+}
+
+.ci-reindeer--far .ci-reindeer-leg--front-far,
+.ci-reindeer--far .ci-reindeer-leg--hind-near {
+  animation-delay: -250ms;
+}
+
+.ci-reindeer--lead .ci-reindeer-leg {
+  animation-duration: 450ms;
+}
+
+.ci-reindeer--lead .ci-reindeer-leg--front-far,
+.ci-reindeer--lead .ci-reindeer-leg--hind-near {
+  animation-delay: -225ms;
+}
+
+@keyframes ci-leg-gallop {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(11deg);
+  }
+}
+
+.ci-sleigh-sparkles > * {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ci-sleigh-sparkle 1500ms ease-in-out infinite alternate;
+}
+
+.ci-sleigh-sparkles > *:nth-child(2n) {
+  animation-delay: -750ms;
+}
+
+.ci-sleigh-sparkles > *:nth-child(3n) {
+  animation-delay: -1100ms;
+  animation-duration: 1900ms;
+}
+
+.ci-sleigh-sparkles > *:nth-child(4n) {
+  animation-delay: -420ms;
+  animation-duration: 1300ms;
+}
+
+@keyframes ci-sleigh-sparkle {
+  from {
+    opacity: 0.28;
+    transform: scale(0.65);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Center DevPulse reveal typography — only DEVPULSE and MERRY CHRISTMAS!
+   -------------------------------------------------------------------------- */
+
+.ci-reveal {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding:
+    clamp(18px, 4vh, 48px)
+    clamp(18px, 6vw, 72px)
+    clamp(64px, 16vh, 150px);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Very subtle warm halo to lift the type off the visible Dashboard; it never
+   darkens or obscures the interface underneath. */
+.ci-reveal::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  z-index: -1;
+  width: min(88vw, 1000px);
+  height: min(48vh, 430px);
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 233, 184, 0.16) 0%,
+    rgba(255, 204, 112, 0.055) 42%,
+    transparent 72%
+  );
+  pointer-events: none;
+}
+
+.ci-brand,
+.ci-greeting {
+  position: relative;
+  display: block;
+  isolation: isolate;
+  margin: 0;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  white-space: nowrap;
+  text-rendering: geometricPrecision;
+  will-change: transform, opacity;
+}
+
+/* Both the extruded side and the polished gold face repeat the exact copy
+   through data-text, keeping the DOM at two real text elements. */
+.ci-brand::before,
+.ci-brand::after,
+.ci-greeting::before,
+.ci-greeting::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  display: block;
+  box-sizing: border-box;
+  padding: inherit;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---- DEVPULSE: bold metallic 3D wordmark ---- */
+
+.ci-brand {
+  --ci-step: clamp(1.15px, 0.175vw, 2.4px);
+  z-index: 0;
+  padding-left: 0.085em;
+  font-family:
+    "Plus Jakarta Sans",
+    var(--font-display, "Plus Jakarta Sans"),
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  font-weight: 800;
+  font-size: clamp(2.45rem, min(12.7vw, 15.5vh), 9.5rem);
+  line-height: 0.94;
+  letter-spacing: clamp(0.035em, 0.72vw, 0.105em);
+  text-transform: uppercase;
+  filter:
+    drop-shadow(0 7px 9px rgba(35, 18, 2, 0.44))
+    drop-shadow(0 0 22px rgba(255, 196, 86, 0.32));
+  animation: ci-brand-enter var(--ci-brand-duration, 1100ms) cubic-bezier(0.16, 1, 0.3, 1) var(--ci-brand-delay, 4050ms) both;
+}
+
+.ci-brand::before {
+  z-index: 0;
+  color: #f0c45a;
+  -webkit-text-fill-color: #f0c45a;
+  background: none;
+  -webkit-text-stroke: 0.012em #68400d;
+  text-shadow:
+    calc(var(--ci-step) * 0.3) calc(var(--ci-step) * 1) 0 #efc35e,
+    calc(var(--ci-step) * 0.6) calc(var(--ci-step) * 2) 0 #e0ad45,
+    calc(var(--ci-step) * 0.9) calc(var(--ci-step) * 3) 0 #cf9936,
+    calc(var(--ci-step) * 1.2) calc(var(--ci-step) * 4) 0 #bd862b,
+    calc(var(--ci-step) * 1.5) calc(var(--ci-step) * 5) 0 #aa7422,
+    calc(var(--ci-step) * 1.8) calc(var(--ci-step) * 6) 0 #96631b,
+    calc(var(--ci-step) * 2.1) calc(var(--ci-step) * 7) 0 #815315,
+    calc(var(--ci-step) * 2.4) calc(var(--ci-step) * 8) 0 #6c4311,
+    calc(var(--ci-step) * 2.7) calc(var(--ci-step) * 9) 0 #58350d,
+    calc(var(--ci-step) * 3) calc(var(--ci-step) * 10) 0 #45290a,
+    calc(var(--ci-step) * 3.3) calc(var(--ci-step) * 11) 0 #351f08,
+    calc(var(--ci-step) * 3.6) calc(var(--ci-step) * 12) 0 #281605,
+    calc(var(--ci-step) * 2) calc(var(--ci-step) * 15) calc(var(--ci-step) * 4.5) rgba(24, 11, 2, 0.45);
+}
+
+.ci-brand::after {
+  z-index: 1;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0.007em rgba(255, 246, 220, 0.32);
+  background-image:
+    linear-gradient(
+      108deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0) 37%,
+      rgba(255, 255, 255, 0.95) 48%,
+      rgba(255, 252, 240, 0.55) 53%,
+      rgba(255, 255, 255, 0) 63%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(
+      180deg,
+      #fffef8 0%,
+      #fff3cd 14%,
+      #ffdd85 30%,
+      #f4bd44 44%,
+      #c4821d 55%,
+      #9e6412 60%,
+      #d9a035 70%,
+      #f8d272 83%,
+      #ffe9ad 94%,
+      #fff8df 100%
+    );
+  background-size: 280% 100%, 100% 100%;
+  background-position: 135% 0, 0 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: ci-brand-sheen 6.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: calc(var(--ci-brand-delay, 4050ms) - 2100ms);
+}
+
+@keyframes ci-brand-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 30px, 0) scale(0.9);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ci-brand-sheen {
+  0%,
+  42% {
+    background-position: 135% 0, 0 0;
+  }
+  72%,
+  100% {
+    background-position: -25% 0, 0 0;
+  }
+}
+
+/* ---- MERRY CHRISTMAS!: refined serif gold beneath ---- */
+
+.ci-greeting {
+  --ci-step: clamp(0.7px, 0.075vw, 1.25px);
+  z-index: 0;
+  margin-top: clamp(8px, 1.6vh, 18px);
+  padding-left: 0.2em;
+  font-family: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+  font-weight: 700;
+  font-size: clamp(1rem, min(3.2vw, 4.6vh), 2.1rem);
+  line-height: 1.2;
+  letter-spacing: clamp(0.13em, 0.36vw, 0.26em);
+  text-transform: uppercase;
+  filter:
+    drop-shadow(0 3px 6px rgba(35, 18, 2, 0.46))
+    drop-shadow(0 0 12px rgba(255, 214, 128, 0.32));
+  animation: ci-greeting-enter var(--ci-greeting-duration, 900ms) cubic-bezier(0.16, 1, 0.3, 1) var(--ci-greeting-delay, 4850ms) both;
+}
+
+.ci-greeting::before {
+  z-index: 0;
+  color: #e8bb58;
+  -webkit-text-fill-color: #e8bb58;
+  background: none;
+  -webkit-text-stroke: 0.02em #603a0b;
+  text-shadow:
+    calc(var(--ci-step) * 0.35) calc(var(--ci-step) * 1) 0 #d9a746,
+    calc(var(--ci-step) * 0.7) calc(var(--ci-step) * 2) 0 #c18c32,
+    calc(var(--ci-step) * 1.05) calc(var(--ci-step) * 3) 0 #a57122,
+    calc(var(--ci-step) * 1.4) calc(var(--ci-step) * 4) 0 #875916,
+    calc(var(--ci-step) * 1.75) calc(var(--ci-step) * 5) 0 #69430f,
+    calc(var(--ci-step) * 2.1) calc(var(--ci-step) * 6) 0 #4e300a,
+    calc(var(--ci-step) * 1.2) calc(var(--ci-step) * 8) calc(var(--ci-step) * 3) rgba(24, 11, 2, 0.4);
+}
+
+.ci-greeting::after {
+  z-index: 1;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0.008em rgba(255, 246, 220, 0.36);
+  background-image:
+    linear-gradient(
+      108deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0) 37%,
+      rgba(255, 255, 255, 0.92) 48%,
+      rgba(255, 250, 232, 0.5) 53%,
+      rgba(255, 255, 255, 0) 63%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(
+      180deg,
+      #fffdf4 0%,
+      #fff4d6 24%,
+      #f6d27f 46%,
+      #dba63e 58%,
+      #f2c866 72%,
+      #ffeab5 92%,
+      #fff8e2 100%
+    );
+  background-size: 280% 100%, 100% 100%;
+  background-position: 135% 0, 0 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: ci-greeting-sheen 6.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: calc(var(--ci-greeting-delay, 4850ms) - 2350ms);
+}
+
+@keyframes ci-greeting-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.965);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ci-greeting-sheen {
+  0%,
+  42% {
+    background-position: 135% 0, 0 0;
+  }
+  72%,
+  100% {
+    background-position: -25% 0, 0 0;
+  }
+}
+
+@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+  .ci-brand::after,
+  .ci-greeting::after {
+    background: none;
+    color: #ffe4a3;
+    -webkit-text-fill-color: #ffe4a3;
+    -webkit-text-stroke: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced-motion experience: a shorter, calm fade with a static sleigh
+   -------------------------------------------------------------------------- */
+
+.ci-overlay--reduced .ci-trail,
+.ci-overlay--reduced .ci-trail-head,
+.ci-overlay--reduced .ci-sparkles {
+  display: none;
+}
+
+.ci-overlay--reduced .ci-reindeer-leg,
+.ci-overlay--reduced .ci-reindeer-bob,
+.ci-overlay--reduced .ci-sleigh-sparkles > * {
+  animation: none;
+}
+
+.ci-overlay--reduced .ci-brand,
+.ci-overlay--reduced .ci-greeting {
+  animation-name: ci-reveal-fade;
+}
+
+.ci-overlay--reduced .ci-brand::after,
+.ci-overlay--reduced .ci-greeting::after {
+  animation: none;
+  background-position: 140% 0, 0 0;
+}
+
+@keyframes ci-reveal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ci-overlay--reduced .ci-sleigh {
+  left: 50%;
+  top: 79%;
+  width: min(68vw, 430px);
+  visibility: visible !important;
+  transform: translate3d(-50%, -50%, 0) !important;
+  animation: ci-reduced-sleigh-in 650ms ease-out both;
+}
+
+@keyframes ci-reduced-sleigh-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Compact / landscape phones
+   -------------------------------------------------------------------------- */
+
+@media (max-height: 560px) {
+  .ci-reveal {
+    padding-bottom: clamp(32px, 8vh, 56px);
+  }
+
+  .ci-brand {
+    --ci-step: clamp(1px, 0.11vw, 1.8px);
+    font-size: clamp(2rem, min(9.5vw, 14vh), 4.8rem);
+    letter-spacing: 0.075em;
+  }
+
+  .ci-greeting {
+    margin-top: 6px;
+    font-size: clamp(0.82rem, min(2.6vw, 4.4vh), 1.35rem);
+    letter-spacing: 0.16em;
+  }
+
+  .ci-sleigh {
+    width: min(44vw, 380px);
+  }
+
+  .ci-overlay--reduced .ci-sleigh {
+    top: 77%;
+    width: min(40vw, 320px);
+  }
+}
+
+@media (max-width: 380px) {
+  .ci-reveal {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .ci-brand {
+    letter-spacing: 0.035em;
+  }
+
+  .ci-greeting {
+    letter-spacing: 0.11em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ci-reindeer-leg,
+  .ci-reindeer-bob,
+  .ci-sleigh-sparkles > *,
+  .ci-brand::after,
+  .ci-greeting::after,
+  .ci-trail__dust-line {
+    animation: none !important;
+  }
+
+  .ci-sparkles {
+    display: none !important;
+  }
+}
