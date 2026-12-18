@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import {
@@ -35,16 +35,33 @@ export function ChristmasIntro() {
     }
   }, [authConfirmed, evaluated]);
 
+  const activeRef = useRef(active);
+  const doneDispatchedRef = useRef(false);
+
+  const dispatchDone = useCallback(() => {
+    if (doneDispatchedRef.current) return;
+    doneDispatchedRef.current = true;
+    window.dispatchEvent(new CustomEvent('dp:christmas-intro-done'));
+  }, []);
+
   // Mark at the start, not only at the end: refreshing or navigating away
   // mid-intro must not replay it, while a fresh browser session starts over.
   useEffect(() => {
-    if (!active) return;
+    activeRef.current = active;
+    if (!active) return undefined;
     markChristmasIntroPlayed();
-  }, [active]);
+    return () => {
+      if (activeRef.current) {
+        dispatchDone();
+      }
+    };
+  }, [active, dispatchDone]);
 
   const handleFinished = useCallback(() => {
+    activeRef.current = false;
     setActive(false);
-  }, []);
+    dispatchDone();
+  }, [dispatchDone]);
 
   if (!active) return null;
 

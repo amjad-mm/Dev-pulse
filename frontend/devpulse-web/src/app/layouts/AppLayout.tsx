@@ -12,6 +12,7 @@ import {
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { ArenaSnowfall } from '@/features/arena/components/ArenaSnowfall';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { hasPlayedChristmasIntro } from '@/features/christmas-intro';
 import { useUnreadNotificationCount } from '@/features/notifications/hooks/useNotifications';
 import { AvatarVaultModal } from '@/features/settings/components/AvatarVaultModal';
 import { BottomProfileMenu } from '@/features/settings/components/BottomProfileMenu';
@@ -227,6 +228,27 @@ export function AppLayout() {
 
     const checkId = ++welcomeBonusCheckRef.current;
     let cancelled = false;
+    let openTimer: number | null = null;
+    let waitingForIntro = false;
+
+    const scheduleOpenAfterIntro = () => {
+      if (cancelled || checkId !== welcomeBonusCheckRef.current) return;
+      openTimer = window.setTimeout(() => {
+        if (!cancelled && checkId === welcomeBonusCheckRef.current) {
+          setWelcomeOpen(true);
+        }
+      }, 350);
+    };
+
+    const handleIntroDone = () => {
+      if (!waitingForIntro) return;
+      waitingForIntro = false;
+      scheduleOpenAfterIntro();
+    };
+
+    const introPending =
+      location.pathname === '/dashboard' && !hasPlayedChristmasIntro();
+
     void (async () => {
       const claimedOnServer = await fetchWelcomeBonusClaimedOnServer(userId);
       if (cancelled || checkId !== welcomeBonusCheckRef.current) return;
@@ -237,13 +259,30 @@ export function AppLayout() {
         return;
       }
       setWelcomeClaimed(false);
-      setWelcomeOpen(true);
+
+      if (introPending && !hasPlayedChristmasIntro()) {
+        waitingForIntro = true;
+        window.addEventListener('dp:christmas-intro-done', handleIntroDone, {
+          once: true,
+        });
+      } else {
+        openTimer = window.setTimeout(() => {
+          if (!cancelled && checkId === welcomeBonusCheckRef.current) {
+            setWelcomeOpen(true);
+          }
+        }, 250);
+      }
     })();
 
     return () => {
       cancelled = true;
+      waitingForIntro = false;
+      window.removeEventListener('dp:christmas-intro-done', handleIntroDone);
+      if (openTimer !== null) {
+        window.clearTimeout(openTimer);
+      }
     };
-  }, [profileReady, userId]);
+  }, [location.pathname, profileReady, userId]);
 
   const handleClaimWelcomeBonus = useCallback(() => {
     const uid = userId;

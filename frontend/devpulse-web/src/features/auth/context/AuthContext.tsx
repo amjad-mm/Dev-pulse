@@ -38,12 +38,37 @@ export interface AuthContextValue {
   reportCallbackError: (message: string) => void;
   signInWithOAuth: (provider: OAuthProvider) => Promise<void>;
   signOut: (scope?: 'local' | 'global') => Promise<void>;
+  forceLocalSignOutAndRedirect: () => Promise<void>;
+  verifyAccountStillExists: () => Promise<boolean>;
   refreshProfile: () => Promise<UserProfile | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const VALID_ROLES: ProfileRole[] = ['student', 'mentor', 'super_admin'];
+
+const DELETED_USER_MSG_RE =
+  /user.*not.*exist|does not exist|jwt|invalid.*token|session.*missing|sub claim/i;
+const NETWORK_ERROR_MSG_RE =
+  /failed to fetch|networkerror|network request failed|load failed/i;
+
+function isTransientNetworkError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const message =
+    typeof (error as { message?: unknown }).message === 'string'
+      ? (error as { message: string }).message
+      : '';
+  return NETWORK_ERROR_MSG_RE.test(message);
+}
+
+function isDeletedOrInvalidAuthError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const record = error as { status?: unknown; message?: unknown };
+  const status = typeof record.status === 'number' ? record.status : null;
+  if (status === 401 || status === 403 || status === 404) return true;
+  const message = typeof record.message === 'string' ? record.message : '';
+  return DELETED_USER_MSG_RE.test(message);
+}
 
 const PROFILE_COLUMNS =
   'id, email, full_name, username, avatar_url, batch_code, domain, bio, skills, city, portfolio_url, github_url, linkedin_url, leetcode_url, role, is_banned, total_xp, current_streak, last_active_date, onboarding_completed, created_at, updated_at';
@@ -225,6 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userIdRef = useRef<string | null>(null);
   const profileRequestRef = useRef(0);
   const mountedRef = useRef(true);
+  const forcingSignOutRef = useRef(false);
 
   const applySignedInUser = useCallback(
     (authUser: SupabaseUser) => {
@@ -277,6 +303,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSignInProvider(null);
     setSignupMethod(null);
   }, [queryClient]);
+
+  const forceLocalSignOutAndRedirect = useCallback(async () => {
+    if (forcingSignOutRef.current) return;
+    forcingSignOutRef.current = true;
+    const client = getSupabaseClient();
+    try {
+      if (client) {
+        await client.auth.signOut({ scope: 'local' });
+      }
+    } catch {
+      // Ignore network/storage errors while forcing local sign-out.
+    } finally {
+      clearAuthState();
+      if (
+        typeof window !== 'undefined' &&
+        window.location.pathname !== '/login'
+      ) {
+        window.location.replace('/login');
+      }
+    }
+  }, [clearAuthState]);
+
+  const verifyAccountStillExists = useCallback(async (): Promise<boolean> => {
+    const client = getSupabaseClient();
+    if (!client) return false;
+    try {
+      const { data, error } = await client.auth.getUser();
+      if (error) {
+        if (isTransientNetworkError(error)) return true;
+        if (isDeletedOrInvalidAuthError(error) || !data?.user) {
+          await forceLocalSignOutAndRedirect();
+          return false;
+        }
+      }
+      if (!data?.user) {
+        await forceLocalSignOutAndRedirect();
+        return false;
+      }
+      return true;
+    } catch (err) {
+      if (isTransientNetworkError(err)) return true;
+      return true;
+    }
+  }, [forceLocalSignOutAndRedirect]);
 
   const loadProfileForUser = useCallback(
     async (authUser: SupabaseUser, showLoading = true): Promise<UserProfile> => {
@@ -339,7 +409,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data, error } = await client.auth.getSession();
         if (!active) return;
         if (!error && data.session?.user) {
+          forcingSignOutRef.current = false;
           applySignedInUser(data.session.user);
+          const stillExists = await verifyAccountStillExists();
+          if (!active || !stillExists) return;
           await loadProfileForUser(data.session.user, true);
         } else {
           clearAuthState();
@@ -364,6 +437,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         const authUser = session.user;
+        forcingSignOutRef.current = false;
         applySignedInUser(authUser);
         setLoading(false);
 
@@ -381,7 +455,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileRequestRef.current += 1;
       listener.subscription.unsubscribe();
     };
-  }, [applySignedInUser, clearAuthState, loadProfileForUser]);
+  }, [
+    applySignedInUser,
+    clearAuthState,
+    loadProfileForUser,
+    verifyAccountStillExists,
+  ]);
+
+  // Verify account existence on focus, visibility restore, 30s interval,
+  // and Realtime profile DELETE while signed in.
+  useEffect(() => {
+    const activeUserId = user?.id ?? null;
+    if (!activeUserId) return undefined;
+
+    const client = getSupabaseClient();
+    const runCheck = () => {
+      void verifyAccountStillExists();
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        runCheck();
+      }
+    };
+
+    window.addEventListener('focus', runCheck);
+    document.addEventListener('visibilitychange', handleVisibility);
+    const intervalId = window.setInterval(runCheck, 30_000);
+
+    const channel = client
+      ? client
+          .channel(`dp-profile-delete-${activeUserId}`)
+          .on(
+            'postgres_changes',
+            {
+              event: 'DELETE',
+              schema: 'public',
+              table: 'profiles',
+              filter: `id=eq.${activeUserId}`,
+            },
+            () => {
+              void forceLocalSignOutAndRedirect();
+            },
+          )
+          .subscribe()
+      : null;
+
+    return () => {
+      window.removeEventListener('focus', runCheck);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearInterval(intervalId);
+      if (client && channel) {
+        void client.removeChannel(channel);
+      }
+    };
+  }, [forceLocalSignOutAndRedirect, user?.id, verifyAccountStillExists]);
 
   const refreshProfile = useCallback(async (): Promise<UserProfile | null> => {
     const authUser = rawUserRef.current;
@@ -444,6 +572,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       reportCallbackError,
       signInWithOAuth,
       signOut,
+      forceLocalSignOutAndRedirect,
+      verifyAccountStillExists,
       refreshProfile,
     }),
     [
@@ -459,6 +589,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       reportCallbackError,
       signInWithOAuth,
       signOut,
+      forceLocalSignOutAndRedirect,
+      verifyAccountStillExists,
       refreshProfile,
     ],
   );

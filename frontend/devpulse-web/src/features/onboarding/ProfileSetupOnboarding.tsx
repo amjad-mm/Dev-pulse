@@ -65,6 +65,20 @@ const USERNAME_DEBOUNCE_MS = 350;
 const FULL_NAME_MAX_LENGTH = 80;
 const PASSWORD_MIN_LENGTH = 8;
 
+const AUTH_OR_FK_FAILURE_RE =
+  /23503|profiles_id_fkey|user.*not.*exist|does not exist|jwt|invalid.*token|session.*missing|sub claim|not authenticated/i;
+
+function isDeletedOrAuthFailure(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const record = err as { status?: unknown; code?: unknown; message?: unknown };
+  if (record.status === 401 || record.status === 403) return true;
+  if (record.code === '23503' || record.code === '401' || record.code === '403') {
+    return true;
+  }
+  const msg = typeof record.message === 'string' ? record.message : '';
+  return AUTH_OR_FK_FAILURE_RE.test(msg);
+}
+
 /**
  * Mandatory post-auth onboarding gate.
  *
@@ -85,6 +99,7 @@ export function ProfileSetupOnboarding({
     user,
     profile,
     refreshProfile,
+    forceLocalSignOutAndRedirect,
     signInProvider,
     signupMethod,
   } = useAuth();
@@ -410,6 +425,10 @@ export function ProfileSetupOnboarding({
         });
         if (!mountedRef.current) return;
         if (passwordError) {
+          if (isDeletedOrAuthFailure(passwordError)) {
+            await forceLocalSignOutAndRedirect();
+            return;
+          }
           setPasswordServerError(friendlyAuthError(passwordError));
           return;
         }
@@ -429,6 +448,10 @@ export function ProfileSetupOnboarding({
       if (!mountedRef.current) return;
 
       if (!result.ok) {
+        if (isDeletedOrAuthFailure(result)) {
+          await forceLocalSignOutAndRedirect();
+          return;
+        }
         if (result.code === 'username_taken') {
           setUsernameStatus('taken');
           setUsernameMessage('Username already taken');
@@ -440,6 +463,10 @@ export function ProfileSetupOnboarding({
 
       setStep(2);
     } catch (error) {
+      if (isDeletedOrAuthFailure(error)) {
+        await forceLocalSignOutAndRedirect();
+        return;
+      }
       if (mountedRef.current) {
         setStep1Error(friendlyAuthError(error));
       }
@@ -470,6 +497,10 @@ export function ProfileSetupOnboarding({
     if (!mountedRef.current) return;
 
     if (!result.ok) {
+      if (isDeletedOrAuthFailure(result)) {
+        await forceLocalSignOutAndRedirect();
+        return;
+      }
       setSaving(false);
       if (result.code === 'invalid_url') {
         setUrlError(result.message);
