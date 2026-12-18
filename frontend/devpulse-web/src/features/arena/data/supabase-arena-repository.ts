@@ -37,6 +37,8 @@ const SAVE_FALLBACK = 'Arena data could not be saved. Please try again.';
 const SIGN_IN_REQUIRED = 'Please sign in to use the Arena.';
 
 export const CHALLENGE_COLUMNS =
+  'id,slug,title,category,difficulty,duration_mins,xp_reward,prompt,starter_code,expected_keywords,is_active,options,metadata,created_at';
+export const LEGACY_CHALLENGE_COLUMNS =
   'id,title,category,difficulty,duration_mins,xp_reward,prompt,starter_code,expected_keywords,is_active,options,metadata,created_at';
 const PROFILE_COLUMNS =
   'id,full_name,batch_code,domain,avatar_url,total_xp,current_streak,last_active_date';
@@ -46,12 +48,15 @@ const TYPING_COLUMNS =
   'id,user_id,language,wpm,accuracy,mode,duration_seconds,word_count,created_at';
 const ACTIVITY_COLUMNS = 'id,action_type,points,reference_id,created_at';
 const LEADERBOARD_COLUMNS =
+  'id,full_name,avatar_url,batch_code,domain,total_xp,current_streak,solved_count,rank';
+const LEGACY_LEADERBOARD_COLUMNS =
   'id,full_name,avatar_url,batch_code,domain,total_xp,current_streak,rank';
 
 type Dict = Record<string, unknown>;
 
 export interface ChallengeRow {
   id: string;
+  slug?: string | null;
   title: string;
   category: string;
   difficulty: string;
@@ -116,11 +121,55 @@ interface LeaderboardViewRow {
   domain: string | null;
   total_xp: number | null;
   current_streak: number | null;
+  solved_count?: number | null;
+  challenges_solved?: number | null;
   rank: number | null;
 }
 
 function isRecord(value: unknown): value is Dict {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function errorMessageOf(error: unknown): string {
+  if (typeof error === 'string') return error;
+  if (error instanceof Error) return error.message;
+  if (isRecord(error) && typeof error.message === 'string') return error.message;
+  return '';
+}
+
+/**
+ * Detects a PostgREST/Postgres error caused by querying a column that is not
+ * present yet (for example before migration 0021 adds `slug`/`solved_count`).
+ */
+export function isMissingColumnError(error: unknown, column: string): boolean {
+  const message = errorMessageOf(error).toLowerCase();
+  if (!message) return false;
+  const target = column.toLowerCase();
+  return (
+    message.includes(target) &&
+    (message.includes('does not exist') ||
+      message.includes('schema cache') ||
+      message.includes('could not find') ||
+      message.includes('unknown column') ||
+      message.includes('no such column'))
+  );
+}
+
+/**
+ * Runs a PostgREST query selecting optional new columns and retries with a
+ * legacy column list when the deploy has not applied the matching migration yet.
+ */
+export async function withOptionalColumn<TResult extends { error: unknown }>(
+  run: (columns: string) => PromiseLike<TResult>,
+  fullColumns: string,
+  fallbackColumns: string,
+  optionalColumn: string,
+): Promise<TResult> {
+  const result = await run(fullColumns);
+  if (result.error && isMissingColumnError(result.error, optionalColumn)) {
+    return run(fallbackColumns);
+  }
+  return result;
 }
 
 function asString(value: unknown, fallback = ''): string {
@@ -194,17 +243,20 @@ function mapOptionLabels(raw: unknown): Array<{ id: string; label: string }> | u
   if (!Array.isArray(raw)) return undefined;
   const options: Array<{ id: string; label: string }> = [];
   for (const entry of raw) {
-    let label: string | null = null;
-    if (typeof entry === 'string') {
-      label = entry;
-    } else if (isRecord(entry) && typeof entry.label === 'string') {
-      label = entry.label;
-    }
-    if (!label || label.trim().length === 0) continue;
+    const rawId =
+      isRecord(entry) && typeof entry.id === 'string' ? entry.id.trim() : '';
+    const label =
+      typeof entry === 'string'
+        ? entry.trim()
+        : isRecord(entry) && typeof entry.label === 'string'
+          ? entry.label.trim()
+          : '';
+    if (!label) continue;
     const index = options.length;
     const id =
-      index < 26 ? String.fromCharCode(97 + index) : `o${index + 1}`;
-    options.push({ id, label: label.trim() });
+      rawId ||
+      (index < 26 ? String.fromCharCode(97 + index) : `o${index + 1}`);
+    options.push({ id, label });
   }
   return options.length > 0 ? options : undefined;
 }
@@ -218,13 +270,28 @@ export function mapChallengeRow(row: ChallengeRow): ArenaChallengeDefinition | n
       ? metadata.hint.trim()
       : 'Break the problem into smaller steps and check every requirement before submitting.';
   const prompt = asString(row.prompt).trim();
+  let description = prompt;
+  let promptDetails = prompt;
+  if (category === 'logic') {
+    const splitIndex = prompt.indexOf('\n\n');
+    if (splitIndex > 0) {
+      description = prompt.slice(0, splitIndex).trim();
+      promptDetails = prompt.slice(splitIndex + 2).trim() || description;
+    }
+  }
+  const rawId = asString(row.id).trim();
+  const slug =
+    typeof row.slug === 'string' && row.slug.trim().length > 0
+      ? row.slug.trim()
+      : null;
 
   return {
-    id: row.id,
+    id: slug ?? rawId,
+    ...(slug ? { slug } : {}),
     title: asString(row.title).trim() || 'Untitled challenge',
     category,
     difficulty: mapDifficulty(asString(row.difficulty)),
-    // Normalize legacy 50 XP seed rows so Coding Challenges display 10 XP.
+    // Coding Challenges pay the flat SQL `challenge_solved` reward (50 XP).
     xp:
       row.category === 'Coding Challenges'
         ? XP_RULES.challenge_solved
@@ -232,8 +299,8 @@ export function mapChallengeRow(row: ChallengeRow): ArenaChallengeDefinition | n
     actionType: actionTypeForCategory(row.category),
     duration: `${Math.max(0, Math.round(asNumber(row.duration_mins, 15)))} mins`,
     language: languageForCategory(row.category),
-    description: prompt,
-    promptDetails: asString(row.prompt),
+    description,
+    promptDetails,
     starterCode: asString(row.starter_code),
     hint,
     testCases: [],
@@ -241,6 +308,7 @@ export function mapChallengeRow(row: ChallengeRow): ArenaChallengeDefinition | n
     metadata,
     options: mapOptionLabels(row.options),
     dataSource: 'supabase',
+    sourceId: rawId,
   };
 }
 
@@ -321,6 +389,42 @@ function parseRpcNumber(data: unknown): number {
   return Math.max(0, Math.round(asNumber(data, 0)));
 }
 
+/** Resolves a challenge row by canonical slug first, then raw UUID id. */
+async function loadChallengeRowByIdentifier(
+  supabase: SupabaseClient,
+  identifier: string,
+): Promise<{ data: ChallengeRow | null; error: unknown }> {
+  const slugResult = await supabase
+    .from('challenges')
+    .select(CHALLENGE_COLUMNS)
+    .eq('slug', identifier)
+    .maybeSingle();
+  if (!slugResult.error) {
+    if (slugResult.data) {
+      return { data: slugResult.data as unknown as ChallengeRow, error: null };
+    }
+  } else if (!isMissingColumnError(slugResult.error, 'slug')) {
+    return { data: null, error: slugResult.error };
+  }
+
+  let idResult = await supabase
+    .from('challenges')
+    .select(CHALLENGE_COLUMNS)
+    .eq('id', identifier)
+    .maybeSingle();
+  if (idResult.error && isMissingColumnError(idResult.error, 'slug')) {
+    idResult = await supabase
+      .from('challenges')
+      .select(LEGACY_CHALLENGE_COLUMNS)
+      .eq('id', identifier)
+      .maybeSingle();
+  }
+  return {
+    data: (idResult.data as unknown as ChallengeRow | null) ?? null,
+    error: idResult.error,
+  };
+}
+
 export class SupabaseArenaRepository implements ArenaRepository {
   /** Serializes mutations so concurrent callers cannot interleave attempts. */
   private tail: Promise<unknown> = Promise.resolve();
@@ -355,11 +459,17 @@ export class SupabaseArenaRepository implements ArenaRepository {
       activityResult,
       leaderboardResult,
     ] = await Promise.all([
-      supabase
-        .from('challenges')
-        .select(CHALLENGE_COLUMNS)
-        .eq('is_active', true)
-        .order('created_at', { ascending: true }),
+      withOptionalColumn(
+        (columns) =>
+          supabase
+            .from('challenges')
+            .select(columns)
+            .eq('is_active', true)
+            .order('created_at', { ascending: true }),
+        CHALLENGE_COLUMNS,
+        LEGACY_CHALLENGE_COLUMNS,
+        'slug',
+      ),
       supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', uid).maybeSingle(),
       supabase
         .from('challenge_submissions')
@@ -378,11 +488,17 @@ export class SupabaseArenaRepository implements ArenaRepository {
         .eq('user_id', uid)
         .order('created_at', { ascending: true })
         .limit(1000),
-      supabase
-        .from('leaderboard_view')
-        .select(LEADERBOARD_COLUMNS)
-        .order('rank', { ascending: true })
-        .limit(200),
+      withOptionalColumn(
+        (columns) =>
+          supabase
+            .from('leaderboard_view')
+            .select(columns)
+            .order('rank', { ascending: true })
+            .limit(200),
+        LEADERBOARD_COLUMNS,
+        LEGACY_LEADERBOARD_COLUMNS,
+        'solved_count',
+      ),
     ]);
 
     const queryError =
@@ -400,7 +516,16 @@ export class SupabaseArenaRepository implements ArenaRepository {
     const catalog = challengeRows
       .map(mapChallengeRow)
       .filter((challenge): challenge is ArenaChallengeDefinition => challenge !== null);
-    const catalogById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+    const catalogById = new Map<string, ArenaChallengeDefinition>();
+    const catalogByRawId = new Map<string, ArenaChallengeDefinition>();
+    for (const challenge of catalog) {
+      catalogById.set(challenge.id, challenge);
+      const rawId =
+        typeof challenge.sourceId === 'string' && challenge.sourceId.trim().length > 0
+          ? challenge.sourceId.trim()
+          : challenge.id;
+      catalogByRawId.set(rawId, challenge);
+    }
 
     const profile = (profileResult.data ?? null) as unknown as ProfileRow | null;
     const viewer: ArenaViewer = {
@@ -414,13 +539,15 @@ export class SupabaseArenaRepository implements ArenaRepository {
     const submissionRows = (submissionsResult.data ?? []) as unknown as SubmissionRow[];
     const submissions: ArenaSubmission[] = [];
     for (const row of submissionRows) {
-      const challenge = catalogById.get(row.challenge_id);
+      const rawChallengeId = asString(row.challenge_id);
+      const challenge =
+        catalogByRawId.get(rawChallengeId) ?? catalogById.get(rawChallengeId);
       if (!challenge) continue;
       const passed = row.status === 'passed';
       const submittedAt = asString(row.updated_at) || asString(row.created_at);
       submissions.push({
         id: row.id,
-        challengeId: row.challenge_id,
+        challengeId: challenge.id,
         category: challenge.category,
         passed,
         submittedAt,
@@ -490,18 +617,21 @@ export class SupabaseArenaRepository implements ArenaRepository {
     const today = toIstDate();
 
     const leaderboardRows = (leaderboardResult.data ?? []) as unknown as LeaderboardViewRow[];
-    const leaderboard: ArenaLeaderboardRow[] = leaderboardRows.map((row, index) => ({
-      id: asString(row.id),
-      rank: Math.max(1, Math.round(asNumber(row.rank, index + 1))),
-      name: asString(row.full_name) || 'DevPulse Member',
-      batch: asString(row.batch_code),
-      track: asString(row.domain),
-      avatar: asString(row.avatar_url),
-      xp: Math.max(0, Math.round(asNumber(row.total_xp))),
-      solved: 0,
-      streakDays: Math.max(0, Math.round(asNumber(row.current_streak))),
-      isMe: row.id === uid,
-    }));
+    const leaderboard: ArenaLeaderboardRow[] = leaderboardRows.map((row, index) => {
+      const solvedRaw = Number(row.solved_count ?? row.challenges_solved ?? 0);
+      return {
+        id: asString(row.id),
+        rank: Math.max(1, Math.round(asNumber(row.rank, index + 1))),
+        name: asString(row.full_name) || 'DevPulse Member',
+        batch: asString(row.batch_code),
+        track: asString(row.domain),
+        avatar: asString(row.avatar_url),
+        xp: Math.max(0, Math.round(asNumber(row.total_xp))),
+        solved: Number.isFinite(solvedRaw) ? Math.max(0, Math.round(solvedRaw)) : 0,
+        streakDays: Math.max(0, Math.round(asNumber(row.current_streak))),
+        isMe: row.id === uid,
+      };
+    });
 
     return {
       viewer,
@@ -648,15 +778,10 @@ export class SupabaseArenaRepository implements ArenaRepository {
       try {
         const supabase = requireSupabaseClient();
         const uid = await this.resolveUserId(supabase);
-        const { data: challengeData, error: challengeError } = await supabase
-          .from('challenges')
-          .select(CHALLENGE_COLUMNS)
-          .eq('id', input.challengeId)
-          .maybeSingle();
+        const { data: challengeRow, error: challengeError } =
+          await loadChallengeRowByIdentifier(supabase, input.challengeId);
         if (challengeError) throw challengeError;
-        const challenge = challengeData
-          ? mapChallengeRow(challengeData as unknown as ChallengeRow)
-          : null;
+        const challenge = challengeRow ? mapChallengeRow(challengeRow) : null;
         if (!challenge || challenge.category !== 'coding') {
           return {
             passed: false,
@@ -673,13 +798,15 @@ export class SupabaseArenaRepository implements ArenaRepository {
           };
         }
 
+        const dbChallengeId =
+          asString(challenge.sourceId).trim() || challenge.id;
         const code = typeof input.code === 'string' ? input.code : '';
         const evaluation = evaluateCodingChallenge(challenge, code);
 
         const { data: existingData, error: existingError } = await supabase
           .from('challenge_submissions')
           .select('id,status,xp_awarded,attempts')
-          .eq('challenge_id', challenge.id)
+          .eq('challenge_id', dbChallengeId)
           .eq('user_id', uid)
           .limit(1);
         if (existingError) throw existingError;
@@ -707,7 +834,7 @@ export class SupabaseArenaRepository implements ArenaRepository {
           const { error: insertError } = await supabase
             .from('challenge_submissions')
             .insert({
-              challenge_id: challenge.id,
+              challenge_id: dbChallengeId,
               user_id: uid,
               code,
               status: nextStatus,
@@ -724,7 +851,7 @@ export class SupabaseArenaRepository implements ArenaRepository {
             'award_activity_xp',
             {
               p_action_type: challenge.actionType,
-              p_reference_id: challenge.id,
+              p_reference_id: dbChallengeId,
             },
           );
           if (rpcError) throw rpcError;
@@ -734,7 +861,7 @@ export class SupabaseArenaRepository implements ArenaRepository {
             const { error: xpError } = await supabase
               .from('challenge_submissions')
               .update({ xp_awarded: nextXp })
-              .eq('challenge_id', challenge.id)
+              .eq('challenge_id', dbChallengeId)
               .eq('user_id', uid);
             if (xpError) throw xpError;
           }
@@ -762,15 +889,10 @@ export class SupabaseArenaRepository implements ArenaRepository {
       try {
         const supabase = requireSupabaseClient();
         const uid = await this.resolveUserId(supabase);
-        const { data: challengeData, error: challengeError } = await supabase
-          .from('challenges')
-          .select(CHALLENGE_COLUMNS)
-          .eq('id', input.challengeId)
-          .maybeSingle();
+        const { data: challengeRow, error: challengeError } =
+          await loadChallengeRowByIdentifier(supabase, input.challengeId);
         if (challengeError) throw challengeError;
-        const challenge = challengeData
-          ? mapChallengeRow(challengeData as unknown as ChallengeRow)
-          : null;
+        const challenge = challengeRow ? mapChallengeRow(challengeRow) : null;
         if (!challenge || challenge.category !== 'logic') {
           return {
             passed: false,
@@ -860,10 +982,12 @@ export class SupabaseArenaRepository implements ArenaRepository {
           };
         }
 
+        const dbChallengeId =
+          asString(challenge.sourceId).trim() || challenge.id;
         const { data: rpcData, error: rpcError } = await supabase.rpc(
           'verify_reasoning_answer',
           {
-            p_challenge_id: challenge.id,
+            p_challenge_id: dbChallengeId,
             p_answer: option.label,
           },
         );

@@ -109,8 +109,8 @@ describe('Coding workspace UI and wiring', () => {
     expect(html).toContain('data-coding-workspace="true"');
     expect(html).toContain('1. Two Sum');
     expect(html).toContain('All Problems');
-    expect(html).toContain('+10 XP on first solve');
-    expect(html).not.toContain('+50 XP');
+    expect(html).toContain('+50 XP on first solve');
+    expect(html).not.toContain('+10 XP on first solve');
     expect(html).toContain('Easy');
     expect(html).toContain('Arrays &amp; Hashing');
 
@@ -182,7 +182,7 @@ describe('Coding workspace UI and wiring', () => {
       }),
     );
     expect(html).toContain('✓ Solved');
-    expect(html).not.toContain('+10 XP on first solve');
+    expect(html).not.toContain('+50 XP on first solve');
     expect(html).not.toContain('+50 XP');
     expect(html).toContain('aria-label="Previous problem"');
     expect(html).toContain('aria-label="Next problem: Balanced Bracket Checker"');

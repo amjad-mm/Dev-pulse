@@ -12,13 +12,11 @@ import { CODING_CHALLENGE_CATALOG } from '../lib/coding/catalog';
 import {
   BATTLE_COUNTDOWN_SECONDS,
   BATTLE_XP_RUNNER_UP,
-  BATTLE_XP_RUNNER_UP_FINISHED,
   BATTLE_XP_WINNER,
   battleChannelName,
   calculateBattleXp,
   countdownLabel,
   generateRoomCode,
-  isFinishedBeforeTimeout,
   resolveBattleOutcome,
   selectBattleQuestions,
 } from '../lib/live-battle/engine';
@@ -54,7 +52,7 @@ import {
 const CHALLENGER = '11111111-1111-4111-8111-111111111111';
 const OPPONENT = '22222222-2222-4222-8222-222222222222';
 const BATTLE_CHALLENGES = (codingChallenges as CodingProblemDefinition[]).map(
-  challengeRowFromFixture,
+  (challenge) => challengeRowFromFixture(challenge),
 );
 
 const JS_REFERENCES: Record<string, string> = {
@@ -374,10 +372,9 @@ describe('live battle domain helpers', () => {
     expect(parseBattleCodeColumn('')).toEqual({ kind: 'empty' });
   });
 
-  it('applies +5 winner, +2 runner-up, +3 runner-up finish bonus and 0 forfeit/cancel XP', () => {
-    expect(BATTLE_XP_WINNER).toBe(5);
-    expect(BATTLE_XP_RUNNER_UP).toBe(2);
-    expect(BATTLE_XP_RUNNER_UP_FINISHED).toBe(3);
+  it('applies +75 winner, +25 runner-up/draw and 0 forfeit/cancel XP', () => {
+    expect(BATTLE_XP_WINNER).toBe(75);
+    expect(BATTLE_XP_RUNNER_UP).toBe(25);
 
     expect(
       calculateBattleXp({
@@ -386,7 +383,7 @@ describe('live battle domain helpers', () => {
         allSolved: true,
         finishedBeforeTimeout: true,
       }),
-    ).toBe(5);
+    ).toBe(75);
     expect(
       calculateBattleXp({
         viewerId: 'b',
@@ -394,7 +391,8 @@ describe('live battle domain helpers', () => {
         allSolved: false,
         finishedBeforeTimeout: false,
       }),
-    ).toBe(2);
+    ).toBe(25);
+    // No separate finish bonus: an all-solved runner-up still gets +25.
     expect(
       calculateBattleXp({
         viewerId: 'b',
@@ -402,8 +400,8 @@ describe('live battle domain helpers', () => {
         allSolved: true,
         finishedBeforeTimeout: true,
       }),
-    ).toBe(3);
-    // Runner-up who finished after the timeout only gets +2.
+    ).toBe(25);
+    // Runner-up who finished after the timeout gets the same +25.
     expect(
       calculateBattleXp({
         viewerId: 'b',
@@ -411,7 +409,7 @@ describe('live battle domain helpers', () => {
         allSolved: true,
         finishedBeforeTimeout: false,
       }),
-    ).toBe(2);
+    ).toBe(25);
     expect(
       calculateBattleXp({
         viewerId: 'a',
@@ -429,7 +427,7 @@ describe('live battle domain helpers', () => {
         finishedBeforeTimeout: false,
         forfeitedBy: 'a',
       }),
-    ).toBe(5);
+    ).toBe(75);
     expect(
       calculateBattleXp({
         viewerId: 'a',
@@ -440,11 +438,13 @@ describe('live battle domain helpers', () => {
       }),
     ).toBe(0);
     expect(
-      isFinishedBeforeTimeout('2026-01-01T00:10:00.000Z', '2026-01-01T00:10:00.000Z'),
-    ).toBe(true);
-    expect(
-      isFinishedBeforeTimeout('2026-01-01T00:10:01.000Z', '2026-01-01T00:10:00.000Z'),
-    ).toBe(false);
+      calculateBattleXp({
+        viewerId: 'a',
+        winnerId: null,
+        allSolved: true,
+        finishedBeforeTimeout: true,
+      }),
+    ).toBe(25);
   });
 
   it('resolves forfeit, first-solve, tie and timeout outcomes deterministically', () => {
@@ -687,7 +687,7 @@ describe('live battle repository — rooms, invites and realtime persistence', (
     expect(declinedEntry?.xpAwarded).toBe(0);
   });
 
-  it('starts a battle, writes answer envelopes, awards +5/+2 XP on first solve and creates a rematch', async () => {
+  it('starts a battle, writes answer envelopes, awards +75/+25 XP on first solve and creates a rematch', async () => {
     const { harness, repository, asUser, battleId, entry, started } =
       await createStartedBattle({ difficulty: 'Easy', questionCount: 1, roomCode: true });
 
@@ -732,12 +732,12 @@ describe('live battle repository — rooms, invites and realtime persistence', (
     expect(solved.outcome.passed).toBe(true);
     expect(solved.outcome.completed).toBe(true);
     expect(solved.outcome.won).toBe(true);
-    expect(solved.outcome.xpAwarded).toBe(5);
+    expect(solved.outcome.xpAwarded).toBe(75);
     expect(solved.outcome.completionReason).toBe('first-solve');
     const winnerEntry = solved.snapshot.battles.find((battle) => battle.id === battleId);
     expect(winnerEntry?.status).toBe('completed');
     expect(winnerEntry?.winnerId).toBe(CHALLENGER);
-    expect(winnerEntry?.xpAwarded).toBe(5);
+    expect(winnerEntry?.xpAwarded).toBe(75);
     expect(winnerEntry?.xpServerAwarded).toBeGreaterThan(0);
     expect(winnerEntry?.canRematch).toBe(true);
 
@@ -749,14 +749,14 @@ describe('live battle repository — rooms, invites and realtime persistence', (
     const winnerProfile = harness.db.tables.profiles.find((row) => row.id === CHALLENGER);
     expect(winnerProfile?.total_xp).toBe(75);
 
-    // Opponent sees the completed result with runner-up +2 XP.
+    // Opponent sees the completed result with runner-up +25 XP.
     asUser(OPPONENT);
     const opponentSnapshot = await repository.load();
     const loserEntry = opponentSnapshot.battles.find((battle) => battle.id === battleId);
     expect(loserEntry?.status).toBe('completed');
     expect(loserEntry?.viewerWon).toBe(false);
     expect(loserEntry?.winnerId).toBe(CHALLENGER);
-    expect(loserEntry?.xpAwarded).toBe(2);
+    expect(loserEntry?.xpAwarded).toBe(25);
     expect(loserEntry?.completionReason).toBe('first-solve');
     const loserLog = harness.db.tables.activity_logs.find(
       (row) => row.user_id === OPPONENT && row.reference_id === battleId,
@@ -807,13 +807,13 @@ describe('live battle repository — rooms, invites and realtime persistence', (
     expect(opponentQ1.outcome.solvedCount).toBe(1);
     expect(opponentQ1.outcome.completed).toBe(false);
 
-    // Challenger solves Q2 and wins; opponent is runner-up with 1/2 solved → +2.
+    // Challenger solves Q2 and wins; opponent is runner-up with 1/2 solved ? +25.
     asUser(CHALLENGER);
     const q2 = await repository.submitCode(battleId, secondSolution, 1);
     expect(q2.outcome.passed).toBe(true);
     expect(q2.outcome.completed).toBe(true);
     expect(q2.outcome.won).toBe(true);
-    expect(q2.outcome.xpAwarded).toBe(5);
+    expect(q2.outcome.xpAwarded).toBe(75);
     expect(q2.outcome.solvedCount).toBe(2);
     expect(q2.snapshot.battles.find((battle) => battle.id === battleId)?.winnerId).toBe(
       CHALLENGER,
@@ -824,7 +824,7 @@ describe('live battle repository — rooms, invites and realtime persistence', (
     const runnerUp = opponentResult.battles.find((battle) => battle.id === battleId);
     expect(runnerUp?.mySolvedCount).toBe(1);
     expect(runnerUp?.opponentSolvedCount).toBe(2);
-    expect(runnerUp?.xpAwarded).toBe(2);
+    expect(runnerUp?.xpAwarded).toBe(25);
     expect(runnerUp?.completionReason).toBe('first-solve');
   });
 
@@ -856,7 +856,7 @@ describe('live battle repository — rooms, invites and realtime persistence', (
     expect(finalEntry?.status).toBe('completed');
     expect(finalEntry?.winnerId).toBe(OPPONENT);
     expect(finalEntry?.completionReason).toBe('timeout');
-    expect(finalEntry?.xpAwarded).toBe(2);
+    expect(finalEntry?.xpAwarded).toBe(25);
     expect(finalEntry?.mySolvedCount).toBe(0);
     expect(finalEntry?.opponentSolvedCount).toBe(1);
 
@@ -870,7 +870,7 @@ describe('live battle repository — rooms, invites and realtime persistence', (
     expect(rowAfter?.winner_id).toBe(OPPONENT);
   });
 
-  it('handles opponent forfeit and disconnect claim with 0 XP for the forfeiter and +5 for the winner', async () => {
+  it('handles opponent forfeit and disconnect claim with 0 XP for the forfeiter and +75 for the winner', async () => {
     const forfeited = await createStartedBattle({ difficulty: 'Easy', questionCount: 1 });
     forfeited.asUser(OPPONENT);
     const afterForfeit = await forfeited.repository.forfeitBattle(forfeited.battleId);
@@ -889,7 +889,7 @@ describe('live battle repository — rooms, invites and realtime persistence', (
       (battle) => battle.id === forfeited.battleId,
     );
     expect(winnerEntry?.viewerWon).toBe(true);
-    expect(winnerEntry?.xpAwarded).toBe(5);
+    expect(winnerEntry?.xpAwarded).toBe(75);
     expect(winnerEntry?.forfeitedBy).toBe(OPPONENT);
 
     const claimed = await createStartedBattle({ difficulty: 'Easy', questionCount: 1 });
@@ -901,7 +901,7 @@ describe('live battle repository — rooms, invites and realtime persistence', (
     expect(claimedEntry?.status).toBe('completed');
     expect(claimedEntry?.winnerId).toBe(CHALLENGER);
     expect(claimedEntry?.forfeitedBy).toBe(OPPONENT);
-    expect(claimedEntry?.xpAwarded).toBe(5);
+    expect(claimedEntry?.xpAwarded).toBe(75);
   });
 
   it('handles opponent cancellation after start attempt and keeps cancelled battle non-submittable', async () => {
@@ -967,7 +967,7 @@ describe('live battle repository — rooms, invites and realtime persistence', (
     void repository;
   });
 
-  it('awards +3 XP to a runner-up who solved every question before timeout', async () => {
+  it('awards +25 XP to a runner-up who solved every question before timeout', async () => {
     const { harness, repository, asUser, battleId, entry } =
       await createStartedBattle({ difficulty: 'Easy', questionCount: 1 });
     const startedMs = Date.parse(entry.startedAt ?? '');
@@ -1012,14 +1012,14 @@ describe('live battle repository — rooms, invites and realtime persistence', (
     expect(runnerUpEntry?.winnerId).toBe(CHALLENGER);
     expect(runnerUpEntry?.completionReason).toBe('all-solved');
     expect(runnerUpEntry?.mySolvedCount).toBe(1);
-    expect(runnerUpEntry?.xpAwarded).toBe(3);
+    expect(runnerUpEntry?.xpAwarded).toBe(25);
     expect(runnerUpEntry?.xpServerAwarded).toBeGreaterThan(0);
 
     asUser(CHALLENGER);
     const winnerSnapshot = await repository.load();
     const winnerEntry = winnerSnapshot.battles.find((battle) => battle.id === battleId);
     expect(winnerEntry?.winnerId).toBe(CHALLENGER);
-    expect(winnerEntry?.xpAwarded).toBe(5);
+    expect(winnerEntry?.xpAwarded).toBe(75);
   });
 });
 
@@ -1189,7 +1189,7 @@ describe('live battle UI rendering', () => {
       }),
     );
     expect(modalHtml).toContain('Victory!');
-    expect(modalHtml).toContain('+5');
+    expect(modalHtml).toContain('+75');
     expect(modalHtml).toContain('Rematch');
     expect(modalHtml).toContain('Back to Lobby');
   });

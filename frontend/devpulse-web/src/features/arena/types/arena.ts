@@ -79,6 +79,8 @@ export type ArenaDataSource = 'supabase' | 'static-fallback';
 
 export interface ArenaChallengeDefinition {
   id: string;
+  /** Stable challenge slug from `public.challenges.slug` when seeded. */
+  slug?: string | null;
   title: string;
   category: ArenaCategory;
   difficulty: 'Easy' | 'Medium' | 'Hard';

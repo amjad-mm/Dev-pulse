@@ -16,6 +16,7 @@ import { challengeReceiptKey } from './xp-rules';
 import { toIstDate } from '../lib/date';
 import { getDefaultStorage, type StorageLike } from '../lib/coding/drafts';
 import {
+  LOCAL_LOGIC_OFFLINE_WARNING,
   evaluateLocalReasoningAnswer,
   mergeLocalLogicSnapshot,
   readLocalLogicProgress,
@@ -71,10 +72,13 @@ function emptyBaseSnapshot(now: Date): ArenaSnapshot {
 /**
  * Local-first Arena repository wrapper.
  *
- * Logical Reasoning is fully local: the curated 40-question catalog is always
- * merged into the snapshot, and `lr-*` answers are graded and persisted in the
- * browser without calling Supabase RPCs. Coding, typing, and legacy reasoning
- * IDs continue to delegate to the Supabase repository.
+ * Logical Reasoning loads its 40 curated questions into the snapshot, submits
+ * `lr-*` answers to Supabase first (persisting `challenge_submissions` and
+ * awarding `reasoning_solved` server XP), and only falls back to local grading
+ * plus the optional `devpulse:arena-logic-progress` browser cache when Supabase
+ * is unavailable or the viewer is unauthenticated. Online snapshots never add
+ * cached local XP on top of `profiles.total_xp`. Coding, typing, and legacy
+ * reasoning IDs continue to delegate to the Supabase repository.
  */
 export class LocalFirstArenaRepository implements ArenaRepository {
   private readonly base: ArenaRepository;
@@ -123,17 +127,58 @@ export class LocalFirstArenaRepository implements ArenaRepository {
   private mergeSnapshot(
     base: ArenaSnapshot,
     operationWarning?: string | null,
+    online = true,
   ): ArenaSnapshot {
     const read = this.readProgress();
     const warning = combineWarnings(read.warning, operationWarning);
-    return mergeLocalLogicSnapshot(base, read.progress, warning);
+    return mergeLocalLogicSnapshot(base, read.progress, warning, { online });
+  }
+
+  private cacheReasoningCompletion(
+    challenge: LogicChallengeDefinition,
+    input: ReasoningSubmissionInput,
+  ): void {
+    const storage = this.resolveStorage();
+    if (!storage) return;
+    const read = readLocalLogicProgress(storage);
+    if (read.progress.completions[challenge.id]) return;
+    const completion: LocalLogicCompletion = {
+      challengeId: challenge.id,
+      optionId: input.optionId,
+      explanation: typeof input.explanation === 'string' ? input.explanation : '',
+      xpAwarded: challenge.xp,
+      completedAt: this.now().toISOString(),
+    };
+    // Best-effort offline cache mirror only; online server state stays authoritative.
+    writeLocalLogicProgress(
+      {
+        completions: {
+          ...read.progress.completions,
+          [challenge.id]: completion,
+        },
+      },
+      storage,
+    );
   }
 
   async load(): Promise<ArenaSnapshot> {
     return this.enqueue(async () => {
-      const base = await this.base.load();
-      this.lastBaseSnapshot = base;
-      return this.mergeSnapshot(base);
+      try {
+        const base = await this.base.load();
+        this.lastBaseSnapshot = base;
+        return this.mergeSnapshot(base, undefined, true);
+      } catch (error) {
+        const fallbackBase =
+          this.lastBaseSnapshot ?? emptyBaseSnapshot(this.now());
+        const message =
+          error instanceof Error
+            ? error.message
+            : typeof error === 'string'
+              ? error
+              : null;
+        const warning = combineWarnings(LOCAL_LOGIC_OFFLINE_WARNING, message);
+        return this.mergeSnapshot(fallbackBase, warning, false);
+      }
     });
   }
 
@@ -173,16 +218,51 @@ export class LocalFirstArenaRepository implements ArenaRepository {
         this.lastBaseSnapshot = outcome.snapshot;
         return {
           ...outcome,
-          snapshot: this.mergeSnapshot(outcome.snapshot),
+          snapshot: this.mergeSnapshot(outcome.snapshot, undefined, true),
         };
       }
-      return this.submitLocalReasoningAnswer(challenge, input);
+      try {
+        const outcome = await this.base.submitReasoningAnswer(input);
+        const unknownChallenge =
+          !outcome.passed &&
+          outcome.checks.some(
+            (check) => check.label === 'Unknown reasoning challenge',
+          );
+        if (unknownChallenge) {
+          return this.submitLocalReasoningAnswer(
+            challenge,
+            input,
+            LOCAL_LOGIC_OFFLINE_WARNING,
+          );
+        }
+        this.lastBaseSnapshot = outcome.snapshot;
+        if (outcome.passed) {
+          this.cacheReasoningCompletion(challenge, input);
+        }
+        return {
+          ...outcome,
+          snapshot: this.mergeSnapshot(outcome.snapshot, undefined, true),
+        };
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : typeof error === 'string'
+              ? error
+              : null;
+        return this.submitLocalReasoningAnswer(
+          challenge,
+          input,
+          combineWarnings(LOCAL_LOGIC_OFFLINE_WARNING, message),
+        );
+      }
     });
   }
 
   private submitLocalReasoningAnswer(
     challenge: LogicChallengeDefinition,
     input: ReasoningSubmissionInput,
+    baseWarning?: string | null,
   ): SubmissionOutcome {
     const baseSnapshot = this.lastBaseSnapshot ?? emptyBaseSnapshot(this.now());
     const read = this.readProgress();
@@ -195,9 +275,18 @@ export class LocalFirstArenaRepository implements ArenaRepository {
     if (evaluation.passed) {
       const existing = read.progress.completions[challenge.id];
       const receiptKey = challengeReceiptKey(challenge.id, 'reasoning_solved');
-      const alreadyRewardedOnBase = baseSnapshot.rewardReceipts.some(
-        (receipt) => receipt.key === receiptKey,
-      );
+      const alreadyRewardedOnBase =
+        baseSnapshot.solvedChallengeIds.includes(challenge.id) ||
+        baseSnapshot.submissions.some(
+          (submission) => submission.challengeId === challenge.id && submission.passed,
+        ) ||
+        baseSnapshot.rewardReceipts.some(
+          (receipt) =>
+            receipt.actionType === 'reasoning_solved' &&
+            (receipt.referenceId === challenge.id ||
+              receipt.referenceId.startsWith(`lr:${challenge.id}:`) ||
+              receipt.key === receiptKey),
+        );
 
       if (existing || alreadyRewardedOnBase) {
         alreadyClaimed = true;
@@ -219,20 +308,23 @@ export class LocalFirstArenaRepository implements ArenaRepository {
         );
         if (writeResult.ok) {
           this.unsavedCompletions = {};
-          xpAwarded = challenge.xp;
         } else {
           this.unsavedCompletions = {
             ...this.unsavedCompletions,
             [challenge.id]: completion,
           };
           writeWarning = writeResult.warning;
-          xpAwarded = challenge.xp;
         }
+        xpAwarded = challenge.xp;
       }
     }
 
-    const snapshot = this.mergeSnapshot(baseSnapshot, writeWarning);
-    const warning = combineWarnings(read.warning, writeWarning);
+    const snapshot = this.mergeSnapshot(
+      baseSnapshot,
+      combineWarnings(writeWarning, baseWarning),
+      false,
+    );
+    const warning = combineWarnings(read.warning, writeWarning, baseWarning);
     return {
       passed: evaluation.passed,
       xpAwarded,

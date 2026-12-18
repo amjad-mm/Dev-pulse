@@ -5,9 +5,8 @@ import type {
   LiveBattleQuestionCount,
 } from '../../types/live-battle';
 
-export const BATTLE_XP_WINNER = 5;
-export const BATTLE_XP_RUNNER_UP = 2;
-export const BATTLE_XP_RUNNER_UP_FINISHED = 3;
+export const BATTLE_XP_WINNER = 75;
+export const BATTLE_XP_RUNNER_UP = 25;
 export const BATTLE_COUNTDOWN_SECONDS = 3;
 export const BATTLE_INTRO_MS = 1_500;
 export const BATTLE_OPPONENT_GRACE_MS = 30_000;
@@ -320,7 +319,9 @@ export function resolveBattleOutcome(input: BattleOutcomeInput): BattleOutcome {
 export interface BattleXpInput {
   viewerId: string;
   winnerId: string | null;
+  /** Retained for caller compatibility; payout is fixed by the server action table. */
   allSolved: boolean;
+  /** Retained for caller compatibility; no separate early-finish payout exists. */
   finishedBeforeTimeout: boolean;
   /** Player who forfeited, when the battle ended by forfeit. */
   forfeitedBy?: string | null;
@@ -328,11 +329,10 @@ export interface BattleXpInput {
 }
 
 /**
- * Product XP policy:
- * - 1st place: +5 XP.
- * - 2nd place: +2 XP, or +3 XP when they also finished before timeout.
- * - Draw: +2 XP, or +3 XP when both finished before timeout.
- * - Forfeit: the player who forfeited earns 0; the winner still earns +5.
+ * Product XP policy aligned with the server `award_activity_xp` payouts:
+ * - Winner: +75 XP (`battle_won`).
+ * - Runner-up or draw: +25 XP (`battle_completed`).
+ * - Forfeit: the player who forfeited earns 0; the winner still earns +75 XP.
  * - Cancelled before start: 0 XP.
  */
 export function calculateBattleXp(input: BattleXpInput): number {
@@ -342,9 +342,6 @@ export function calculateBattleXp(input: BattleXpInput): number {
     return input.winnerId === input.viewerId ? BATTLE_XP_WINNER : 0;
   }
   if (input.winnerId === input.viewerId) return BATTLE_XP_WINNER;
-  if (input.allSolved && input.finishedBeforeTimeout) {
-    return BATTLE_XP_RUNNER_UP_FINISHED;
-  }
   return BATTLE_XP_RUNNER_UP;
 }
 

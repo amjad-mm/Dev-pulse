@@ -672,7 +672,7 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
               {solved ? 'Solved ✓' : 'Not solved yet'}
             </Pill>
             <span className="dp-pill-xp inline-flex max-w-full items-center gap-1 break-words px-2.5 py-0.5 font-label-sm">
-              Win +5 XP · Runner-up +2 XP · Early finish +3 XP
+              Win +75 XP · Runner-up / Draw +25 XP
             </span>
             {entry.isChallenger ? null : (
               <span className="font-label-sm text-white/50">
@@ -869,7 +869,7 @@ export const LiveBattleRoom: React.FC<LiveBattleRoomProps> = ({
         open={forfeitOpen}
         title="Forfeit this battle?"
         description={
-          'Forfeiting ends the battle immediately and awards you 0 XP. Your opponent will be declared the winner and earn +5 XP.'
+          'Forfeiting ends the battle immediately and awards you 0 XP. Your opponent will be declared the winner and earn +75 XP.'
         }
         confirmLabel="Forfeit battle"
         cancelLabel="Keep coding"

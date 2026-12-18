@@ -1,9 +1,9 @@
 import type { ArenaChallengeDefinition } from '../../types/arena';
 
 export const LOGIC_XP_BY_DIFFICULTY = {
-  Easy: 3,
-  Medium: 7,
-  Hard: 10,
+  Easy: 35,
+  Medium: 35,
+  Hard: 35,
 } as const;
 
 export type LogicDifficulty = keyof typeof LOGIC_XP_BY_DIFFICULTY;
@@ -88,6 +88,7 @@ function defineLogicChallenge(seed: LogicQuestionSeed): LogicChallengeDefinition
       contextTerms: seed.contextTerms,
       optionStyle: seed.optionStyle,
       codeLanguage: seed.codeLanguage ?? seed.technology,
+      hint: seed.hint,
     },
     options: OPTION_IDS.map((id, index) => ({
       id,

@@ -15,6 +15,7 @@ import {
 } from '../data/fixtures/logic-challenges';
 import {
   LOCAL_LOGIC_NO_STORAGE_WARNING,
+  LOCAL_LOGIC_OFFLINE_WARNING,
   LOCAL_LOGIC_PARSE_ERROR,
   LOCAL_LOGIC_PROGRESS_KEY,
   LOCAL_LOGIC_READ_ERROR,
@@ -31,7 +32,11 @@ import { createArenaRepository } from '../data/create-arena-repository';
 import { REASONING_MIN_WORDS } from '../lib/explanation-validation';
 import type { StorageLike } from '../lib/coding/drafts';
 import { ChoiceArena, normalizeCodeBlock } from '../components/ChoiceArena';
-import { challengeRowFromFixture, createFakeSupabase } from './helpers/fake-supabase';
+import {
+  challengeRowFromFixture,
+  createFakeSupabase,
+  logicChallengeRowFromFixture,
+} from './helpers/fake-supabase';
 import { codingChallenges } from '../data/fixtures/coding-challenges';
 import type { CodingProblemDefinition } from '../types/arena';
 
@@ -163,7 +168,7 @@ describe('Logical Reasoning local catalog', () => {
   });
 
   it('uses the exact difficulty spread and XP mapping', () => {
-    expect(LOGIC_XP_BY_DIFFICULTY).toEqual({ Easy: 3, Medium: 7, Hard: 10 });
+    expect(LOGIC_XP_BY_DIFFICULTY).toEqual({ Easy: 35, Medium: 35, Hard: 35 });
 
     const difficultyCounts = { Easy: 0, Medium: 0, Hard: 0 };
     for (const challenge of LOCAL_LOGIC_CHALLENGES) {
@@ -343,7 +348,7 @@ describe('Local Logical Reasoning grading and progress', () => {
     });
   });
 
-  it('merges local events with base progress, drops broken logic rows, and syncs achievements without double XP', () => {
+  it('synthesizes offline cached reasoning completions without double XP or legacy logic rows', () => {
     const codingChallenge: ArenaChallengeDefinition = {
       id: 'coding-row-1',
       title: 'Coding Row',
@@ -419,6 +424,7 @@ describe('Local Logical Reasoning grading and progress', () => {
       base,
       { completions: { 'lr-py-01': completion } },
       'storage note',
+      { online: false },
     );
 
     expect(merged.catalog.filter((entry) => entry.category === 'logic')).toHaveLength(40);
@@ -431,13 +437,16 @@ describe('Local Logical Reasoning grading and progress', () => {
       'coding-row-1',
       'lr-py-01',
     ]);
-    expect(merged.earnedXp).toBe(16);
-    expect(merged.totalXp).toBe(16);
+    expect(merged.earnedXp).toBe(45);
+    expect(merged.totalXp).toBe(48);
     expect(
       merged.rewardReceipts.find(
         (receipt) => receipt.key === 'challenge:lr-py-01:reasoning_solved',
       ),
-    ).toMatchObject({ points: 3, referenceId: 'lr-py-01' });
+    ).toMatchObject({ points: 35, referenceId: 'lr-py-01' });
+    expect(
+      merged.rewardReceipts.some((receipt) => receipt.referenceId === 'leaked-two-sum'),
+    ).toBe(false);
     expect(merged.persistenceWarning).toBe('storage note');
 
     const achievement = (id: string) =>
@@ -446,9 +455,12 @@ describe('Local Logical Reasoning grading and progress', () => {
     expect(achievement('reasoning-thinker')).toBe(true);
     expect(achievement('triple-threat')).toBe(true);
 
-    const mergedAgain = mergeLocalLogicSnapshot(merged, {
-      completions: { 'lr-py-01': completion },
-    });
+    const mergedAgain = mergeLocalLogicSnapshot(
+      merged,
+      { completions: { 'lr-py-01': completion } },
+      undefined,
+      { online: false },
+    );
     expect(mergedAgain.earnedXp).toBe(merged.earnedXp);
     expect(mergedAgain.totalXp).toBe(merged.totalXp);
     expect(mergedAgain.rewardReceipts).toHaveLength(merged.rewardReceipts.length);
@@ -460,20 +472,62 @@ describe('Local Logical Reasoning grading and progress', () => {
           key: 'challenge:lr-py-01:reasoning_solved',
           actionType: 'reasoning_solved',
           referenceId: 'lr-py-01',
-          points: 3,
+          points: 35,
           awardedAt: '2026-01-15T10:00:00.000Z',
         },
       ],
-      earnedXp: 3,
-      totalXp: 3,
+      earnedXp: 35,
+      totalXp: 35,
     });
-    const mergedRewarded = mergeLocalLogicSnapshot(baseAlreadyRewarded, {
-      completions: { 'lr-py-01': completion },
-    });
-    expect(mergedRewarded.earnedXp).toBe(3);
-    expect(mergedRewarded.totalXp).toBe(3);
+    const mergedRewarded = mergeLocalLogicSnapshot(
+      baseAlreadyRewarded,
+      { completions: { 'lr-py-01': completion } },
+      undefined,
+      { online: false },
+    );
+    expect(mergedRewarded.earnedXp).toBe(35);
+    expect(mergedRewarded.totalXp).toBe(35);
     expect(mergedRewarded.rewardReceipts).toHaveLength(1);
     expect(mergedRewarded.solvedChallengeIds).toContain('lr-py-01');
+  });
+
+  it('keeps online snapshots server-authoritative and never adds cached local XP on top', () => {
+    const completion = completionFor('lr-py-01');
+    const serverReceipt: RewardReceipt = {
+      key: 'challenge:lr:lr-py-01:user-1:reasoning_solved',
+      actionType: 'reasoning_solved',
+      referenceId: 'lr:lr-py-01:user-1',
+      points: 35,
+      awardedAt: '2026-02-03T10:00:00.000Z',
+    };
+    const serverSubmission: ArenaSubmission = {
+      id: 'sub-lr',
+      challengeId: 'lr-py-01',
+      category: 'logic',
+      passed: true,
+      submittedAt: '2026-02-03T10:00:00.000Z',
+      mode: 'reasoning',
+    };
+    const base = baseSnapshot({
+      totalXp: 35,
+      earnedXp: 35,
+      solvedChallengeIds: ['lr-py-01'],
+      submissions: [serverSubmission],
+      rewardReceipts: [serverReceipt],
+    });
+    const merged = mergeLocalLogicSnapshot(base, {
+      completions: {
+        'lr-py-01': completion,
+        'lr-py-02': completionFor('lr-py-02'),
+      },
+    });
+
+    expect(merged.totalXp).toBe(35);
+    expect(merged.earnedXp).toBe(35);
+    expect(merged.rewardReceipts).toEqual([serverReceipt]);
+    expect(merged.submissions).toEqual([serverSubmission]);
+    expect(merged.solvedChallengeIds).toEqual(['lr-py-01']);
+    expect(merged.catalog.filter((entry) => entry.category === 'logic')).toHaveLength(40);
   });
 });
 
@@ -518,7 +572,7 @@ describe('Local-first Arena repository', () => {
     expect(createArenaRepository()).toBeInstanceOf(LocalFirstArenaRepository);
   });
 
-  it('injects the 40 local questions, filters broken logic rows, and grades first-completion XP locally', async () => {
+  it('injects the 40 local questions, filters broken logic rows, and falls back to cached local XP with a warning when Supabase has no row', async () => {
     const { harness, memory, repository } = setupRepository();
     const loaded = await repository.load();
 
@@ -543,6 +597,7 @@ describe('Local-first Arena repository', () => {
     expect(wrong.passed).toBe(false);
     expect(wrong.xpAwarded).toBe(0);
     expect(wrong.alreadyClaimed).toBe(false);
+    expect(wrong.warning).toContain(LOCAL_LOGIC_OFFLINE_WARNING);
     expect(wrong.checks.find((check) => check.label === 'Correct answer selected')?.passed).toBe(
       false,
     );
@@ -564,12 +619,12 @@ describe('Local-first Arena repository', () => {
       explanation: easy.metadata.answerExplanation,
     });
     expect(first.passed).toBe(true);
-    expect(first.xpAwarded).toBe(3);
+    expect(first.xpAwarded).toBe(35);
     expect(first.alreadyClaimed).toBe(false);
-    expect(first.warning).toBeUndefined();
+    expect(first.warning).toContain(LOCAL_LOGIC_OFFLINE_WARNING);
     expect(first.checks.every((check) => check.passed)).toBe(true);
-    expect(first.snapshot.totalXp).toBe(3);
-    expect(first.snapshot.earnedXp).toBe(3);
+    expect(first.snapshot.totalXp).toBe(35);
+    expect(first.snapshot.earnedXp).toBe(35);
     expect(first.snapshot.solvedChallengeIds).toContain(easy.id);
     expect(
       first.snapshot.rewardReceipts.filter(
@@ -591,7 +646,7 @@ describe('Local-first Arena repository', () => {
     const stored = JSON.parse(memory.getItem(LOCAL_LOGIC_PROGRESS_KEY) ?? '{}');
     expect(stored.completions[easy.id]).toMatchObject({
       optionId: easy.metadata.correctOptionId,
-      xpAwarded: 3,
+      xpAwarded: 35,
     });
 
     const repeat = await repository.submitReasoningAnswer({
@@ -602,8 +657,9 @@ describe('Local-first Arena repository', () => {
     expect(repeat.passed).toBe(true);
     expect(repeat.xpAwarded).toBe(0);
     expect(repeat.alreadyClaimed).toBe(true);
-    expect(repeat.snapshot.totalXp).toBe(3);
-    expect(repeat.snapshot.earnedXp).toBe(3);
+    expect(repeat.warning).toContain(LOCAL_LOGIC_OFFLINE_WARNING);
+    expect(repeat.snapshot.totalXp).toBe(35);
+    expect(repeat.snapshot.earnedXp).toBe(35);
     expect(
       repeat.snapshot.submissions.filter((submission) => submission.challengeId === easy.id),
     ).toHaveLength(1);
@@ -623,27 +679,194 @@ describe('Local-first Arena repository', () => {
       explanation: medium.metadata.answerExplanation,
     });
     expect(mediumPass.passed).toBe(true);
-    expect(mediumPass.xpAwarded).toBe(7);
-    expect(mediumPass.snapshot.totalXp).toBe(10);
-    expect(mediumPass.snapshot.earnedXp).toBe(10);
+    expect(mediumPass.xpAwarded).toBe(35);
+    expect(mediumPass.snapshot.totalXp).toBe(70);
+    expect(mediumPass.snapshot.earnedXp).toBe(70);
     expect(mediumPass.snapshot.solvedChallengeIds).toEqual(
       expect.arrayContaining([easy.id, medium.id]),
     );
 
-    // Local completions never touch Supabase activity logs or RPCs.
+    // Offline fallback never touches Supabase activity logs or submissions.
     expect(harness.db.tables.activity_logs).toHaveLength(0);
     expect(harness.db.tables.challenge_submissions).toHaveLength(0);
 
+    // A later online load stays server-authoritative and ignores cached local XP.
     const reloaded = await new LocalFirstArenaRepository({
       base: new SupabaseArenaRepository(),
       storage: memory,
     }).load();
-    expect(reloaded.totalXp).toBe(10);
-    expect(reloaded.earnedXp).toBe(10);
-    expect(reloaded.solvedChallengeIds).toEqual(
-      expect.arrayContaining([easy.id, medium.id]),
+    expect(reloaded.totalXp).toBe(0);
+    expect(reloaded.earnedXp).toBe(0);
+    expect(reloaded.solvedChallengeIds).toEqual([]);
+    expect(reloaded.rewardReceipts).toHaveLength(0);
+  });
+
+  it('persists seeded lr-* solves, awards reasoning_solved once with lr:<slug>:<uid>, and hydrates online', async () => {
+    const userId = 'logic-user-1';
+    const harness = createFakeSupabase({
+      userId,
+      challenges: [
+        challengeRowFromFixture(codingFixture),
+        ...LOCAL_LOGIC_CHALLENGES.map((challenge) =>
+          logicChallengeRowFromFixture(challenge),
+        ),
+      ],
+    });
+    supabaseHolder.client = harness.client;
+    const memory = createMemoryStorage();
+    let tick = 0;
+    const now = () => new Date(Date.UTC(2026, 2, 1, 10, 0, tick++));
+    const repository = new LocalFirstArenaRepository({
+      base: new SupabaseArenaRepository(),
+      storage: memory,
+      now,
+    });
+    const easy = LOCAL_LOGIC_CHALLENGES[0];
+
+    const loaded = await repository.load();
+    const logicCatalog = loaded.catalog.filter((entry) => entry.category === 'logic');
+    expect(logicCatalog).toHaveLength(40);
+    const mappedEasy = logicCatalog.find((entry) => entry.id === easy.id);
+    expect(mappedEasy).toBeDefined();
+    expect(mappedEasy?.description).toBe(easy.description);
+    expect(mappedEasy?.promptDetails).toBe(easy.promptDetails);
+    expect(mappedEasy?.description).not.toContain(easy.promptDetails);
+    expect(mappedEasy?.xp).toBe(35);
+    expect(loaded.totalXp).toBe(0);
+    expect(loaded.earnedXp).toBe(0);
+
+    const wrong = await repository.submitReasoningAnswer({
+      challengeId: easy.id,
+      optionId: 'b',
+      explanation: easy.metadata.answerExplanation,
+    });
+    expect(wrong.passed).toBe(false);
+    expect(wrong.xpAwarded).toBe(0);
+    expect(wrong.warning).toBeUndefined();
+    expect(wrong.checks.find((check) => check.label === 'Correct answer selected')?.passed).toBe(
+      false,
     );
-    expect(reloaded.rewardReceipts).toHaveLength(2);
+    expect(wrong.snapshot.totalXp).toBe(0);
+
+    const shortExplanation = await repository.submitReasoningAnswer({
+      challengeId: easy.id,
+      optionId: easy.metadata.correctOptionId,
+      explanation: 'It is ten.',
+    });
+    expect(shortExplanation.passed).toBe(false);
+    expect(shortExplanation.xpAwarded).toBe(0);
+    expect(shortExplanation.snapshot.totalXp).toBe(0);
+
+    const first = await repository.submitReasoningAnswer({
+      challengeId: easy.id,
+      optionId: easy.metadata.correctOptionId,
+      explanation: easy.metadata.answerExplanation,
+    });
+    const referenceId = `lr:${easy.id}:${userId}`;
+    expect(first.passed).toBe(true);
+    expect(first.xpAwarded).toBe(35);
+    expect(first.alreadyClaimed).toBe(false);
+    expect(first.warning).toBeUndefined();
+    expect(first.checks.every((check) => check.passed)).toBe(true);
+    expect(first.snapshot.totalXp).toBe(35);
+    expect(first.snapshot.earnedXp).toBe(35);
+    expect(first.snapshot.solvedChallengeIds).toEqual([easy.id]);
+    expect(
+      first.snapshot.rewardReceipts.find(
+        (receipt) => receipt.actionType === 'reasoning_solved',
+      ),
+    ).toMatchObject({
+      key: `challenge:${referenceId}:reasoning_solved`,
+      actionType: 'reasoning_solved',
+      referenceId,
+      points: 35,
+    });
+    expect(first.snapshot.submissions).toHaveLength(1);
+    expect(first.snapshot.submissions[0]).toMatchObject({
+      challengeId: easy.id,
+      category: 'logic',
+      passed: true,
+      mode: 'reasoning',
+    });
+
+    const logs = harness.db.tables.activity_logs.filter(
+      (row) => row.action_type === 'reasoning_solved',
+    );
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ user_id: userId, reference_id: referenceId, points: 35 });
+    const profile = harness.db.tables.profiles.find((row) => row.id === userId);
+    expect(profile?.total_xp).toBe(35);
+    expect(harness.db.tables.challenge_submissions).toHaveLength(1);
+    expect(harness.db.tables.challenge_submissions[0]).toMatchObject({
+      challenge_id: easy.id,
+      status: 'passed',
+      xp_awarded: 35,
+      attempts: 2,
+    });
+
+    const stored = JSON.parse(memory.getItem(LOCAL_LOGIC_PROGRESS_KEY) ?? '{}');
+    expect(stored.completions[easy.id]).toMatchObject({ xpAwarded: 35 });
+
+    const repeat = await repository.submitReasoningAnswer({
+      challengeId: easy.id,
+      optionId: easy.metadata.correctOptionId,
+      explanation: easy.metadata.answerExplanation,
+    });
+    expect(repeat.passed).toBe(true);
+    expect(repeat.xpAwarded).toBe(0);
+    expect(repeat.alreadyClaimed).toBe(true);
+    expect(repeat.snapshot.totalXp).toBe(35);
+    expect(repeat.snapshot.earnedXp).toBe(35);
+    expect(repeat.snapshot.submissions).toHaveLength(1);
+    expect(
+      repeat.snapshot.rewardReceipts.filter(
+        (receipt) => receipt.actionType === 'reasoning_solved',
+      ),
+    ).toHaveLength(1);
+    expect(
+      harness.db.tables.activity_logs.filter(
+        (row) => row.action_type === 'reasoning_solved',
+      ),
+    ).toHaveLength(1);
+    expect(harness.db.tables.challenge_submissions).toHaveLength(1);
+    expect(harness.db.tables.challenge_submissions[0].attempts).toBe(3);
+    expect(profile?.total_xp).toBe(35);
+
+    // Cached local completions never stack on top of online server XP.
+    const second = LOCAL_LOGIC_CHALLENGES[1];
+    writeLocalLogicProgress(
+      {
+        completions: {
+          ...readLocalLogicProgress(memory).progress.completions,
+          [second.id]: completionFor(second.id),
+        },
+      },
+      memory,
+    );
+    const hydrated = await new LocalFirstArenaRepository({
+      base: new SupabaseArenaRepository(),
+      storage: memory,
+      now,
+    }).load();
+    expect(hydrated.totalXp).toBe(35);
+    expect(hydrated.earnedXp).toBe(35);
+    expect(hydrated.solvedChallengeIds).toEqual([easy.id]);
+    expect(hydrated.rewardReceipts).toHaveLength(1);
+
+    // A fresh browser with empty local storage hydrates solved lr-* rows from Supabase.
+    const fresh = await new LocalFirstArenaRepository({
+      base: new SupabaseArenaRepository(),
+      storage: createMemoryStorage(),
+      now,
+    }).load();
+    expect(fresh.totalXp).toBe(35);
+    expect(fresh.earnedXp).toBe(35);
+    expect(fresh.solvedChallengeIds).toEqual([easy.id]);
+    expect(fresh.submissions).toHaveLength(1);
+    expect(
+      fresh.rewardReceipts.find((receipt) => receipt.actionType === 'reasoning_solved'),
+    ).toMatchObject({ referenceId, points: 35 });
+    expect(fresh.persistenceWarning).toBeNull();
   });
 
   it('reports corrupt storage and keeps unsaved session progress when storage is blocked', async () => {
@@ -664,11 +887,11 @@ describe('Local-first Arena repository', () => {
       explanation: challenge.metadata.answerExplanation,
     });
     expect(outcome.passed).toBe(true);
-    expect(outcome.xpAwarded).toBe(3);
+    expect(outcome.xpAwarded).toBe(35);
     expect(outcome.warning).toContain(LOCAL_LOGIC_WRITE_ERROR);
     expect(outcome.warning).toContain(LOCAL_LOGIC_READ_ERROR);
     expect(outcome.snapshot.persistenceWarning).toContain(LOCAL_LOGIC_WRITE_ERROR);
-    expect(outcome.snapshot.totalXp).toBe(3);
+    expect(outcome.snapshot.totalXp).toBe(35);
     expect(outcome.snapshot.solvedChallengeIds).toContain(challenge.id);
 
     const repeat = await blockedSetup.repository.submitReasoningAnswer({
@@ -678,7 +901,7 @@ describe('Local-first Arena repository', () => {
     });
     expect(repeat.alreadyClaimed).toBe(true);
     expect(repeat.xpAwarded).toBe(0);
-    expect(repeat.snapshot.totalXp).toBe(3);
+    expect(repeat.snapshot.totalXp).toBe(35);
   });
 });
 
@@ -698,8 +921,8 @@ describe('Logical Reasoning UI', () => {
   it('renders the compact 40-question grid, filter bar, and no Supabase or description preview clutter', () => {
     arenaMock.snapshot = baseSnapshot({
       solvedChallengeIds: [LOCAL_LOGIC_CHALLENGES[0].id],
-      totalXp: 3,
-      earnedXp: 3,
+      totalXp: 35,
+      earnedXp: 35,
     });
     const html = renderToStaticMarkup(
       React.createElement(ChoiceArena, {
@@ -725,9 +948,10 @@ describe('Logical Reasoning UI', () => {
     }
 
     expect((html.match(/data-logic-card="/g) ?? []).length).toBe(40);
-    expect(html).toContain('+3 XP');
-    expect(html).toContain('+7 XP');
-    expect(html).toContain('+10 XP');
+    expect(html).toContain('+35 XP');
+    expect(html).not.toContain('+3 XP');
+    expect(html).not.toContain('+7 XP');
+    expect(html).not.toContain('+10 XP');
     for (const challenge of LOCAL_LOGIC_CHALLENGES) {
       expect(html).toContain(challenge.title);
       expect(html).not.toContain(challenge.description);
@@ -740,7 +964,7 @@ describe('Logical Reasoning UI', () => {
     expect(solvedCard).toContain('Solved');
     expect(solvedCard).toContain('Review');
     expect(solvedCard).toContain('Python');
-    expect(solvedCard).toContain('+3 XP');
+    expect(solvedCard).toContain('+35 XP');
     expect(solvedCard).not.toContain(LOCAL_LOGIC_CHALLENGES[0].description);
 
     const openCard = html.match(
@@ -777,7 +1001,7 @@ describe('Logical Reasoning UI', () => {
       expect(html).toContain(`data-option-id="${id}"`);
     }
     expect((html.match(/data-option-state="idle"/g) ?? []).length).toBe(4);
-    expect(html).toContain('+3 XP on first success');
+    expect(html).toContain('+35 XP on first success');
     expect(html).toContain('Submit reasoning');
     expect(html).not.toContain('No answer options are configured for this puzzle yet.');
   });
