@@ -7,6 +7,7 @@ import {
 import {
   applyToCommunityProject,
   createCommunityProject,
+  deleteCommunityProject,
   fetchCommunityProjectsPage,
   fetchMyCommunityProjects,
   fetchOpenCommunityProjectCount,
@@ -114,6 +115,15 @@ export function useSetProjectClosed() {
       projectId: string;
       closed: boolean;
     }) => setCommunityProjectClosed(projectId, closed),
+    onSuccess: () => invalidate(),
+  });
+}
+
+export function useDeleteProject() {
+  const invalidate = useInvalidateProjects();
+  return useMutation({
+    mutationFn: ({ projectId }: { projectId: string }) =>
+      deleteCommunityProject(projectId),
     onSuccess: () => invalidate(),
   });
 }
