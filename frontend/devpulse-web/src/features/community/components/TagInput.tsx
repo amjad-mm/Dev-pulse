@@ -25,7 +25,7 @@ export function hasDuplicateTag(items: string[], candidate: string): boolean {
 }
 
 const CHIP_CLASS =
-  'inline-flex items-center gap-1 rounded-full bg-light-surface-subtle border border-border px-2.5 py-0.5 font-label-sm text-primary-text';
+  'dp-inset inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-label-sm text-[var(--dp-text)]';
 
 export function TagInput({
   value,
@@ -91,7 +91,7 @@ export function TagInput({
                 onClick={() => removeTag(tag)}
                 disabled={disabled}
                 aria-label={`Remove ${tag}`}
-                className="text-secondary-text hover:text-primary-text disabled:opacity-60"
+                className="text-[var(--dp-text-secondary)] transition-colors hover:text-[var(--dp-text)] disabled:opacity-60"
               >
                 <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                   close
@@ -115,34 +115,36 @@ export function TagInput({
           disabled={disabled || value.length >= maxItems}
           maxLength={maxLength + 10}
           aria-label={ariaLabel}
-          className="min-w-0 flex-1 rounded-xl bg-light-surface-subtle border border-border px-3.5 py-2 font-body-sm text-primary-text disabled:opacity-60"
+          className="dp-input min-w-0 flex-1 rounded-xl px-3.5 py-2 font-body-sm placeholder:text-[var(--dp-text-muted)] disabled:opacity-60"
         />
         <button
           type="button"
           onClick={() => addTag(draft)}
           disabled={disabled || !draft.trim() || value.length >= maxItems}
-          className="h-9 shrink-0 rounded-full border border-border px-4 font-label-sm text-primary-text hover:bg-light-surface-subtle disabled:opacity-60"
+          className="dp-inset h-9 shrink-0 rounded-full px-4 font-label-sm text-[var(--dp-text)] transition-colors hover:border-[color:var(--dp-accent-border)] disabled:opacity-60"
         >
           Add
         </button>
       </div>
 
       {error && (
-        <p role="alert" className="font-label-sm text-error">
+        <p role="alert" className="font-label-sm text-[color:var(--dp-danger)]">
           {error}
         </p>
       )}
 
       {availableSuggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-label-sm text-secondary-text">Suggestions:</span>
+          <span className="font-label-sm text-[var(--dp-text-secondary)]">
+            Suggestions:
+          </span>
           {availableSuggestions.slice(0, 18).map((suggestion) => (
             <button
               key={suggestion}
               type="button"
               onClick={() => addTag(suggestion)}
               disabled={disabled || value.length >= maxItems}
-              className="rounded-full border border-dashed border-border px-2.5 py-0.5 font-label-sm text-secondary-text hover:border-primary-text hover:text-primary-text disabled:opacity-60"
+              className="rounded-full border border-dashed border-[color:var(--dp-inset-border)] px-2.5 py-0.5 font-label-sm text-[var(--dp-text-secondary)] transition-colors hover:border-[color:var(--dp-accent-border)] hover:text-[color:var(--dp-accent)] disabled:opacity-60"
             >
               + {suggestion}
             </button>

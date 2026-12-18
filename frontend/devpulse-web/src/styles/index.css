@@ -1126,12 +1126,27 @@
   display: none;
 }
 
-/* Compact density — tighter shell and settings spacing. */
+/* Compact density — tighter shell, cards, modals and settings spacing.
+   Applies to the modern `dp-*` primitives as well as legacy settings cards,
+   while "comfortable" keeps the default Tailwind spacing. */
 [data-density="compact"] main {
   padding: 1rem;
 }
 
-[data-density="compact"] .settings-card {
+[data-density="compact"] main .p-6 {
+  padding: 1rem;
+}
+
+[data-density="compact"] main .p-5 {
+  padding: 0.875rem;
+}
+
+[data-density="compact"] main .gap-5 {
+  gap: 0.75rem;
+}
+
+[data-density="compact"] .settings-card,
+[data-density="compact"] .dp-settings-card {
   padding: 0.875rem;
 }
 
@@ -1149,7 +1164,8 @@
   --settings-density-gap: 0.75rem;
 }
 
-[data-density="compact"] .settings-card + .settings-card {
+[data-density="compact"] .settings-card + .settings-card,
+[data-density="compact"] .dp-settings-card + .dp-settings-card {
   margin-top: 0.25rem;
 }
 
@@ -1524,8 +1540,15 @@ html[data-text-size="large"] [data-app-shell] {
   height: calc(100dvh / var(--dp-ui-scale));
 }
 
-html[data-text-size="medium"] .dp-settings-modal,
-html[data-text-size="large"] .dp-settings-modal {
+html[data-text-size="default"] [data-app-shell] {
+  zoom: 1;
+}
+
+/* Modal portals rendered outside the app shell scale on their own. The
+   `:not([data-app-shell] *)` guard avoids double-scaling routes rendered
+   inside the shell (which already inherit the shell zoom). */
+html[data-text-size="medium"] .dp-settings-modal:not([data-app-shell] *),
+html[data-text-size="large"] .dp-settings-modal:not([data-app-shell] *) {
   zoom: var(--dp-ui-scale);
   width: min(
     calc(92vw / var(--dp-ui-scale)),
@@ -1535,8 +1558,8 @@ html[data-text-size="large"] .dp-settings-modal {
   height: calc(86vh / var(--dp-ui-scale));
 }
 
-html[data-text-size="medium"] .dp-safe-logout,
-html[data-text-size="large"] .dp-safe-logout {
+html[data-text-size="medium"] .dp-safe-logout:not([data-app-shell] *),
+html[data-text-size="large"] .dp-safe-logout:not([data-app-shell] *) {
   zoom: var(--dp-ui-scale);
 }
 

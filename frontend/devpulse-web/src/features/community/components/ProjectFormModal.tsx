@@ -45,6 +45,11 @@ export function validateRepoUrl(value: string): string | null {
   return null;
 }
 
+const FIELD_CLASS =
+  'dp-input rounded-xl px-3.5 py-2 font-body-sm placeholder:text-[var(--dp-text-muted)] disabled:opacity-60';
+
+const FIELD_LABEL_CLASS = 'font-label-sm text-[var(--dp-text-secondary)]';
+
 export function ProjectFormModal({
   mode,
   project,
@@ -152,13 +157,13 @@ export function ProjectFormModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-dark-card/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[3px]">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-light-surface border border-border p-5 sm:p-6 flex flex-col gap-4 shadow-2xl"
+        className="dp-card w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 flex flex-col gap-4"
       >
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-headline-md text-primary-text">
+          <h2 className="font-headline-md text-[var(--dp-text)]">
             {mode === 'create' ? 'Pitch a Project' : 'Project settings'}
           </h2>
           <button
@@ -166,7 +171,7 @@ export function ProjectFormModal({
             onClick={onClose}
             disabled={submitting}
             aria-label="Close project form"
-            className="w-8 h-8 rounded-full border border-border inline-flex items-center justify-center disabled:opacity-60"
+            className="dp-inset w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--dp-text)] transition-colors hover:border-[color:var(--dp-accent-border)] disabled:opacity-60"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               close
@@ -175,7 +180,7 @@ export function ProjectFormModal({
         </div>
 
         {detailsLocked && (
-          <p className="rounded-xl bg-yellow/50 px-3 py-2 font-body-sm text-on-yellow">
+          <p className="rounded-xl border border-[color:var(--dp-accent-border)] bg-[var(--dp-accent-soft)] px-3 py-2 font-body-sm text-[var(--dp-text)]">
             Title, description, roles needed, and tech stack are locked after
             the first accepted team member. You can still update the member
             limit, repository link, availability, and team.
@@ -183,7 +188,7 @@ export function ProjectFormModal({
         )}
 
         <label className="flex flex-col gap-1">
-          <span className="font-label-sm text-secondary-text">Project title</span>
+          <span className={FIELD_LABEL_CLASS}>Project title</span>
           <input
             type="text"
             value={title}
@@ -191,15 +196,15 @@ export function ProjectFormModal({
             placeholder="Campus event finder"
             disabled={submitting || detailsLocked}
             maxLength={120}
-            className="rounded-xl bg-light-surface-subtle border border-border px-3.5 py-2 font-body-sm text-primary-text disabled:opacity-70"
+            className={FIELD_CLASS}
           />
-          <span className="font-label-sm text-secondary-text">
+          <span className={FIELD_LABEL_CLASS}>
             {title.trim().length}/120
           </span>
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="font-label-sm text-secondary-text">Description</span>
+          <span className={FIELD_LABEL_CLASS}>Description</span>
           <textarea
             rows={4}
             value={description}
@@ -207,16 +212,16 @@ export function ProjectFormModal({
             placeholder="What are you building, and what problem does it solve?"
             disabled={submitting || detailsLocked}
             maxLength={2000}
-            className="rounded-xl bg-light-surface-subtle border border-border p-3 font-body-sm text-primary-text disabled:opacity-70"
+            className={`${FIELD_CLASS} p-3`}
           />
-          <span className="font-label-sm text-secondary-text">
+          <span className={FIELD_LABEL_CLASS}>
             {description.trim().length}/2000
           </span>
         </label>
 
         <div className="flex flex-col gap-1.5">
-          <span className="font-label-sm text-secondary-text">
-            Roles needed <span className="text-error">*</span>
+          <span className={FIELD_LABEL_CLASS}>
+            Roles needed <span className="text-[color:var(--dp-accent)]">*</span>
           </span>
           <TagInput
             value={roles}
@@ -229,8 +234,8 @@ export function ProjectFormModal({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="font-label-sm text-secondary-text">
-            Tech stack <span className="text-error">*</span>
+          <span className={FIELD_LABEL_CLASS}>
+            Tech stack <span className="text-[color:var(--dp-accent)]">*</span>
           </span>
           <TagInput
             value={techStack}
@@ -243,9 +248,9 @@ export function ProjectFormModal({
         </div>
 
         <label className="flex flex-col gap-1">
-          <span className="font-label-sm text-secondary-text">
+          <span className={FIELD_LABEL_CLASS}>
             Maximum additional members{' '}
-            <span className="text-error">*</span>{' '}
+            <span className="text-[color:var(--dp-accent)]">*</span>{' '}
             <span className="font-normal">(you are not counted)</span>
           </span>
           <input
@@ -257,9 +262,9 @@ export function ProjectFormModal({
             value={maxMembers}
             onChange={(event) => setMaxMembers(event.target.value)}
             disabled={submitting}
-            className="rounded-xl bg-light-surface-subtle border border-border px-3.5 py-2 font-body-sm text-primary-text disabled:opacity-60"
+            className={FIELD_CLASS}
           />
-          <span className="font-label-sm text-secondary-text">
+          <span className={FIELD_LABEL_CLASS}>
             {totalTeamSize
               ? `Total team size including you: ${totalTeamSize} ${
                   totalTeamSize === 1 ? 'member' : 'members'
@@ -272,7 +277,7 @@ export function ProjectFormModal({
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="font-label-sm text-secondary-text">
+          <span className={FIELD_LABEL_CLASS}>
             Repository URL <span className="font-normal">(optional)</span>
           </span>
           <input
@@ -282,16 +287,19 @@ export function ProjectFormModal({
             placeholder="https://github.com/..."
             disabled={submitting}
             maxLength={500}
-            className="rounded-xl bg-light-surface-subtle border border-border px-3.5 py-2 font-body-sm text-primary-text disabled:opacity-60"
+            className={FIELD_CLASS}
           />
-          <span className="font-label-sm text-secondary-text">
+          <span className={FIELD_LABEL_CLASS}>
             Only the owner and accepted team members can see the repository
             link.
           </span>
         </label>
 
         {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 font-body-sm text-error">
+          <p
+            role="alert"
+            className="rounded-xl bg-[var(--dp-danger-soft)] px-3 py-2 font-body-sm text-[color:var(--dp-danger)]"
+          >
             {error}
           </p>
         )}
@@ -301,14 +309,14 @@ export function ProjectFormModal({
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="h-9 rounded-full border border-border px-4 font-body-sm text-primary-text disabled:opacity-60"
+            className="dp-inset h-9 rounded-full px-4 font-body-sm text-[var(--dp-text)] transition-colors hover:border-[color:var(--dp-accent-border)] disabled:opacity-60"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="h-9 rounded-full bg-dark-card px-5 font-body-sm text-white disabled:opacity-60"
+            className="dp-btn-primary h-9 px-5 font-body-sm font-semibold disabled:opacity-60 cursor-pointer"
           >
             {submitting
               ? mode === 'create'

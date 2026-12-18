@@ -7,7 +7,8 @@ import {
   resetCareerAiSession,
   runInterviewPrep,
   type TargetJobContext,
-} from '@/features/job-map/lib/career-ai-client';
+  useActiveAiEngine,
+} from '@/shared/lib/ai-engine';
 import type { JobApplication, JobListing } from '@/shared/types/devpulse';
 import { filterRealApplications } from '../lib/application-records';
 import {
@@ -68,6 +69,7 @@ export function ApplicationTrackerView({
   onClearApplications,
   onToast,
 }: ApplicationTrackerViewProps) {
+  const activeEngine = useActiveAiEngine();
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [loadingPrep, setLoadingPrep] = useState(false);
@@ -398,9 +400,29 @@ export function ApplicationTrackerView({
           >
             <div className="flex items-start justify-between gap-3 border-b border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-6 py-4">
               <div className="min-w-0">
-                <h2 className="truncate text-lg font-semibold text-[var(--dp-text)]">
-                  Technical Prep — {activeApp.company}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="truncate text-lg font-semibold text-[var(--dp-text)]">
+                    Technical Prep — {activeApp.company}
+                  </h2>
+                  <span
+                    title="Active AI engine"
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      activeEngine.isPersonal
+                        ? 'dp-pill-xp'
+                        : 'dp-inset text-[var(--dp-text-secondary)]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        activeEngine.isPersonal
+                          ? 'bg-[var(--dp-accent)]'
+                          : 'bg-[var(--dp-text-secondary)]'
+                      }`}
+                    />
+                    {activeEngine.label}
+                  </span>
+                </div>
                 <p className="mt-0.5 truncate text-sm text-[var(--dp-text-secondary)]">
                   {activeApp.role.split('(')[0].trim()} •{' '}
                   {activeJob?.location ?? 'India'}
