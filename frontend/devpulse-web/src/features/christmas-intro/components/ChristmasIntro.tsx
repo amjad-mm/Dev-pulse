@@ -36,26 +36,54 @@ export function ChristmasIntro() {
   }, [authConfirmed, evaluated]);
 
   const activeRef = useRef(active);
+  const startTimeRef = useRef<number | null>(null);
+  const startDispatchedRef = useRef(false);
   const doneDispatchedRef = useRef(false);
+
+  const setGlobalIntroActive = useCallback((isActive: boolean) => {
+    (
+      window as Window & { __dpChristmasIntroActive?: boolean }
+    ).__dpChristmasIntroActive = isActive;
+  }, []);
 
   const dispatchDone = useCallback(() => {
     if (doneDispatchedRef.current) return;
     doneDispatchedRef.current = true;
+    setGlobalIntroActive(false);
     window.dispatchEvent(new CustomEvent('dp:christmas-intro-done'));
-  }, []);
+  }, [setGlobalIntroActive]);
 
   // Mark at the start, not only at the end: refreshing or navigating away
   // mid-intro must not replay it, while a fresh browser session starts over.
   useEffect(() => {
     activeRef.current = active;
     if (!active) return undefined;
+
     markChristmasIntroPlayed();
+    setGlobalIntroActive(true);
+    if (startTimeRef.current === null) {
+      startTimeRef.current = Date.now();
+    }
+    if (!startDispatchedRef.current) {
+      startDispatchedRef.current = true;
+      window.dispatchEvent(new CustomEvent('dp:christmas-intro-start'));
+    }
+
     return () => {
-      if (activeRef.current) {
+      setGlobalIntroActive(false);
+      // Only dispatch completion on unmount if the intro genuinely played
+      // (> 500ms), avoiding false completion signals during React StrictMode
+      // double-mount cycles.
+      if (
+        activeRef.current &&
+        !doneDispatchedRef.current &&
+        startTimeRef.current !== null &&
+        Date.now() - startTimeRef.current > 500
+      ) {
         dispatchDone();
       }
     };
-  }, [active, dispatchDone]);
+  }, [active, dispatchDone, setGlobalIntroActive]);
 
   const handleFinished = useCallback(() => {
     activeRef.current = false;
@@ -66,9 +94,11 @@ export function ChristmasIntro() {
   if (!active) return null;
 
   return (
-    <ChristmasIntroScene
-      reducedMotion={reducedMotion}
-      onFinished={handleFinished}
-    />
+    <div data-christmas-intro-active="true" style={{ display: 'contents' }}>
+      <ChristmasIntroScene
+        reducedMotion={reducedMotion}
+        onFinished={handleFinished}
+      />
+    </div>
   );
 }

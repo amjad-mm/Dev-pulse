@@ -112,6 +112,15 @@ async function fetchWelcomeBonusClaimedOnServer(
   }
 }
 
+function isChristmasIntroActive(): boolean {
+  if (typeof window === 'undefined') return false;
+  const w = window as Window & { __dpChristmasIntroActive?: boolean };
+  if (w.__dpChristmasIntroActive) return true;
+  return Boolean(
+    document.querySelector('[data-christmas-intro-active="true"]'),
+  );
+}
+
 function pageTitleFor(pathname: string): string {
   if (pathname.startsWith('/settings')) return 'Settings';
   if (pathname.startsWith('/projects')) return 'Workspace';
@@ -149,10 +158,11 @@ export function AppLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
-  const [welcomeClaiming, setWelcomeClaiming] = useState(false);
   const [welcomeClaimed, setWelcomeClaimed] = useState(false);
   const [welcomeError, setWelcomeError] = useState<string | null>(null);
   const welcomeBonusCheckRef = useRef(0);
+  const refreshProfileRef = useRef(refreshProfile);
+  refreshProfileRef.current = refreshProfile;
   const [avatarVaultOpen, setAvatarVaultOpen] = useState(false);
   const [companionSaveTick, setCompanionSaveTick] = useState(0);
   const pendingCompanionUrlRef = useRef<string | null>(null);
@@ -217,14 +227,12 @@ export function AppLayout() {
     if (!userId || !profileReady) {
       welcomeBonusCheckRef.current += 1;
       setWelcomeOpen(false);
-      setWelcomeClaiming(false);
       setWelcomeClaimed(false);
       setWelcomeError(null);
       return;
     }
 
     setWelcomeError(null);
-    setWelcomeClaiming(false);
     setWelcomeClaimed(false);
 
     if (readWelcomeBonusClaimed(userId)) {
@@ -236,25 +244,54 @@ export function AppLayout() {
     const checkId = ++welcomeBonusCheckRef.current;
     let cancelled = false;
     let openTimer: number | null = null;
-    let waitingForIntro = false;
+    let readyToOpen = false;
+    let introStartedDuringCheck = false;
+    let introDoneDuringCheck = false;
+    const introNotPlayedAtStart =
+      location.pathname === '/dashboard' && !hasPlayedChristmasIntro();
 
-    const scheduleOpenAfterIntro = () => {
-      if (cancelled || checkId !== welcomeBonusCheckRef.current) return;
+    const tryOpenModal = () => {
+      if (
+        cancelled ||
+        checkId !== welcomeBonusCheckRef.current ||
+        !readyToOpen
+      ) {
+        return;
+      }
+      const stillWaitingForIntro =
+        isChristmasIntroActive() ||
+        (introStartedDuringCheck && !introDoneDuringCheck) ||
+        (introNotPlayedAtStart &&
+          !introDoneDuringCheck &&
+          !hasPlayedChristmasIntro());
+      if (stillWaitingForIntro || openTimer !== null) return;
+
       openTimer = window.setTimeout(() => {
-        if (!cancelled && checkId === welcomeBonusCheckRef.current) {
+        if (
+          !cancelled &&
+          checkId === welcomeBonusCheckRef.current &&
+          !isChristmasIntroActive()
+        ) {
           setWelcomeOpen(true);
         }
       }, 350);
     };
 
-    const handleIntroDone = () => {
-      if (!waitingForIntro) return;
-      waitingForIntro = false;
-      scheduleOpenAfterIntro();
+    const handleIntroStart = () => {
+      introStartedDuringCheck = true;
+      if (openTimer !== null) {
+        window.clearTimeout(openTimer);
+        openTimer = null;
+      }
     };
 
-    const introPending =
-      location.pathname === '/dashboard' && !hasPlayedChristmasIntro();
+    const handleIntroDone = () => {
+      introDoneDuringCheck = true;
+      tryOpenModal();
+    };
+
+    window.addEventListener('dp:christmas-intro-start', handleIntroStart);
+    window.addEventListener('dp:christmas-intro-done', handleIntroDone);
 
     void (async () => {
       const claimedOnServer = await fetchWelcomeBonusClaimedOnServer(userId);
@@ -265,46 +302,17 @@ export function AppLayout() {
         setWelcomeOpen(false);
         return;
       }
-      setWelcomeClaimed(false);
 
-      if (introPending && !hasPlayedChristmasIntro()) {
-        waitingForIntro = true;
-        window.addEventListener('dp:christmas-intro-done', handleIntroDone, {
-          once: true,
-        });
-      } else {
-        openTimer = window.setTimeout(() => {
-          if (!cancelled && checkId === welcomeBonusCheckRef.current) {
-            setWelcomeOpen(true);
-          }
-        }, 250);
+      const client = getSupabaseClient();
+      if (!client) {
+        setWelcomeError(
+          'Cloud services are not configured yet. Please try again later.',
+        );
+        readyToOpen = true;
+        tryOpenModal();
+        return;
       }
-    })();
 
-    return () => {
-      cancelled = true;
-      waitingForIntro = false;
-      window.removeEventListener('dp:christmas-intro-done', handleIntroDone);
-      if (openTimer !== null) {
-        window.clearTimeout(openTimer);
-      }
-    };
-  }, [location.pathname, profileReady, userId]);
-
-  const handleClaimWelcomeBonus = useCallback(() => {
-    const uid = userId;
-    if (!uid || welcomeClaiming) return;
-    const client = getSupabaseClient();
-    if (!client) {
-      setWelcomeError(
-        'Cloud services are not configured yet. Please try again later.',
-      );
-      return;
-    }
-
-    setWelcomeClaiming(true);
-    setWelcomeError(null);
-    void (async () => {
       try {
         for (const step of WELCOME_BONUS_CLAIM_STEPS) {
           const { error } = await client.rpc('award_activity_xp', {
@@ -317,7 +325,7 @@ export function AppLayout() {
         const { data, error: ledgerError } = await client
           .from('activity_logs')
           .select('reference_id, points')
-          .eq('user_id', uid)
+          .eq('user_id', userId)
           .in(
             'reference_id',
             WELCOME_BONUS_CLAIM_STEPS.map((step) => step.referenceId),
@@ -343,21 +351,34 @@ export function AppLayout() {
           );
         }
 
-        writeWelcomeBonusClaimed(uid);
-        await refreshProfile();
+        if (cancelled || checkId !== welcomeBonusCheckRef.current) return;
+        writeWelcomeBonusClaimed(userId);
+        await refreshProfileRef.current();
+        if (cancelled || checkId !== welcomeBonusCheckRef.current) return;
         setWelcomeClaimed(true);
-        setWelcomeOpen(true);
+        readyToOpen = true;
+        tryOpenModal();
       } catch (err) {
+        if (cancelled || checkId !== welcomeBonusCheckRef.current) return;
         setWelcomeError(
           err instanceof Error && err.message
             ? err.message
-            : 'Could not claim your welcome bonus. Please try again.',
+            : 'Could not apply your welcome bonus. Please try again.',
         );
-      } finally {
-        setWelcomeClaiming(false);
+        readyToOpen = true;
+        tryOpenModal();
       }
     })();
-  }, [refreshProfile, userId, welcomeClaiming]);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('dp:christmas-intro-start', handleIntroStart);
+      window.removeEventListener('dp:christmas-intro-done', handleIntroDone);
+      if (openTimer !== null) {
+        window.clearTimeout(openTimer);
+      }
+    };
+  }, [location.pathname, profileReady, userId]);
 
   useEffect(() => {
     if (!pendingCompanionUrlRef.current) return;
@@ -384,12 +405,10 @@ export function AppLayout() {
   );
 
   const closeWelcomeBonus = useCallback(() => {
-    if (welcomeClaiming) return;
     setWelcomeOpen(false);
     setWelcomeError(null);
-  }, [welcomeClaiming]);
+  }, []);
 
-  const openAvatarVault = useCallback(() => setAvatarVaultOpen(true), []);
   const closeAvatarVault = useCallback(() => setAvatarVaultOpen(false), []);
 
   const mobileProfileSheetItems = [
@@ -682,12 +701,8 @@ export function AppLayout() {
 
       <WelcomeBonusModal
         open={welcomeOpen}
-        claiming={welcomeClaiming}
-        claimed={welcomeClaimed}
         error={welcomeError}
-        onClaim={handleClaimWelcomeBonus}
         onClose={closeWelcomeBonus}
-        onOpenAvatarVault={openAvatarVault}
       />
 
       <AvatarVaultModal
