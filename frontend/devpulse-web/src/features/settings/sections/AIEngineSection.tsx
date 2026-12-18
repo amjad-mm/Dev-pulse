@@ -335,20 +335,22 @@ export function AIEngineSection() {
             DevPulse Built-in AI (Free)
           </button>
 
-          <HoverNeonAIButton
-            size="md"
-            fullWidth
+          <button
+            type="button"
             aria-pressed={mode === 'byok'}
             onClick={() => chooseMode('byok')}
-            className="dp-ai-provider-choice h-11"
+            className={cn(
+              'flex h-11 items-center justify-center gap-2 rounded-full px-4 text-[12.5px] font-semibold transition-colors duration-150 active:scale-[0.985]',
+              mode === 'byok'
+                ? 'dp-btn-primary'
+                : 'border border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] text-[var(--dp-text)] hover:border-[color:var(--dp-accent-border)]',
+            )}
           >
-            <span className="inline-flex items-center gap-2">
-              {mode === 'byok' && (
-                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              )}
-              <span>Use My API Key</span>
-            </span>
-          </HoverNeonAIButton>
+            {mode === 'byok' && (
+              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>Use My API Key</span>
+          </button>
         </div>
         <p className="mt-2 text-[11px] text-[var(--dp-text-secondary)]">
           {mode === 'builtin'

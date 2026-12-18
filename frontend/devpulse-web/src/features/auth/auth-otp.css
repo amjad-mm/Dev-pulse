@@ -9,15 +9,15 @@
 aside.auth-hero {
   background-color: var(--dp-obsidian);
   background-image:
-    radial-gradient(circle at 72% 22%, rgba(56, 189, 248, 0.1), transparent 42%),
-    radial-gradient(circle at 24% 84%, rgba(255, 255, 255, 0.06), transparent 46%);
+    radial-gradient(circle at 72% 20%, rgba(217, 83, 30, 0.14), transparent 42%),
+    radial-gradient(circle at 24% 84%, rgba(247, 244, 239, 0.07), transparent 46%);
   color: var(--dp-obsidian-text);
 }
 
 aside.auth-hero::before {
   background:
-    radial-gradient(32% 32% at 38% 42%, rgba(255, 255, 255, 0.1), transparent 70%),
-    radial-gradient(30% 30% at 66% 62%, rgba(56, 189, 248, 0.16), transparent 70%);
+    radial-gradient(32% 32% at 38% 42%, rgba(247, 244, 239, 0.1), transparent 70%),
+    radial-gradient(30% 30% at 66% 62%, rgba(217, 83, 30, 0.16), transparent 70%);
   filter: blur(30px);
 }
 
@@ -167,6 +167,57 @@ section.auth-login-card {
     radial-gradient(38% 42% at 12% 86%, var(--dp-inset-bg) 0%, transparent 74%);
 }
 
+.dp-otp-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.dp-otp-hero {
+  display: none;
+}
+
+.dp-otp-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.dp-otp-hero-brand {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #f7f4ef;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.dp-otp-hero .dp-otp-logo {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+.dp-otp-hero-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 0;
+}
+
 .dp-otp-topbar {
   position: relative;
   z-index: 1;
@@ -228,48 +279,11 @@ section.auth-login-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-}
-
-.dp-otp-medallion {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 116px;
-  height: 116px;
-  border: 1px solid var(--otp-medallion-border);
-  border-radius: 999px;
-  background: radial-gradient(
-    circle at 32% 26%,
-    #ffffff 0%,
-    #fbf9f5 40%,
-    #f1e7db 76%,
-    #e7d8c7 100%
-  );
-  box-shadow:
-    0 20px 34px -16px rgba(68, 48, 30, 0.34),
-    0 5px 12px -5px rgba(68, 48, 30, 0.18),
-    inset 0 2px 5px rgba(255, 255, 255, 0.96),
-    inset 0 -10px 18px rgba(217, 83, 30, 0.08);
-}
-
-.dp-otp-medallion::after {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  border-radius: inherit;
-  box-shadow: inset 0 -3px 8px rgba(68, 48, 30, 0.08);
-  pointer-events: none;
-}
-
-.dp-otp-medallion .companion-bot {
-  width: 84px;
-  height: 84px;
+  margin: -4px 0 2px;
 }
 
 .dp-otp-title {
-  margin: 18px 0 0;
+  margin: 14px 0 0;
   color: var(--otp-text);
   font-family: var(--font-display);
   font-size: 25px;
@@ -411,32 +425,69 @@ section.auth-login-card {
 
 /* ------------------------------- dark mode -------------------------------- */
 
-[data-theme='dark'] .dp-otp-medallion,
-.dark .dp-otp-medallion {
-  border-color: var(--otp-medallion-border);
-  background: radial-gradient(
-    circle at 32% 26%,
-    #2a2623 0%,
-    #221f1c 42%,
-    #191715 78%,
-    #121110 100%
-  );
-  box-shadow:
-    0 22px 38px -18px rgba(0, 0, 0, 0.8),
-    0 0 0 1px var(--dp-accent-border),
-    inset 0 2px 5px rgba(255, 255, 255, 0.08),
-    inset 0 -10px 18px rgba(0, 0, 0, 0.35);
-}
-
-[data-theme='dark'] .dp-otp-medallion::after,
-.dark .dp-otp-medallion::after {
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 -3px 8px rgba(0, 0, 0, 0.25);
-}
-
 [data-theme='dark'] .dp-otp-medallion .companion-bot,
 .dark .dp-otp-medallion .companion-bot {
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+
+/* ------------------------------ desktop split ----------------------------- */
+
+@media (min-width: 1024px) {
+  .dp-otp-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+
+  .dp-otp-hero {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding: 36px 44px;
+    overflow: hidden;
+    color: #f7f4ef;
+    background-color: var(--dp-obsidian);
+    background-image:
+      radial-gradient(circle at 50% 40%, rgba(247, 244, 239, 0.07), transparent 40%),
+      radial-gradient(circle at 20% 82%, rgba(217, 83, 30, 0.18), transparent 46%),
+      radial-gradient(circle at 84% 16%, rgba(74, 160, 84, 0.1), transparent 38%);
+  }
+
+  .dp-otp-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(rgba(247, 244, 239, 0.06) 0.7px, transparent 0.7px);
+    background-size: 22px 22px;
+    mask-image: radial-gradient(circle at 50% 46%, black, transparent 72%);
+    opacity: 0.55;
+  }
+
+  .dp-otp-topbar {
+    display: none;
+  }
+
+  .dp-otp-bot-block {
+    display: none;
+  }
+
+  .dp-otp-stage {
+    padding: 32px 40px;
+  }
+
+  .dp-otp-title {
+    margin-top: 0;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 700px) {
+  .dp-otp-hero {
+    padding: 26px 36px;
+  }
 }
 
 /* ------------------------------- responsive ------------------------------- */
@@ -455,16 +506,6 @@ section.auth-login-card {
   .dp-card.dp-otp-card {
     padding: 22px 18px 22px;
     border-radius: 22px;
-  }
-
-  .dp-otp-medallion {
-    width: 100px;
-    height: 100px;
-  }
-
-  .dp-otp-medallion .companion-bot {
-    width: 72px;
-    height: 72px;
   }
 
   .dp-otp-title {

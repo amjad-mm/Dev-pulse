@@ -21,9 +21,9 @@ const SIZE_MAP: Record<UserAvatarSize, CompanionBotSize> = {
 };
 
 /**
- * User avatar surface. For MVP every avatar is a living Tech Bot from the
- * 10-bot evolution vault — uploaded photos, custom URLs and legacy voxel
- * renderers are intentionally gone. Unset values resolve to `bot-m1-lv1`.
+ * User avatar surface. For MVP every avatar is a living companion from the
+ * 10-avatar collection vault — uploaded photos, custom URLs and legacy voxel
+ * renderers are intentionally gone. Unset values resolve to `bot-1`.
  */
 export function UserAvatar({
   avatarUrl,

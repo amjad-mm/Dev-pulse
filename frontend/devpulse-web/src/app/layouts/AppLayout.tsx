@@ -173,11 +173,11 @@ export function AppLayout() {
         <div>
           {/* Brand */}
           <div className="mb-3.5 flex items-center gap-2.5 px-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#F7F4EF] text-[#191A1D]">
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                terminal
-              </span>
-            </div>
+            <img
+              src="/logo.svg"
+              alt=""
+              className="h-7 w-7 shrink-0 rounded-lg ring-1 ring-white/15"
+            />
             <span className="text-[15px] font-bold tracking-tight text-white">
               {env.appName}
             </span>

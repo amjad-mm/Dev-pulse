@@ -25,6 +25,7 @@ export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
   loadingText,
   disabled,
   onPointerMove,
+  onPointerLeave,
   type = 'button',
   ...props
 }) => {
@@ -51,6 +52,14 @@ export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
     [onPointerMove],
   );
 
+  const handlePointerLeave = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      btnRef.current?.style.setProperty('--aura-shift-x', '0px');
+      onPointerLeave?.(e);
+    },
+    [onPointerLeave],
+  );
+
   const cleanClassName = className
     .split(/\s+/)
     .filter(
@@ -70,6 +79,7 @@ export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
       disabled={disabled || loading}
       data-active={active ? 'true' : 'false'}
       onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
       className={`ai-mode-btn dp-ai-glow ${fullWidth ? 'w-full' : ''} ${cleanClassName}`.trim()}
       {...props}
     >
@@ -80,7 +90,7 @@ export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
             className="h-3.5 w-3.5 rounded-full border-2 border-border border-t-primary-text animate-spin"
           />
         ) : active ? (
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#4285f4]" />
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--dp-accent)]" />
         ) : null}
         <span>{loading && loadingText ? loadingText : children}</span>
       </span>

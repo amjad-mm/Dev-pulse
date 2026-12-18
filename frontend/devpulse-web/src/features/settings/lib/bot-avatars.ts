@@ -20,21 +20,21 @@ export interface BotModuleDefinition {
   seriesName: string;
 }
 
-export const DEFAULT_BOT_ID = 'bot-m1-lv1';
+export const DEFAULT_BOT_ID = 'bot-1';
 export const BOT_STORAGE_PREFIX = 'bot:';
 
 export const BOT_MODULES: ReadonlyArray<BotModuleDefinition> = [
   {
     module: 1,
-    label: 'Origin Series',
-    shortLabel: 'Origin',
-    seriesName: 'Origin Series',
+    label: 'Collection 1',
+    shortLabel: 'Collection 1',
+    seriesName: 'Collection 1',
   },
   {
     module: 2,
-    label: 'Prestige Series',
-    shortLabel: 'Prestige',
-    seriesName: 'Prestige Series',
+    label: 'Collection 2',
+    shortLabel: 'Collection 2',
+    seriesName: 'Collection 2',
   },
 ];
 
@@ -42,10 +42,33 @@ export const BOT_AVATARS = rawManifest as BotAvatar[];
 
 const BOT_BY_ID = new Map(BOT_AVATARS.map((bot) => [bot.id, bot]));
 
+/** Legacy ids (`bot-m1-lv1`..`bot-m2-lv5`) mapped onto the new 10-avatar set. */
+const LEGACY_BOT_ALIASES: Record<string, string> = {
+  'bot-m1-lv1': 'bot-1',
+  'bot-m1-lv2': 'bot-2',
+  'bot-m1-lv3': 'bot-3',
+  'bot-m1-lv4': 'bot-4',
+  'bot-m1-lv5': 'bot-5',
+  'bot-m2-lv1': 'bot-6',
+  'bot-m2-lv2': 'bot-7',
+  'bot-m2-lv3': 'bot-8',
+  'bot-m2-lv4': 'bot-9',
+  'bot-m2-lv5': 'bot-10',
+};
+
+export function resolveBotId(botId?: string | null): string | null {
+  if (!botId) return null;
+  const candidate = botId.trim().toLowerCase();
+  if (!candidate) return null;
+  if (BOT_BY_ID.has(candidate)) return candidate;
+  const aliased = LEGACY_BOT_ALIASES[candidate];
+  return aliased && BOT_BY_ID.has(aliased) ? aliased : null;
+}
+
 export function getBotAvatar(botId?: string | null): BotAvatar {
-  if (botId) {
-    const match = BOT_BY_ID.get(botId);
-    if (match) return match;
+  const resolved = resolveBotId(botId);
+  if (resolved) {
+    return BOT_BY_ID.get(resolved) ?? BOT_AVATARS[0];
   }
   return BOT_BY_ID.get(DEFAULT_BOT_ID) ?? BOT_AVATARS[0];
 }
@@ -58,7 +81,8 @@ export function getBotsForModule(module: 1 | 2): BotAvatar[] {
 
 /**
  * Accepts the canonical storage value `bot:<id>` as well as legacy
- * `/avatars/bot-mX-lvY.png` / `.webp` paths and bare ids.
+ * `/avatars/bot-mX-lvY.png` / `.webp` paths, new `/avatars/bot-N.webp`
+ * paths, and bare ids (including legacy `bot-mX-lvY` ids).
  */
 export function getBotIdFromAvatarUrl(avatarUrl?: string | null): string | null {
   if (!avatarUrl) return null;
@@ -67,14 +91,20 @@ export function getBotIdFromAvatarUrl(avatarUrl?: string | null): string | null 
 
   const prefixed = trimmed.match(/^bot:([a-z0-9-]+)$/i);
   if (prefixed) {
-    const candidate = prefixed[1].toLowerCase();
-    return BOT_BY_ID.has(candidate) ? candidate : null;
+    return resolveBotId(prefixed[1]);
   }
 
-  const match = trimmed.match(/bot-m(\d+)-lv(\d+)(?:\.(?:png|webp))?/i);
-  if (!match) return null;
-  const candidate = `bot-m${match[1]}-lv${match[2]}`;
-  return BOT_BY_ID.has(candidate) ? candidate : null;
+  const legacy = trimmed.match(/bot-m(\d+)-lv(\d+)(?:\.(?:png|webp))?/i);
+  if (legacy) {
+    return resolveBotId(`bot-m${legacy[1]}-lv${legacy[2]}`);
+  }
+
+  const modern = trimmed.match(/bot-(\d+)(?:\.(?:png|webp))?/i);
+  if (modern) {
+    return resolveBotId(`bot-${modern[1]}`);
+  }
+
+  return resolveBotId(trimmed);
 }
 
 /** Canonical `bot:<id>` value persisted to `profiles.avatar_url`. */
@@ -104,7 +134,7 @@ export function getHighestUnlockedBotId(totalXp: number): string {
 /**
  * Equipped bot when the profile avatar points at a bot from the vault.
  * Unset or legacy values (voxel, preset, photo, external URL) default to
- * `bot-m1-lv1` — Minimal Base Pod, 0 XP.
+ * `bot-1` — Sprout Cube, 0 XP.
  */
 export function getEquippedBotId(
   avatarUrl: string | null | undefined,
