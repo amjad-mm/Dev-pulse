@@ -23,6 +23,10 @@
 }
 
 .dp-companion-stage {
+  --dp-shift-x: 0px;
+  --dp-shift-y: 0px;
+  --dp-tilt-x: 0deg;
+  --dp-tilt-y: 0deg;
   position: relative;
   display: flex;
   align-items: center;
@@ -45,8 +49,9 @@
   );
   filter: blur(10px);
   pointer-events: none;
+  translate: calc(var(--dp-shift-x) * -0.55) calc(var(--dp-shift-y) * -0.55);
   animation: dp-companion-aura 6.2s ease-in-out infinite;
-  will-change: transform, opacity;
+  will-change: transform, opacity, translate;
 }
 
 [data-theme="dark"] .dp-companion-aura,
@@ -67,6 +72,11 @@
   width: 100%;
   height: auto;
   overflow: visible;
+  transform: perspective(900px)
+    translate3d(var(--dp-shift-x), var(--dp-shift-y), 0)
+    rotateX(var(--dp-tilt-x)) rotateY(var(--dp-tilt-y));
+  transform-origin: 50% 62%;
+  will-change: transform;
 }
 
 .dp-companion-tag {
@@ -250,6 +260,15 @@
   animation: none !important;
 }
 
+[data-reduce-motion="true"] .dp-companion-svg {
+  transform: none;
+  will-change: auto;
+}
+
+[data-reduce-motion="true"] .dp-companion-aura {
+  translate: none;
+}
+
 [data-reduce-motion="true"] .dp-companion-eyes,
 [data-reduce-motion="true"] .dp-companion-mouth--smile,
 [data-reduce-motion="true"] .dp-companion-mouth--o {
@@ -274,5 +293,14 @@
   .dp-companion-mouth--smile,
   .dp-companion-mouth--o {
     transition: none !important;
+  }
+
+  .dp-companion-svg {
+    transform: none;
+    will-change: auto;
+  }
+
+  .dp-companion-aura {
+    translate: none;
   }
 }

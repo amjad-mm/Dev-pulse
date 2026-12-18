@@ -43,6 +43,7 @@ export function AuthCompanionHero({
   alt = 'Circuit Sprout, your DevPulse companion',
 }: AuthCompanionHeroProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const pupilLeftRef = useRef<SVGGElement>(null);
   const pupilRightRef = useRef<SVGGElement>(null);
   const [lookAway, setLookAway] = useState(false);
@@ -108,9 +109,10 @@ export function AuthCompanionHero({
   // Smooth glossy pupil tracking; pauses when hidden and honors reduced motion.
   useEffect(() => {
     const root = rootRef.current;
+    const stage = stageRef.current;
     const leftPupil = pupilLeftRef.current;
     const rightPupil = pupilRightRef.current;
-    if (!root || !leftPupil || !rightPupil) return;
+    if (!root || !stage || !leftPupil || !rightPupil) return;
 
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced =
@@ -172,6 +174,23 @@ export function AuthCompanionHero({
       rightPupil.style.transform = transform;
     };
 
+    // Whole-robot cursor follow: subtle translate + 3D tilt for depth.
+    const setStageFollow = (followX: number, followY: number) => {
+      stage.style.setProperty(
+        '--dp-shift-x',
+        `${(followX * 10).toFixed(2)}px`,
+      );
+      stage.style.setProperty(
+        '--dp-shift-y',
+        `${(followY * 7).toFixed(2)}px`,
+      );
+      stage.style.setProperty(
+        '--dp-tilt-x',
+        `${(-followY * 7).toFixed(2)}deg`,
+      );
+      stage.style.setProperty('--dp-tilt-y', `${(followX * 9).toFixed(2)}deg`);
+    };
+
     const tick = () => {
       if (!document.hidden) {
         if (reduced) {
@@ -190,6 +209,12 @@ export function AuthCompanionHero({
           setPupilOffset(0, 0);
         } else {
           setPupilOffset(currentX * MAX_PUPIL_X, currentY * MAX_PUPIL_Y);
+        }
+
+        if (reduced) {
+          setStageFollow(0, 0);
+        } else {
+          setStageFollow(currentX, currentY);
         }
       }
       rafId = window.requestAnimationFrame(tick);
@@ -221,7 +246,7 @@ export function AuthCompanionHero({
       data-look={lookAway ? 'away' : 'forward'}
       data-typing={typing ? 'true' : 'false'}
     >
-      <div className="dp-companion-stage">
+      <div ref={stageRef} className="dp-companion-stage">
         <span className="dp-companion-aura" aria-hidden="true" />
         <svg
           className="dp-companion-svg"
