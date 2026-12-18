@@ -1,4 +1,6 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
+import { InlinePulseDots } from '@/shared/ui/LoadingState';
 import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import {
   ArrowDown,
@@ -66,7 +68,7 @@ const HIGHLIGHT_META: Record<
   },
 };
 
-export function QuestionRow({
+export const QuestionRow = memo(function QuestionRow({
   question,
   currentUserId,
   saved,
@@ -127,10 +129,7 @@ export function QuestionRow({
             }`}
           >
             {votePending ? (
-              <span
-                className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
-                aria-hidden="true"
-              />
+              <InlinePulseDots className="h-4 w-4" />
             ) : (
               <ArrowUp className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
             )}
@@ -359,10 +358,7 @@ export function QuestionRow({
                   }`}
                 >
                   {savePending ? (
-                    <span
-                      className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent"
-                      aria-hidden="true"
-                    />
+                    <InlinePulseDots className="h-4 w-4" />
                   ) : (
                     <Bookmark
                       className="h-4 w-4"
@@ -387,4 +383,4 @@ export function QuestionRow({
       </div>
     </article>
   );
-}
+});

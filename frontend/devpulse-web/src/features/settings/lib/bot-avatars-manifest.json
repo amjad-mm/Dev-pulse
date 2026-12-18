@@ -1,122 +1,122 @@
 [
   {
-    "id": "bot-m1-lv1",
+    "id": "bot-1",
     "module": 1,
-    "moduleName": "Origin Series",
+    "moduleName": "Collection 1",
     "level": 1,
     "badge": "Lv.1",
-    "name": "Minimal Base Pod",
+    "name": "Sprout Cube",
     "rankTitle": "Lv.1",
     "requiredXp": 0,
-    "src": "/avatars/bot-m1-lv1.webp",
-    "filename": "bot-m1-lv1.webp"
+    "src": "/avatars/bot-1.webp",
+    "filename": "bot-1.webp"
   },
   {
-    "id": "bot-m1-lv2",
+    "id": "bot-2",
     "module": 1,
-    "moduleName": "Origin Series",
+    "moduleName": "Collection 1",
     "level": 2,
     "badge": "Lv.2",
-    "name": "Studio Audio",
+    "name": "CRT Cat",
     "rankTitle": "Lv.2",
     "requiredXp": 200,
-    "src": "/avatars/bot-m1-lv2.webp",
-    "filename": "bot-m1-lv2.webp"
+    "src": "/avatars/bot-2.webp",
+    "filename": "bot-2.webp"
   },
   {
-    "id": "bot-m1-lv3",
+    "id": "bot-3",
     "module": 1,
-    "moduleName": "Origin Series",
+    "moduleName": "Collection 1",
     "level": 3,
     "badge": "Lv.3",
-    "name": "Tinted Visor Pro",
+    "name": "Voxel Fox",
     "rankTitle": "Lv.3",
     "requiredXp": 500,
-    "src": "/avatars/bot-m1-lv3.webp",
-    "filename": "bot-m1-lv3.webp"
+    "src": "/avatars/bot-3.webp",
+    "filename": "bot-3.webp"
   },
   {
-    "id": "bot-m1-lv4",
+    "id": "bot-4",
     "module": 1,
-    "moduleName": "Origin Series",
+    "moduleName": "Collection 1",
     "level": 4,
     "badge": "Lv.4",
-    "name": "Hardware Halo",
+    "name": "Clockwork Owl",
     "rankTitle": "Lv.4",
     "requiredXp": 950,
-    "src": "/avatars/bot-m1-lv4.webp",
-    "filename": "bot-m1-lv4.webp"
+    "src": "/avatars/bot-4.webp",
+    "filename": "bot-4.webp"
   },
   {
-    "id": "bot-m1-lv5",
+    "id": "bot-5",
     "module": 1,
-    "moduleName": "Origin Series",
+    "moduleName": "Collection 1",
     "level": 5,
     "badge": "Lv.5",
-    "name": "Obsidian Apex Crown",
+    "name": "Magma Dragon",
     "rankTitle": "Lv.5",
     "requiredXp": 1500,
-    "src": "/avatars/bot-m1-lv5.webp",
-    "filename": "bot-m1-lv5.webp"
+    "src": "/avatars/bot-5.webp",
+    "filename": "bot-5.webp"
   },
   {
-    "id": "bot-m2-lv1",
+    "id": "bot-6",
     "module": 2,
-    "moduleName": "Prestige Series",
+    "moduleName": "Collection 2",
     "level": 1,
     "badge": "Lv.1",
-    "name": "Obsidian Base",
+    "name": "Pebble Pod",
     "rankTitle": "Lv.1",
     "requiredXp": 2200,
-    "src": "/avatars/bot-m2-lv1.webp",
-    "filename": "bot-m2-lv1.webp"
+    "src": "/avatars/bot-6.webp",
+    "filename": "bot-6.webp"
   },
   {
-    "id": "bot-m2-lv2",
+    "id": "bot-7",
     "module": 2,
-    "moduleName": "Prestige Series",
+    "moduleName": "Collection 2",
     "level": 2,
     "badge": "Lv.2",
-    "name": "Carbon Audio",
+    "name": "Cassette Frog",
     "rankTitle": "Lv.2",
     "requiredXp": 3400,
-    "src": "/avatars/bot-m2-lv2.webp",
-    "filename": "bot-m2-lv2.webp"
+    "src": "/avatars/bot-7.webp",
+    "filename": "bot-7.webp"
   },
   {
-    "id": "bot-m2-lv3",
+    "id": "bot-8",
     "module": 2,
-    "moduleName": "Prestige Series",
+    "moduleName": "Collection 2",
     "level": 3,
     "badge": "Lv.3",
-    "name": "Stealth Visor Pro",
+    "name": "Voxel Red Panda",
     "rankTitle": "Lv.3",
     "requiredXp": 5000,
-    "src": "/avatars/bot-m2-lv3.webp",
-    "filename": "bot-m2-lv3.webp"
+    "src": "/avatars/bot-8.webp",
+    "filename": "bot-8.webp"
   },
   {
-    "id": "bot-m2-lv4",
+    "id": "bot-9",
     "module": 2,
-    "moduleName": "Prestige Series",
+    "moduleName": "Collection 2",
     "level": 4,
     "badge": "Lv.4",
-    "name": "Eclipse Halo",
+    "name": "Clockwork Falcon",
     "rankTitle": "Lv.4",
     "requiredXp": 6800,
-    "src": "/avatars/bot-m2-lv4.webp",
-    "filename": "bot-m2-lv4.webp"
+    "src": "/avatars/bot-9.webp",
+    "filename": "bot-9.webp"
   },
   {
-    "id": "bot-m2-lv5",
+    "id": "bot-10",
     "module": 2,
-    "moduleName": "Prestige Series",
+    "moduleName": "Collection 2",
     "level": 5,
     "badge": "Lv.5",
-    "name": "Sovereign Platinum",
+    "name": "Solar Lion",
     "rankTitle": "Lv.5",
     "requiredXp": 9000,
-    "src": "/avatars/bot-m2-lv5.webp",
-    "filename": "bot-m2-lv5.webp"
+    "src": "/avatars/bot-10.webp",
+    "filename": "bot-10.webp"
   }
 ]

@@ -3,17 +3,31 @@ import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Briefcase,
+  Check,
   Code2,
   Copy,
+  Crown,
   ExternalLink,
+  FileText,
+  Flag,
+  Flame,
+  Gem,
   Link2,
   MapPin,
   Pencil,
+  Trophy,
+  type LucideIcon,
 } from 'lucide-react';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import type { ProfileRole } from '@/features/auth/types';
 import { UserAvatar } from '@/features/settings/components/UserAvatar';
+import {
+  ACHIEVEMENTS,
+  isAchievementUnlocked,
+  type Achievement,
+  type AchievementAccent,
+} from '@/features/settings/lib/achievements';
 import { fetchProfileShowsPublicLinks } from '@/features/settings/lib/settings-service';
 import { getRankTitleForXp } from '@/features/settings/lib/voxel-avatars';
 import { toSafeHttpUrl } from '@/utils/career-safety';
@@ -30,7 +44,56 @@ import {
   usePublicProfileStats,
 } from '../hooks/useProfileData';
 
+const ACHIEVEMENT_ICONS: Record<AchievementAccent, LucideIcon> = {
+  violet: Flag,
+  amber: Flame,
+  emerald: FileText,
+  sky: Trophy,
+  gold: Crown,
+  indigo: Gem,
+};
+
 const helperClass = 'mt-1 text-[11.5px] text-[var(--dp-text-muted)]';
+
+function UnlockedAchievementBadge({
+  achievement,
+}: {
+  achievement: Achievement;
+}) {
+  const Icon = ACHIEVEMENT_ICONS[achievement.accent] ?? Trophy;
+
+  return (
+    <div
+      role="img"
+      aria-label={`${achievement.title} achievement — unlocked`}
+      data-accent={achievement.accent}
+      data-unlocked="true"
+      className="dp-achievement-sticker relative flex h-full flex-col items-center rounded-2xl border px-2.5 pb-3 pt-4 text-center transition-transform duration-200"
+    >
+      <span
+        className="dp-achievement-medal relative inline-flex h-14 w-14 shrink-0 items-center justify-center"
+        aria-hidden="true"
+      >
+        <span className="dp-achievement-medal-ring" />
+        <span className="dp-achievement-medal-core">
+          <Icon className="h-[19px] w-[19px]" strokeWidth={2.1} />
+        </span>
+        <span className="dp-achievement-state absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2">
+          <Check className="h-2.5 w-2.5" strokeWidth={3} />
+        </span>
+      </span>
+      <span className="mt-3 block w-full text-[12.5px] font-semibold leading-tight text-primary-text">
+        {achievement.title}
+      </span>
+      <span className="mt-1 block w-full text-[10.5px] leading-snug text-secondary-text">
+        {achievement.description}
+      </span>
+      <span className="dp-achievement-xp mt-auto inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums">
+        +{achievement.xpReward} XP
+      </span>
+    </div>
+  );
+}
 
 function formatMemberSince(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -384,6 +447,21 @@ export const PublicProfilePage: React.FC = () => {
   const safeSkills = profile.skills.filter((skill) => skill.trim().length > 0);
   const hasStatsError = statsQuery.isError;
   const hasRankError = rankQuery.isError;
+  // Only public-safe criteria are evaluated here; saved-resume state stays
+  // private and never leaks through the public achievements strip.
+  const publicAchievements = ACHIEVEMENTS.filter((achievement) =>
+    isAchievementUnlocked(achievement, {
+      totalXp,
+      streakDays: profile.current_streak,
+      hasProfileSetup:
+        profile.full_name.trim().length >= 2 &&
+        (profile.username ?? '').trim().replace(/^@/, '').length >= 2 &&
+        (profile.city ?? '').trim().length >= 2 &&
+        profile.bio.trim().length >= 20 &&
+        safeSkills.length > 0,
+      hasSavedResume: false,
+    }),
+  );
 
   const rankHelper = rankQuery.isPending
     ? 'Loading rank…'
@@ -607,6 +685,35 @@ export const PublicProfilePage: React.FC = () => {
                     >
                       {skill}
                     </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Achievements (unlocked only) */}
+          <section className="dp-card dp-card-interactive p-5">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[15px] font-semibold text-[var(--dp-text)]">
+                  Achievements
+                </h2>
+                <span className="dp-pill-xp inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums">
+                  {publicAchievements.length} unlocked
+                </span>
+              </div>
+
+              {publicAchievements.length === 0 ? (
+                <p className="text-[12px] text-[var(--dp-text-secondary)]">
+                  No achievements unlocked yet.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                  {publicAchievements.map((achievement) => (
+                    <UnlockedAchievementBadge
+                      key={achievement.id}
+                      achievement={achievement}
+                    />
                   ))}
                 </div>
               )}

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from '@/app/layouts/AppLayout';
 import { AuthLayout } from '@/app/layouts/AuthLayout';
@@ -23,6 +24,7 @@ import { SettingsPage } from '@/features/settings';
 import type { SettingsLocationState } from '@/features/settings/types';
 import { SearchResultsPage } from '@/features/user-search';
 import { ProjectWorkspacePage } from '@/features/workspace';
+import { PageSkeleton } from '@/shared/ui/LoadingState';
 
 export function AppRouter() {
   const location = useLocation();
@@ -38,7 +40,8 @@ export function AppRouter() {
     <>
       {/* The app itself. While Settings is open, this keeps rendering the page
           the modal was opened from instead of the /settings route. */}
-      <Routes location={backgroundLocation ?? location}>
+      <Suspense fallback={<PageSkeleton className="px-5 py-6" />}>
+        <Routes location={backgroundLocation ?? location}>
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
@@ -82,12 +85,14 @@ export function AppRouter() {
         </Route>
 
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Routes>
+        </Routes>
+      </Suspense>
 
       {/* Floating Settings modal rendered above the preserved background.
           Never render it while the mandatory onboarding gate is active. */}
       {canShowFloatingSettings && (
-        <Routes>
+        <Suspense fallback={<PageSkeleton label="Loading settings" />}>
+          <Routes>
           <Route
             path="/settings"
             element={
@@ -107,7 +112,8 @@ export function AppRouter() {
             element={<Navigate to="/profile?tab=career" replace />}
           />
           <Route path="/settings/:section" element={<SettingsPage />} />
-        </Routes>
+          </Routes>
+        </Suspense>
       )}
     </>
   );

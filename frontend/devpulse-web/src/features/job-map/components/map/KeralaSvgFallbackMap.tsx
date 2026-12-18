@@ -13,12 +13,7 @@ import {
   sanitizeMainlandGeoData,
   type Polygon2D,
 } from '../../lib/landmass-bounds';
-import {
-  getHubBreakdown,
-  type HubSignalBreakdownItem,
-  MAP_SIGNALS,
-  type MapSignalKey,
-} from '../../lib/job-signals';
+import { MAP_SIGNALS, type MapSignalKey } from '../../lib/job-signals';
 import {
   clampMapZoom,
   MAP_SVG_ZOOM_STEP,
@@ -43,20 +38,6 @@ interface KeralaSvgFallbackMapProps {
   reduceMotion?: boolean;
 }
 
-interface BreakdownChipLayout {
-  key: string;
-  label: string;
-  dotBg: string;
-  x: number;
-  width: number;
-}
-
-interface BreakdownCardLayout {
-  width: number;
-  height: number;
-  rows: BreakdownChipLayout[][];
-}
-
 const SVG_WIDTH = 900;
 const SVG_HEIGHT = 760;
 /** Lifts mainland framing so the southern tip clears the bottom region switcher. */
@@ -73,57 +54,7 @@ const SVG_CONTENT_CENTERS: Record<RegionId, [number, number]> = {
   'all-india': [0.881, -0.477],
   'south-india': [0.11, 3.816],
   kerala: [-4.122, 16.432],
-  global: [0, 0],
 };
-const CARD_PADDING = 12;
-const CARD_MAX_WIDTH = 240;
-const CHIP_GAP = 10;
-const CHIP_ROW_HEIGHT = 15;
-
-function buildBreakdownCardLayout(
-  title: string,
-  breakdown: HubSignalBreakdownItem[],
-): BreakdownCardLayout {
-  const rows: BreakdownChipLayout[][] = [];
-  let row: BreakdownChipLayout[] = [];
-  let rowWidth = 0;
-
-  for (const item of breakdown.slice(0, 5)) {
-    const label = `${item.count} ${item.label}`;
-    const width = label.length * 5.3 + 12;
-    if (
-      row.length > 0 &&
-      rowWidth + CHIP_GAP + width > CARD_MAX_WIDTH - CARD_PADDING * 2
-    ) {
-      rows.push(row);
-      row = [];
-      rowWidth = 0;
-    }
-    row.push({
-      key: item.key,
-      label,
-      dotBg: item.dotBg,
-      x: CARD_PADDING + rowWidth,
-      width,
-    });
-    rowWidth += width + CHIP_GAP;
-  }
-
-  if (row.length > 0) rows.push(row);
-
-  const titleWidth = title.length * 6.1 + CARD_PADDING * 2;
-  const chipsWidth = rows.reduce((max, current) => {
-    const last = current[current.length - 1];
-    if (!last) return max;
-    return Math.max(max, last.x + last.width + CARD_PADDING);
-  }, 0);
-
-  return {
-    width: Math.max(150, Math.min(CARD_MAX_WIDTH, Math.max(titleWidth, chipsWidth))),
-    height: CARD_PADDING + 14 + rows.length * CHIP_ROW_HEIGHT + 6,
-    rows,
-  };
-}
 
 interface ProjectedHub {
   cluster: HubCluster;
@@ -202,7 +133,6 @@ export function KeralaSvgFallbackMap({
   activeSignal,
   onZoomChange,
   onSelectCluster,
-  lod = 'detail',
   reduceMotion = false,
 }: KeralaSvgFallbackMapProps) {
   const isDark = useIsDarkTheme();
@@ -295,14 +225,12 @@ export function KeralaSvgFallbackMap({
   // Warm Vanilla / Soft Stone in Light, Warm Matte Obsidian in Dark; active
   // pins, selected highlights and hover rings use Burnt Terracotta Orange.
   const accent = isDark ? '#E8632B' : '#D9531E';
-  const accentDeep = isDark ? '#C74A17' : '#B84214';
   const neutralDisc = isDark ? '#9C9286' : '#3A3530';
   const neutralHalo = isDark ? '#9C9286' : '#6F685F';
   const neutralInner = isDark ? '#EFE8DD' : '#A79C8E';
   const cardBg = isDark ? '#1C1D21' : '#FBF9F5';
   const cardStroke = isDark ? '#35322E' : '#DDD3C5';
   const titleText = isDark ? '#F5F2EC' : '#18181B';
-  const bodyText = isDark ? '#B4ADA4' : '#5E5A54';
   const slabNorth = isDark ? '#1C1D21' : '#FBF7F1';
   const slabSouth = isDark ? '#121316' : '#E7DFD3';
   const slabSide = isDark ? '#0F1013' : '#D6CCBE';
@@ -324,17 +252,6 @@ export function KeralaSvgFallbackMap({
     activeSignal === 'all'
       ? null
       : MAP_SIGNALS.find((meta) => meta.key === activeSignal)?.color ?? null;
-
-  const hubBreakdowns = useMemo(() => {
-    const map = new Map<string, HubSignalBreakdownItem[]>();
-    for (const cluster of hubs) {
-      map.set(
-        cluster.id,
-        getHubBreakdown(cluster.pins.flatMap((pin) => pin.jobs)),
-      );
-    }
-    return map;
-  }, [hubs]);
 
   return (
     <div
@@ -439,13 +356,7 @@ export function KeralaSvgFallbackMap({
           const isSel = selectedHubId === cluster.id;
           const isHov = hoveredHubId === cluster.id;
           const isHigh = cluster.priorityTier === 'high';
-          const breakdown = hubBreakdowns.get(cluster.id) ?? [];
-          const hasClosingSoon = breakdown.some(
-            (item) => item.key === 'closing_soon',
-          );
-          const shouldPulse =
-            !reduceMotion && (isSel || isHov || hasClosingSoon);
-          const showLabel = lod === 'detail' || isHigh || isSel || isHov;
+          const shouldPulse = !reduceMotion && (isSel || isHov);
           const discR = isSel ? 13 : isHigh ? 11.5 : 9;
 
           const selectedNeutral = isSel && !activeSignalColor;
@@ -462,15 +373,10 @@ export function KeralaSvgFallbackMap({
               ? '#FCE3D3'
               : neutralInner;
 
-          const pillLabel = `${cluster.label} · ${cluster.totalRoles}`;
-          const pillW = Math.max(82, pillLabel.length * 7.2 + 18);
-          const roleLabel = `${cluster.totalRoles} ${
+          const tooltipLabel = `${cluster.label} · ${cluster.totalRoles} ${
             cluster.totalRoles === 1 ? 'role' : 'roles'
           }`;
-          const showBreakdown = isHov || isSel;
-          const card = showBreakdown
-            ? buildBreakdownCardLayout(`${cluster.label} · ${roleLabel}`, breakdown)
-            : null;
+          const tooltipW = Math.max(82, tooltipLabel.length * 6.4 + 20);
 
           return (
             <g
@@ -520,13 +426,13 @@ export function KeralaSvgFallbackMap({
                     <animate
                       attributeName="r"
                       values={`${discR * 1.4};${discR * 2.1};${discR * 1.4}`}
-                      dur={isSel || hasClosingSoon ? '2.2s' : '3.4s'}
+                      dur={isSel ? '2.2s' : '3.4s'}
                       repeatCount="indefinite"
                     />
                     <animate
                       attributeName="opacity"
                       values="0.45;0.08;0.45"
-                      dur={isSel || hasClosingSoon ? '2.2s' : '3.4s'}
+                      dur={isSel ? '2.2s' : '3.4s'}
                       repeatCount="indefinite"
                     />
                   </>
@@ -553,88 +459,32 @@ export function KeralaSvgFallbackMap({
                 />
               )}
 
-              {/* Floating count pill or honest hover/selection breakdown card */}
-              {card ? (
+              {/* Single hover tooltip above the hovered beacon */}
+              {isHov && (
                 <g
-                  transform={`translate(${-card.width / 2}, ${
-                    -discR - 30 - card.height
-                  })`}
+                  transform={`translate(${-tooltipW / 2}, ${-discR - 30})`}
                   filter="url(#pill-shadow)"
+                  pointerEvents="none"
                 >
                   <rect
-                    width={card.width}
-                    height={card.height}
-                    rx={10}
+                    width={tooltipW}
+                    height={24}
+                    rx={12}
                     fill={cardBg}
                     stroke={cardStroke}
                     strokeWidth={1}
                   />
                   <text
-                    x={CARD_PADDING}
-                    y={CARD_PADDING + 9}
-                    fontSize={10.5}
-                    fontWeight={700}
+                    x={tooltipW / 2}
+                    y={15.5}
+                    textAnchor="middle"
+                    fontSize={11}
+                    fontWeight={600}
                     fill={titleText}
                   >
-                    {cluster.label} · {roleLabel}
+                    {tooltipLabel}
                   </text>
-                  {card.rows.map((row, rowIdx) => (
-                    <g
-                      key={`row-${rowIdx}`}
-                      transform={`translate(0, ${
-                        CARD_PADDING + 18 + rowIdx * CHIP_ROW_HEIGHT
-                      })`}
-                    >
-                      {row.map((chip) => (
-                        <g key={chip.key} transform={`translate(${chip.x}, 0)`}>
-                          <circle cx={3} cy={-3} r={2.5} fill={chip.dotBg} />
-                          <text
-                            x={8}
-                            y={0}
-                            fontSize={9.5}
-                            fontWeight={600}
-                            fill={bodyText}
-                          >
-                            {chip.label}
-                          </text>
-                        </g>
-                      ))}
-                    </g>
-                  ))}
                 </g>
-              ) : (
-                showLabel && (
-                  <g transform={`translate(${-pillW / 2}, ${-discR - 42})`}>
-                    <rect
-                      width={pillW}
-                      height={24}
-                      rx={12}
-                      fill={isSel ? accentDeep : cardBg}
-                      stroke={isSel ? accentDeep : cardStroke}
-                      strokeWidth={1}
-                    />
-                    <circle
-                      cx={10}
-                      cy={12}
-                      r={3}
-                      fill={
-                        isSel
-                          ? '#ffffff'
-                          : activeSignalColor ?? neutralDisc
-                      }
-                    />
-                    <text
-                      x={pillW / 2 + 5}
-                      y={15.5}
-                      textAnchor="middle"
-                      fontSize={11}
-                      fontWeight={600}
-                      fill={isSel ? '#ffffff' : titleText}
-                    >
-                      {pillLabel}
-                    </text>
-                  </g>
-                )
               )}
             </g>
           );

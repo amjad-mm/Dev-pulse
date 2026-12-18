@@ -2,10 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import {
+  PasswordChecklist,
+  isPasswordValid,
+} from '@/shared/components/PasswordChecklist';
+import {
   completeOAuthCallback,
   getSupabaseClient,
 } from '@/shared/lib/supabase';
 import { AuthNotice, PasswordInput } from '../components/AuthControls';
+import { AuthCompanionHero } from '../components/AuthCompanionHero';
 import { OtpInput } from '../components/OtpInput';
 import { friendlyAuthError } from '../lib/auth-errors';
 
@@ -174,8 +179,10 @@ export function ResetPasswordPage() {
     setError(null);
 
     if (linkRecovery) {
-      if (password.length < 8) {
-        setError('Choose a new password with at least 8 characters.');
+      if (!isPasswordValid(password)) {
+        setError(
+          'Choose a new password with at least 8 characters, 1 uppercase letter, and 1 number.',
+        );
         return;
       }
       if (password !== confirmPassword) {
@@ -227,8 +234,10 @@ export function ResetPasswordPage() {
       setError('Enter the 6-digit recovery code sent to your email.');
       return;
     }
-    if (password.length < 8) {
-      setError('Choose a new password with at least 8 characters.');
+    if (!isPasswordValid(password)) {
+      setError(
+        'Choose a new password with at least 8 characters, 1 uppercase letter, and 1 number.',
+      );
       return;
     }
     if (password !== confirmPassword) {
@@ -323,6 +332,9 @@ export function ResetPasswordPage() {
 
   return (
     <section className="auth-login-card dp-card rounded-3xl p-6 sm:p-8">
+      <div className="mb-4 flex justify-center lg:hidden">
+        <AuthCompanionHero variant="compact" size={108} />
+      </div>
       <h1 className="mb-2 font-headline-lg text-primary-text">
         Reset password
       </h1>
@@ -392,19 +404,22 @@ export function ResetPasswordPage() {
 
         {(linkRecovery || codeSent) && (
           <>
-            <label className="flex flex-col gap-1.5" htmlFor="reset-password">
-              <span className="font-label-sm text-secondary-text">New password</span>
-              <PasswordInput
-                id="reset-password"
-                name="newPassword"
-                value={password}
-                onChange={setPassword}
-                placeholder="At least 8 characters"
-                autoComplete="new-password"
-                disabled={submitting}
-                minLength={8}
-              />
-            </label>
+            <div className="flex flex-col gap-2">
+              <label className="flex flex-col gap-1.5" htmlFor="reset-password">
+                <span className="font-label-sm text-secondary-text">New password</span>
+                <PasswordInput
+                  id="reset-password"
+                  name="newPassword"
+                  value={password}
+                  onChange={setPassword}
+                  placeholder="At least 8 characters"
+                  autoComplete="new-password"
+                  disabled={submitting}
+                  minLength={8}
+                />
+              </label>
+              <PasswordChecklist password={password} id="reset-password-rules" />
+            </div>
 
             <label className="flex flex-col gap-1.5" htmlFor="reset-confirm-password">
               <span className="font-label-sm text-secondary-text">

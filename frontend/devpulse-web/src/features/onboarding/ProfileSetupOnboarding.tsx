@@ -13,15 +13,19 @@ import {
   EyeOff,
   LocateFixed,
 } from 'lucide-react';
-import logoUrl from '@/assets/logo.svg';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
 import { markAuthMethod } from '@/features/auth/lib/auth-method';
 import {
   CompanionBot,
-  SKILL_SUGGESTIONS,
   useUserSettings,
 } from '@/features/settings';
+import { CORE_TECH_STACKS } from '@/shared/constants/tech-stacks';
+import {
+  PasswordChecklist,
+  PASSWORD_RULE_MESSAGE,
+  isPasswordValid,
+} from '@/shared/components/PasswordChecklist';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { cn } from '@/utils/cn';
@@ -43,7 +47,7 @@ import {
 import './onboarding.css';
 
 export interface ProfileSetupOnboardingProps {
-  /** Called once Step 1 is saved and Step 2 has been finished or skipped. */
+  /** Called once Step 1 is saved and the optional Step 2 has been finished. */
   onFinished: () => void;
 }
 
@@ -70,8 +74,8 @@ const PASSWORD_MIN_LENGTH = 8;
  * required Set Password field for Google/GitHub/Email OTP members (hidden for
  * Email+Password signups). Continue persists the profile fields and marks
  * `onboarding_completed = true`.
- * Step 2 (optional): Short Bio, Core Skills pills and a GitHub/Portfolio URL,
- * with a ghost Skip action and the burnt terracotta Enter DevPulse action.
+ * Step 2 (optional details): Short Bio, Core Skills pills and a GitHub/Portfolio
+ * URL (optional), completed with a single burnt terracotta Finish Setup action.
  */
 export function ProfileSetupOnboarding({
   onFinished,
@@ -248,10 +252,10 @@ export function ProfileSetupOnboarding({
       ? 'Enter your location, e.g. Manjeri, Kerala.'
       : null;
   const passwordFieldError =
-    needsPasswordSetup && passwordTouched && password.length < PASSWORD_MIN_LENGTH
+    needsPasswordSetup && passwordTouched && !isPasswordValid(password)
       ? password.length === 0
-        ? 'Set a password with at least 8 characters.'
-        : 'Password must be at least 8 characters.'
+        ? 'Set a password to continue.'
+        : PASSWORD_RULE_MESSAGE
       : null;
   const shownLocationError = locationFieldError ?? detectError;
   const shownPasswordError = passwordFieldError ?? passwordServerError;
@@ -261,14 +265,14 @@ export function ProfileSetupOnboarding({
     usernameStatus === 'available' &&
     validateUsername(username) === null &&
     location.trim().length >= 2 &&
-    (!needsPasswordSetup || password.length >= PASSWORD_MIN_LENGTH) &&
+    (!needsPasswordSetup || isPasswordValid(password)) &&
     !detecting &&
     !saving;
 
   const skillOptions = useMemo(() => {
     const seen = new Set<string>();
     const options: string[] = [];
-    for (const skill of [...SKILL_SUGGESTIONS, ...(profile?.skills ?? [])]) {
+    for (const skill of [...CORE_TECH_STACKS, ...(profile?.skills ?? [])]) {
       const key = skill.trim().toLowerCase();
       if (!key || seen.has(key)) continue;
       seen.add(key);
@@ -383,8 +387,9 @@ export function ProfileSetupOnboarding({
       return;
     }
 
-    if (needsPasswordSetup && password.length < PASSWORD_MIN_LENGTH) {
-      setStep1Error('Set a password with at least 8 characters.');
+    if (needsPasswordSetup && !isPasswordValid(password)) {
+      setPasswordTouched(true);
+      setStep1Error(PASSWORD_RULE_MESSAGE);
       return;
     }
     if (!userId) return;
@@ -477,13 +482,6 @@ export function ProfileSetupOnboarding({
     await finishOnboarding();
   };
 
-  const handleSkipStep2 = async () => {
-    if (saving) return;
-    setStep2Error(null);
-    setSaving(true);
-    await finishOnboarding();
-  };
-
   const toggleSkill = (skill: string) => {
     setSelectedSkills((previous) => {
       const key = skill.toLowerCase();
@@ -523,7 +521,7 @@ export function ProfileSetupOnboarding({
     <div className="dp-onboarding-root" data-onboarding-step={step}>
       <header className="dp-onboarding-topbar">
         <div className="dp-onboarding-brand">
-          <img src={logoUrl} alt="" className="dp-onboarding-logo" />
+          <img src="/logo.svg" alt="" className="dp-onboarding-logo" />
           <span>{env.appName}</span>
         </div>
       </header>
@@ -565,7 +563,7 @@ export function ProfileSetupOnboarding({
               <div className="dp-onboarding-bot-block">
                 <div className="dp-onboarding-medallion">
                   <CompanionBot
-                    botId="bot-m1-lv1"
+                    botId="bot-1"
                     size="lg"
                     interactive
                     alt="Your DevPulse companion"
@@ -784,7 +782,7 @@ export function ProfileSetupOnboarding({
                           setPassword(event.target.value);
                         }}
                         onBlur={() => setPasswordTouched(true)}
-                        placeholder="At least 8 characters"
+                        placeholder="8+ chars, 1 uppercase, 1 number"
                         minLength={PASSWORD_MIN_LENGTH}
                         maxLength={72}
                         disabled={saving}
@@ -792,7 +790,7 @@ export function ProfileSetupOnboarding({
                         aria-describedby={
                           shownPasswordError
                             ? 'onboarding-password-error'
-                            : 'onboarding-password-hint'
+                            : 'onboarding-password-rules'
                         }
                         className="dp-onboarding-password-input"
                       />
@@ -811,7 +809,7 @@ export function ProfileSetupOnboarding({
                         )}
                       </button>
                     </div>
-                    {shownPasswordError ? (
+                    {shownPasswordError && (
                       <p
                         id="onboarding-password-error"
                         className="dp-onboarding-field-error"
@@ -819,14 +817,12 @@ export function ProfileSetupOnboarding({
                       >
                         {shownPasswordError}
                       </p>
-                    ) : (
-                      <p
-                        id="onboarding-password-hint"
-                        className="dp-onboarding-helper"
-                      >
-                        8+ characters.
-                      </p>
                     )}
+                    <PasswordChecklist
+                      password={password}
+                      id="onboarding-password-rules"
+                      className="mt-2"
+                    />
                   </div>
                 )}
 
@@ -999,18 +995,10 @@ export function ProfileSetupOnboarding({
                       'Saving…'
                     ) : (
                       <>
-                        Enter DevPulse
+                        Finish Setup
                         <ArrowRight aria-hidden="true" />
                       </>
                     )}
-                  </button>
-                  <button
-                    type="button"
-                    className="dp-onboarding-skip-btn"
-                    onClick={() => void handleSkipStep2()}
-                    disabled={saving}
-                  >
-                    Skip for now
                   </button>
                 </div>
               </form>

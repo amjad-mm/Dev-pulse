@@ -35,6 +35,7 @@ import {
   TECH_STACK_GROUPS,
   TOPIC_FILTER_OPTIONS,
 } from '../config/learningHubTaxonomy';
+import { InlinePulseDots } from '@/shared/ui/LoadingState';
 import { useOptionalUserSettings } from '@/features/settings/context/SettingsContext';
 import {
   DEFAULT_LEARNING_HUB_SETTINGS,
@@ -745,6 +746,42 @@ export const LearningHubView = () => {
     [announce],
   );
 
+  // Stable wrappers keep React.memo QuestionRow props referentially equal
+  // unless the handlers themselves change.
+  const handleRowToggleVote = useCallback(
+    (questionId: string) => {
+      void handleToggleVote(questionId);
+    },
+    [handleToggleVote],
+  );
+
+  const handleRowToggleSave = useCallback(
+    (questionId: string) => {
+      void handleToggleSave(questionId);
+    },
+    [handleToggleSave],
+  );
+
+  const handleRowToggleAnswerVote = useCallback(
+    (answerId: string) => {
+      void handleToggleAnswerVote(answerId);
+    },
+    [handleToggleAnswerVote],
+  );
+
+  const handleRowAcceptAnswer = useCallback(
+    (questionId: string, answerId: string, wasAccepted: boolean) => {
+      void handleAcceptAnswer(questionId, answerId, wasAccepted);
+    },
+    [handleAcceptAnswer],
+  );
+
+  const handleCopySelectedLink = useCallback(() => {
+    if (selectedQuestionId) {
+      void handleCopyLink(selectedQuestionId);
+    }
+  }, [handleCopyLink, selectedQuestionId]);
+
   const showInitialLoading = loading && questions.length === 0;
   const showInitialError =
     Boolean(error) && questions.length === 0 && !loading;
@@ -783,22 +820,12 @@ export const LearningHubView = () => {
           currentUserId={currentUserId}
           copyState={copyState}
           onBack={closeQuestion}
-          onCopyLink={() => {
-            void handleCopyLink(selectedQuestion.id);
-          }}
+          onCopyLink={handleCopySelectedLink}
           onDelete={requestDeleteQuestion}
-          onToggleVote={(questionId) => {
-            void handleToggleVote(questionId);
-          }}
-          onToggleAnswerVote={(answerId) => {
-            void handleToggleAnswerVote(answerId);
-          }}
-          onToggleSave={(questionId) => {
-            void handleToggleSave(questionId);
-          }}
-          onAcceptAnswer={(questionId, answerId, wasAccepted) => {
-            void handleAcceptAnswer(questionId, answerId, wasAccepted);
-          }}
+          onToggleVote={handleRowToggleVote}
+          onToggleAnswerVote={handleRowToggleAnswerVote}
+          onToggleSave={handleRowToggleSave}
+          onAcceptAnswer={handleRowAcceptAnswer}
           onSubmitAnswer={handleSubmitAnswer}
         />
       );
@@ -901,12 +928,8 @@ export const LearningHubView = () => {
                           saved={savedIds.has(question.id)}
                           votePending={votingIds.has(question.id)}
                           savePending={savingIds.has(question.id)}
-                          onToggleVote={(questionId) => {
-                            void handleToggleVote(questionId);
-                          }}
-                          onToggleSave={(questionId) => {
-                            void handleToggleSave(questionId);
-                          }}
+                          onToggleVote={handleRowToggleVote}
+                          onToggleSave={handleRowToggleSave}
                           onDelete={requestDeleteQuestion}
                           showGuidedHint={learningHub.showGuidedHints}
                           compact={learningHub.compactFeed}
@@ -928,10 +951,7 @@ export const LearningHubView = () => {
                             className={`dp-inset inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-[12.5px] font-semibold text-[var(--dp-text)] transition-colors hover:border-[var(--dp-accent-border)] disabled:cursor-wait disabled:opacity-60 ${FOCUS_RING_WORKSPACE}`}
                           >
                             {loadingMore && (
-                              <span
-                                className="lh-spinner h-3.5 w-3.5 rounded-full border-2 border-border border-t-[var(--dp-text)]"
-                                aria-hidden="true"
-                              />
+                              <InlinePulseDots className="h-4 w-4" />
                             )}
                             {loadingMore
                               ? 'Loading more...'

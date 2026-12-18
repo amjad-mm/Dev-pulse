@@ -6,10 +6,15 @@ import {
   hasSupabaseEnv,
 } from '@/shared/lib/supabase';
 import {
+  PasswordChecklist,
+  isPasswordValid,
+} from '@/shared/components/PasswordChecklist';
+import {
   AuthNotice,
   OAuthButtons,
   PasswordInput,
 } from '../components/AuthControls';
+import { AuthCompanionHero } from '../components/AuthCompanionHero';
 import { EmailOtpScreen } from '../components/EmailOtpScreen';
 import { useAuth } from '../context/AuthContext';
 import { friendlyAuthError } from '../lib/auth-errors';
@@ -165,8 +170,10 @@ export function SignupPage() {
       setError('Enter a valid email address to continue.');
       return;
     }
-    if (password.length < 8) {
-      setError('Choose a password with at least 8 characters.');
+    if (!isPasswordValid(password)) {
+      setError(
+        'Choose a password with at least 8 characters, 1 uppercase letter, and 1 number.',
+      );
       return;
     }
 
@@ -317,6 +324,9 @@ export function SignupPage() {
 
   return (
     <section className="auth-login-card dp-card rounded-3xl p-6 sm:p-8">
+      <div className="mb-4 flex justify-center lg:hidden">
+        <AuthCompanionHero variant="compact" size={108} />
+      </div>
       <h1 className="mb-6 font-headline-lg text-[var(--dp-text)]">
         Create your account
       </h1>
@@ -366,19 +376,22 @@ export function SignupPage() {
           />
         </label>
 
-        <label className="flex flex-col gap-1.5" htmlFor="signup-password">
-          <span className="font-label-sm text-[var(--dp-text-secondary)]">Password</span>
-          <PasswordInput
-            id="signup-password"
-            name="password"
-            value={password}
-            onChange={setPassword}
-            placeholder="At least 8 characters"
-            autoComplete="new-password"
-            disabled={submitting}
-            minLength={8}
-          />
-        </label>
+        <div className="flex flex-col gap-2">
+          <label className="flex flex-col gap-1.5" htmlFor="signup-password">
+            <span className="font-label-sm text-[var(--dp-text-secondary)]">Password</span>
+            <PasswordInput
+              id="signup-password"
+              name="password"
+              value={password}
+              onChange={setPassword}
+              placeholder="At least 8 characters"
+              autoComplete="new-password"
+              disabled={submitting}
+              minLength={8}
+            />
+          </label>
+          <PasswordChecklist password={password} id="signup-password-rules" />
+        </div>
 
         {error && <AuthNotice tone="error">{error}</AuthNotice>}
 

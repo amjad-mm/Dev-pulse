@@ -16,6 +16,7 @@ import {
   applyToCommunityProject,
   COMMUNITY_PROJECTS_PAGE_SIZE,
   createCommunityProject,
+  deleteCommunityProject,
   fetchCommunityProjectsPage,
   fetchMyCommunityProjects,
   fetchOpenCommunityProjectCount,
@@ -40,6 +41,7 @@ function createQuery(result: QueryResult) {
   query.select = vi.fn(chain);
   query.insert = vi.fn(chain);
   query.update = vi.fn(chain);
+  query.delete = vi.fn(chain);
   query.upsert = vi.fn(chain);
   query.eq = vi.fn(chain);
   query.in = vi.fn(chain);
@@ -444,6 +446,20 @@ describe('project mutations against existing tables', () => {
     await setCommunityProjectClosed('p-1', false);
     expect(openQuery.update).toHaveBeenCalledWith({ is_open: true });
     expect(openQuery.eq).toHaveBeenCalledWith('id', 'p-1');
+    expect(mockState.rpc).not.toHaveBeenCalled();
+  });
+
+  it('deletes an owned project through project_teams', async () => {
+    const query = createQuery({ data: { id: 'p-1' }, error: null });
+    mockState.from.mockReturnValue(query);
+
+    await deleteCommunityProject('p-1');
+
+    expect(mockState.from).toHaveBeenCalledWith('project_teams');
+    expect(query.delete).toHaveBeenCalled();
+    expect(query.eq).toHaveBeenCalledWith('id', 'p-1');
+    expect(query.select).toHaveBeenCalledWith('id');
+    expect(query.single).toHaveBeenCalled();
     expect(mockState.rpc).not.toHaveBeenCalled();
   });
 

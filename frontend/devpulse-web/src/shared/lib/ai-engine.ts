@@ -20,10 +20,10 @@ import {
 } from '@/features/job-map/lib/supabase-client';
 import {
   AI_SETTINGS_CHANGED_EVENT,
-  getAiProviderDefaultModel,
   getAiProviderLabel,
   getAiProviderShortLabel,
   readAiKey,
+  readAiModel,
   readAiSettings,
   type AiEngineMode,
   type AiEngineProvider,
@@ -245,7 +245,7 @@ async function callByokProxy(
   const body: Record<string, unknown> = {
     provider,
     apiKey,
-    model: getAiProviderDefaultModel(provider),
+    model: readAiModel(provider),
     systemPrompt: payload.systemPrompt,
     prompt: payload.prompt,
     temperature: payload.temperature ?? 0.2,
@@ -314,7 +314,7 @@ async function callByokProxy(
     model:
       typeof data.model === 'string' && data.model.trim()
         ? data.model.trim()
-        : getAiProviderDefaultModel(provider),
+        : readAiModel(provider),
   };
 }
 

@@ -1,6 +1,6 @@
 import type { ClassifiedITDomainId } from "../constants/it-domains";
 
-export type RegionId = "all-india" | "south-india" | "kerala" | "global";
+export type RegionId = "all-india" | "south-india" | "kerala";
 
 export type ExperienceLevel = "fresher_intern" | "1_3_yrs" | "3_plus_yrs";
 

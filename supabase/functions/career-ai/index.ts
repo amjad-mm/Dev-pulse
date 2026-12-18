@@ -2,6 +2,8 @@
 // NVIDIA NIM flagship routing with automatic Gemini/Groq failover.
 // Public responses never expose provider or model identity.
 
+import { createClient } from "npm:@supabase/supabase-js@2";
+
 const LOCAL_DEV_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const CLOUDFLARE_PROD_ORIGIN = "https://devpulse-web.pages.dev";
 const CLOUDFLARE_PREVIEW_ORIGIN_RE =
@@ -10,19 +12,35 @@ const CLOUDFLARE_PREVIEW_ORIGIN_RE =
 const MAX_BODY_BYTES = 25 * 1024; // 25 KB
 const MAX_RESUME_CHARS = 12_000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQUESTS = 20;
+const RATE_LIMIT_MAX_REQUESTS = 6;
+const DAILY_LIMIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+const DAILY_LIMIT_MAX_REQUESTS = 25;
 const MAX_OUTPUT_TOKENS = 1400;
 const MIN_HR_EMAIL_WORDS = 130;
 const MAX_HR_EMAIL_WORDS = 180;
-const NIM_TIMEOUT_MS = 22_000;
-const NIM_TOTAL_BUDGET_MS = 90_000;
-const GEMINI_TIMEOUT_MS = 12_000;
-const GROQ_TIMEOUT_MS = 10_000;
+const UPSTREAM_TIMEOUT_MS = 15_000;
+const REQUEST_BUDGET_MS = 28_000;
+const RESPONSE_CACHE_TTL_MS = 15 * 60 * 1000;
+const RESPONSE_CACHE_MAX_ENTRIES = 200;
+const FALLBACK_WARNING =
+  "Live AI temporarily busy — showing structured baseline.";
 const NIM_ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions";
 const AI_BUSY_MESSAGE =
   "AI assistant is temporarily busy. Please try again in a moment.";
 
-const ipBuckets = new Map<string, { count: number; resetAt: number }>();
+interface RateWindow {
+  count: number;
+  resetAt: number;
+}
+
+const userRateBuckets = new Map<
+  string,
+  { minute: RateWindow; day: RateWindow }
+>();
+const responseCache = new Map<
+  string,
+  { expiresAt: number; payload: Record<string, unknown> }
+>();
 
 /**
  * Production origins come strictly from the ALLOWED_ORIGINS env var
@@ -156,43 +174,164 @@ function scheduleAiTelemetry(event: AiTelemetryEvent): void {
   }
 }
 
-function getClientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return (
-    req.headers.get("cf-connecting-ip")?.trim() ||
-    req.headers.get("x-real-ip")?.trim() ||
-    "unknown"
-  );
-}
-
-function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
+function checkUserRateLimit(userId: string): {
+  allowed: boolean;
+  retryAfterSec: number;
+} {
   const now = Date.now();
-  if (ipBuckets.size > 500) {
-    for (const [k, entry] of ipBuckets.entries()) {
-      if (entry.resetAt <= now) ipBuckets.delete(k);
+  if (userRateBuckets.size > 500) {
+    for (const [k, entry] of userRateBuckets.entries()) {
+      if (entry.minute.resetAt <= now && entry.day.resetAt <= now) {
+        userRateBuckets.delete(k);
+      }
     }
   }
 
-  const existing = ipBuckets.get(ip);
-  if (!existing || existing.resetAt <= now) {
-    ipBuckets.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return { allowed: true, retryAfterSec: 0 };
+  let entry = userRateBuckets.get(userId);
+  if (!entry) {
+    entry = {
+      minute: { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS },
+      day: { count: 0, resetAt: now + DAILY_LIMIT_WINDOW_MS },
+    };
+    userRateBuckets.set(userId, entry);
+  }
+  if (entry.minute.resetAt <= now) {
+    entry.minute = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+  }
+  if (entry.day.resetAt <= now) {
+    entry.day = { count: 0, resetAt: now + DAILY_LIMIT_WINDOW_MS };
   }
 
-  if (existing.count >= RATE_LIMIT_MAX_REQUESTS) {
-    const retryAfterSec = Math.max(
-      1,
-      Math.ceil((existing.resetAt - now) / 1000),
-    );
-    return { allowed: false, retryAfterSec };
+  if (entry.minute.count >= RATE_LIMIT_MAX_REQUESTS) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(
+        1,
+        Math.ceil((entry.minute.resetAt - now) / 1000),
+      ),
+    };
+  }
+  if (entry.day.count >= DAILY_LIMIT_MAX_REQUESTS) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((entry.day.resetAt - now) / 1000)),
+    };
   }
 
-  existing.count += 1;
+  entry.minute.count += 1;
+  entry.day.count += 1;
   return { allowed: true, retryAfterSec: 0 };
+}
+
+async function getAuthenticatedUserId(req: Request): Promise<string | null> {
+  const authHeader = req.headers.get("authorization")?.trim() ?? "";
+  const match = /^Bearer\s+(.+)$/i.exec(authHeader);
+  const token = match?.[1]?.trim();
+  if (!token) return null;
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
+  const supabaseAnonKey = (
+    Deno.env.get("SUPABASE_ANON_KEY") ??
+    Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ??
+    ""
+  ).trim();
+  if (!supabaseUrl || !supabaseAnonKey) return null;
+
+  try {
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data, error } = await userClient.auth.getUser(token);
+    if (error || !data.user) return null;
+    return data.user.id;
+  } catch {
+    return null;
+  }
+}
+
+function hashInput(value: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 16777619);
+    h2 = Math.imul(h2 ^ code, 2246822519);
+  }
+  return `${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
+}
+
+function buildCacheKey(
+  userId: string,
+  action: string,
+  payload: CareerAiRequest,
+): string {
+  return `${userId}|${action}|${hashInput(JSON.stringify(payload))}`;
+}
+
+function readResponseCache(
+  key: string,
+): Record<string, unknown> | null {
+  const entry = responseCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    responseCache.delete(key);
+    return null;
+  }
+  // Refresh insertion order for a cheap LRU eviction policy.
+  responseCache.delete(key);
+  responseCache.set(key, entry);
+  return entry.payload;
+}
+
+function writeResponseCache(
+  key: string,
+  payload: Record<string, unknown>,
+): void {
+  const now = Date.now();
+  if (responseCache.size >= RESPONSE_CACHE_MAX_ENTRIES) {
+    for (const [cachedKey, entry] of responseCache.entries()) {
+      if (entry.expiresAt <= now) responseCache.delete(cachedKey);
+    }
+  }
+  while (responseCache.size >= RESPONSE_CACHE_MAX_ENTRIES) {
+    const oldestKey = responseCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    responseCache.delete(oldestKey);
+  }
+  responseCache.set(key, {
+    expiresAt: now + RESPONSE_CACHE_TTL_MS,
+    payload,
+  });
+}
+
+/** Hard AbortController-based timeout for every upstream AI call. */
+async function fetchWithTimeout(
+  input: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(),
+    Math.max(1, timeoutMs),
+  );
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      const timeoutError = new Error("upstream_timeout");
+      timeoutError.name = "TimeoutError";
+      throw timeoutError;
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function isDeadUpstreamCode(code: string): boolean {
+  return /_http_(401|403|410)$/.test(code);
 }
 
 function countWords(text: string): number {
@@ -593,6 +732,7 @@ interface ProviderAttempt {
     systemPrompt: string,
     userPrompt: string,
     config: GenerationConfig,
+    timeoutMs: number,
   ) => Promise<string>;
 }
 
@@ -627,26 +767,30 @@ async function callNimModel(
   systemPrompt: string,
   userPrompt: string,
   config: GenerationConfig,
+  timeoutMs: number = UPSTREAM_TIMEOUT_MS,
 ): Promise<string> {
   let res: Response;
   try {
-    res = await fetch(NIM_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+    res = await fetchWithTimeout(
+      NIM_ENDPOINT,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: config.temperature,
+          max_tokens: config.maxTokens,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+        }),
       },
-      signal: AbortSignal.timeout(NIM_TIMEOUT_MS),
-      body: JSON.stringify({
-        model,
-        temperature: config.temperature,
-        max_tokens: config.maxTokens,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-    });
+      timeoutMs,
+    );
   } catch (error) {
     throw new AiProviderError(
       toErrorCode(error) === "timeout" ? "nim_timeout" : "nim_network_error",
@@ -687,11 +831,12 @@ async function callGeminiModel(
   systemPrompt: string,
   userPrompt: string,
   config: GenerationConfig,
+  timeoutMs: number = UPSTREAM_TIMEOUT_MS,
 ): Promise<string> {
   let res: Response;
   try {
     const modelPath = model.replace(/^models\//, "");
-    res = await fetch(
+    res = await fetchWithTimeout(
       `https://generativelanguage.googleapis.com/v1beta/models/${
         encodeURIComponent(modelPath)
       }:generateContent`,
@@ -701,7 +846,6 @@ async function callGeminiModel(
           "Content-Type": "application/json",
           "x-goog-api-key": apiKey,
         },
-        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: "user", parts: [{ text: userPrompt }] }],
@@ -712,6 +856,7 @@ async function callGeminiModel(
           },
         }),
       },
+      timeoutMs,
     );
   } catch (error) {
     throw new AiProviderError(
@@ -759,27 +904,31 @@ async function callGroqModel(
   systemPrompt: string,
   userPrompt: string,
   config: GenerationConfig,
+  timeoutMs: number = UPSTREAM_TIMEOUT_MS,
 ): Promise<string> {
   let res: Response;
   try {
-    res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+    res = await fetchWithTimeout(
+      "https://api.groq.com/openai/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: config.temperature,
+          max_tokens: config.maxTokens,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+        }),
       },
-      signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
-      body: JSON.stringify({
-        model,
-        temperature: config.temperature,
-        max_tokens: config.maxTokens,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-    });
+      timeoutMs,
+    );
   } catch (error) {
     throw new AiProviderError(
       toErrorCode(error) === "timeout" ? "groq_timeout" : "groq_network_error",
@@ -836,13 +985,14 @@ function buildProviderChain(task: CanonicalTask): ProviderAttempt[] {
         chain.push({
           provider: "nvidia",
           model,
-          call: (systemPrompt, userPrompt, config) =>
+          call: (systemPrompt, userPrompt, config, timeoutMs) =>
             callNimModel(
               apiKey,
               model,
               systemPrompt,
               userPrompt,
               config,
+              timeoutMs,
             ),
         });
       }
@@ -865,13 +1015,14 @@ function buildProviderChain(task: CanonicalTask): ProviderAttempt[] {
     chain.push({
       provider: "gemini",
       model: geminiModel,
-      call: (systemPrompt, userPrompt, config) =>
+      call: (systemPrompt, userPrompt, config, timeoutMs) =>
         callGeminiModel(
           apiKey,
           geminiModel,
           systemPrompt,
           userPrompt,
           config,
+          timeoutMs,
         ),
     });
   }
@@ -892,8 +1043,15 @@ function buildProviderChain(task: CanonicalTask): ProviderAttempt[] {
     chain.push({
       provider: "groq",
       model: groqModel,
-      call: (systemPrompt, userPrompt, config) =>
-        callGroqModel(apiKey, groqModel, systemPrompt, userPrompt, config),
+      call: (systemPrompt, userPrompt, config, timeoutMs) =>
+        callGroqModel(
+          apiKey,
+          groqModel,
+          systemPrompt,
+          userPrompt,
+          config,
+          timeoutMs,
+        ),
     });
   }
 
@@ -1987,16 +2145,12 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  const rate = checkRateLimit(getClientIp(req));
-  if (!rate.allowed) {
+  const userId = await getAuthenticatedUserId(req);
+  if (!userId) {
     return jsonResponse(
-      {
-        ok: false,
-        error: "Too many requests. Please wait a moment and try again.",
-      },
-      429,
+      { ok: false, error: "Please sign in to use AI tools." },
+      401,
       corsHeaders,
-      { "Retry-After": String(rate.retryAfterSec) },
     );
   }
 
@@ -2076,6 +2230,27 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // Per-user limits are enforced only after payload validation so malformed
+    // requests never consume a student's quota.
+    const rate = checkUserRateLimit(userId);
+    if (!rate.allowed) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: "Too many requests. Please wait a moment and try again.",
+        },
+        429,
+        corsHeaders,
+        { "Retry-After": String(rate.retryAfterSec) },
+      );
+    }
+
+    const cacheKey = buildCacheKey(userId, payload.action, payload);
+    const cached = readResponseCache(cacheKey);
+    if (cached) {
+      return jsonResponse(cached, 200, corsHeaders);
+    }
+
     const startedAt = Date.now();
     let lastProvider = "none";
     let lastModel = "none";
@@ -2084,22 +2259,29 @@ Deno.serve(async (req: Request) => {
     const attempts = buildProviderChain(resolved.task);
     const { systemPrompt, userPrompt } = buildPrompts(resolved, payload);
     const config = getGenerationConfig(resolved.task);
+    const skippedDeadModels = new Set<string>();
 
     for (const attempt of attempts) {
-      // Per-attempt timeout is 22s, but the whole NIM stage is capped so a
-      // chain of slow models can never push the function past its wall clock.
-      if (
-        attempt.provider === "nvidia" &&
-        Date.now() - startedAt > NIM_TOTAL_BUDGET_MS
-      ) {
-        lastErrorCode = "nim_budget_exhausted";
-        continue;
+      const modelKey = `${attempt.provider}|${attempt.model}`;
+      if (skippedDeadModels.has(modelKey)) continue;
+
+      // Overall request budget keeps the whole chain under 28s; every
+      // upstream call additionally gets a hard 15s AbortController timeout.
+      const remainingMs = REQUEST_BUDGET_MS - (Date.now() - startedAt);
+      if (remainingMs < 1000) {
+        lastErrorCode = "request_budget_exhausted";
+        break;
       }
 
       lastProvider = attempt.provider;
       lastModel = attempt.model;
       try {
-        const raw = await attempt.call(systemPrompt, userPrompt, config);
+        const raw = await attempt.call(
+          systemPrompt,
+          userPrompt,
+          config,
+          Math.min(UPSTREAM_TIMEOUT_MS, remainingMs),
+        );
         const parsed = safeExtractJson(raw);
         const cleaned = sanitizeJsonStrings(parsed);
         const output = normalizeModelOutput(resolved, cleaned, payload);
@@ -2114,9 +2296,20 @@ Deno.serve(async (req: Request) => {
         });
 
         // Public payload exposes domain data only: no provider, model, or tier.
-        return jsonResponse({ ok: true, ...output }, 200, corsHeaders);
+        const responsePayload: Record<string, unknown> = {
+          ok: true,
+          ...output,
+          source: "live-ai",
+        };
+        writeResponseCache(cacheKey, responsePayload);
+        return jsonResponse(responsePayload, 200, corsHeaders);
       } catch (error) {
         lastErrorCode = toErrorCode(error);
+        // Skip retired/EOL (410) and auth-failed (401/403) models immediately
+        // for the rest of this request instead of retrying other keys.
+        if (isDeadUpstreamCode(lastErrorCode)) {
+          skippedDeadModels.add(modelKey);
+        }
         // Fail over silently to the next provider without leaking upstream
         // errors or response text to the browser.
       }
@@ -2135,7 +2328,16 @@ Deno.serve(async (req: Request) => {
         latency_ms: Date.now() - startedAt,
         error_code: lastErrorCode ?? "all_providers_failed",
       });
-      return jsonResponse({ ok: true, ...fallback }, 200, corsHeaders);
+      return jsonResponse(
+        {
+          ok: true,
+          ...fallback,
+          source: "fallback",
+          warning: FALLBACK_WARNING,
+        },
+        200,
+        corsHeaders,
+      );
     } catch {
       scheduleAiTelemetry({
         action: resolved.task,

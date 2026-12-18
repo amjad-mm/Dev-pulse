@@ -25,7 +25,6 @@
   --ob-pill-bg: var(--dp-card-bg-solid);
   --ob-pill-border: var(--dp-inset-border);
   --ob-chip-bg: var(--dp-card-bg-solid);
-  --ob-skip-bg: transparent;
 
   position: relative;
   isolation: isolate;
@@ -774,49 +773,6 @@
   margin-top: 0;
 }
 
-.dp-onboarding-skip-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: var(--ob-skip-bg);
-  color: var(--ob-text-secondary);
-  font-family: var(--font-sans);
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease,
-    transform 150ms ease;
-}
-
-.dp-onboarding-skip-btn:hover:not(:disabled) {
-  border-color: var(--ob-pill-border);
-  background: var(--dp-inset-bg);
-  color: var(--ob-text);
-}
-
-.dp-onboarding-skip-btn:active:not(:disabled) {
-  transform: scale(0.99);
-}
-
-.dp-onboarding-skip-btn:focus-visible {
-  outline: 2px solid var(--dp-accent);
-  outline-offset: 3px;
-}
-
-.dp-onboarding-skip-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
 /* --------------------------------- dark ----------------------------------- */
 
 [data-theme='dark'] .dp-onboarding-medallion,
@@ -973,7 +929,6 @@
 [data-reduce-motion='true'] .dp-onboarding-chip,
 [data-reduce-motion='true'] .dp-onboarding-detect-btn,
 [data-reduce-motion='true'] .dp-onboarding-eye-btn,
-[data-reduce-motion='true'] .dp-onboarding-skip-btn,
 [data-reduce-motion='true'] .dp-onboarding-input,
 [data-reduce-motion='true'] .dp-onboarding-textarea,
 [data-reduce-motion='true'] .dp-onboarding-username-shell,
@@ -995,7 +950,6 @@
   .dp-onboarding-chip,
   .dp-onboarding-detect-btn,
   .dp-onboarding-eye-btn,
-  .dp-onboarding-skip-btn,
   .dp-onboarding-input,
   .dp-onboarding-textarea,
   .dp-onboarding-username-shell,

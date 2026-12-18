@@ -12,6 +12,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
+import { InlinePulseDots } from '@/shared/ui/LoadingState';
 import { DIFFICULTY_FILTER_OPTIONS } from '../config/learningHubTaxonomy';
 import type { LearningDifficulty, LearningTopic } from '../types';
 import {
@@ -294,10 +295,7 @@ export function DiscoveryToolbar({
           aria-live="polite"
         >
           {loading && totalCount > 0 && (
-            <span
-              className="lh-spinner h-3 w-3 rounded-full border-2 border-border border-t-primary-text"
-              aria-hidden="true"
-            />
+            <InlinePulseDots className="h-3 w-3.5" />
           )}
           <span>{countLabel}</span>
         </p>

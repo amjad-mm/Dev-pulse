@@ -444,6 +444,20 @@ export async function setCommunityProjectClosed(
   }
 }
 
+export async function deleteCommunityProject(projectId: string): Promise<void> {
+  const client = requireSupabaseClient();
+  const { error } = await client
+    .from('project_teams')
+    .delete()
+    .eq('id', projectId)
+    .select('id')
+    .single();
+
+  if (error) {
+    throw mapProjectError(error, 'Unable to delete this project.');
+  }
+}
+
 /**
  * Submits a join request using the existing `project_members` table and
  * existing insert/update RLS policies. Only `project_id`, `user_id`,
