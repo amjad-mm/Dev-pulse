@@ -635,13 +635,7 @@ export const TypingDashboard: React.FC<TypingDashboardProps> = ({
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-7 xl:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-headline-md text-primary-text">Live Analytics</h2>
-                <Pill tone="mint">Live Supabase</Pill>
-              </div>
-              <p className="mt-0.5 font-body-sm text-secondary-text">
-                Your saved typing history only — no local mocks or sample data.
-              </p>
+              <h2 className="font-headline-md text-primary-text">Live Analytics</h2>
             </div>
             <SecondaryButton
               type="button"
@@ -789,16 +783,6 @@ export const TypingDashboard: React.FC<TypingDashboardProps> = ({
 
               {/* Performance */}
               <PerformanceCard metrics={metrics} />
-
-              <div className="flex justify-end">
-                <SecondaryButton
-                  type="button"
-                  onClick={() => onNavigate('leaderboard')}
-                  data-testid="dashboard-view-leaderboard"
-                >
-                  View Leaderboard <span aria-hidden="true">→</span>
-                </SecondaryButton>
-              </div>
             </>
           ) : null}
 
