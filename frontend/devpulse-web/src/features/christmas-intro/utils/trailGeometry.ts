@@ -5,12 +5,28 @@ import {
 
 export const TRAIL_SAMPLE_STEP_MS = 40;
 
+export interface TrailPoint {
+  x: number;
+  y: number;
+}
+
+export interface TrailBounds {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
 export interface FlightTrailGeometry {
   /** SVG path in viewport pixel coordinates. */
   d: string;
   totalLength: number;
   times: number[];
   lengths: number[];
+  /** Unrounded samples matching `d`, reused by the canvas stardust layer. */
+  points: TrailPoint[];
+  /** Bounding box of the trail in viewport pixels (gradient reference). */
+  bounds: TrailBounds;
 }
 
 function roundCoordinate(value: number): string {
@@ -32,15 +48,25 @@ export function buildFlightTrail(
   const safeStep = Math.max(10, stepMs);
   const times: number[] = [];
   const lengths: number[] = [];
+  const points: TrailPoint[] = [];
   const commands: string[] = [];
 
   let previousX: number | null = null;
   let previousY: number | null = null;
   let totalLength = 0;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
 
   for (let time = 0; time <= SLEIGH_FLIGHT_END_MS; time += safeStep) {
     const point = sampleSleighFlight(time, width, height);
     times.push(time);
+    points.push({ x: point.x, y: point.y });
+    if (point.x < minX) minX = point.x;
+    if (point.x > maxX) maxX = point.x;
+    if (point.y < minY) minY = point.y;
+    if (point.y > maxY) maxY = point.y;
     if (previousX !== null && previousY !== null) {
       totalLength += Math.hypot(point.x - previousX, point.y - previousY);
     }
@@ -55,6 +81,11 @@ export function buildFlightTrail(
   if (times[times.length - 1] < SLEIGH_FLIGHT_END_MS) {
     const point = sampleSleighFlight(SLEIGH_FLIGHT_END_MS, width, height);
     times.push(SLEIGH_FLIGHT_END_MS);
+    points.push({ x: point.x, y: point.y });
+    if (point.x < minX) minX = point.x;
+    if (point.x > maxX) maxX = point.x;
+    if (point.y < minY) minY = point.y;
+    if (point.y > maxY) maxY = point.y;
     if (previousX !== null && previousY !== null) {
       totalLength += Math.hypot(point.x - previousX, point.y - previousY);
     }
@@ -67,6 +98,13 @@ export function buildFlightTrail(
     totalLength,
     times,
     lengths,
+    points,
+    bounds: {
+      minX: Number.isFinite(minX) ? minX : 0,
+      minY: Number.isFinite(minY) ? minY : 0,
+      maxX: Number.isFinite(maxX) ? maxX : 0,
+      maxY: Number.isFinite(maxY) ? maxY : 0,
+    },
   };
 }
 

@@ -46,12 +46,21 @@
 }
 
 .material-symbols-outlined {
+  font-family: 'Material Symbols Outlined' !important;
+  font-style: normal;
   font-variation-settings:
     "FILL" 0,
     "wght" 400,
     "GRAD" 0,
     "opsz" 20;
   line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  width: 1em;
+  height: 1em;
   user-select: none;
 }
 

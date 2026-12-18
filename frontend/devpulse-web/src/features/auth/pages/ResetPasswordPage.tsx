@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { KeyRound } from 'lucide-react';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import {
   PasswordChecklist,
@@ -291,9 +292,7 @@ export function ResetPasswordPage() {
       <section className="auth-login-card dp-card rounded-3xl p-6 sm:p-8">
         <div className="flex flex-col items-center gap-3 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-mint text-on-mint">
-            <span className="material-symbols-outlined text-[28px]" aria-hidden="true">
-              lock_reset
-            </span>
+            <KeyRound className="h-7 w-7" aria-hidden="true" />
           </span>
           <h1 className="font-headline-lg text-primary-text">Password updated</h1>
           <p className="max-w-sm font-body-sm text-secondary-text">

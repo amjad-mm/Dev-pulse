@@ -29,10 +29,11 @@ export function hasCompletedOnboarding(profile: UserProfile | null): boolean {
  * update on Step 1) cannot eject the member while they are on Step 2.
  */
 export function OnboardingGate() {
-  const { user, profile, profileReady } = useAuth();
+  const { user, profile, profileReady, verifyAccountStillExists } = useAuth();
   const navigate = useNavigate();
   const [completedUserId, setCompletedUserId] = useState<string | null>(null);
   const [gatedUserId, setGatedUserId] = useState<string | null>(null);
+  const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user || !profileReady) return;
@@ -40,6 +41,25 @@ export function OnboardingGate() {
       setGatedUserId(user.id);
     }
   }, [user, profileReady, profile]);
+
+  const needsOnboarding =
+    Boolean(user) &&
+    profileReady &&
+    completedUserId !== user?.id &&
+    (gatedUserId === user?.id || !hasCompletedOnboarding(profile));
+
+  useEffect(() => {
+    if (!user || !needsOnboarding || verifiedUserId === user.id) return;
+    let active = true;
+    void verifyAccountStillExists().then((exists) => {
+      if (active && exists) {
+        setVerifiedUserId(user.id);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [needsOnboarding, user, verifiedUserId, verifyAccountStillExists]);
 
   const handleFinished = useCallback(() => {
     if (user) setCompletedUserId(user.id);
@@ -49,7 +69,7 @@ export function OnboardingGate() {
   // RequireAuth above us handles the signed-out redirect.
   if (!user) return null;
 
-  if (!profileReady) {
+  if (!profileReady || (needsOnboarding && verifiedUserId !== user.id)) {
     return (
       <div
         data-onboarding-hydrating
@@ -66,9 +86,7 @@ export function OnboardingGate() {
     );
   }
 
-  const releasedLocally = completedUserId === user.id;
-  const gated = gatedUserId === user.id;
-  if (!releasedLocally && (gated || !hasCompletedOnboarding(profile))) {
+  if (needsOnboarding) {
     return <ProfileSetupOnboarding onFinished={handleFinished} />;
   }
 

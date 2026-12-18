@@ -1,3 +1,4 @@
+import { Bookmark, MessagesSquare, Plus, SearchX } from 'lucide-react';
 import type { DiscoveryTab } from '../utils/discovery';
 import { FOCUS_RING } from '../utils/focus';
 
@@ -28,7 +29,7 @@ export function EmptyFeedState({
           className="flex h-11 w-11 items-center justify-center rounded-full bg-light-surface-subtle text-secondary-text"
           aria-hidden="true"
         >
-          <span className="material-symbols-outlined text-[22px]">forum</span>
+          <MessagesSquare className="h-[22px] w-[22px]" aria-hidden="true" />
         </span>
         <div className="flex flex-col gap-1">
           <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-primary-text">
@@ -44,12 +45,7 @@ export function EmptyFeedState({
           onClick={onAskQuestion}
           className={`mt-1 ${primaryClass}`}
         >
-          <span
-            className="material-symbols-outlined text-[17px]"
-            aria-hidden="true"
-          >
-            add
-          </span>
+          <Plus className="h-[17px] w-[17px]" aria-hidden="true" />
           Ask a Question
         </button>
       </div>
@@ -65,9 +61,11 @@ export function EmptyFeedState({
         className="flex h-11 w-11 items-center justify-center rounded-full bg-light-surface-subtle text-secondary-text"
         aria-hidden="true"
       >
-        <span className="material-symbols-outlined text-[22px]">
-          {isEmptySaved ? 'bookmark' : 'search_off'}
-        </span>
+        {isEmptySaved ? (
+          <Bookmark className="h-[22px] w-[22px]" aria-hidden="true" />
+        ) : (
+          <SearchX className="h-[22px] w-[22px]" aria-hidden="true" />
+        )}
       </span>
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-[18px] font-semibold tracking-[-0.01em] text-primary-text">

@@ -10,6 +10,8 @@ import {
   ArrowRight,
   RefreshCw,
   Search,
+  UserSearch,
+  Users,
 } from 'lucide-react';
 import { UserAvatar } from '@/features/settings/components/UserAvatar';
 import { userProfilePath } from '@/shared/components/UserProfileLink';
@@ -174,12 +176,10 @@ export const SearchResultsPage: React.FC = () => {
 
       {!hasSearchableTerm && (
         <div className="rounded-xl border border-dashed border-border bg-light-surface p-10 text-center">
-          <span
-            className="material-symbols-outlined text-[30px] text-secondary-text"
+          <Users
+            className="mx-auto h-[30px] w-[30px] text-secondary-text"
             aria-hidden="true"
-          >
-            group
-          </span>
+          />
           <p className="mt-2 text-[15px] font-semibold text-primary-text">
             Search DevPulse people
           </p>
@@ -222,12 +222,10 @@ export const SearchResultsPage: React.FC = () => {
 
       {hasSearchableTerm && !showLoading && !isError && results.length === 0 && (
         <div className="rounded-xl border border-dashed border-border bg-light-surface p-10 text-center">
-          <span
-            className="material-symbols-outlined text-[30px] text-secondary-text"
+          <UserSearch
+            className="mx-auto h-[30px] w-[30px] text-secondary-text"
             aria-hidden="true"
-          >
-            person_search
-          </span>
+          />
           <p className="mt-2 text-[15px] font-semibold text-primary-text">
             No users found for &ldquo;{term}&rdquo;
           </p>

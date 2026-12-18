@@ -1,3 +1,4 @@
+import { AlertCircle, AlertTriangle, CloudOff, RotateCcw } from 'lucide-react';
 import { InlinePulseDots } from '@/shared/ui/LoadingState';
 import type { LearningHubStorageNotice } from '../types';
 import { FOCUS_RING } from '../utils/focus';
@@ -19,9 +20,11 @@ export function StorageNoticeBanner({
         }`}
         aria-hidden="true"
       >
-        <span className="material-symbols-outlined text-[16px]">
-          {isRecovery ? 'restore' : 'warning'}
-        </span>
+        {isRecovery ? (
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+        )}
       </span>
       <div className="min-w-0">
         <p className="text-[13px] font-semibold text-primary-text">
@@ -56,7 +59,7 @@ export function RefreshErrorNotice({
           className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-danger-surface text-danger-text"
           aria-hidden="true"
         >
-          <span className="material-symbols-outlined text-[17px]">error</span>
+          <AlertCircle className="h-[17px] w-[17px]" aria-hidden="true" />
         </span>
         <div className="min-w-0">
           <p className="text-[13px] font-semibold text-primary-text">
@@ -98,7 +101,7 @@ export function InitialErrorPanel({
         className="flex h-11 w-11 items-center justify-center rounded-full bg-danger-surface text-danger-text"
         aria-hidden="true"
       >
-        <span className="material-symbols-outlined text-[22px]">cloud_off</span>
+        <CloudOff className="h-[22px] w-[22px]" aria-hidden="true" />
       </span>
       <div className="flex flex-col gap-1">
         <p className="font-display text-[18px] font-semibold tracking-[-0.01em] text-primary-text">
