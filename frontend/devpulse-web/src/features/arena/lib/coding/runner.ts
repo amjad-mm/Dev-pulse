@@ -654,8 +654,10 @@ function signatureChecks(
   const namePattern = names.map(escapeRegExp).join('|');
   let passed = false;
   if (language === 'javascript') {
+    // Allow optional TypeScript generic parameters such as `useDebounce<T>(`
+    // so valid typed reference solutions pass structural verification.
     passed = new RegExp(
-      `(?:\\bfunction\\s+(?:${namePattern})\\s*\\(|\\b(?:const|let|var)\\s+(?:${namePattern})\\s*=\\s*(?:async\\s+)?(?:function\\b|\\())`,
+      `(?:\\bfunction\\s+(?:${namePattern})\\s*(?:<[^<>()]*>)?\\s*\\(|\\b(?:const|let|var)\\s+(?:${namePattern})\\s*=\\s*(?:async\\s+)?(?:<[^=()]*>\\s*)?(?:function\\b|\\())`,
     ).test(source);
   } else if (language === 'python') {
     passed = new RegExp(`\\bdef\\s+(?:${namePattern})\\s*\\(`).test(source);
