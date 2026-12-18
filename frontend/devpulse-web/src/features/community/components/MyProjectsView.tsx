@@ -1,16 +1,47 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { SmartImage } from '@/shared/components/SmartImage';
 import { UserProfileLink } from '@/shared/components/UserProfileLink';
+import type {
+  CommunityProject,
+  CommunityProjectStatus,
+  CreateProjectInput,
+} from '../api/projects.api';
 import {
-  useCommunityProjects,
+  useMyCommunityProjects,
   useOwnerJoinRequests,
   useReviewJoinRequest,
+  useSetProjectClosed,
+  useUpdateProject,
   useWithdrawJoinRequest,
 } from '../hooks/useCommunityProjects';
+import { ProjectFormModal } from './ProjectFormModal';
+
+const PROJECT_STATUS_BADGE: Record<CommunityProjectStatus, string> = {
+  open: 'bg-mint text-on-mint',
+  closed:
+    'bg-light-surface-subtle border border-border text-secondary-text',
+};
+
+const PROJECT_STATUS_LABEL: Record<CommunityProjectStatus, string> = {
+  open: 'Open',
+  closed: 'Closed',
+};
 
 function describeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
+}
+
+function ProjectStatusBadge({ status }: { status: CommunityProjectStatus }) {
+  return (
+    <span
+      className={`font-label-sm shrink-0 rounded-full px-2.5 py-0.5 ${PROJECT_STATUS_BADGE[status]}`}
+    >
+      {PROJECT_STATUS_LABEL[status]}
+    </span>
+  );
 }
 
 export function MyProjectsView() {
@@ -18,18 +49,25 @@ export function MyProjectsView() {
   const { setCommunityTab, pushToast } = useDevPulse();
   const userId = user?.id ?? null;
 
-  const projectsQuery = useCommunityProjects(userId);
+  const projectsQuery = useMyCommunityProjects(userId);
   const requestsQuery = useOwnerJoinRequests(userId);
-  const reviewMutation = useReviewJoinRequest(userId);
-  const withdrawMutation = useWithdrawJoinRequest(userId);
+  const reviewMutation = useReviewJoinRequest();
+  const withdrawMutation = useWithdrawJoinRequest();
+  const updateProjectMutation = useUpdateProject();
+  const closeProjectMutation = useSetProjectClosed();
+
+  const [editingProject, setEditingProject] = useState<CommunityProject | null>(
+    null,
+  );
 
   const projects = projectsQuery.data ?? [];
   const ownedProjects = projects.filter((project) => project.isOwner);
   const joinedProjects = projects.filter(
-    (project) => !project.isOwner && project.myRequestStatus === 'accepted',
+    (project) =>
+      !project.isOwner && project.myApplicationStatus === 'accepted',
   );
   const pendingRequests = projects.filter(
-    (project) => !project.isOwner && project.myRequestStatus === 'pending',
+    (project) => !project.isOwner && project.myApplicationStatus === 'pending',
   );
   const ownerRequests = requestsQuery.data ?? [];
   const requestCountByProject = new Map<string, number>();
@@ -48,7 +86,9 @@ export function MyProjectsView() {
     try {
       await reviewMutation.mutateAsync({ projectId, memberId, status });
       pushToast(
-        status === 'accepted' ? 'Member added to your team.' : 'Request declined.',
+        status === 'accepted'
+          ? 'Member added to your team.'
+          : 'Request declined.',
       );
     } catch (error) {
       pushToast(describeError(error, 'Unable to update this join request.'));
@@ -64,6 +104,35 @@ export function MyProjectsView() {
     }
   };
 
+  const handleEditSubmit = async (input: CreateProjectInput) => {
+    if (!editingProject) return;
+    await updateProjectMutation.mutateAsync({
+      projectId: editingProject.id,
+      input,
+    });
+    pushToast('Project updated.');
+    setEditingProject(null);
+  };
+
+  const handleSetClosed = async (project: CommunityProject, closed: boolean) => {
+    try {
+      await closeProjectMutation.mutateAsync({
+        projectId: project.id,
+        closed,
+      });
+      pushToast(closed ? 'Project closed.' : 'Project reopened.');
+    } catch (error) {
+      pushToast(
+        describeError(
+          error,
+          closed
+            ? 'Unable to close this project.'
+            : 'Unable to reopen this project.',
+        ),
+      );
+    }
+  };
+
   const hasAnyContent =
     ownedProjects.length > 0 ||
     joinedProjects.length > 0 ||
@@ -75,21 +144,30 @@ export function MyProjectsView() {
       {projectsQuery.isPending && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-hidden="true">
           {[0, 1].map((index) => (
-            <div key={index} className="h-44 rounded-2xl border border-border bg-light-surface animate-pulse" />
+            <div
+              key={index}
+              className="h-44 rounded-2xl border border-border bg-light-surface animate-pulse"
+            />
           ))}
         </div>
       )}
 
       {projectsQuery.isError && (
         <div className="rounded-2xl border border-dashed border-border bg-light-surface p-8 text-center">
-          <span className="material-symbols-outlined text-[26px] text-secondary-text" aria-hidden="true">
+          <span
+            className="material-symbols-outlined text-[26px] text-secondary-text"
+            aria-hidden="true"
+          >
             cloud_off
           </span>
           <p className="mt-1 font-title-md text-primary-text">
             We couldn't load your projects
           </p>
           <p className="mt-1 font-body-sm text-secondary-text">
-            {describeError(projectsQuery.error, 'Check your connection and try again.')}
+            {describeError(
+              projectsQuery.error,
+              'Check your connection and try again.',
+            )}
           </p>
           <button
             type="button"
@@ -103,7 +181,10 @@ export function MyProjectsView() {
 
       {projectsQuery.isSuccess && !hasAnyContent && !requestsQuery.isPending && (
         <div className="rounded-2xl border border-dashed border-border bg-light-surface p-8 text-center">
-          <span className="material-symbols-outlined text-[26px] text-secondary-text" aria-hidden="true">
+          <span
+            className="material-symbols-outlined text-[26px] text-secondary-text"
+            aria-hidden="true"
+          >
             folder_code
           </span>
           <p className="mt-1 font-title-md text-primary-text">
@@ -130,22 +211,19 @@ export function MyProjectsView() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {ownedProjects.map((project) => {
               const pendingCount = requestCountByProject.get(project.id) ?? 0;
+              const isClosingThis =
+                closeProjectMutation.isPending &&
+                closeProjectMutation.variables?.projectId === project.id;
               return (
                 <article
                   key={project.id}
                   className="rounded-2xl border border-border bg-light-surface p-5 flex flex-col gap-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-title-md text-primary-text">{project.title}</h3>
-                    <span
-                      className={`font-label-sm shrink-0 rounded-full px-2.5 py-0.5 ${
-                        project.isOpen
-                          ? 'bg-mint text-on-mint'
-                          : 'bg-light-surface-subtle border border-border text-secondary-text'
-                      }`}
-                    >
-                      {project.isOpen ? 'Open' : 'Closed'}
-                    </span>
+                    <h3 className="font-title-md text-primary-text">
+                      {project.title}
+                    </h3>
+                    <ProjectStatusBadge status={project.projectStatus} />
                   </div>
                   <p className="font-body-sm text-secondary-text whitespace-pre-wrap">
                     {project.description}
@@ -162,16 +240,57 @@ export function MyProjectsView() {
                       ))}
                     </div>
                   )}
-                  <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                  {project.rolesNeeded.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-label-sm text-secondary-text">
+                        Roles:
+                      </span>
+                      {project.rolesNeeded.map((role) => (
+                        <span
+                          key={role}
+                          className="font-label-sm bg-soft-blue text-on-soft-blue rounded-full px-2.5 py-0.5"
+                        >
+                          {role}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                     <span className="font-label-sm text-secondary-text">
                       {project.memberCount}{' '}
                       {project.memberCount === 1 ? 'member' : 'members'} •{' '}
                       {pendingCount} pending{' '}
                       {pendingCount === 1 ? 'request' : 'requests'}
                     </span>
-                    <span className="font-label-sm bg-lavender text-on-lavender rounded-full px-2.5 py-0.5">
-                      Owner
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingProject(project)}
+                        className="rounded-full border border-border px-3 py-1 font-label-sm text-primary-text hover:bg-light-surface-subtle"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isClosingThis}
+                        onClick={() =>
+                          void handleSetClosed(project, project.isOpen)
+                        }
+                        className="rounded-full border border-border px-3 py-1 font-label-sm text-primary-text hover:bg-light-surface-subtle disabled:opacity-60"
+                      >
+                        {isClosingThis
+                          ? 'Saving…'
+                          : project.isOpen
+                            ? 'Close'
+                            : 'Reopen'}
+                      </button>
+                      <Link
+                        to={`/projects/${project.id}/workspace`}
+                        className="rounded-full bg-dark-card px-3 py-1 font-label-sm text-white hover:bg-[#202124]"
+                      >
+                        Workspace
+                      </Link>
+                    </div>
                   </div>
                 </article>
               );
@@ -189,7 +308,10 @@ export function MyProjectsView() {
           {requestsQuery.isPending && (
             <div className="space-y-2" aria-hidden="true">
               {[0, 1].map((index) => (
-                <div key={index} className="h-16 rounded-xl bg-light-surface animate-pulse" />
+                <div
+                  key={index}
+                  className="h-16 rounded-xl bg-light-surface animate-pulse"
+                />
               ))}
             </div>
           )}
@@ -197,7 +319,10 @@ export function MyProjectsView() {
           {requestsQuery.isError && (
             <div className="rounded-xl border border-dashed border-border bg-light-surface p-4 flex items-center justify-between gap-3">
               <span className="font-body-sm text-secondary-text">
-                {describeError(requestsQuery.error, "We couldn't load join requests.")}
+                {describeError(
+                  requestsQuery.error,
+                  "We couldn't load join requests.",
+                )}
               </span>
               <button
                 type="button"
@@ -254,8 +379,11 @@ export function MyProjectsView() {
                           className="block max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
                         />
                         <p className="font-label-sm text-secondary-text">
-                          wants to join <span className="text-primary-text">{request.projectTitle}</span> as{' '}
-                          {request.roleRequested ?? 'Developer'}
+                          wants to join{' '}
+                          <span className="text-primary-text">
+                            {request.projectTitle}
+                          </span>{' '}
+                          as {request.roleRequested ?? 'Developer'}
                         </p>
                       </div>
                     </div>
@@ -264,7 +392,11 @@ export function MyProjectsView() {
                         type="button"
                         disabled={isPendingThis}
                         onClick={() =>
-                          void handleReview(request.projectId, request.userId, 'accepted')
+                          void handleReview(
+                            request.projectId,
+                            request.userId,
+                            'accepted',
+                          )
                         }
                         className="dp-btn-dark px-4 py-1.5 font-label-sm disabled:opacity-60"
                       >
@@ -274,7 +406,11 @@ export function MyProjectsView() {
                         type="button"
                         disabled={isPendingThis}
                         onClick={() =>
-                          void handleReview(request.projectId, request.userId, 'rejected')
+                          void handleReview(
+                            request.projectId,
+                            request.userId,
+                            'rejected',
+                          )
                         }
                         className="rounded-full border border-border px-4 py-1.5 font-label-sm text-primary-text hover:bg-light-surface-subtle disabled:opacity-60"
                       >
@@ -302,7 +438,9 @@ export function MyProjectsView() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-title-md text-primary-text">{project.title}</h3>
+                    <h3 className="font-title-md text-primary-text">
+                      {project.title}
+                    </h3>
                     <p className="font-label-sm text-secondary-text">
                       by{' '}
                       <UserProfileLink
@@ -335,6 +473,15 @@ export function MyProjectsView() {
                     ))}
                   </div>
                 )}
+                <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                  <ProjectStatusBadge status={project.projectStatus} />
+                  <Link
+                    to={`/projects/${project.id}/workspace`}
+                    className="rounded-full bg-dark-card px-4 py-1.5 font-label-sm text-white hover:bg-[#202124]"
+                  >
+                    Open workspace
+                  </Link>
+                </div>
               </article>
             ))}
           </div>
@@ -377,7 +524,9 @@ export function MyProjectsView() {
                   <button
                     type="button"
                     disabled={isPendingThis || !userId}
-                    onClick={() => void handleWithdraw(project.id, userId as string)}
+                    onClick={() =>
+                      void handleWithdraw(project.id, userId as string)
+                    }
                     className="rounded-full border border-border px-4 py-1.5 font-label-sm text-primary-text hover:bg-light-surface-subtle disabled:opacity-60"
                   >
                     {isPendingThis ? 'Withdrawing…' : 'Withdraw request'}
@@ -387,6 +536,16 @@ export function MyProjectsView() {
             })}
           </ul>
         </section>
+      )}
+
+      {editingProject && (
+        <ProjectFormModal
+          mode="edit"
+          project={editingProject}
+          submitting={updateProjectMutation.isPending}
+          onClose={() => setEditingProject(null)}
+          onSubmit={handleEditSubmit}
+        />
       )}
     </div>
   );

@@ -10,6 +10,12 @@ export const workspaceKeys = {
     [...workspaceKeys.project(projectId), 'stats'] as const,
   team: (projectId: string) =>
     [...workspaceKeys.project(projectId), 'team'] as const,
+  memberDetails: (projectId: string, memberId: string) =>
+    [
+      ...workspaceKeys.project(projectId),
+      'member-details',
+      memberId,
+    ] as const,
   milestones: (projectId: string) =>
     [...workspaceKeys.project(projectId), 'milestones'] as const,
   activity: (projectId: string) =>

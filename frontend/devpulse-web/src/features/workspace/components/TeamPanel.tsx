@@ -4,6 +4,7 @@ import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import { formatRelativeTime, roleLabel } from '@/features/projects/utils/format';
 import type { ProjectTeam, ProjectTeamMember } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
+import { MemberDetailsModal } from './MemberDetailsModal';
 
 interface TeamPanelProps {
   team: ProjectTeam;
@@ -36,6 +37,8 @@ export function TeamPanel({
   const [transferring, setTransferring] = useState<ProjectTeamMember | null>(
     null,
   );
+  const [viewingMember, setViewingMember] =
+    useState<ProjectTeamMember | null>(null);
   const [leaving, setLeaving] = useState(false);
 
   const me = team.members.find((member) => member.user.id === currentUserId);
@@ -72,18 +75,18 @@ export function TeamPanel({
             const isSelf = member.user.id === currentUserId;
             const removePending = removePendingId === member.id;
             const transferPending = transferPendingId === member.id;
-            return (
-              <article
-                key={member.id}
-                className="rounded-xl border border-border bg-light-surface-subtle px-3 py-2.5 flex flex-wrap items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <ProjectAvatar
-                    user={member.user}
-                    className="h-9 w-9 text-[11px]"
-                  />
-                  <div className="min-w-0">
-                    <p className="font-body-sm text-primary-text truncate">
+            const memberIdentity = (
+              <>
+                <ProjectAvatar
+                  user={member.user}
+                  linkable={!isOwner}
+                  className="h-9 w-9 text-[11px]"
+                />
+                <div className="min-w-0">
+                  <p className="font-body-sm text-primary-text truncate">
+                    {isOwner ? (
+                      <span>{member.user.fullName}</span>
+                    ) : (
                       <UserProfileLink
                         userId={member.user.id}
                         content={
@@ -93,15 +96,45 @@ export function TeamPanel({
                         }
                         className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
                       />
-                      {isSelf ? ' (you)' : ''}
-                    </p>
-                    <p className="font-label-sm text-secondary-text truncate">
-                      {member.isOwner ? 'Project owner' : roleLabel(member.user.role)}
-                      {' • '}
-                      Joined {formatRelativeTime(member.joinedAt)}
-                    </p>
-                  </div>
+                    )}
+                    {isSelf ? ' (you)' : ''}
+                  </p>
+                  <p className="font-label-sm text-secondary-text truncate">
+                    {member.isOwner
+                      ? 'Project owner'
+                      : roleLabel(member.user.role)}
+                    {' • '}
+                    Joined {formatRelativeTime(member.joinedAt)}
+                  </p>
                 </div>
+              </>
+            );
+            return (
+              <article
+                key={member.id}
+                className="rounded-xl border border-border bg-light-surface-subtle px-3 py-2.5 flex flex-wrap items-center justify-between gap-2"
+              >
+                {isOwner ? (
+                  <button
+                    type="button"
+                    onClick={() => setViewingMember(member)}
+                    title="View member details"
+                    aria-label={`View details for ${member.user.fullName}`}
+                    className="-m-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1 text-left transition-colors hover:bg-light-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+                  >
+                    {memberIdentity}
+                    <span
+                      className="material-symbols-outlined ml-auto shrink-0 text-[18px] text-secondary-text"
+                      aria-hidden="true"
+                    >
+                      chevron_right
+                    </span>
+                  </button>
+                ) : (
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {memberIdentity}
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-label-sm rounded-full border border-border bg-light-surface px-2.5 py-0.5 text-primary-text">
@@ -254,6 +287,14 @@ export function TeamPanel({
             onLeave();
             setLeaving(false);
           }}
+        />
+      )}
+
+      {viewingMember && isOwner && (
+        <MemberDetailsModal
+          projectId={team.projectId}
+          member={viewingMember}
+          onBack={() => setViewingMember(null)}
         />
       )}
     </div>

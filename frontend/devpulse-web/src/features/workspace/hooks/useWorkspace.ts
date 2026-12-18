@@ -20,6 +20,26 @@ export function useWorkspaceTeam(projectId: string | null) {
   });
 }
 
+export function useMemberDetails(
+  projectId: string | null,
+  memberId: string | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: workspaceKeys.memberDetails(
+      projectId ?? '',
+      memberId ?? '',
+    ),
+    queryFn: () =>
+      workspaceApi.getMemberDetails(
+        projectId as string,
+        memberId as string,
+      ),
+    enabled: Boolean(projectId && memberId && enabled),
+    retry: false,
+  });
+}
+
 export function useMilestones(projectId: string | null) {
   return useQuery({
     queryKey: workspaceKeys.milestones(projectId ?? ''),
