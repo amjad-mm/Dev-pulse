@@ -9,11 +9,6 @@ import { LeaderboardArena } from '../components/LeaderboardArena';
 import { LiveBattleArena } from '../components/LiveBattleArena';
 import { ARENA_WINTER_ENABLED } from '../components/ArenaSnowfall';
 import {
-  ArenaAtmosphereSwitcher,
-  ArenaHeaderAtmosphereParticles,
-  useArenaAtmosphere,
-} from '../components/ArenaHeaderAtmosphere';
-import {
   Banner,
   FOCUS_RING,
   Panel,
@@ -40,7 +35,6 @@ const ARENA_SHELL_CLASS =
 const ArenaScreen: React.FC = () => {
   const { snapshot, loading, loadError, saveError, reload, clearSaveError } = useArena();
   const { mode, activeChallengeId, go, openChallenge, closeChallenge } = useArenaNavigation();
-  const [arenaAtmosphere, setArenaAtmosphere] = useArenaAtmosphere();
   const [codingFocusMode, setCodingFocusMode] = useState(false);
   const [navEdges, setNavEdges] = useState({ left: false, right: false });
   const modeNavRef = useRef<HTMLElement>(null);
@@ -206,7 +200,6 @@ const ArenaScreen: React.FC = () => {
     >
       {!hideArenaHeader && (
       <div className="arena-winter-hero relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-border bg-light-surface p-3 shadow-xs sm:p-4">
-        <ArenaHeaderAtmosphereParticles mode={arenaAtmosphere} />
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span
@@ -220,7 +213,7 @@ const ArenaScreen: React.FC = () => {
                 <p className="font-headline-md text-primary-text">DevPulse Arena</p>
               </div>
               <p className="mt-0.5 break-words font-label-sm text-secondary-text">
-                Practice, compete, and track your progress · XP verified server-side
+                Practice, compete, and track your progress
               </p>
             </div>
           </div>
@@ -237,16 +230,6 @@ const ArenaScreen: React.FC = () => {
               </span>
               Rank #{rank}
             </Pill>
-            <span className="inline-flex items-center gap-1 font-label-sm text-secondary-text tabular-nums">
-              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                event
-              </span>
-              IST {snapshot.todayIstDate}
-            </span>
-            <ArenaAtmosphereSwitcher
-              mode={arenaAtmosphere}
-              onChange={setArenaAtmosphere}
-            />
             {mode === 'dashboard' && (
               <SecondaryButton
                 onClick={() => go('leaderboard')}
