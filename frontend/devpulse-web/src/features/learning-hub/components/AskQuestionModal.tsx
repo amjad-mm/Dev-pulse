@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, MessageSquarePlus, X } from 'lucide-react';
+import { HoverNeonAIButton } from '@/components/ui/HoverNeonAIButton';
+import { runTailorCV } from '@/shared/lib/ai-engine';
 import { InlinePulseDots } from '@/shared/ui/LoadingState';
 import {
   DIFFICULTY_FILTER_OPTIONS,
@@ -48,6 +50,8 @@ export function AskQuestionModal({
   const [code, setCode] = useState('');
   const [errors, setErrors] = useState<AskErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [polishError, setPolishError] = useState<string | null>(null);
+  const [polishing, setPolishing] = useState(false);
   const [publishing, setPublishing] = useState(false);
 
   const dialogRef = useRef<HTMLFormElement>(null);
@@ -187,6 +191,85 @@ export function AskQuestionModal({
     } finally {
       if (mountedRef.current) {
         setPublishing(false);
+      }
+    }
+  };
+
+  const canPolish = title.trim().length >= 15 || body.trim().length >= 15;
+
+  const handlePolishDraft = async () => {
+    if (polishing || publishing || !canPolish) return;
+    setPolishing(true);
+    setPolishError(null);
+    setFormError(null);
+
+    const rawTitle = title.trim();
+    const rawBody = body.trim();
+    const draftSource = [
+      rawTitle ? `Title: ${rawTitle}` : '',
+      rawBody ? `Description: ${rawBody}` : '',
+      `Stack: ${stack}. Topic: ${topic}. Difficulty: ${difficulty}.`,
+      code.trim() ? `Code snippet:\n${code.trim().slice(0, 600)}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    try {
+      const result = await runTailorCV(draftSource, {
+        id: 'learning-hub-polish-draft',
+        title: `Technical Question (${stack} / ${topic})`,
+        company: 'DevPulse Learning Hub',
+        location: difficulty,
+        skills: [stack, topic],
+        requirements: [
+          'Tighten grammar and clarity for Problem',
+          'Summarize What I tried',
+          'State Expected result concisely',
+        ],
+        summary:
+          'Polish a developer question draft into Problem, What I tried, and Expected result.',
+      });
+
+      if (!mountedRef.current) return;
+
+      const polishedLines = result.bullets
+        .map((item) => item.after.trim())
+        .filter(Boolean);
+
+      if (polishedLines.length === 0) {
+        throw new Error('AI is busy right now. Please try again in a moment.');
+      }
+
+      const problem = polishedLines[0] || rawBody || rawTitle;
+      const tried =
+        polishedLines[1] ||
+        `Tested this in ${stack} (${topic}) and reviewed the current behavior.`;
+      const expected =
+        polishedLines[2] ||
+        `Expected ${stack} to handle this cleanly without the observed issue.`;
+
+      const formattedBody = [
+        `Problem:\n${problem}`,
+        `What I tried:\n${tried}`,
+        `Expected result:\n${expected}`,
+      ].join('\n\n');
+
+      if (!rawTitle && polishedLines[0]) {
+        const derivedTitle = polishedLines[0].replace(/[.?!]+$/, '').slice(0, 120);
+        setTitle(derivedTitle);
+      }
+      setBody(formattedBody);
+      setErrors((prev) => ({ ...prev, body: undefined }));
+    } catch (err: unknown) {
+      if (!mountedRef.current) return;
+      const msg =
+        err instanceof Error && err.message.trim() && !err.message.trim().startsWith('{')
+          ? err.message.trim()
+          : 'AI is busy right now. Please try again in a moment.';
+      setPolishError(msg);
+    } finally {
+      if (mountedRef.current) {
+        setPolishing(false);
       }
     }
   };
@@ -411,15 +494,41 @@ export function AskQuestionModal({
           </div>
 
           <div>
-            <label
-              htmlFor="ask-question-body"
-              className="text-[12.5px] font-semibold text-[var(--dp-text)]"
-            >
-              Description{' '}
-              <span className="font-normal text-secondary-text">
-                (required)
-              </span>
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="ask-question-body"
+                className="text-[12.5px] font-semibold text-[var(--dp-text)]"
+              >
+                Description{' '}
+                <span className="font-normal text-secondary-text">
+                  (required)
+                </span>
+              </label>
+              <HoverNeonAIButton
+                size="sm"
+                disabled={!canPolish || polishing || publishing}
+                onClick={() => void handlePolishDraft()}
+                title={
+                  canPolish
+                    ? 'Tighten grammar and format into Problem, What I tried, and Expected result'
+                    : 'Enter at least 15 characters in Title or Description to polish'
+                }
+              >
+                {polishing ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <InlinePulseDots />
+                    <span>Polishing…</span>
+                  </span>
+                ) : (
+                  'Polish with AI'
+                )}
+              </HoverNeonAIButton>
+            </div>
+            {polishError && (
+              <p role="alert" className={`mt-1.5 text-[12px] ${ERROR_TEXT}`}>
+                {polishError}
+              </p>
+            )}
             <textarea
               ref={bodyRef}
               id="ask-question-body"
@@ -431,6 +540,7 @@ export function AskQuestionModal({
                 if (errors.body) {
                   setErrors((prev) => ({ ...prev, body: undefined }));
                 }
+                if (polishError) setPolishError(null);
                 if (formError) setFormError(null);
               }}
               aria-invalid={errors.body ? true : undefined}

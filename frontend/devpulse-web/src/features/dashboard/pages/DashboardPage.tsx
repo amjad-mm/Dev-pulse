@@ -21,6 +21,7 @@ import { fetchLeaderboardHiddenUserIds } from '@/features/settings/lib/settings-
 import type { DashboardLeaderboardRow } from '../api/dashboard.api';
 import { UserProfileLink } from '@/shared/components/UserProfileLink';
 import { CardListSkeleton, PageSkeleton } from '@/shared/ui/LoadingState';
+import { DevPulseCoachCard } from '../components/DevPulseCoachCard';
 import {
   useDashboardActivity,
   useDashboardChallenges,
@@ -593,8 +594,17 @@ export const DashboardView: React.FC = () => {
           </section>
         </div>
 
-        {/* Right Column: Leaderboard + Project Teams */}
+        {/* Right Column: DevPulse Coach + Leaderboard + Project Teams */}
         <aside className="xl:col-span-4 flex flex-col gap-5">
+          <DevPulseCoachCard
+            userId={userId ?? profile.id}
+            displayName={profile.full_name || firstName}
+            xp={totalXp}
+            streak={streakDays}
+            solvedCount={challengesSolved}
+            targetRole={profile.domain || undefined}
+            skills={profile.domain ? [profile.domain] : undefined}
+          />
           <section className="dp-card p-5 sm:p-6 flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-2">
               <div>
