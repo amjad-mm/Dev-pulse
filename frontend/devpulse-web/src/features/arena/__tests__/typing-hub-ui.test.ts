@@ -415,7 +415,7 @@ describe('Typing Hub navigation, live dashboard, and 0 XP wiring', () => {
       expect(
         requireElement(container, '[data-testid="performance-coverage"]').textContent,
       ).toBe('38%');
-      expect(container.querySelector('[data-testid="dashboard-view-leaderboard"]')).toBeNull();
+      expect(container.querySelector('[data-testid="dashboard-view-leaderboard"]')).not.toBeNull();
 
       // Refresh re-queries Supabase instead of using cached/local data.
       const refreshed: ScoreRow = {
@@ -582,10 +582,15 @@ describe('Typing Hub navigation, live dashboard, and 0 XP wiring', () => {
       ).toBe('leaderboard');
       await click(findButtonByText(container, 'Back to Overview') as MinimalElement);
       await waitFor(
-        () => container.querySelector('[data-testid="typing-dashboard"]'),
-        'dashboard after quick launch leaderboard return',
+        () => container.querySelector('[data-testid="dashboard-view-leaderboard"]'),
+        'dashboard bottom leaderboard CTA',
       );
-      expect(container.querySelector('[data-testid="dashboard-view-leaderboard"]')).toBeNull();
+      await click(
+        requireElement(container, '[data-testid="dashboard-view-leaderboard"]'),
+      );
+      expect(
+        requireElement(container, '[data-testid="typing-hub"]').getAttribute('data-view'),
+      ).toBe('leaderboard');
       // Overview pill returns to the default Dashboard.
       await click(requireElement(container, '[data-testid="typing-hub-tab-overview"]'));
       expect(
