@@ -95,7 +95,6 @@ function synthesizeCodingProblemFromDb(
     typeof metadata.topic === 'string' && metadata.topic.trim().length > 0
       ? metadata.topic.trim()
       : 'Supabase Catalog';
-  // Legacy Coding Challenge rows may still carry the old 50 XP seed value.
   const xpReward =
     challenge.actionType === 'challenge_solved'
       ? Math.min(Math.max(0, challenge.xp), XP_RULES.challenge_solved)
@@ -103,6 +102,7 @@ function synthesizeCodingProblemFromDb(
 
   return {
     id: challenge.id,
+    ...(challenge.slug ? { slug: challenge.slug } : {}),
     number,
     title: challenge.title,
     category: 'coding',
@@ -129,7 +129,7 @@ function synthesizeCodingProblemFromDb(
     metadata,
     ...(challenge.options ? { options: challenge.options } : {}),
     dataSource: 'supabase',
-    sourceId: challenge.id,
+    sourceId: challenge.sourceId ?? challenge.id,
     ...(entryFunctionName ? { entryFunctionName } : {}),
   };
 }
@@ -173,8 +173,9 @@ export function mergeCodingCatalog(
       merged.push({
         ...curated,
         id: match.id,
+        ...(match.slug ? { slug: match.slug } : {}),
         dataSource: 'supabase',
-        sourceId: match.id,
+        sourceId: match.sourceId ?? match.id,
         curatedId: curated.id,
       });
     } else {
@@ -213,6 +214,8 @@ export function findMergedCodingChallenge(
       (challenge) =>
         challenge.id === challengeId ||
         challenge.curatedId === challengeId ||
+        challenge.sourceId === challengeId ||
+        challenge.slug === challengeId ||
         challenge.aliases?.includes(challengeId) === true,
     ) ?? null
   );

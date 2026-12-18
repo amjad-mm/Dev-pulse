@@ -106,11 +106,10 @@ export const LiveBattleResultsModal: React.FC<LiveBattleResultsModalProps> = ({
         ? 'No XP awarded — the battle ended before it started.'
         : 'No XP awarded.';
     }
-    if (entry.xpAwarded === 5) return 'Winner reward';
-    if (entry.xpAwarded === 3) {
-      return 'Runner-up bonus — every question solved before timeout';
+    if (entry.xpAwarded === 75) return 'Winner reward';
+    if (entry.xpAwarded === 25) {
+      return isDraw ? 'Draw reward' : 'Runner-up reward';
     }
-    if (entry.xpAwarded === 2) return 'Runner-up reward';
     return 'No XP awarded for this battle.';
   })();
 

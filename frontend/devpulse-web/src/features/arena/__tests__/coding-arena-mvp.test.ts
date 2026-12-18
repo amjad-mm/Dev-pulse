@@ -89,7 +89,7 @@ function setupRepository(): {
   harness: ReturnType<typeof createFakeSupabase>;
 } {
   const harness = createFakeSupabase({
-    challenges: CODING.map(challengeRowFromFixture),
+    challenges: CODING.map((challenge) => challengeRowFromFixture(challenge)),
   });
   supabaseHolder.client = harness.client;
   return { repository: new SupabaseArenaRepository(), harness };
@@ -619,7 +619,7 @@ describe('JavaScript Web Worker sandbox transport', () => {
 });
 
 describe('first-solve XP, ledger, and dashboard integration', () => {
-  it('awards 10 XP once on first accepted submit and updates ledger + dashboard immediately', async () => {
+  it('awards 50 XP once on first accepted submit and updates ledger + dashboard immediately', async () => {
     const challenge = codingChallenge('two-sum');
     const { repository } = setupRepository();
     const outcome = await repository.submitChallenge({
@@ -630,7 +630,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
 
     expect(outcome.passed).toBe(true);
     expect(outcome.xpAwarded).toBe(XP_RULES.challenge_solved);
-    expect(outcome.xpAwarded).toBe(10);
+    expect(outcome.xpAwarded).toBe(50);
     expect(outcome.alreadyClaimed).toBe(false);
 
     const snapshot = outcome.snapshot;
@@ -638,10 +638,10 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
     expect(snapshot.rewardReceipts[0]).toMatchObject({
       actionType: 'challenge_solved',
       referenceId: 'two-sum',
-      points: 10,
+      points: XP_RULES.challenge_solved,
     });
     expect(snapshot.solvedChallengeIds).toEqual(['two-sum']);
-    expect(snapshot.totalXp).toBe(10);
+    expect(snapshot.totalXp).toBe(50);
     expect(solvedCount(snapshot)).toBe(1);
 
     const ledger = renderToStaticMarkup(
@@ -653,7 +653,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
     );
     expect(ledger).toContain('Solved: 1 / 8 (13%)');
     expect(ledger).toContain('Easy: 1/4');
-    expect(ledger).toContain('Total XP: 10 / 80');
+    expect(ledger).toContain('Total XP: 50 / 400');
     expect(ledger).toContain('data-solved="true"');
     expect(ledger).toContain('Review');
 
@@ -665,7 +665,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
     );
     expect(dashboard).toContain('Challenges solved');
     expect(dashboard).toContain('1 of 8 solved');
-    expect(dashboard).toContain('10');
+    expect(dashboard).toContain('50');
   });
 
   it('records a resubmission in another language without awarding duplicate XP', async () => {
@@ -677,7 +677,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
       language: 'javascript',
     });
     expect(first.passed).toBe(true);
-    expect(first.xpAwarded).toBe(10);
+    expect(first.xpAwarded).toBe(50);
 
     const second = await repository.submitChallenge({
       challengeId: challenge.id,
@@ -691,7 +691,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
 
     const snapshot = second.snapshot;
     expect(snapshot.rewardReceipts).toHaveLength(1);
-    expect(snapshot.totalXp).toBe(10);
+    expect(snapshot.totalXp).toBe(50);
     expect(snapshot.submissions).toHaveLength(1);
     expect(snapshot.submissions[0]).toMatchObject({
       challengeId: 'two-sum',
@@ -710,7 +710,7 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
       }),
     );
     expect(ledger).toContain('Solved: 1 / 8 (13%)');
-    expect(ledger).toContain('Total XP: 10 / 80');
+    expect(ledger).toContain('Total XP: 50 / 400');
     expect((ledger.match(/data-challenge-id="two-sum"/g) ?? []).length).toBeGreaterThanOrEqual(1);
   });
 
@@ -751,13 +751,13 @@ describe('first-solve XP, ledger, and dashboard integration', () => {
       snapshot = outcome.snapshot;
     }
 
-    expect(awardedTotal).toBe(10);
+    expect(awardedTotal).toBe(50);
     expect(snapshot.rewardReceipts).toHaveLength(1);
     expect(snapshot.submissions).toHaveLength(1);
     expect(harness.db.tables.challenge_submissions).toHaveLength(1);
     expect(harness.db.tables.challenge_submissions[0].attempts).toBe(5);
     expect(snapshot.solvedChallengeIds).toEqual(['two-sum']);
-    expect(snapshot.totalXp).toBe(10);
+    expect(snapshot.totalXp).toBe(50);
   });
 });
 

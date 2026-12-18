@@ -651,15 +651,11 @@ export const LiveBattleHome: React.FC<LiveBattleHomeProps> = ({
             <ul className="flex min-w-0 flex-col gap-2 font-body-sm text-secondary-text">
               <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
                 <span>Winner</span>
-                <strong className="dp-pill-xp shrink-0 px-2 py-0.5 font-label-sm tabular-nums">+5 XP</strong>
+                <strong className="dp-pill-xp shrink-0 px-2 py-0.5 font-label-sm tabular-nums">+75 XP</strong>
               </li>
               <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
-                <span>Runner-up</span>
-                <strong className="dp-pill-xp shrink-0 px-2 py-0.5 font-label-sm tabular-nums">+2 XP</strong>
-              </li>
-              <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
-                <span>Runner-up who finishes every question before timeout</span>
-                <strong className="dp-pill-xp shrink-0 px-2 py-0.5 font-label-sm tabular-nums">+3 XP</strong>
+                <span>Runner-up / Draw</span>
+                <strong className="dp-pill-xp shrink-0 px-2 py-0.5 font-label-sm tabular-nums">+25 XP</strong>
               </li>
               <li className="flex items-center justify-between gap-2 rounded-xl border border-border bg-light-surface px-3 py-2">
                 <span>Cancel before start / forfeit</span>

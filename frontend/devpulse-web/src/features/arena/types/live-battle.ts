@@ -110,7 +110,7 @@ export interface LiveBattleEntry {
   myFinishedAt: string | null;
   opponentFinishedAt: string | null;
   completionReason: LiveBattleCompletionReason | null;
-  /** Product XP policy value for the viewer (+5 / +2 / +3 / 0). */
+  /** Product XP policy value for the viewer (+75 / +25 / 0). */
   xpAwarded: number;
   /** XP actually persisted by the existing server RPC (best effort). */
   xpServerAwarded: number;

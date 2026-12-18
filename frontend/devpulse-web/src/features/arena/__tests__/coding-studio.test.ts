@@ -43,7 +43,7 @@ function findChallenge(id: string): CodingProblemDefinition | undefined {
 
 function createRepository(): SupabaseArenaRepository {
   const harness = createFakeSupabase({
-    challenges: CODING.map(challengeRowFromFixture),
+    challenges: CODING.map((challenge) => challengeRowFromFixture(challenge)),
   });
   supabaseHolder.client = harness.client;
   return new SupabaseArenaRepository();
@@ -330,11 +330,9 @@ describe('curated coding catalog', () => {
       expect(challenge.topic).toBe(expected.topic);
       expect(challenge.estimatedMinutes).toBe(expected.estimatedMinutes);
       expect(challenge.duration).toBe(`${expected.estimatedMinutes} mins`);
-      expect(challenge.xp).toBe(10);
-      expect(challenge.xpReward).toBe(10);
-      expect(challenge.actionType).toBe('challenge_solved');
       expect(challenge.xp).toBe(XP_RULES.challenge_solved);
       expect(challenge.xpReward).toBe(XP_RULES.challenge_solved);
+      expect(challenge.actionType).toBe('challenge_solved');
 
       expect(challenge.constraints.length).toBeGreaterThanOrEqual(3);
       expect(challenge.constraints.length).toBeLessThanOrEqual(4);
@@ -473,7 +471,7 @@ describe('coding ledger filter and selection helpers', () => {
       medium: { solved: 0, total: 3 },
       hard: { solved: 0, total: 1 },
       earnedXp: 0,
-      totalXp: 80,
+      totalXp: 400,
     });
 
     const partial = computeLedgerStats(CODING, [
@@ -487,8 +485,8 @@ describe('coding ledger filter and selection helpers', () => {
     expect(partial.easy).toEqual({ solved: 1, total: 4 });
     expect(partial.medium).toEqual({ solved: 1, total: 3 });
     expect(partial.hard).toEqual({ solved: 1, total: 1 });
-    expect(partial.earnedXp).toBe(30);
-    expect(partial.totalXp).toBe(80);
+    expect(partial.earnedXp).toBe(150);
+    expect(partial.totalXp).toBe(400);
   });
 
   it('filters by problem number, title, tag, difficulty, status, and topic', () => {
@@ -566,7 +564,7 @@ describe('CodingStudioLedger presentation', () => {
     expect(markup).toContain('Easy: 0/4');
     expect(markup).toContain('Medium: 0/3');
     expect(markup).toContain('Hard: 0/1');
-    expect(markup).toContain('Total XP: 0 / 80');
+    expect(markup).toContain('Total XP: 0 / 400');
     expect(markup).toContain('tabular-nums');
 
     expect(markup).toContain('Focus Mode');
@@ -608,8 +606,8 @@ describe('CodingStudioLedger presentation', () => {
     }
     expect(markup).toContain('1. Two Sum');
     expect(markup).toContain('8. Minimum Window Substring');
-    expect((markup.match(/\+10 XP/g) ?? []).length).toBeGreaterThanOrEqual(8);
-    expect(markup).not.toContain('+50 XP');
+    expect((markup.match(/\+50 XP/g) ?? []).length).toBeGreaterThanOrEqual(8);
+    expect(markup).not.toContain('+10 XP');
     expect(markup).toContain('Solve');
     expect(markup).not.toContain('Review');
     expect(markup).toContain('aria-label="Unsolved"');
@@ -635,7 +633,7 @@ describe('CodingStudioLedger presentation', () => {
     );
     expect(partial).toContain('Solved: 1 / 8 (13%)');
     expect(partial).toContain('Easy: 1/4');
-    expect(partial).toContain('Total XP: 10 / 80');
+    expect(partial).toContain('Total XP: 50 / 400');
     expect(partial).toContain('Review');
     expect(partial).toContain('aria-label="Solved"');
     expect(partial).toContain('data-solved="true"');
@@ -651,7 +649,7 @@ describe('CodingStudioLedger presentation', () => {
     expect(allSolved).toContain('Easy: 4/4');
     expect(allSolved).toContain('Medium: 3/3');
     expect(allSolved).toContain('Hard: 1/1');
-    expect(allSolved).toContain('Total XP: 80 / 80');
+    expect(allSolved).toContain('Total XP: 400 / 400');
     expect(allSolved).toContain('Review');
     expect((allSolved.match(/disabled=""/g) ?? []).length).toBe(1);
     expect(allSolved).toMatch(

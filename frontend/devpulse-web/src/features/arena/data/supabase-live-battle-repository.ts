@@ -41,7 +41,6 @@ import {
   calculateBattleXp,
   computeAnswerStats,
   generateRoomCode,
-  isFinishedBeforeTimeout,
   resolveBattleOutcome,
   selectBattleQuestions,
   type BattleOutcome,
@@ -55,7 +54,9 @@ import {
 } from '../lib/live-battle/questions';
 import {
   CHALLENGE_COLUMNS,
+  LEGACY_CHALLENGE_COLUMNS,
   mapChallengeRow,
+  withOptionalColumn,
   type ChallengeRow,
 } from './supabase-arena-repository';
 
@@ -189,6 +190,18 @@ function toError(error: unknown, fallback: string): Error {
   return new Error(friendlySupabaseError(error, fallback));
 }
 
+function indexChallengeCatalog(
+  catalog: readonly ArenaChallengeDefinition[],
+): Map<string, ArenaChallengeDefinition> {
+  const byId = new Map<string, ArenaChallengeDefinition>();
+  for (const challenge of catalog) {
+    byId.set(challenge.id, challenge);
+    const rawId = challenge.sourceId?.trim();
+    if (rawId && !byId.has(rawId)) byId.set(rawId, challenge);
+  }
+  return byId;
+}
+
 function pickDbChallengeForCurated(
   curated: CodingProblemDefinition,
   dbCoding: readonly ArenaChallengeDefinition[],
@@ -198,6 +211,7 @@ function pickDbChallengeForCurated(
     dbCoding.find(
       (challenge) =>
         challenge.id === curated.id ||
+        challenge.sourceId === curated.id ||
         curated.aliases?.includes(challenge.id) === true ||
         normalizeTitle(challenge.title) === title,
     ) ?? null;
@@ -239,7 +253,11 @@ function planBattleQuestionSet(
   let requestedCurated: CodingProblemDefinition | null = null;
   if (options.requestedChallengeId) {
     const requested = options.requestedChallengeId;
-    requestedDb = dbCoding.find((challenge) => challenge.id === requested) ?? null;
+    requestedDb =
+      dbCoding.find(
+        (challenge) =>
+          challenge.id === requested || challenge.sourceId === requested,
+      ) ?? null;
     requestedCurated =
       CODING_CHALLENGE_CATALOG.find(
         (challenge) =>
@@ -571,11 +589,17 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
   private async loadChallengeCatalog(
     supabase: SupabaseClient,
   ): Promise<ArenaChallengeDefinition[]> {
-    const { data, error } = await supabase
-      .from('challenges')
-      .select(CHALLENGE_COLUMNS)
-      .eq('is_active', true)
-      .order('created_at', { ascending: true });
+    const { data, error } = await withOptionalColumn(
+      (columns) =>
+        supabase
+          .from('challenges')
+          .select(columns)
+          .eq('is_active', true)
+          .order('created_at', { ascending: true }),
+      CHALLENGE_COLUMNS,
+      LEGACY_CHALLENGE_COLUMNS,
+      'slug',
+    );
     if (error) throw error;
     return ((data ?? []) as unknown as ChallengeRow[])
       .map(mapChallengeRow)
@@ -620,11 +644,17 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
         .select(PROFILE_COLUMNS)
         .order('full_name', { ascending: true })
         .limit(300),
-      supabase
-        .from('challenges')
-        .select(CHALLENGE_COLUMNS)
-        .eq('is_active', true)
-        .order('created_at', { ascending: true }),
+      withOptionalColumn(
+        (columns) =>
+          supabase
+            .from('challenges')
+            .select(columns)
+            .eq('is_active', true)
+            .order('created_at', { ascending: true }),
+        CHALLENGE_COLUMNS,
+        LEGACY_CHALLENGE_COLUMNS,
+        'slug',
+      ),
       supabase
         .from('arena_battles')
         .select(BATTLE_COLUMNS)
@@ -659,7 +689,7 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
     const catalog = challengeRows
       .map(mapChallengeRow)
       .filter((challenge): challenge is ArenaChallengeDefinition => challenge !== null);
-    const challengeById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+    const challengeById = indexChallengeCatalog(catalog);
 
     const battleRows = (
       (battlesResult.data ?? []) as unknown as BattleRow[]
@@ -741,17 +771,13 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
               : 'draw';
       }
 
-      const finishedBeforeTimeout = isFinishedBeforeTimeout(
-        myStats.finishedAt,
-        row.ends_at,
-      );
       const xpAwarded =
         status === 'completed'
           ? calculateBattleXp({
               viewerId: uid,
               winnerId: resolvedWinnerId,
               allSolved: myStats.allSolved,
-              finishedBeforeTimeout,
+              finishedBeforeTimeout: false,
               forfeitedBy,
             })
           : 0;
@@ -844,10 +870,10 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
   /**
    * Persists battle XP through the existing `award_activity_xp` RPC.
    *
-   * The deployed schema only exposes fixed action rewards (`battle_won` /
-   * `battle_completed`), so the product XP amounts (+5 / +2 / +3) are computed
-   * in `calculateBattleXp` for the UI while the server ledger records the
-   * canonical battle actions so dashboard and leaderboard totals update.
+   * The deployed schema exposes fixed action rewards (`battle_won` = 75 XP,
+   * `battle_completed` = 25 XP), and `calculateBattleXp` mirrors those same
+   * amounts for the UI while the server ledger records the canonical battle
+   * actions so dashboard and leaderboard totals update.
    */
   private async reconcileBattleXp(
     supabase: SupabaseClient,
@@ -953,7 +979,7 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
     const { error: insertError } = await supabase.from('arena_battles').insert({
       challenger_id: user.id,
       opponent_id: options.opponentId,
-      challenge_id: plan.mainDbChallenge.id,
+      challenge_id: plan.mainDbChallenge.sourceId ?? plan.mainDbChallenge.id,
       status: 'pending',
       duration_mins: durationMins,
       challenger_code: serializeBattleConfig(config),
@@ -1165,7 +1191,7 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
           throw new Error('Only accepted battles can be started.');
         }
         const catalog = await this.loadChallengeCatalog(supabase);
-        const challengeById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+        const challengeById = indexChallengeCatalog(catalog);
         const resolved = resolveQuestionsForRow(row, challengeById);
         if (!resolved) throw new Error('This challenge is no longer available.');
 
@@ -1216,7 +1242,7 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
           throw new Error('This battle is not active.');
         }
         const catalog = await this.loadChallengeCatalog(supabase);
-        const challengeById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+        const challengeById = indexChallengeCatalog(catalog);
         const resolved = resolveQuestionsForRow(row, challengeById);
         if (!resolved) throw new Error('This challenge is no longer available.');
         const { config, legacyChallenge } = resolved;
@@ -1275,7 +1301,7 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
           throw new Error('This battle is not active.');
         }
         const catalog = await this.loadChallengeCatalog(supabase);
-        const challengeById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+        const challengeById = indexChallengeCatalog(catalog);
         const resolved = resolveQuestionsForRow(row, challengeById);
         if (!resolved) throw new Error('This challenge is no longer available.');
         const { config, legacyChallenge } = resolved;
@@ -1330,7 +1356,7 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
           throw new Error('Rematch needs both players in the battle.');
         }
         const catalog = await this.loadChallengeCatalog(supabase);
-        const challengeById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+        const challengeById = indexChallengeCatalog(catalog);
         const resolved = resolveQuestionsForRow(row, challengeById);
         const otherParticipantId =
           row.challenger_id === user.id ? row.opponent_id : row.challenger_id;
@@ -1376,7 +1402,7 @@ export class SupabaseLiveBattleRepository implements LiveBattleRepository {
         }
 
         const catalog = await this.loadChallengeCatalog(supabase);
-        const challengeById = new Map(catalog.map((challenge) => [challenge.id, challenge]));
+        const challengeById = indexChallengeCatalog(catalog);
         const resolved = resolveQuestionsForRow(row, challengeById);
         if (!resolved) throw new Error('This challenge is no longer available.');
         const { config, questions, legacyChallenge } = resolved;

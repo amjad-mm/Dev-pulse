@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CodingProblemDefinition } from '../../types/arena';
+import type { LogicChallengeDefinition } from '../../data/fixtures/logic-challenges';
 import { XP_RULES } from '../../data/xp-rules';
 
 type Row = Record<string, unknown>;
@@ -27,6 +28,8 @@ export interface FakeArenaSeed {
   leaderboard?: Row[];
   submissions?: Row[];
   activityLogs?: Row[];
+  /** Simulates PostgREST errors for columns not yet added by a migration. */
+  missingColumns?: string[];
 }
 
 export interface FakeArenaDb {
@@ -34,6 +37,7 @@ export interface FakeArenaDb {
   seq: number;
   /** Active auth user. Switch with `harness.setUser(...)`. */
   activeUserId: string;
+  missingColumns: Set<string>;
 }
 
 export interface FakeRealtimeRegistration {
@@ -88,23 +92,56 @@ function timestampForSequence(sequence: number): string {
   return new Date(BASE_TIMESTAMP + sequence * 1000).toISOString();
 }
 
-export function challengeRowFromFixture(challenge: CodingProblemDefinition): Row {
+export function challengeRowFromFixture(
+  challenge: CodingProblemDefinition,
+  overrides: Row = {},
+): Row {
   const starterCode =
     challenge.starterCodeByLanguage?.javascript ?? challenge.starterCode;
   return {
     id: challenge.id,
+    slug: challenge.id,
     title: challenge.title,
     category: 'Coding Challenges',
     difficulty: challenge.difficulty,
     duration_mins: challenge.estimatedMinutes,
-    xp_reward: challenge.xpReward,
+    xp_reward: challenge.xpReward ?? XP_RULES.challenge_solved,
     prompt: challenge.promptDetails,
     starter_code: starterCode,
-    expected_keywords: [] as string[],
+    expected_keywords: challenge.expectedKeywords ?? [],
     options: [] as unknown[],
     metadata: { hint: challenge.mentorHint },
     is_active: true,
     created_at: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function logicChallengeRowFromFixture(
+  challenge: LogicChallengeDefinition,
+  overrides: Row = {},
+): Row {
+  const durationMins =
+    challenge.difficulty === 'Easy' ? 2 : challenge.difficulty === 'Medium' ? 3 : 4;
+  return {
+    id: challenge.id,
+    slug: challenge.id,
+    title: challenge.title,
+    category: 'Logical Reasoning',
+    difficulty: challenge.difficulty,
+    duration_mins: durationMins,
+    xp_reward: XP_RULES.reasoning_solved,
+    prompt: `${challenge.description}\n\n${challenge.promptDetails}`,
+    starter_code: challenge.starterCode,
+    expected_keywords: challenge.expectedKeywords ?? [],
+    options: challenge.options,
+    metadata: {
+      ...challenge.metadata,
+      hint: challenge.hint,
+    },
+    is_active: true,
+    created_at: '2026-01-01T00:00:00.000Z',
+    ...overrides,
   };
 }
 
@@ -115,13 +152,20 @@ class FakeQueryBuilder {
   private mode: 'many' | 'maybeSingle' | 'single' = 'many';
   private action: 'select' | 'insert' | 'update' = 'select';
   private payload: Row | Row[] | null = null;
+  private selectedColumns: string[] | null = null;
 
   constructor(
     private readonly db: FakeArenaDb,
     private readonly table: TableName,
   ) {}
 
-  select(_columns?: string): this {
+  select(columns?: string): this {
+    if (typeof columns === 'string' && columns.trim().length > 0) {
+      this.selectedColumns = columns
+        .split(',')
+        .map((column) => column.trim())
+        .filter((column) => column.length > 0 && column !== '*');
+    }
     return this;
   }
 
@@ -242,6 +286,21 @@ class FakeQueryBuilder {
 
   private execute(): QueryResult {
     const rows = this.db.tables[this.table];
+
+    if (this.selectedColumns) {
+      const missing = this.selectedColumns.find((column) =>
+        this.db.missingColumns.has(column),
+      );
+      if (missing) {
+        return {
+          data: null,
+          error: {
+            message: `column ${this.table}.${missing} does not exist`,
+            code: '42703',
+          },
+        };
+      }
+    }
 
     if (this.action === 'insert') {
       const items = Array.isArray(this.payload)
@@ -445,6 +504,7 @@ export function createFakeSupabase(seed: FakeArenaSeed = {}): FakeSupabaseHarnes
   const db: FakeArenaDb = {
     seq: 0,
     activeUserId: userId,
+    missingColumns: new Set(seed.missingColumns ?? []),
     tables: {
       challenges: [...(seed.challenges ?? [])],
       profiles,
@@ -454,6 +514,139 @@ export function createFakeSupabase(seed: FakeArenaSeed = {}): FakeSupabaseHarnes
       leaderboard_view: [...(seed.leaderboard ?? [])],
       arena_battles: [...(seed.battles ?? [])].map((row) => ({ ...row })),
     },
+  };
+
+  const awardActivityXp = (actionType: string, referenceId: string): number => {
+    const actingUserId = db.activeUserId;
+    if (!actionType || !referenceId) return 0;
+
+    const existing = db.tables.activity_logs.find(
+      (row) =>
+        row.user_id === actingUserId &&
+        row.action_type === actionType &&
+        row.reference_id === referenceId,
+    );
+    if (existing) return 0;
+
+    const points = XP_RULES[actionType as keyof typeof XP_RULES] ?? 0;
+    if (points <= 0) return 0;
+
+    db.seq += 1;
+    db.tables.activity_logs.push({
+      id: `activity-${db.seq}`,
+      user_id: actingUserId,
+      action_type: actionType,
+      points,
+      reference_id: referenceId,
+      created_at: timestampForSequence(db.seq),
+    });
+    const profile = db.tables.profiles.find((row) => row.id === actingUserId);
+    if (profile) {
+      const priorXp = typeof profile.total_xp === 'number' ? profile.total_xp : 0;
+      profile.total_xp = priorXp + points;
+    }
+    return points;
+  };
+
+  const verifyReasoningAnswer = (
+    challengeId: string,
+    answer: string,
+  ): QueryResult => {
+    const actingUserId = db.activeUserId;
+    const challenge = db.tables.challenges.find((row) => row.id === challengeId);
+    const metadata =
+      challenge && typeof challenge.metadata === 'object' && challenge.metadata !== null
+        ? (challenge.metadata as Row)
+        : {};
+    const options = Array.isArray(challenge?.options)
+      ? (challenge.options as unknown[])
+      : [];
+    const correctOptionId =
+      typeof metadata.correctOptionId === 'string'
+        ? metadata.correctOptionId
+        : '';
+    const correctOption = options.find(
+      (option) =>
+        typeof option === 'object' &&
+        option !== null &&
+        (option as Row).id === correctOptionId &&
+        typeof (option as Row).label === 'string',
+    ) as Row | undefined;
+    const correctAnswer =
+      typeof metadata.correctAnswer === 'string'
+        ? metadata.correctAnswer
+        : typeof correctOption?.label === 'string'
+          ? correctOption.label
+          : null;
+    if (!correctAnswer) {
+      return {
+        data: {
+          correct: false,
+          explanation: 'No server answer configured for this challenge.',
+          xp_awarded: 0,
+        },
+        error: null,
+      };
+    }
+
+    const normalize = (value: unknown) =>
+      String(value ?? '').trim().toLowerCase();
+    const isMatch = normalize(answer) === normalize(correctAnswer);
+    const submissions = db.tables.challenge_submissions;
+    let submission = submissions.find(
+      (row) => row.challenge_id === challengeId && row.user_id === actingUserId,
+    );
+    if (submission) {
+      submission.code = answer;
+      submission.status =
+        submission.status === 'passed' || isMatch ? 'passed' : 'failed';
+      submission.attempts =
+        (typeof submission.attempts === 'number' ? submission.attempts : 1) + 1;
+      submission.updated_at = timestampForSequence(++db.seq);
+    } else {
+      db.seq += 1;
+      submission = {
+        id: `challenge_submissions-${db.seq}`,
+        challenge_id: challengeId,
+        user_id: actingUserId,
+        code: answer,
+        status: isMatch ? 'passed' : 'failed',
+        xp_awarded: 0,
+        attempts: 1,
+        created_at: timestampForSequence(db.seq),
+        updated_at: timestampForSequence(db.seq),
+      };
+      submissions.push(submission);
+    }
+
+    let xp = 0;
+    if (isMatch) {
+      const slug =
+        typeof challenge?.slug === 'string' && challenge.slug.trim().length > 0
+          ? challenge.slug.trim()
+          : challengeId;
+      xp = awardActivityXp(
+        'reasoning_solved',
+        `lr:${slug}:${actingUserId}`,
+      );
+      if (xp > 0) {
+        submission.xp_awarded = Math.max(
+          typeof submission.xp_awarded === 'number' ? submission.xp_awarded : 0,
+          xp,
+        );
+      }
+    }
+
+    return {
+      data: {
+        correct: isMatch,
+        explanation: isMatch
+          ? String(metadata.answerExplanation ?? '')
+          : 'Not quite right — review the logic and try again.',
+        xp_awarded: xp,
+      },
+      error: null,
+    };
   };
 
   const channels: FakeRealtimeChannel[] = [];
@@ -487,43 +680,24 @@ export function createFakeSupabase(seed: FakeArenaSeed = {}): FakeSupabaseHarnes
       return Promise.resolve('ok');
     },
     rpc: async (fn: string, args?: Record<string, unknown>) => {
+      if (fn === 'verify_reasoning_answer') {
+        return verifyReasoningAnswer(
+          String(args?.p_challenge_id ?? ''),
+          typeof args?.p_answer === 'string' ? args.p_answer : '',
+        );
+      }
       if (fn !== 'award_activity_xp') {
         return {
           data: null,
           error: { message: `Unsupported RPC in test harness: ${fn}` },
         };
       }
-      const actingUserId = db.activeUserId;
       const actionType = String(args?.p_action_type ?? '');
       const referenceId = String(args?.p_reference_id ?? '');
-      if (!actionType || !referenceId) return { data: 0, error: null };
-
-      const existing = db.tables.activity_logs.find(
-        (row) =>
-          row.user_id === actingUserId &&
-          row.action_type === actionType &&
-          row.reference_id === referenceId,
-      );
-      if (existing) return { data: 0, error: null };
-
-      const points = XP_RULES[actionType as keyof typeof XP_RULES] ?? 0;
-      if (points <= 0) return { data: 0, error: null };
-
-      db.seq += 1;
-      db.tables.activity_logs.push({
-        id: `activity-${db.seq}`,
-        user_id: actingUserId,
-        action_type: actionType,
-        points,
-        reference_id: referenceId,
-        created_at: timestampForSequence(db.seq),
-      });
-      const profile = db.tables.profiles.find((row) => row.id === actingUserId);
-      if (profile) {
-        const priorXp = typeof profile.total_xp === 'number' ? profile.total_xp : 0;
-        profile.total_xp = priorXp + points;
-      }
-      return { data: points, error: null };
+      return {
+        data: awardActivityXp(actionType, referenceId),
+        error: null,
+      };
     },
   } as unknown as SupabaseClient;
 
