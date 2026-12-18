@@ -34,6 +34,11 @@ function describeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+const FIELD_CLASS =
+  'dp-input rounded-xl px-3.5 py-2 font-body-sm placeholder:text-[var(--dp-text-muted)] disabled:opacity-60';
+
+const FIELD_LABEL_CLASS = 'font-label-sm text-[var(--dp-text-secondary)]';
+
 export function JoinProjectModal({
   project,
   submitting,
@@ -145,17 +150,17 @@ export function JoinProjectModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-dark-card/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[3px]">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-light-surface border border-border p-5 sm:p-6 flex flex-col gap-4 shadow-2xl"
+        className="dp-card w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 sm:p-6 flex flex-col gap-4"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-headline-md text-primary-text">
+            <h2 className="font-headline-md text-[var(--dp-text)]">
               Apply to join
             </h2>
-            <p className="mt-0.5 font-label-sm text-secondary-text">
+            <p className="mt-0.5 font-label-sm text-[var(--dp-text-secondary)]">
               {project.title}
             </p>
           </div>
@@ -164,7 +169,7 @@ export function JoinProjectModal({
             onClick={onClose}
             disabled={submitting}
             aria-label="Close application dialog"
-            className="w-8 h-8 shrink-0 rounded-full border border-border inline-flex items-center justify-center disabled:opacity-60"
+            className="dp-inset w-8 h-8 shrink-0 rounded-full inline-flex items-center justify-center text-[var(--dp-text)] transition-colors hover:border-[color:var(--dp-accent-border)] disabled:opacity-60"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               close
@@ -172,7 +177,7 @@ export function JoinProjectModal({
           </button>
         </div>
 
-        <p className="rounded-xl bg-light-surface-subtle border border-border px-3 py-2 font-label-sm text-secondary-text">
+        <p className="dp-inset rounded-xl px-3 py-2 font-label-sm text-[var(--dp-text-secondary)]">
           These details are saved as a private snapshot with this application and
           are only visible to the project owner. Editing them here will not
           change your DevPulse profile.
@@ -180,8 +185,8 @@ export function JoinProjectModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="flex flex-col gap-1">
-            <span className="font-label-sm text-secondary-text">
-              Full name <span className="text-error">*</span>
+            <span className={FIELD_LABEL_CLASS}>
+              Full name <span className="text-[color:var(--dp-accent)]">*</span>
             </span>
             <input
               type="text"
@@ -190,13 +195,13 @@ export function JoinProjectModal({
               disabled={submitting}
               maxLength={120}
               autoComplete="name"
-              className="rounded-xl bg-light-surface-subtle border border-border px-3.5 py-2 font-body-sm text-primary-text disabled:opacity-60"
+              className={FIELD_CLASS}
             />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="font-label-sm text-secondary-text">
-              Batch / cohort <span className="text-error">*</span>
+            <span className={FIELD_LABEL_CLASS}>
+              Batch / cohort <span className="text-[color:var(--dp-accent)]">*</span>
             </span>
             <input
               type="text"
@@ -205,14 +210,14 @@ export function JoinProjectModal({
               placeholder="e.g. CSE-2026"
               disabled={submitting}
               maxLength={60}
-              className="rounded-xl bg-light-surface-subtle border border-border px-3.5 py-2 font-body-sm text-primary-text disabled:opacity-60"
+              className={FIELD_CLASS}
             />
           </label>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="font-label-sm text-secondary-text">
-            Skills <span className="text-error">*</span>
+          <span className={FIELD_LABEL_CLASS}>
+            Skills <span className="text-[color:var(--dp-accent)]">*</span>
           </span>
           <TagInput
             value={skills}
@@ -225,8 +230,8 @@ export function JoinProjectModal({
         </div>
 
         <div className="flex flex-col gap-1">
-          <span className="font-label-sm text-secondary-text">
-            Contact number <span className="text-error">*</span>
+          <span className={FIELD_LABEL_CLASS}>
+            Contact number <span className="text-[color:var(--dp-accent)]">*</span>
           </span>
           <div className="flex flex-col sm:flex-row gap-2">
             <select
@@ -234,7 +239,7 @@ export function JoinProjectModal({
               onChange={(event) => setCountryCode(event.target.value)}
               disabled={submitting}
               aria-label="Country calling code"
-              className="rounded-xl bg-light-surface-subtle border border-border px-3 py-2 font-body-sm text-primary-text disabled:opacity-60 sm:max-w-[13.5rem]"
+              className={`${FIELD_CLASS} px-3 sm:max-w-[13.5rem]`}
             >
               {COUNTRY_DIAL_CODES.map((country) => (
                 <option key={country.code} value={country.code}>
@@ -251,10 +256,10 @@ export function JoinProjectModal({
               disabled={submitting}
               autoComplete="tel-national"
               aria-label="Contact number without country code"
-              className="min-w-0 flex-1 rounded-xl bg-light-surface-subtle border border-border px-3.5 py-2 font-body-sm text-primary-text disabled:opacity-60"
+              className={`${FIELD_CLASS} min-w-0 flex-1`}
             />
           </div>
-          <span className="font-label-sm text-secondary-text">
+          <span className={FIELD_LABEL_CLASS}>
             {normalizedPreview
               ? `Saved as ${normalizedPreview}`
               : `International format: +${selectedCountry.dial} followed by your number.`}
@@ -262,8 +267,8 @@ export function JoinProjectModal({
         </div>
 
         <label className="flex flex-col gap-1">
-          <span className="font-label-sm text-secondary-text">
-            Contact email <span className="text-error">*</span>
+          <span className={FIELD_LABEL_CLASS}>
+            Contact email <span className="text-[color:var(--dp-accent)]">*</span>
           </span>
           <input
             type="email"
@@ -273,22 +278,22 @@ export function JoinProjectModal({
             maxLength={254}
             autoComplete="email"
             placeholder="you@example.com"
-            className="rounded-xl bg-light-surface-subtle border border-border px-3.5 py-2 font-body-sm text-primary-text disabled:opacity-60"
+            className={FIELD_CLASS}
           />
-          <span className="font-label-sm text-secondary-text">
+          <span className={FIELD_LABEL_CLASS}>
             Only the project owner can see this on your application.
           </span>
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="font-label-sm text-secondary-text">
+          <span className={FIELD_LABEL_CLASS}>
             Role you want to contribute as
           </span>
           <select
             value={roleRequested}
             onChange={(event) => setRoleRequested(event.target.value)}
             disabled={submitting}
-            className="rounded-xl bg-light-surface-subtle border border-border px-3.5 py-2 font-body-sm text-primary-text disabled:opacity-60"
+            className={FIELD_CLASS}
           >
             {project.rolesNeeded.length > 0 ? (
               project.rolesNeeded.map((role) => (
@@ -307,7 +312,10 @@ export function JoinProjectModal({
         </label>
 
         {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 font-body-sm text-error">
+          <p
+            role="alert"
+            className="rounded-xl bg-[var(--dp-danger-soft)] px-3 py-2 font-body-sm text-[color:var(--dp-danger)]"
+          >
             {error}
           </p>
         )}
@@ -317,14 +325,14 @@ export function JoinProjectModal({
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="h-9 rounded-full border border-border px-4 font-body-sm text-primary-text disabled:opacity-60"
+            className="dp-inset h-9 rounded-full px-4 font-body-sm text-[var(--dp-text)] transition-colors hover:border-[color:var(--dp-accent-border)] disabled:opacity-60"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="h-9 rounded-full bg-dark-card px-5 font-body-sm text-white disabled:opacity-60"
+            className="dp-btn-primary h-9 px-5 font-body-sm font-semibold disabled:opacity-60 cursor-pointer"
           >
             {submitting ? 'Submitting...' : 'Submit application'}
           </button>

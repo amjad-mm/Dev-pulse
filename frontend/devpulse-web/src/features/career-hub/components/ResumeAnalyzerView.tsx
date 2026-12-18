@@ -23,7 +23,8 @@ import {
   runTailorCV,
   type TailoredCVOutput,
   type TargetJobContext,
-} from '@/features/job-map/lib/career-ai-client';
+  useActiveAiEngine,
+} from '@/shared/lib/ai-engine';
 import {
   fetchSavedProfileResume,
   saveProfileResume,
@@ -136,6 +137,7 @@ export function ResumeAnalyzerView({
 }: ResumeAnalyzerViewProps) {
   const navigate = useNavigate();
   const platformControls = usePlatformControls();
+  const activeEngine = useActiveAiEngine();
   const careerHubPaused = !platformControls.enable_career_hub;
   const prepKitAiPaused = !platformControls.enable_prep_kit_ai;
   const aiPaused = careerHubPaused || prepKitAiPaused;
@@ -625,6 +627,24 @@ export function ResumeAnalyzerView({
                       : 'Saved on Device'}
                   </span>
                 )}
+                <span
+                  title="Active AI engine"
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    activeEngine.isPersonal
+                      ? 'dp-pill-xp'
+                      : 'dp-inset text-[var(--dp-text-secondary)]'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      activeEngine.isPersonal
+                        ? 'bg-[var(--dp-accent)]'
+                        : 'bg-[var(--dp-text-secondary)]'
+                    }`}
+                  />
+                  {activeEngine.label}
+                </span>
               </div>
               <p className="text-xs text-[var(--dp-text-secondary)]">
                 Paste or upload once — reuse for fit checks and Quick Mail.
@@ -831,33 +851,53 @@ export function ResumeAnalyzerView({
         <aside className="dp-card xl:col-span-6 overflow-hidden flex flex-col justify-between">
           <div>
             <div className="border-b border-[var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-6 py-4">
-              <div
-                role="tablist"
-                aria-label="Prep Kit output"
-                className="inline-flex rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] p-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  id="resume-match-tab"
-                  aria-controls="resume-match-panel"
-                  aria-selected={mode === 'match'}
-                  onClick={() => setMode('match')}
-                  className={modeTabClass(mode === 'match')}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  role="tablist"
+                  aria-label="Prep Kit output"
+                  className="inline-flex rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] p-1"
                 >
-                  Fit Check
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  id="resume-email-tab"
-                  aria-controls="resume-email-panel"
-                  aria-selected={mode === 'email'}
-                  onClick={() => setMode('email')}
-                  className={modeTabClass(mode === 'email')}
+                  <button
+                    type="button"
+                    role="tab"
+                    id="resume-match-tab"
+                    aria-controls="resume-match-panel"
+                    aria-selected={mode === 'match'}
+                    onClick={() => setMode('match')}
+                    className={modeTabClass(mode === 'match')}
+                  >
+                    Fit Check
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="resume-email-tab"
+                    aria-controls="resume-email-panel"
+                    aria-selected={mode === 'email'}
+                    onClick={() => setMode('email')}
+                    className={modeTabClass(mode === 'email')}
+                  >
+                    Quick Mail
+                  </button>
+                </div>
+                <span
+                  title="Active AI engine"
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    activeEngine.isPersonal
+                      ? 'dp-pill-xp'
+                      : 'dp-inset text-[var(--dp-text-secondary)]'
+                  }`}
                 >
-                  Quick Mail
-                </button>
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      activeEngine.isPersonal
+                        ? 'bg-[var(--dp-accent)]'
+                        : 'bg-[var(--dp-text-secondary)]'
+                    }`}
+                  />
+                  {activeEngine.label}
+                </span>
               </div>
               <p className="mt-2.5 min-w-0 truncate text-xs font-medium text-[var(--dp-text-secondary)]">
                 {targetContext

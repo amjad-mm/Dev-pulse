@@ -17,6 +17,7 @@ import {
   saveUserProfile,
   saveUserProfileSkills,
   saveUserSettings,
+  writeAiSettings,
   type ExtendedDevPulseSettings,
 } from '../lib/settings-service';
 import {
@@ -306,6 +307,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
     return undefined;
   }, [settings.appearance]);
+
+  // Mirror the AI engine mode/provider to the device-local legacy keys so the
+  // shared AI router and older builds always read the same active engine.
+  // API keys are never part of settings and never touch Supabase.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    writeAiSettings(settings.ai);
+  }, [settings.ai]);
 
   const value = useMemo<SettingsContextValue>(
     () => ({

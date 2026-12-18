@@ -25,16 +25,16 @@ function DetailRow({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-light-surface-subtle px-3.5 py-3 flex items-start gap-3">
+    <div className="dp-inset rounded-xl px-3.5 py-3 flex items-start gap-3">
       <span
-        className="material-symbols-outlined mt-0.5 text-[18px] text-secondary-text"
+        className="material-symbols-outlined mt-0.5 text-[18px] text-[var(--dp-text-secondary)]"
         aria-hidden="true"
       >
         {icon}
       </span>
       <div className="min-w-0">
-        <p className="font-label-sm text-secondary-text">{label}</p>
-        <p className="mt-0.5 break-words font-body-sm text-primary-text">
+        <p className="font-label-sm text-[var(--dp-text-secondary)]">{label}</p>
+        <p className="mt-0.5 break-words font-body-sm text-[var(--dp-text)]">
           {value}
         </p>
       </div>
@@ -74,22 +74,22 @@ export function MemberDetailsModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-dark-card/40 sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-[3px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="member-details-title"
       onClick={onBack}
     >
       <div
-        className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-border bg-light-surface shadow-2xl sm:max-h-[90vh] sm:max-w-lg sm:rounded-2xl"
+        className="dp-card flex max-h-[92vh] w-full flex-col overflow-hidden sm:max-h-[90vh] sm:max-w-lg"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center gap-2 border-b border-border bg-light-surface px-4 py-3 sm:px-5">
+        <div className="flex shrink-0 items-center gap-2 border-b border-[color:var(--dp-inset-border)] bg-[var(--dp-inset-bg)] px-4 py-3 sm:px-5">
           <button
             type="button"
             onClick={onBack}
             autoFocus
-            className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 font-label-sm text-primary-text transition-colors hover:bg-light-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-text/40"
+            className="inline-flex items-center gap-1 rounded-full border border-[color:var(--dp-inset-border)] bg-[var(--dp-input-bg)] px-3 py-1.5 font-label-sm text-[var(--dp-text)] transition-colors hover:border-[color:var(--dp-accent-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dp-accent)]"
           >
             <span
               className="material-symbols-outlined text-[16px]"
@@ -99,7 +99,7 @@ export function MemberDetailsModal({
             </span>
             Back
           </button>
-          <span className="ml-auto font-label-sm text-secondary-text">
+          <span className="ml-auto font-label-sm text-[var(--dp-text-secondary)]">
             Team member details
           </span>
         </div>
@@ -114,13 +114,13 @@ export function MemberDetailsModal({
             <div className="min-w-0">
               <h2
                 id="member-details-title"
-                className="truncate font-headline-md text-primary-text"
+                className="truncate font-headline-md text-[var(--dp-text)]"
               >
                 {details
                   ? formatMemberDetailValue(details.fullName)
                   : displayName}
               </h2>
-              <p className="mt-0.5 truncate font-label-sm text-secondary-text">
+              <p className="mt-0.5 truncate font-label-sm text-[var(--dp-text-secondary)]">
                 {detailsQuery.isPending
                   ? member.isOwner
                     ? 'Project owner'
@@ -138,7 +138,7 @@ export function MemberDetailsModal({
               {Array.from({ length: 5 }).map((_, index) => (
                 <div
                   key={index}
-                  className="h-14 rounded-xl bg-light-surface-subtle"
+                  className="dp-inset h-14 rounded-xl"
                 />
               ))}
             </div>
@@ -147,18 +147,18 @@ export function MemberDetailsModal({
           {detailsQuery.isError && (
             <div
               role="alert"
-              className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-light-surface-subtle p-5 text-center"
+              className="dp-inset flex flex-col items-center gap-2 rounded-xl p-5 text-center"
             >
               <span
-                className="material-symbols-outlined text-[30px] text-secondary-text"
+                className="material-symbols-outlined text-[30px] text-[var(--dp-text-secondary)]"
                 aria-hidden="true"
               >
                 lock
               </span>
-              <p className="font-title-md text-primary-text">
+              <p className="font-title-md text-[var(--dp-text)]">
                 Unable to load member details
               </p>
-              <p className="max-w-sm font-body-sm text-secondary-text">
+              <p className="max-w-sm font-body-sm text-[var(--dp-text-secondary)]">
                 {describeError(
                   detailsQuery.error,
                   'Check your connection and try again.',
@@ -168,7 +168,7 @@ export function MemberDetailsModal({
                 type="button"
                 onClick={() => void detailsQuery.refetch()}
                 disabled={detailsQuery.isFetching}
-                className="mt-1 rounded-full bg-dark-card px-4 py-1.5 font-body-sm text-white disabled:opacity-60"
+                className="dp-btn-primary mt-1 rounded-full px-4 py-1.5 font-body-sm font-semibold disabled:opacity-60 cursor-pointer"
               >
                 {detailsQuery.isFetching ? 'Retrying...' : 'Retry'}
               </button>
@@ -198,28 +198,30 @@ export function MemberDetailsModal({
                   label="Batch / cohort"
                   value={formatMemberDetailValue(details.batch)}
                 />
-                <div className="rounded-xl border border-border bg-light-surface-subtle px-3.5 py-3 flex items-start gap-3">
+                <div className="dp-inset rounded-xl px-3.5 py-3 flex items-start gap-3">
                   <span
-                    className="material-symbols-outlined mt-0.5 text-[18px] text-secondary-text"
+                    className="material-symbols-outlined mt-0.5 text-[18px] text-[var(--dp-text-secondary)]"
                     aria-hidden="true"
                   >
                     psychology
                   </span>
                   <div className="min-w-0">
-                    <p className="font-label-sm text-secondary-text">Skills</p>
+                    <p className="font-label-sm text-[var(--dp-text-secondary)]">
+                      Skills
+                    </p>
                     {details.skills.length > 0 ? (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {details.skills.map((skill) => (
                           <span
                             key={skill}
-                            className="rounded-full bg-lavender px-2.5 py-0.5 font-label-sm text-on-lavender"
+                            className="dp-pill-xp rounded-full px-2.5 py-0.5 font-label-sm"
                           >
                             {skill}
                           </span>
                         ))}
                       </div>
                     ) : (
-                      <p className="mt-0.5 font-body-sm text-primary-text">
+                      <p className="mt-0.5 font-body-sm text-[var(--dp-text)]">
                         Not provided
                       </p>
                     )}
@@ -227,7 +229,7 @@ export function MemberDetailsModal({
                 </div>
               </div>
 
-              <p className="rounded-xl border border-border bg-light-surface-subtle px-3 py-2 font-label-sm text-secondary-text">
+              <p className="dp-inset rounded-xl px-3 py-2 font-label-sm text-[var(--dp-text-secondary)]">
                 Contact details are only visible to the project owner or an
                 administrator.
               </p>

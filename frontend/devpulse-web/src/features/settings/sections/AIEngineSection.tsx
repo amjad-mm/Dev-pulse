@@ -1,38 +1,111 @@
 import { useState } from 'react';
 import { Check, Eye, EyeOff, KeyRound } from 'lucide-react';
 import HoverNeonAIButton from '@/components/ui/HoverNeonAIButton';
+import { getSupabaseBrowserClient } from '@/features/job-map/lib/supabase-client';
 import { cn } from '@/utils/cn';
 import {
   AI_PROVIDER_OPTIONS,
-  getProviderLabel,
+  getAiProviderDefaultModel,
+  getAiProviderLabel,
+  normalizeAiProvider,
   readAiKey,
-  readAiMode,
-  verifyApiKey,
+  readAiSettings,
   writeAiKey,
-  writeAiMode,
-  type AiProviderId,
-  type AiProviderMode,
-} from '../lib/ai-provider';
+  writeAiSettings,
+  type AiEngineMode,
+  type AiEngineProvider,
+  type AiEngineSettings,
+} from '../lib/settings-service';
+import { useOptionalUserSettings } from '../context/SettingsContext';
 import { settingsInputClass } from '../components/SettingsPrimitives';
 
 type VerifyState = 'idle' | 'testing' | 'verified' | 'error';
 
+const VERIFY_FAILED_FALLBACK = 'That key could not be verified.';
+
+/** Pulls a readable message out of a Supabase Functions invoke error/response. */
+async function extractInvokeMessage(error: unknown): Promise<string> {
+  if (!error) return '';
+  if (typeof error === 'string') return error.trim();
+  if (typeof error !== 'object') return '';
+  const record = error as {
+    name?: unknown;
+    message?: unknown;
+    context?: unknown;
+  };
+
+  const context = record.context;
+  if (context && typeof context === 'object' && 'text' in context) {
+    try {
+      const response = context as Response;
+      const raw = await response.clone().text();
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as {
+            error?: unknown;
+            message?: unknown;
+          };
+          if (
+            typeof parsed.error === 'string' &&
+            parsed.error.trim().length > 0
+          ) {
+            return parsed.error.trim();
+          }
+          if (
+            typeof parsed.message === 'string' &&
+            parsed.message.trim().length > 0
+          ) {
+            return parsed.message.trim();
+          }
+        } catch {
+          return raw.slice(0, 300).trim();
+        }
+      }
+    } catch {
+      // Fall through to the SDK error message.
+    }
+  }
+
+  if (record.name === 'FunctionsFetchError') {
+    return 'Could not reach the verification service. Check your connection and try again.';
+  }
+  if (typeof record.message === 'string' && record.message.trim().length > 0) {
+    return record.message.trim();
+  }
+  return '';
+}
+
 export function AIEngineSection() {
-  const [mode, setMode] = useState<AiProviderMode>(() => readAiMode());
-  const [provider, setProvider] = useState<AiProviderId>('gemini');
-  const [key, setKey] = useState(() => readAiKey('gemini'));
+  const settingsContext = useOptionalUserSettings();
+  const [initialSettings] = useState(() => readAiSettings());
+  const [mode, setMode] = useState<AiEngineMode>(initialSettings.mode);
+  const [provider, setProvider] = useState<AiEngineProvider>(
+    initialSettings.provider,
+  );
+  const [key, setKey] = useState(() => readAiKey(initialSettings.provider));
   const [showKey, setShowKey] = useState(false);
   const [verifyState, setVerifyState] = useState<VerifyState>('idle');
   const [verifyMessage, setVerifyMessage] = useState<string | null>(null);
 
-  const chooseMode = (next: AiProviderMode) => {
-    setMode(next);
-    writeAiMode(next);
+  const syncAiToSettingsContext = (patch: Partial<AiEngineSettings>) => {
+    settingsContext?.updateSettings((prev) => ({
+      ...prev,
+      ai: { ...prev.ai, ...patch },
+    }));
   };
 
-  const chooseProvider = (next: AiProviderId) => {
-    setProvider(next);
-    setKey(readAiKey(next));
+  const chooseMode = (next: AiEngineMode) => {
+    setMode(next);
+    writeAiSettings({ mode: next });
+    syncAiToSettingsContext({ mode: next });
+  };
+
+  const chooseProvider = (next: AiEngineProvider) => {
+    const normalized = normalizeAiProvider(next, provider);
+    setProvider(normalized);
+    writeAiSettings({ provider: normalized });
+    syncAiToSettingsContext({ provider: normalized });
+    setKey(readAiKey(normalized));
     setShowKey(false);
     setVerifyState('idle');
     setVerifyMessage(null);
@@ -48,17 +121,72 @@ export function AIEngineSection() {
 
   const handleTest = async () => {
     if (verifyState === 'testing') return;
-    setVerifyState('testing');
-    setVerifyMessage(null);
-    writeAiKey(provider, key);
-    const result = await verifyApiKey(provider, key);
-    if (result.ok) {
-      setVerifyState('verified');
-      setVerifyMessage('Active · Key verified');
+    const trimmedKey = key.trim();
+    if (!trimmedKey) {
+      setVerifyState('error');
+      setVerifyMessage('Paste your API key first.');
       return;
     }
-    setVerifyState('error');
-    setVerifyMessage(result.error ?? 'That key could not be verified.');
+
+    setVerifyState('testing');
+    setVerifyMessage(null);
+    writeAiKey(provider, trimmedKey);
+
+    const client = getSupabaseBrowserClient();
+    if (!client) {
+      setVerifyState('error');
+      setVerifyMessage(
+        'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to verify keys.',
+      );
+      return;
+    }
+
+    try {
+      const { data, error } = await client.functions.invoke(
+        'ai-byok-proxy',
+        {
+          body: {
+            provider,
+            apiKey: trimmedKey,
+            mode: 'verify',
+          },
+        },
+      );
+
+      if (error) {
+        const message = await extractInvokeMessage(error);
+        setVerifyState('error');
+        setVerifyMessage(message || VERIFY_FAILED_FALLBACK);
+        return;
+      }
+
+      const payload = data as {
+        ok?: unknown;
+        error?: unknown;
+        model?: unknown;
+      } | null;
+
+      if (payload && payload.ok === true) {
+        setVerifyState('verified');
+        const model =
+          typeof payload.model === 'string' && payload.model.trim()
+            ? ` · ${payload.model.trim()}`
+            : '';
+        setVerifyMessage(`Active · Key verified${model}`);
+        return;
+      }
+
+      const serverError =
+        typeof payload?.error === 'string' && payload.error.trim()
+          ? payload.error.trim()
+          : '';
+      setVerifyState('error');
+      setVerifyMessage(serverError || VERIFY_FAILED_FALLBACK);
+    } catch (err) {
+      const message = await extractInvokeMessage(err);
+      setVerifyState('error');
+      setVerifyMessage(message || VERIFY_FAILED_FALLBACK);
+    }
   };
 
   return (
@@ -94,11 +222,11 @@ export function AIEngineSection() {
           <HoverNeonAIButton
             size="md"
             fullWidth
-            aria-pressed={mode === 'personal'}
-            onClick={() => chooseMode('personal')}
+            aria-pressed={mode === 'byok'}
+            onClick={() => chooseMode('byok')}
             className="dp-ai-provider-choice h-11"
           >
-            {mode === 'personal' && (
+            {mode === 'byok' && (
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             Use My API Key
@@ -107,7 +235,7 @@ export function AIEngineSection() {
         <p className="mt-2 text-[11px] text-[var(--dp-text-secondary)]">
           {mode === 'builtin'
             ? 'Built-in AI is active. Free daily caps apply.'
-            : 'Your personal key is active. It stays in this browser.'}
+            : 'Your personal key is active. Requests route through your selected provider and the key stays in this browser.'}
         </p>
       </section>
 
@@ -129,7 +257,9 @@ export function AIEngineSection() {
               name="aiProvider"
               value={provider}
               onChange={(event) =>
-                chooseProvider(event.target.value as AiProviderId)
+                chooseProvider(
+                  event.target.value as AiEngineProvider,
+                )
               }
               className={cn(settingsInputClass, 'dp-input')}
             >
@@ -139,6 +269,9 @@ export function AIEngineSection() {
                 </option>
               ))}
             </select>
+            <p className="mt-1 text-[11px] text-[var(--dp-text-secondary)]">
+              Default model: {getAiProviderDefaultModel(provider)}
+            </p>
           </div>
 
           <div>
@@ -162,7 +295,7 @@ export function AIEngineSection() {
                 spellCheck={false}
                 onChange={(event) => handleKeyChange(event.target.value)}
                 onBlur={() => writeAiKey(provider, key)}
-                placeholder={`Paste your ${getProviderLabel(provider)} key`}
+                placeholder={`Paste your ${getAiProviderLabel(provider)} key`}
                 className={cn(settingsInputClass, 'dp-input pl-9 pr-10')}
               />
               <button
@@ -213,8 +346,8 @@ export function AIEngineSection() {
         </div>
 
         <p className="mt-3 text-[11px] leading-relaxed text-[var(--dp-text-secondary)]">
-          Stored locally in your browser only — falls back to DevPulse AI if
-          turned off.
+          Stored locally in your browser only — never saved to your profile or
+          synced settings. Switch to DevPulse Built-in AI any time.
         </p>
       </section>
     </div>

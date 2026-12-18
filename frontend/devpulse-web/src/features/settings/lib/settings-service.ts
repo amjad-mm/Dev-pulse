@@ -24,6 +24,13 @@ export const JOB_MAP_BOOKMARKS_STORAGE_KEY = 'devpulse_job_map_bookmarks_v1';
 export const NEAR_ME_STORAGE_KEY = 'devpulse_near_me_v1';
 export const INTERESTED_PLACES_STORAGE_KEY = 'devpulse_interested_places_v1';
 
+// AI engine preferences stay device-local. The API key itself is stored under
+// `devpulse_ai_key_v1:<provider>` and is never copied into settings or Supabase.
+export const AI_MODE_STORAGE_KEY = 'devpulse_ai_mode_v1';
+export const AI_PROVIDER_STORAGE_KEY = 'devpulse_ai_provider_v1';
+export const AI_KEY_STORAGE_PREFIX = 'devpulse_ai_key_v1:';
+export const AI_SETTINGS_CHANGED_EVENT = 'devpulse:ai-settings-changed';
+
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -47,6 +54,28 @@ function writeJson(key: string, value: unknown): void {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Local storage can be unavailable in private mode or over quota.
+  }
+}
+
+function readStorage(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (value === null) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, value);
+    }
+  } catch {
+    // Private mode / quota failures simply fall back to built-in AI.
   }
 }
 
@@ -103,8 +132,51 @@ export interface LearningHubSettings {
   compactFeed: boolean;
 }
 
+export type AiEngineProvider = 'gemini' | 'groq' | 'nvidia';
+
+export type AiEngineMode = 'builtin' | 'byok';
+
+export interface AiProviderOption {
+  id: AiEngineProvider;
+  label: string;
+  shortLabel: string;
+  defaultModel: string;
+}
+
+export const AI_PROVIDER_OPTIONS: ReadonlyArray<AiProviderOption> = [
+  {
+    id: 'gemini',
+    label: 'Google Gemini',
+    shortLabel: 'Gemini',
+    defaultModel: 'gemini-2.5-flash',
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    shortLabel: 'Groq',
+    defaultModel: 'llama-3.3-70b-versatile',
+  },
+  {
+    id: 'nvidia',
+    label: 'NVIDIA NIM',
+    shortLabel: 'NVIDIA',
+    defaultModel: 'meta/llama-3.3-70b-instruct',
+  },
+];
+
+export interface AiEngineSettings {
+  mode: AiEngineMode;
+  provider: AiEngineProvider;
+}
+
+export const DEFAULT_AI_ENGINE_SETTINGS: AiEngineSettings = {
+  mode: 'builtin',
+  provider: 'gemini',
+};
+
 export interface ExtendedDevPulseSettings extends DevPulseSettings {
   learningHub: LearningHubSettings;
+  ai: AiEngineSettings;
 }
 
 /** Settings sections including the Learning Hub tab without widening base types. */
@@ -116,6 +188,152 @@ export const DEFAULT_LEARNING_HUB_SETTINGS: LearningHubSettings = {
   showGuidedHints: true,
   compactFeed: false,
 };
+
+/**
+ * Normalizes provider strings, including legacy saved values. Unknown or
+ * retired providers (for example the old "openrouter" option) fall back to
+ * Google Gemini so existing records always resolve to a supported engine.
+ */
+export function normalizeAiProvider(
+  value: unknown,
+  fallback: AiEngineProvider = DEFAULT_AI_ENGINE_SETTINGS.provider,
+): AiEngineProvider {
+  if (typeof value !== 'string') return fallback;
+  const raw = value.trim().toLowerCase();
+  switch (raw) {
+    case 'gemini':
+    case 'google':
+    case 'google-gemini':
+    case 'google_gemini':
+    case 'google gemini':
+      return 'gemini';
+    case 'groq':
+      return 'groq';
+    case 'nvidia':
+    case 'nim':
+    case 'nvidia-nim':
+    case 'nvidia_nim':
+    case 'nvidia nim':
+      return 'nvidia';
+    default:
+      return fallback;
+  }
+}
+
+/**
+ * Normalizes stored AI engine modes. The legacy "personal" value (and the
+ * newer "byok" label) both map to the personal-key BYOK mode.
+ */
+export function normalizeAiMode(value: unknown): AiEngineMode {
+  if (typeof value !== 'string') return DEFAULT_AI_ENGINE_SETTINGS.mode;
+  const raw = value.trim().toLowerCase();
+  if (
+    raw === 'byok' ||
+    raw === 'personal' ||
+    raw === 'personal_key' ||
+    raw === 'personal-key'
+  ) {
+    return 'byok';
+  }
+  return 'builtin';
+}
+
+export function getAiProviderOption(
+  provider: AiEngineProvider,
+): AiProviderOption {
+  return (
+    AI_PROVIDER_OPTIONS.find((option) => option.id === provider) ??
+    AI_PROVIDER_OPTIONS[0]
+  );
+}
+
+export function getAiProviderLabel(provider: AiEngineProvider): string {
+  return getAiProviderOption(provider).label;
+}
+
+export function getAiProviderShortLabel(provider: AiEngineProvider): string {
+  return getAiProviderOption(provider).shortLabel;
+}
+
+export function getAiProviderDefaultModel(
+  provider: AiEngineProvider,
+): string {
+  return getAiProviderOption(provider).defaultModel;
+}
+
+export function readAiKey(provider: AiEngineProvider | string): string {
+  const normalized = normalizeAiProvider(provider);
+  return (readStorage(`${AI_KEY_STORAGE_PREFIX}${normalized}`) ?? '').trim();
+}
+
+function notifyAiSettingsChanged(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new Event(AI_SETTINGS_CHANGED_EVENT));
+  } catch {
+    // Custom event dispatch can fail in stripped-down test DOMs.
+  }
+}
+
+export function writeAiKey(
+  provider: AiEngineProvider | string,
+  key: string,
+): void {
+  const normalized = normalizeAiProvider(provider);
+  writeStorage(
+    `${AI_KEY_STORAGE_PREFIX}${normalized}`,
+    key.trim() || null,
+  );
+  notifyAiSettingsChanged();
+}
+
+/**
+ * Reads the device-local AI engine preference (mode + provider only).
+ * API keys live under their own legacy key prefix and are fetched separately.
+ */
+export function readAiSettings(): AiEngineSettings {
+  const mode = normalizeAiMode(readStorage(AI_MODE_STORAGE_KEY));
+  const storedProvider = readStorage(AI_PROVIDER_STORAGE_KEY);
+  let provider: AiEngineProvider;
+  if (storedProvider === null || !storedProvider.trim()) {
+    // Older builds did not persist the selected provider; prefer whichever
+    // supported provider already has a saved key on this device.
+    const providerWithKey = AI_PROVIDER_OPTIONS.find(
+      (option) => readAiKey(option.id).length > 0,
+    );
+    provider = providerWithKey?.id ?? DEFAULT_AI_ENGINE_SETTINGS.provider;
+  } else {
+    provider = normalizeAiProvider(
+      storedProvider,
+      DEFAULT_AI_ENGINE_SETTINGS.provider,
+    );
+  }
+  return { mode, provider };
+}
+
+/**
+ * Persists the AI engine preference in localStorage. The legacy mode key keeps
+ * writing "personal" / "builtin" so older builds and saved data stay readable.
+ */
+export function writeAiSettings(
+  patch: Partial<AiEngineSettings>,
+): AiEngineSettings {
+  const current = readAiSettings();
+  const next: AiEngineSettings = {
+    mode: patch.mode !== undefined ? normalizeAiMode(patch.mode) : current.mode,
+    provider:
+      patch.provider !== undefined
+        ? normalizeAiProvider(patch.provider, current.provider)
+        : current.provider,
+  };
+  writeStorage(
+    AI_MODE_STORAGE_KEY,
+    next.mode === 'byok' ? 'personal' : 'builtin',
+  );
+  writeStorage(AI_PROVIDER_STORAGE_KEY, next.provider);
+  notifyAiSettingsChanged();
+  return next;
+}
 
 const THEMES = ['light', 'dark', 'system'] as const;
 const MAP_RENDER_MODES = ['auto', 'lite_svg'] as const;
@@ -147,7 +365,10 @@ const LEARNING_HUB_SORTS = ['recent', 'popular', 'unanswered'] as const;
 
 /** Reads the device copy synchronously so first paint has no theme flash. */
 export function readStoredSettings(): ExtendedDevPulseSettings {
-  return normalizeSettings(readJson(SETTINGS_STORAGE_KEY));
+  return {
+    ...normalizeSettings(readJson(SETTINGS_STORAGE_KEY)),
+    ai: readAiSettings(),
+  };
 }
 
 /** Deep-merges a stored/partial settings blob over safe defaults. */
@@ -163,6 +384,7 @@ export function normalizeSettings(raw: unknown): ExtendedDevPulseSettings {
   const learningHub = isPlainObject(source.learningHub)
     ? source.learningHub
     : {};
+  const ai = isPlainObject(source.ai) ? source.ai : {};
 
   return {
     career: {
@@ -313,6 +535,13 @@ export function normalizeSettings(raw: unknown): ExtendedDevPulseSettings {
         DEFAULT_LEARNING_HUB_SETTINGS.compactFeed,
       ),
     },
+    ai: {
+      mode: normalizeAiMode(ai.mode),
+      provider: normalizeAiProvider(
+        ai.provider,
+        DEFAULT_AI_ENGINE_SETTINGS.provider,
+      ),
+    },
   };
 }
 
@@ -427,7 +656,7 @@ export async function loadUserSettingsAndProfile(): Promise<{
   settings: ExtendedDevPulseSettings;
   profile: UserProfileForm;
 }> {
-  const localSettings = normalizeSettings(readJson(SETTINGS_STORAGE_KEY));
+  const localSettings = readStoredSettings();
   const storedProfile = readStoredProfileForm() ?? {
     ...DEFAULT_USER_PROFILE_FORM,
   };
@@ -458,7 +687,12 @@ export async function loadUserSettingsAndProfile(): Promise<{
       .eq('user_id', userId)
       .maybeSingle();
     if (!error && data && isPlainObject(data.preferences)) {
-      settings = normalizeSettings(data.preferences);
+      // AI engine mode/provider + API keys are device-local preferences, so
+      // keep the local copy even when cloud preferences are loaded.
+      settings = {
+        ...normalizeSettings(data.preferences),
+        ai: readAiSettings(),
+      };
     }
   } catch {
     // Keep local settings when the cloud read fails.
@@ -534,6 +768,11 @@ export async function saveUserSettings(
   const normalized = normalizeSettings(settings);
   writeJson(SETTINGS_STORAGE_KEY, normalized);
 
+  // AI engine mode/provider (and personal API keys) are device-local only.
+  // Never mirror AI credentials or selection into `public.user_settings`.
+  const cloudPreferences: Record<string, unknown> = { ...normalized };
+  delete cloudPreferences.ai;
+
   const signedIn = await getSignedInClient();
   if (!signedIn) return { synced: false };
   try {
@@ -541,7 +780,7 @@ export async function saveUserSettings(
     const { error } = await client.from('user_settings').upsert(
       {
         user_id: userId,
-        preferences: normalized,
+        preferences: cloudPreferences,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'user_id' },
