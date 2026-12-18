@@ -1,11 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import {
-  Link,
-  Navigate,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '@/shared/hooks/useDocumentTitle';
 import {
   getSupabaseClient,
@@ -59,11 +53,7 @@ export function LoginPage() {
   } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
   const configured = hasSupabaseEnv();
-  const otpFromQuery = (searchParams.get('otp') ?? '')
-    .replace(/\D/g, '')
-    .slice(0, OTP_LENGTH);
 
   const [mode, setMode] = useState<LoginMode>('password');
   const [email, setEmail] = useState('');
@@ -77,17 +67,6 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const normalizedEmail = email.trim().toLowerCase();
-  const codeSent = otpSentTo === normalizedEmail;
-
-  useEffect(() => {
-    if (!otpFromQuery) return;
-    setMode('otp');
-  }, [otpFromQuery]);
-
-  useEffect(() => {
-    if (!otpFromQuery || !codeSent) return;
-    setOtpCode(otpFromQuery);
-  }, [otpFromQuery, codeSent, otpResetKey]);
 
   useEffect(() => {
     if (callbackError) {
@@ -264,6 +243,8 @@ export function LoginPage() {
     setResendIn(0);
     setOtpResetKey((key) => key + 1);
   };
+
+  const codeSent = otpSentTo === normalizedEmail;
 
   if (mode === 'otp' && codeSent) {
     return (
