@@ -12,6 +12,9 @@ import type {
 
 const SESSION_HASH_KEY = 'devpulse_session_hash_v1';
 
+/** Job Board page size for infinite scroll batches. */
+export const BOARD_PAGE_SIZE = 18;
+
 const VALID_GLYPHS = new Set<LogoGlyphKind>([
   'voxel',
   'novastack',
@@ -340,48 +343,10 @@ interface SearchJobsRpcRow {
   job_is_demo: boolean;
 }
 
-export async function fetchActiveJobsViaPostgis(
-  filters: MapFilterState,
-  signal?: AbortSignal,
-): Promise<{
+function mapRpcRowsToVacancies(rows: SearchJobsRpcRow[]): {
   companies: CompanyInfo[];
   jobs: JobVacancy[];
-  totalLiveRoles: number;
-}> {
-  const client = getSupabaseBrowserClient();
-  if (!client) {
-    throw new Error('Supabase environment variables are not configured.');
-  }
-
-  const useSpatialFilter =
-    filters.radiusEnabled &&
-    filters.centerLat !== null &&
-    filters.centerLng !== null;
-
-  let rpcQuery = client.rpc('search_jobs_in_radius', {
-    center_lat: useSpatialFilter ? filters.centerLat : null,
-    center_lng: useSpatialFilter ? filters.centerLng : null,
-    radius_km: useSpatialFilter ? filters.radiusKm : null,
-    filter_stacks: filters.techStacks.length > 0 ? filters.techStacks : null,
-    filter_exp: filters.experienceLevel ?? null,
-    filter_mode: filters.workMode ?? null,
-  });
-  let countQuery = client
-    .from('jobs')
-    .select('id', { count: 'exact', head: true });
-
-  if (signal) {
-    rpcQuery = rpcQuery.abortSignal(signal);
-    countQuery = countQuery.abortSignal(signal);
-  }
-
-  const [rpcRes, countRes] = await Promise.all([rpcQuery, countQuery]);
-
-  if (rpcRes.error) {
-    throw new Error(rpcRes.error.message);
-  }
-
-  const rows = (rpcRes.data ?? []) as SearchJobsRpcRow[];
+} {
   const companyMap = new Map<string, CompanyInfo>();
   const jobs: JobVacancy[] = [];
 
@@ -424,14 +389,368 @@ export async function fetchActiveJobsViaPostgis(
     });
   }
 
-  const totalLiveRoles =
-    typeof countRes.count === 'number' ? countRes.count : jobs.length;
+  return { companies: Array.from(companyMap.values()), jobs };
+}
+
+export async function fetchActiveJobsViaPostgis(
+  filters: MapFilterState,
+  signal?: AbortSignal,
+): Promise<{
+  companies: CompanyInfo[];
+  jobs: JobVacancy[];
+  totalLiveRoles: number;
+}> {
+  const client = getSupabaseBrowserClient();
+  if (!client) {
+    throw new Error('Supabase environment variables are not configured.');
+  }
+
+  const useSpatialFilter =
+    filters.radiusEnabled &&
+    filters.centerLat !== null &&
+    filters.centerLng !== null;
+
+  let rpcQuery = client.rpc('search_jobs_in_radius', {
+    center_lat: useSpatialFilter ? filters.centerLat : null,
+    center_lng: useSpatialFilter ? filters.centerLng : null,
+    radius_km: useSpatialFilter ? filters.radiusKm : null,
+    filter_stacks: filters.techStacks.length > 0 ? filters.techStacks : null,
+    filter_exp: filters.experienceLevel ?? null,
+    filter_mode: filters.workMode ?? null,
+  });
+  // Exact count query mirrors the same active / server-side filters so the
+  // total never counts archived or excluded rows.
+  let countQuery = client
+    .from('jobs')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'active');
+  if (filters.experienceLevel) {
+    countQuery = countQuery.eq('experience_level', filters.experienceLevel);
+  }
+  if (filters.workMode) {
+    countQuery = countQuery.eq('work_mode', filters.workMode);
+  }
+
+  if (signal) {
+    rpcQuery = rpcQuery.abortSignal(signal);
+    countQuery = countQuery.abortSignal(signal);
+  }
+
+  const [rpcRes, countRes] = await Promise.all([rpcQuery, countQuery]);
+
+  if (rpcRes.error) {
+    throw new Error(rpcRes.error.message);
+  }
+
+  const rows = (rpcRes.data ?? []) as SearchJobsRpcRow[];
+  const { companies, jobs } = mapRpcRowsToVacancies(rows);
+
+  const totalLiveRoles = useSpatialFilter
+    ? rows.length
+    : typeof countRes.count === 'number'
+      ? countRes.count
+      : jobs.length;
 
   return {
-    companies: Array.from(companyMap.values()),
+    companies,
     jobs,
     totalLiveRoles,
   };
+}
+
+const BOARD_JOB_SELECT = `
+  id,
+  company_id,
+  title,
+  tech_stack,
+  experience_level,
+  work_mode,
+  salary_range,
+  qualifications,
+  application_steps,
+  hr_email,
+  hr_phone,
+  apply_url,
+  application_deadline,
+  created_at,
+  flag_count,
+  is_demo,
+  companies!inner (
+    id,
+    name,
+    slug,
+    logo_url,
+    logo_glyph,
+    website_url,
+    hub_name,
+    city,
+    district,
+    address,
+    lat,
+    lng,
+    is_demo
+  )
+`;
+
+function mapJoinedJobRowsToVacancies(
+  rows: Array<Record<string, unknown>>,
+): { companies: CompanyInfo[]; jobs: JobVacancy[] } {
+  const companyMap = new Map<string, CompanyInfo>();
+  const jobs: JobVacancy[] = [];
+
+  for (const row of rows) {
+    const jobId = typeof row.id === 'string' ? row.id : '';
+    const title = typeof row.title === 'string' ? row.title : '';
+    if (!jobId || !title) continue;
+
+    const companyRow = unwrapJoinedRow(
+      row.companies as
+        | Record<string, unknown>
+        | Array<Record<string, unknown>>
+        | null
+        | undefined,
+    );
+    if (!companyRow) continue;
+    const companyId = String(companyRow.id ?? row.company_id ?? '');
+    if (!companyId) continue;
+
+    if (!companyMap.has(companyId)) {
+      companyMap.set(companyId, {
+        id: companyId,
+        name: String(companyRow.name ?? 'Partner Company'),
+        slug: String(companyRow.slug ?? ''),
+        logoUrl: toSafeHttpUrl(
+          typeof companyRow.logo_url === 'string' ? companyRow.logo_url : null,
+        ),
+        websiteUrl: toSafeHttpUrl(
+          typeof companyRow.website_url === 'string'
+            ? companyRow.website_url
+            : null,
+        ),
+        logoGlyph: normalizeLogoGlyph(
+          typeof companyRow.logo_glyph === 'string'
+            ? companyRow.logo_glyph
+            : null,
+        ),
+        hubName: String(companyRow.hub_name ?? 'India'),
+        city: String(companyRow.city ?? ''),
+        district: String(companyRow.district ?? ''),
+        address: String(companyRow.address ?? ''),
+        lat: Number(companyRow.lat ?? 10.0),
+        lng: Number(companyRow.lng ?? 76.3),
+        isDemo: Boolean(companyRow.is_demo),
+      });
+    }
+
+    const rawStack = Array.isArray(row.tech_stack)
+      ? row.tech_stack.map(String)
+      : [];
+    jobs.push({
+      id: jobId,
+      companyId,
+      title,
+      techStack: extractRealTechStack(title, rawStack),
+      experienceLevel:
+        (row.experience_level as ExperienceLevel) ?? '1_3_yrs',
+      workMode: (row.work_mode as WorkMode) ?? 'onsite',
+      salaryRange:
+        typeof row.salary_range === 'string' ? row.salary_range : null,
+      qualifications: Array.isArray(row.qualifications)
+        ? row.qualifications.map(String)
+        : [],
+      applicationSteps: Array.isArray(row.application_steps)
+        ? row.application_steps.map(String)
+        : [],
+      hrEmail: typeof row.hr_email === 'string' ? row.hr_email : '',
+      hrPhone: sanitizeContactValue(
+        typeof row.hr_phone === 'string' ? row.hr_phone : null,
+      ),
+      applyUrl:
+        toSafeHttpUrl(
+          typeof row.apply_url === 'string' ? row.apply_url : null,
+        ) ?? '',
+      applicationDeadline:
+        typeof row.application_deadline === 'string'
+          ? row.application_deadline
+          : null,
+      postedLabel: formatPostedLabel(
+        typeof row.created_at === 'string' ? row.created_at : null,
+      ),
+      isDemo: Boolean(row.is_demo),
+      flagCount: typeof row.flag_count === 'number' ? row.flag_count : 0,
+    });
+  }
+
+  return { companies: Array.from(companyMap.values()), jobs };
+}
+
+export interface BoardJobsPage {
+  companies: CompanyInfo[];
+  jobs: JobVacancy[];
+  totalCount: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+}
+
+/**
+ * Fetches one 18-role Job Board page. Standard queries use PostgREST `.range()`
+ * (0-based inclusive bounds) with an exact `count` from the same filtered query;
+ * radius searches slice the RPC result into the same progressive 18-row batches.
+ */
+export async function fetchBoardJobsPage(
+  filters: MapFilterState,
+  offset = 0,
+  limit = BOARD_PAGE_SIZE,
+  signal?: AbortSignal,
+): Promise<BoardJobsPage> {
+  const client = getSupabaseBrowserClient();
+  if (!client) {
+    throw new Error('Supabase environment variables are not configured.');
+  }
+
+  const safeOffset = Math.max(0, Math.floor(offset));
+  const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
+  const useSpatialFilter =
+    filters.radiusEnabled &&
+    filters.centerLat !== null &&
+    filters.centerLng !== null;
+
+  if (useSpatialFilter) {
+    let rpcQuery = client.rpc('search_jobs_in_radius', {
+      center_lat: filters.centerLat,
+      center_lng: filters.centerLng,
+      radius_km: filters.radiusKm,
+      filter_stacks: filters.techStacks.length > 0 ? filters.techStacks : null,
+      filter_exp: filters.experienceLevel ?? null,
+      filter_mode: filters.workMode ?? null,
+    });
+    if (signal) rpcQuery = rpcQuery.abortSignal(signal);
+    const { data, error } = await rpcQuery;
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as SearchJobsRpcRow[];
+    const totalCount = rows.length;
+    const pageRows = rows.slice(safeOffset, safeOffset + safeLimit);
+    const { companies, jobs } = mapRpcRowsToVacancies(pageRows);
+    const nextOffset = safeOffset + pageRows.length;
+    const hasMore = nextOffset < totalCount && pageRows.length > 0;
+    return {
+      companies,
+      jobs,
+      totalCount,
+      offset: safeOffset,
+      limit: safeLimit,
+      hasMore,
+      nextOffset: hasMore ? nextOffset : null,
+    };
+  }
+
+  let query = client
+    .from('jobs')
+    .select(BOARD_JOB_SELECT, { count: 'exact' })
+    .eq('status', 'active');
+
+  if (filters.experienceLevel) {
+    query = query.eq('experience_level', filters.experienceLevel);
+  }
+  if (filters.workMode) {
+    query = query.eq('work_mode', filters.workMode);
+  }
+
+  query = query
+    .order('created_at', { ascending: false })
+    .range(safeOffset, safeOffset + safeLimit - 1);
+
+  if (signal) query = query.abortSignal(signal);
+
+  const { data, error, count } = await query;
+  if (error) throw new Error(error.message);
+
+  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  const { companies, jobs } = mapJoinedJobRowsToVacancies(rows);
+  const totalCount = typeof count === 'number' ? count : jobs.length;
+  const nextOffset = safeOffset + rows.length;
+  const hasMore = rows.length >= safeLimit && nextOffset < totalCount;
+
+  return {
+    companies,
+    jobs,
+    totalCount,
+    offset: safeOffset,
+    limit: safeLimit,
+    hasMore,
+    nextOffset: hasMore ? nextOffset : null,
+  };
+}
+
+export interface MapHubSummaryHub {
+  hubName: string;
+  city: string;
+  district: string;
+  totalRoles: number;
+}
+
+export interface MapHubSummary {
+  totalRoles: number;
+  hubCount: number;
+  hubs: MapHubSummaryHub[];
+}
+
+/**
+ * Lightweight map hub summary: minimal pin/hub fields only (no descriptions,
+ * qualifications, application steps or contacts) so map counts stay decoupled
+ * from the paginated Job Board data.
+ */
+export async function fetchMapHubSummaryFromSupabase(
+  signal?: AbortSignal,
+): Promise<MapHubSummary> {
+  const client = getSupabaseBrowserClient();
+  if (!client) return { totalRoles: 0, hubCount: 0, hubs: [] };
+
+  let query = client
+    .from('jobs')
+    .select('id, company_id, companies!inner(hub_name, city, district)')
+    .eq('status', 'active');
+  if (signal) query = query.abortSignal(signal);
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+
+  const hubMap = new Map<string, MapHubSummaryHub>();
+  let totalRoles = 0;
+
+  for (const row of (data ?? []) as Array<Record<string, unknown>>) {
+    totalRoles += 1;
+    const companyRow = unwrapJoinedRow(
+      row.companies as
+        | Record<string, unknown>
+        | Array<Record<string, unknown>>
+        | null
+        | undefined,
+    );
+    if (!companyRow) continue;
+    const hubName = String(companyRow.hub_name ?? '').trim();
+    const city = String(companyRow.city ?? '').trim();
+    const district = String(companyRow.district ?? '').trim();
+    const key = `${hubName}::${city}::${district}`.toLowerCase();
+    const existing = hubMap.get(key);
+    if (existing) {
+      existing.totalRoles += 1;
+    } else {
+      hubMap.set(key, {
+        hubName: hubName || city || 'India',
+        city,
+        district,
+        totalRoles: 1,
+      });
+    }
+  }
+
+  const hubs = Array.from(hubMap.values()).sort(
+    (a, b) => b.totalRoles - a.totalRoles,
+  );
+  return { totalRoles, hubCount: hubs.length, hubs };
 }
 
 export type IssueReportReason =

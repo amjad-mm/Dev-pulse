@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { matchPlaceByQuery } from "../constants/india-places";
 import type { ITDomainId } from "../constants/it-domains";
 import {
@@ -9,10 +10,22 @@ import {
 import { DEFAULT_FILTER_STATE, type MapFilterState } from "../types/filter";
 import type { ExperienceLevel, RegionId, WorkMode } from "../types/job";
 
+const FILTER_URL_KEYS = [
+  "region",
+  "city",
+  "radius",
+  "domain",
+  "stack",
+  "exp",
+  "mode",
+  "rec",
+] as const;
+
 export function useJobFilters(
   profileCity?: string | null,
   defaults: FilterDefaults = {}
 ) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [filters, setFilters] = useState<MapFilterState>(() => {
     if (typeof window === "undefined") {
       return { ...DEFAULT_FILTER_STATE, ...defaults };
@@ -20,36 +33,22 @@ export function useJobFilters(
     return parseFiltersFromSearchParams(window.location.search, defaults);
   });
 
-  // Sync filter changes to URL query string without scroll jumps.
-  // Non-filter params (notably `tab=map`) are preserved so reloads keep the tab.
+  // Sync filter changes to URL query params via useSearchParams without scroll
+  // jumps. Non-filter params (tab, q, signal) are preserved so reloads keep them.
   useEffect(() => {
-    if (typeof window === "undefined") return;
     const filterQuery = serializeFiltersToQuery(filters, defaults);
     const filterParams = new URLSearchParams(filterQuery);
-    const merged = new URLSearchParams(window.location.search);
-    for (const key of [
-      "region",
-      "city",
-      "radius",
-      "domain",
-      "stack",
-      "exp",
-      "mode",
-      "rec",
-    ]) {
-      merged.delete(key);
+    const next = new URLSearchParams(searchParams);
+    for (const key of FILTER_URL_KEYS) {
+      next.delete(key);
     }
     filterParams.forEach((value, key) => {
-      merged.set(key, value);
+      next.set(key, value);
     });
-    const mergedQs = merged.toString();
-    const nextQuery = mergedQs ? `?${mergedQs}` : "";
-    const currentQuery = window.location.search;
-    if (nextQuery !== currentQuery) {
-      const nextUrl = `${window.location.pathname}${nextQuery}`;
-      window.history.replaceState(null, "", nextUrl);
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
     }
-  }, [filters, defaults]);
+  }, [filters, defaults, searchParams, setSearchParams]);
 
   const setCityQuery = useCallback((cityQuery: string) => {
     const place = matchPlaceByQuery(cityQuery);

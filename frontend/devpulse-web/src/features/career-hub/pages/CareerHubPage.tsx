@@ -4,10 +4,9 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useDevPulse } from "@/app/providers/DevPulseContext";
 import { useUserSettings } from "@/features/settings/context/SettingsContext";
 import type { CareerTab, JobListing } from "@/shared/types/devpulse";
@@ -16,7 +15,9 @@ import type { ITDomainId } from "@/features/job-map/constants/it-domains";
 import { filterAndRankJobs } from "@/features/job-map/lib/filter-engine";
 import { parseFiltersFromSearchParams } from "@/features/job-map/lib/url-sync";
 import { useProfileCity } from "@/features/job-map/hooks/use-profile-city";
+import { useMapHubSummary } from "@/features/job-map/hooks/use-map-hub-summary";
 import { DEFAULT_FILTER_STATE } from "@/features/job-map/types/filter";
+import { CardListSkeleton, InlinePulseDots } from "@/shared/ui/LoadingState";
 import { ApplicationTrackerView } from "../components/ApplicationTrackerView";
 import { JobBoardView } from "../components/JobBoardView";
 import { ResumeAnalyzerView } from "../components/ResumeAnalyzerView";
@@ -43,8 +44,10 @@ const PARAM_TO_CAREER_TAB: Record<string, CareerTab> = {
   applications: "applications",
 };
 
-function careerTabFromSearch(search: string): CareerTab | null {
-  const tab = new URLSearchParams(search).get("tab");
+function careerTabFromParams(
+  searchParams: URLSearchParams,
+): CareerTab | null {
+  const tab = searchParams.get("tab");
   return tab ? PARAM_TO_CAREER_TAB[tab] ?? null : null;
 }
 
@@ -106,37 +109,34 @@ export const CareerHubView: React.FC = () => {
     pushToast,
   } = useDevPulse();
   const { settings } = useUserSettings();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const lastTabSearchRef = useRef<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlTab = careerTabFromParams(searchParams);
 
   // Account-menu links such as /career-hub?tab=saved or /career-hub?tab=prep
   // select the right sub-tab even while the page is already mounted.
   useEffect(() => {
-    if (location.search === lastTabSearchRef.current) return;
-    lastTabSearchRef.current = location.search;
-    const tab = careerTabFromSearch(location.search);
-    if (tab) setCareerTab(tab);
-  }, [location.search, setCareerTab]);
+    if (urlTab && urlTab !== careerTab) {
+      setCareerTab(urlTab);
+    }
+  }, [urlTab, careerTab, setCareerTab]);
 
   const handleSelectCareerTab = useCallback(
     (tab: CareerTab) => {
       setCareerTab(tab);
-      const params = new URLSearchParams(window.location.search);
-      const param = CAREER_TAB_TO_PARAM[tab];
-      if (param) params.set("tab", param);
-      else params.delete("tab");
-      const query = params.toString();
-      const nextSearch = query ? `?${query}` : "";
-      if (nextSearch !== window.location.search) {
-        lastTabSearchRef.current = nextSearch;
-        navigate(
-          { pathname: window.location.pathname, search: nextSearch },
-          { replace: true },
-        );
-      }
+      const param = CAREER_TAB_TO_PARAM[tab] ?? null;
+      const current = searchParams.get("tab");
+      if ((current ?? null) === param) return;
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (param) next.set("tab", param);
+          else next.delete("tab");
+          return next;
+        },
+        { replace: true },
+      );
     },
-    [navigate, setCareerTab],
+    [searchParams, setCareerTab, setSearchParams],
   );
 
   const [jobSource, setJobSource] = useState<"all" | "bridgeon">("all");
@@ -182,23 +182,20 @@ export const CareerHubView: React.FC = () => {
   );
 
   useEffect(() => {
-    if (typeof window === "undefined" || careerTab === "job-map") return;
-    const params = new URLSearchParams(window.location.search);
-    if (selectedDomain && selectedDomain !== "all") {
-      params.set("domain", selectedDomain);
-    } else {
-      params.delete("domain");
-    }
-    const qs = params.toString();
-    const nextSearch = qs ? `?${qs}` : "";
-    if (nextSearch !== window.location.search) {
-      window.history.replaceState(
-        null,
-        "",
-        `${window.location.pathname}${nextSearch}`,
-      );
-    }
-  }, [selectedDomain, careerTab]);
+    if (careerTab === "job-map") return;
+    const desired =
+      selectedDomain && selectedDomain !== "all" ? selectedDomain : null;
+    if ((searchParams.get("domain") ?? null) === desired) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (desired) next.set("domain", desired);
+        else next.delete("domain");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [selectedDomain, careerTab, searchParams, setSearchParams]);
 
   const mapUserProfile = useMemo<UserProfilePreference>(
     () => ({
@@ -237,10 +234,16 @@ export const CareerHubView: React.FC = () => {
   const {
     companies: liveCompanies,
     jobs: rawLiveJobs,
+    totalCount: liveBoardTotalCount,
     loading: liveLoading,
+    loadingMore: liveBoardLoadingMore,
     error: liveError,
+    hasMore: liveBoardHasMore,
+    loadMore: loadMoreLiveBoardJobs,
     refetch: refetchLiveJobs,
-  } = useLiveBoardJobs(careerTab !== "job-map");
+  } = useLiveBoardJobs(true);
+
+  const { summary: mapHubSummary } = useMapHubSummary(true);
 
   const mappedLiveJobs = useMemo(() => {
     if (rawLiveJobs.length === 0) return [];
@@ -293,9 +296,9 @@ export const CareerHubView: React.FC = () => {
       upsertExternalJob(listing);
       setTargetRoleId(listing.id);
       setIsMapFullscreen(false);
-      setCareerTab("resume-analyzer");
+      handleSelectCareerTab("resume-analyzer");
     },
-    [savedJobIds, upsertExternalJob, setCareerTab],
+    [savedJobIds, upsertExternalJob, handleSelectCareerTab],
   );
 
   const handleMapTrackApplication = useCallback(
@@ -323,9 +326,9 @@ export const CareerHubView: React.FC = () => {
         upsertExternalJob(job);
       }
       setTargetRoleId(job.id);
-      setCareerTab("resume-analyzer");
+      handleSelectCareerTab("resume-analyzer");
     },
-    [upsertExternalJob, setCareerTab],
+    [upsertExternalJob, handleSelectCareerTab],
   );
 
   const handleBoardTrackApplication = useCallback(
@@ -356,8 +359,12 @@ export const CareerHubView: React.FC = () => {
       >
         {(
           [
-            { id: "jobs", label: "Jobs", count: 0 },
-            { id: "job-map", label: "Map", count: 0 },
+            { id: "jobs", label: "Jobs", count: liveBoardTotalCount },
+            {
+              id: "job-map",
+              label: "Map",
+              count: mapHubSummary?.totalRoles ?? 0,
+            },
             { id: "saved", label: "Saved", count: savedJobIds.size },
             { id: "resume-analyzer", label: "Prep Kit", count: 0 },
             {
@@ -427,13 +434,17 @@ export const CareerHubView: React.FC = () => {
           onAnalyzeResume={handleBoardAnalyzeResume}
           onTrackApplication={handleBoardTrackApplication}
           onToast={pushToast}
-          onOpenPrepKit={() => setCareerTab("resume-analyzer")}
+          onOpenPrepKit={() => handleSelectCareerTab("resume-analyzer")}
           onlySaved={careerTab === "saved"}
           defaultWorkMode={
             settings.career.defaultWorkMode === "any"
               ? null
               : settings.career.defaultWorkMode
           }
+          totalCount={liveBoardTotalCount}
+          hasMore={liveBoardHasMore}
+          loadingMore={liveBoardLoadingMore}
+          onLoadMore={loadMoreLiveBoardJobs}
         />
       )}
 
@@ -451,16 +462,22 @@ export const CareerHubView: React.FC = () => {
             <Suspense
               fallback={
                 <div
-                  className="jm-map-viewport flex h-full min-h-[420px] w-full items-center justify-center text-[var(--dp-text-secondary)]"
+                  className="jm-map-viewport flex h-full min-h-[420px] w-full flex-col items-center justify-center gap-3 p-4 text-[var(--dp-text-secondary)]"
                   role="status"
                   aria-live="polite"
                 >
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="h-9 w-9 rounded-full border-2 border-[var(--dp-inset-border)] border-t-[var(--dp-accent)] animate-spin" />
-                    <p className="text-xs font-medium text-[var(--dp-text)]">
-                      Loading 3D All-India &amp; Kerala Job Map…
-                    </p>
-                  </div>
+                  <span className="sr-only">
+                    Loading 3D All-India &amp; Kerala Job Map…
+                  </span>
+                  <InlinePulseDots
+                    label="Preparing India map"
+                    className="justify-center"
+                  />
+                  <CardListSkeleton
+                    count={2}
+                    className="w-full max-w-3xl space-y-3"
+                    itemClassName="h-24 rounded-2xl"
+                  />
                 </div>
               }
             >
@@ -475,7 +492,7 @@ export const CareerHubView: React.FC = () => {
                 onAnalyzeResume={handleMapAnalyzeResume}
                 onTrackApplication={handleMapTrackApplication}
                 onToast={pushToast}
-                onOpenPrepKit={() => setCareerTab("resume-analyzer")}
+                onOpenPrepKit={() => handleSelectCareerTab("resume-analyzer")}
                 priorityLocation={priorityLocation}
                 selectedDomain={selectedDomain}
                 onChangeDomain={setSelectedDomain}

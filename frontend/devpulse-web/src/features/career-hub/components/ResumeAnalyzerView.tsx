@@ -35,6 +35,7 @@ import {
   getPastelChipClass,
   PASTEL_PILL_CLASSES,
 } from '../lib/pastel-tokens';
+import { ResumeBuilder } from './ResumeBuilder';
 
 interface ResumeAnalyzerViewProps {
   jobs: JobListing[];
@@ -150,6 +151,9 @@ export function ResumeAnalyzerView({
     null,
   );
   const [showTextEditor, setShowTextEditor] = useState(true);
+  const [resumeInputMode, setResumeInputMode] = useState<'upload' | 'create'>(
+    'upload',
+  );
   const [readingFile, setReadingFile] = useState(false);
   const [pdfHint, setPdfHint] = useState<string | null>(null);
   const [resumeText, setResumeText] = useState('');
@@ -331,6 +335,38 @@ export function ResumeAnalyzerView({
   const handleResumeTextChange = (value: string) => {
     setResumeText(value);
     setHasUnsavedResume(true);
+  };
+
+  const handleApplyCreatedResume = async (
+    plainText: string,
+    fileName: string,
+  ) => {
+    const text = plainText.trim();
+    if (!text) {
+      onToast('Add a few details to your resume first');
+      return;
+    }
+    resetResumeOutputs();
+    setPdfHint(null);
+    setResumeText(text);
+    setAttachedFile({ name: fileName, sizeBytes: null, pageCount: null });
+    setShowTextEditor(false);
+    setResumeSource('none');
+    setHasUnsavedResume(true);
+    setResumeInputMode('upload');
+    onResumeTextChange?.(text);
+    try {
+      const savedTo = await saveProfileResume({ text, fileName });
+      setResumeSource(savedTo === 'profile' ? 'profile' : 'local');
+      setHasUnsavedResume(false);
+      onToast(
+        savedTo === 'profile'
+          ? 'Resume saved to your profile'
+          : 'Resume saved on this device',
+      );
+    } catch {
+      onToast('Resume created — save it to your profile from the resume panel');
+    }
   };
 
   const handleSaveToProfile = async () => {
@@ -589,6 +625,13 @@ export function ResumeAnalyzerView({
         : 'text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]'
     }`;
 
+  const resumeInputTabClass = (active: boolean) =>
+    `rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+      active
+        ? 'bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]'
+        : 'text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]'
+    }`;
+
   return (
     <div className="space-y-5">
       {aiPaused && (
@@ -657,9 +700,46 @@ export function ResumeAnalyzerView({
 
             <div>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-[var(--dp-text)]">
-                  Resume
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-[var(--dp-text)]">
+                    Resume
+                  </span>
+                  <div
+                    role="tablist"
+                    aria-label="Resume input method"
+                    className="inline-flex rounded-full border border-[var(--dp-inset-border)] bg-[var(--dp-card-bg-solid)] p-0.5"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      id="resume-upload-tab"
+                      aria-selected={resumeInputMode === 'upload'}
+                      aria-controls="resume-upload-panel"
+                      onClick={() => setResumeInputMode('upload')}
+                      className={resumeInputTabClass(
+                        resumeInputMode === 'upload',
+                      )}
+                    >
+                      Upload PDF
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      id="resume-create-tab"
+                      aria-selected={resumeInputMode === 'create'}
+                      aria-controls="resume-create-panel"
+                      onClick={() => {
+                        setPdfHint(null);
+                        setResumeInputMode('create');
+                      }}
+                      className={resumeInputTabClass(
+                        resumeInputMode === 'create',
+                      )}
+                    >
+                      Create Resume
+                    </button>
+                  </div>
+                </div>
                 <span className="text-xs text-[var(--dp-text-secondary)]">
                   {readingFile
                     ? 'Reading PDF...'
@@ -683,9 +763,28 @@ export function ResumeAnalyzerView({
                 className="hidden"
               />
 
-              <div
-                ref={inputShellRef}
-                className="ai-input-shell ch-ai-input"
+              {resumeInputMode === 'create' ? (
+                <div
+                  role="tabpanel"
+                  id="resume-create-panel"
+                  aria-labelledby="resume-create-tab"
+                  className="dp-inset rounded-2xl p-4 sm:p-5"
+                >
+                  <ResumeBuilder
+                    onApplyResume={(text, fileName) => {
+                      void handleApplyCreatedResume(text, fileName);
+                    }}
+                  />
+                </div>
+              ) : (
+                <div
+                  role="tabpanel"
+                  id="resume-upload-panel"
+                  aria-labelledby="resume-upload-tab"
+                >
+                  <div
+                    ref={inputShellRef}
+                    className="ai-input-shell ch-ai-input"
                 onPointerMove={(e) => {
                   const el = inputShellRef.current;
                   if (!el) return;
@@ -831,18 +930,20 @@ export function ResumeAnalyzerView({
                 </div>
               </div>
 
-              {pdfHint && (
-                <p
-                  role="status"
-                  className="ch-alert-warning mt-2 rounded-xl px-3 py-2 text-xs"
-                >
-                  {pdfHint}
-                </p>
-              )}
+                  {pdfHint && (
+                    <p
+                      role="status"
+                      className="ch-alert-warning mt-2 rounded-xl px-3 py-2 text-xs"
+                    >
+                      {pdfHint}
+                    </p>
+                  )}
 
-              <p className="mt-2 text-xs text-[var(--dp-text-secondary)]">
-                Upload a PDF or type your skills — save once to reuse.
-              </p>
+                  <p className="mt-2 text-xs text-[var(--dp-text-secondary)]">
+                    Upload a PDF or type your skills — save once to reuse.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </section>

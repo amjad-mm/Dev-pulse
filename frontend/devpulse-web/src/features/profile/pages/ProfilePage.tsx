@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -6,6 +7,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Briefcase,
@@ -50,6 +52,7 @@ import {
 } from '@/features/settings/types';
 import { cn } from '@/utils/cn';
 import { CardListSkeleton, PageSkeleton } from '@/shared/ui/LoadingState';
+import { ResumeBuilder } from '@/features/career-hub/components/ResumeBuilder';
 import type { ProfileProject } from '../api/profile.api';
 import { AchievementsCard } from '../components/AchievementsCard';
 import { CompanionVaultCard } from '../components/CompanionVaultCard';
@@ -538,6 +541,109 @@ function ProfileCompletionCard({
    Career & Resume tab cards
 ---------------------------------------------------------------------------- */
 
+function ResumeBuilderModal({
+  onApplied,
+  onClose,
+}: {
+  onApplied: (next: SavedResumeState) => void;
+  onClose: () => void;
+}) {
+  const { pushToast } = useDevPulse();
+  const { user } = useAuth();
+  const { profileForm } = useUserSettings();
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [onClose]);
+
+  const handleApplyResume = async (plainText: string, fileName: string) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const saveTarget = await saveProfileResume({ text: plainText, fileName });
+      const source = saveTarget === 'profile' ? 'profile' : 'local';
+      onApplied({ text: plainText, fileName, source });
+      pushToast(
+        source === 'profile'
+          ? `Resume saved privately · ${fileName}`
+          : `Resume saved on this device · ${fileName}`,
+      );
+      onClose();
+    } catch {
+      pushToast('Could not save the resume. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6">
+      <button
+        type="button"
+        aria-label="Close resume builder"
+        onClick={onClose}
+        tabIndex={-1}
+        className="absolute inset-0 cursor-default bg-black/45 backdrop-blur-md"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="profile-resume-builder-title"
+        className="dp-card relative flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden"
+      >
+        <header className="flex items-center justify-between gap-3 border-b border-[var(--dp-inset-border)] px-5 py-4">
+          <div>
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--dp-text-secondary)]">
+              Career &amp; Resume
+            </p>
+            <h2
+              id="profile-resume-builder-title"
+              className="mt-0.5 text-[17px] font-semibold tracking-[-0.015em] text-[var(--dp-text)]"
+            >
+              Create Resume
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close resume builder"
+            className="dp-inset flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[var(--dp-text-secondary)] transition-colors hover:text-[var(--dp-text)]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </header>
+        <div className="overflow-y-auto p-4 sm:p-5">
+          <ResumeBuilder
+            initialProfile={{
+              name: profileForm.fullName,
+              email: user?.email ?? '',
+              location: profileForm.city,
+              github: profileForm.githubUrl,
+              linkedin: profileForm.linkedinUrl,
+              portfolio: profileForm.portfolioUrl,
+              skills: profileForm.skills,
+            }}
+            onApplyResume={(text, fileName) => {
+              void handleApplyResume(text, fileName);
+            }}
+          />
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 function SavedResumeCard({
   index,
   resume,
@@ -551,6 +657,8 @@ function SavedResumeCard({
 }) {
   const { pushToast } = useDevPulse();
   const [readingFile, setReadingFile] = useState(false);
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const closeBuilder = useCallback(() => setBuilderOpen(false), []);
   const [editing, setEditing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [draftText, setDraftText] = useState('');
@@ -694,6 +802,14 @@ function SavedResumeCard({
                 </button>
                 <button
                   type="button"
+                  onClick={() => setBuilderOpen(true)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-light-surface px-3 text-[12px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+                >
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  Create Resume
+                </button>
+                <button
+                  type="button"
                   onClick={() => setConfirmingDelete(true)}
                   aria-label="Delete saved resume"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-secondary-text transition-colors duration-150 hover:border-danger-border hover:bg-danger-surface hover:text-danger-text active:scale-[0.985]"
@@ -797,18 +913,40 @@ function SavedResumeCard({
               No resume saved yet
             </p>
             <p className="max-w-sm text-[12px] text-[var(--dp-text-secondary)]">
-              Upload a text-based PDF to unlock Best Fit scores. Kept private.
+              Upload a text-based PDF or build one in the ATS Resume Builder.
+              Kept private.
             </p>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={readingFile}
-              className="dp-btn-primary mt-1 inline-flex h-9 items-center gap-1.5 px-4 text-[13px] font-semibold disabled:opacity-50"
-            >
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              {readingFile ? 'Reading…' : 'Upload PDF'}
-            </button>
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={readingFile}
+                className="dp-btn-primary inline-flex h-9 items-center gap-1.5 px-4 text-[13px] font-semibold disabled:opacity-50"
+              >
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                {readingFile ? 'Reading…' : 'Upload PDF'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBuilderOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-light-surface px-4 text-[13px] font-semibold text-primary-text transition-colors duration-150 hover:bg-light-surface-subtle active:scale-[0.985]"
+              >
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                Create Resume
+              </button>
+            </div>
           </div>
+        )}
+
+        {builderOpen && (
+          <ResumeBuilderModal
+            onApplied={(next) => {
+              setResume(next);
+              setDraftText(next.text);
+              setEditing(false);
+            }}
+            onClose={closeBuilder}
+          />
         )}
       </div>
     </InteractiveBentoCard>
