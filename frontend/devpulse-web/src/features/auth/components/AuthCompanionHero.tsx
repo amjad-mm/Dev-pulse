@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useId,
   useRef,
   useState,
   type CSSProperties,
@@ -18,10 +17,10 @@ export interface AuthCompanionHeroProps {
   alt?: string;
 }
 
-const PUPIL_AWAY = { x: -3.6, y: 1.8 };
-const PUPIL_TYPING = { x: -4.4, y: 2.6 };
-const MAX_PUPIL_X = 3.6;
-const MAX_PUPIL_Y = 2.7;
+const PUPIL_AWAY = { x: -6, y: 3.2 };
+const PUPIL_TYPING = { x: -7, y: 4.2 };
+const MAX_PUPIL_X = 7;
+const MAX_PUPIL_Y = 5;
 const TYPING_IDLE_MS = 720;
 
 function isPasswordField(target: EventTarget | null): target is HTMLInputElement {
@@ -29,18 +28,19 @@ function isPasswordField(target: EventTarget | null): target is HTMLInputElement
 }
 
 /**
- * Circuit Sprout Cube — DevPulse's Lv.1 sculpted ceramic companion.
+ * DevPulse robot — the white chamfered-octagon companion with a wiggly
+ * antenna, a big X-marked blob eye and a small square eye.
  *
- * Floating cream cube with glowing terracotta circuit traces, a swaying green
- * leaf sprout, tiny feet, blinking eyes and glossy pupils that track the cursor.
- * Focusing or typing in any password field makes it glance away and squint.
+ * It floats and sways, blinks, tracks the cursor with its eyes, tilts its head
+ * and body in 3D, and casts a soft shadow that reacts to movement. Focusing or
+ * typing in a password field makes it glance away and squint.
  * Motion respects `prefers-reduced-motion` and `[data-reduce-motion="true"]`.
  */
 export function AuthCompanionHero({
   variant = 'hero',
   size,
   className = '',
-  alt = 'Circuit Sprout, your DevPulse companion',
+  alt = 'DevPulse robot, your DevPulse companion',
 }: AuthCompanionHeroProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const pupilLeftRef = useRef<SVGGElement>(null);
@@ -49,15 +49,6 @@ export function AuthCompanionHero({
   const [typing, setTyping] = useState(false);
   const lookAwayRef = useRef(false);
   const typingRef = useRef(false);
-
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const bodyGrad = `dp-sprout-body-${uid}`;
-  const shadeGrad = `dp-sprout-shade-${uid}`;
-  const topGrad = `dp-sprout-top-${uid}`;
-  const footGrad = `dp-sprout-foot-${uid}`;
-  const eyeGrad = `dp-sprout-eye-${uid}`;
-  const leafAGrad = `dp-sprout-leaf-a-${uid}`;
-  const leafBGrad = `dp-sprout-leaf-b-${uid}`;
 
   useEffect(() => {
     lookAwayRef.current = lookAway;
@@ -105,79 +96,187 @@ export function AuthCompanionHero({
     };
   }, []);
 
-  // Smooth glossy pupil tracking; pauses when hidden and honors reduced motion.
+  // Smooth cursor tracking for the eyes, head tilt, 3D parallax and the
+  // cursor-following spotlight. Pauses when the tab is hidden, ignores coarse
+  // pointers, and honours `prefers-reduced-motion` / `[data-reduce-motion]`.
   useEffect(() => {
     const root = rootRef.current;
     const leftPupil = pupilLeftRef.current;
     const rightPupil = pupilRightRef.current;
     if (!root || !leftPupil || !rightPupil) return;
 
+    // The illustration area is the whole left auth panel when available, so the
+    // spotlight can travel across the background instead of only the mascot.
+    const area = (root.closest('aside') as HTMLElement | null) ?? root;
+
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let reduced =
+    const finePointerQuery = window.matchMedia(
+      '(hover: hover) and (pointer: fine)',
+    );
+
+    const prefersReduced = () =>
       motionQuery.matches ||
       document.documentElement.getAttribute('data-reduce-motion') === 'true';
+
+    let reduced = prefersReduced();
+    let finePointer = finePointerQuery.matches;
     let targetX = 0;
     let targetY = 0;
     let currentX = 0;
     let currentY = 0;
+    let pointerX = Number.NaN;
+    let pointerY = Number.NaN;
+    let areaRect: DOMRect | null = null;
+    let spotActive = false;
     let rafId = 0;
 
-    const syncReduced = () => {
-      reduced =
-        motionQuery.matches ||
-        document.documentElement.getAttribute('data-reduce-motion') === 'true';
-      if (reduced) {
+    let lastVarX = Number.NaN;
+    let lastVarY = Number.NaN;
+    let lastPupilX = Number.NaN;
+    let lastPupilY = Number.NaN;
+    let lastSpotX = Number.NaN;
+    let lastSpotY = Number.NaN;
+
+    const clampUnit = (value: number) => Math.max(-1, Math.min(1, value));
+
+    const measureArea = () => {
+      areaRect = area.getBoundingClientRect();
+    };
+
+    const setSpotActive = (active: boolean) => {
+      if (spotActive === active) return;
+      spotActive = active;
+      area.dataset.pointerActive = active ? 'true' : 'false';
+    };
+
+    const syncPreferences = () => {
+      reduced = prefersReduced();
+      finePointer = finePointerQuery.matches;
+      if (reduced || !finePointer) {
         targetX = 0;
         targetY = 0;
+        pointerX = Number.NaN;
+        pointerY = Number.NaN;
+        setSpotActive(false);
       }
     };
 
-    const observer = new MutationObserver(syncReduced);
+    const observer = new MutationObserver(syncPreferences);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['data-reduce-motion'],
     });
-    motionQuery.addEventListener?.('change', syncReduced);
+    motionQuery.addEventListener?.('change', syncPreferences);
+    finePointerQuery.addEventListener?.('change', syncPreferences);
 
     const handlePointerMove = (event: PointerEvent) => {
-      if (document.hidden || reduced) return;
-      const rect = root.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-      targetX = Math.max(
-        -1,
-        Math.min(
-          1,
-          (event.clientX - centerX) / Math.max(window.innerWidth * 0.42, 220),
-        ),
-      );
-      targetY = Math.max(
-        -1,
-        Math.min(
-          1,
-          (event.clientY - centerY) / Math.max(window.innerHeight * 0.42, 220),
-        ),
-      );
+      if (reduced || !finePointer) return;
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+      if (!areaRect) measureArea();
     };
 
     const handlePointerLeave = () => {
+      pointerX = Number.NaN;
+      pointerY = Number.NaN;
       targetX = 0;
       targetY = 0;
+      setSpotActive(false);
+    };
+
+    const handleViewportChange = () => {
+      measureArea();
     };
 
     const setPupilOffset = (offsetX: number, offsetY: number) => {
+      if (
+        Math.abs(offsetX - lastPupilX) < 0.01 &&
+        Math.abs(offsetY - lastPupilY) < 0.01
+      ) {
+        return;
+      }
+      lastPupilX = offsetX;
+      lastPupilY = offsetY;
       const transform = `translate(${offsetX.toFixed(2)}px, ${offsetY.toFixed(2)}px)`;
       leftPupil.style.transform = transform;
       rightPupil.style.transform = transform;
     };
 
+    const applyLook = (x: number, y: number) => {
+      if (Math.abs(x - lastVarX) < 0.0008 && Math.abs(y - lastVarY) < 0.0008) {
+        return;
+      }
+      lastVarX = x;
+      lastVarY = y;
+      root.style.setProperty('--dp-look-x', x.toFixed(3));
+      root.style.setProperty('--dp-look-y', y.toFixed(3));
+      root.style.setProperty('--dp-tilt-x', `${(y * 4.5).toFixed(2)}deg`);
+      root.style.setProperty('--dp-tilt-y', `${(x * -6.5).toFixed(2)}deg`);
+      root.style.setProperty('--dp-shift-x', `${(x * 7).toFixed(2)}px`);
+      root.style.setProperty('--dp-shift-y', `${(y * 5).toFixed(2)}px`);
+      root.style.setProperty('--dp-head-tilt', `${(x * 4.5).toFixed(2)}deg`);
+      root.style.setProperty('--dp-head-shift-x', `${(x * 2.2).toFixed(2)}px`);
+      root.style.setProperty('--dp-head-shift-y', `${(y * 1.6).toFixed(2)}px`);
+      root.style.setProperty('--dp-shadow-x', `${(x * -5).toFixed(2)}px`);
+    };
+
+    const updateTargetFromPointer = () => {
+      if (
+        reduced ||
+        !finePointer ||
+        document.hidden ||
+        !areaRect ||
+        areaRect.width === 0 ||
+        areaRect.height === 0 ||
+        Number.isNaN(pointerX) ||
+        Number.isNaN(pointerY)
+      ) {
+        setSpotActive(false);
+        targetX = 0;
+        targetY = 0;
+        return;
+      }
+
+      const inside =
+        pointerX >= areaRect.left &&
+        pointerX <= areaRect.right &&
+        pointerY >= areaRect.top &&
+        pointerY <= areaRect.bottom;
+
+      if (!inside) {
+        setSpotActive(false);
+        targetX = 0;
+        targetY = 0;
+        return;
+      }
+
+      const localX = pointerX - areaRect.left;
+      const localY = pointerY - areaRect.top;
+
+      if (
+        Math.abs(localX - lastSpotX) >= 0.5 ||
+        Math.abs(localY - lastSpotY) >= 0.5
+      ) {
+        lastSpotX = localX;
+        lastSpotY = localY;
+        area.style.setProperty('--dp-spot-x', `${localX.toFixed(1)}px`);
+        area.style.setProperty('--dp-spot-y', `${localY.toFixed(1)}px`);
+      }
+
+      setSpotActive(true);
+      targetX = clampUnit((localX - areaRect.width / 2) / (areaRect.width / 2));
+      targetY = clampUnit(
+        (localY - areaRect.height / 2) / (areaRect.height / 2),
+      );
+    };
+
     const tick = () => {
       if (!document.hidden) {
-        if (reduced) {
-          currentX += (0 - currentX) * 0.25;
-          currentY += (0 - currentY) * 0.25;
+        if (reduced || !finePointer) {
+          currentX += (0 - currentX) * 0.16;
+          currentY += (0 - currentY) * 0.16;
         } else {
+          updateTargetFromPointer();
           currentX += (targetX - currentX) * 0.12;
           currentY += (targetY - currentY) * 0.12;
         }
@@ -186,25 +285,37 @@ export function AuthCompanionHero({
           setPupilOffset(PUPIL_TYPING.x, PUPIL_TYPING.y);
         } else if (lookAwayRef.current) {
           setPupilOffset(PUPIL_AWAY.x, PUPIL_AWAY.y);
-        } else if (reduced) {
+        } else if (reduced || !finePointer) {
           setPupilOffset(0, 0);
         } else {
           setPupilOffset(currentX * MAX_PUPIL_X, currentY * MAX_PUPIL_Y);
         }
+
+        applyLook(
+          reduced || !finePointer ? 0 : currentX,
+          reduced || !finePointer ? 0 : currentY,
+        );
       }
       rafId = window.requestAnimationFrame(tick);
     };
 
+    measureArea();
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
     document.addEventListener('pointerleave', handlePointerLeave);
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('scroll', handleViewportChange, { passive: true });
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
       window.cancelAnimationFrame(rafId);
       observer.disconnect();
-      motionQuery.removeEventListener?.('change', syncReduced);
+      motionQuery.removeEventListener?.('change', syncPreferences);
+      finePointerQuery.removeEventListener?.('change', syncPreferences);
       window.removeEventListener('pointermove', handlePointerMove);
       document.removeEventListener('pointerleave', handlePointerLeave);
+      window.removeEventListener('resize', handleViewportChange);
+      window.removeEventListener('scroll', handleViewportChange);
+      delete area.dataset.pointerActive;
     };
   }, []);
 
@@ -225,356 +336,95 @@ export function AuthCompanionHero({
         <span className="dp-companion-aura" aria-hidden="true" />
         <svg
           className="dp-companion-svg"
-          viewBox="0 0 220 220"
+          viewBox="0 0 240 240"
           role="img"
           aria-label={alt}
           xmlns="http://www.w3.org/2000/svg"
         >
-          <defs>
-            <linearGradient
-              id={bodyGrad}
-              x1="86"
-              y1="58"
-              x2="148"
-              y2="186"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0" stopColor="#fffdf7" />
-              <stop offset="0.42" stopColor="#f8efe0" />
-              <stop offset="0.78" stopColor="#ead9c0" />
-              <stop offset="1" stopColor="#d6bf9f" />
-            </linearGradient>
-            <linearGradient
-              id={shadeGrad}
-              x1="62"
-              y1="112"
-              x2="178"
-              y2="150"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0" stopColor="#b8946a" stopOpacity="0" />
-              <stop offset="0.6" stopColor="#b8946a" stopOpacity="0" />
-              <stop offset="1" stopColor="#9d764b" stopOpacity="0.36" />
-            </linearGradient>
-            <linearGradient
-              id={topGrad}
-              x1="110"
-              y1="62"
-              x2="110"
-              y2="104"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0" stopColor="#ffffff" stopOpacity="0.94" />
-              <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient
-              id={footGrad}
-              x1="110"
-              y1="164"
-              x2="110"
-              y2="186"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0" stopColor="#e36b36" />
-              <stop offset="1" stopColor="#b84316" />
-            </linearGradient>
-            <radialGradient id={eyeGrad} cx="0.4" cy="0.34" r="0.78">
-              <stop offset="0" stopColor="#fffefb" />
-              <stop offset="0.72" stopColor="#fbf4e8" />
-              <stop offset="1" stopColor="#e5d2b6" />
-            </radialGradient>
-            <linearGradient
-              id={leafAGrad}
-              x1="90"
-              y1="44"
-              x2="111"
-              y2="58"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0" stopColor="#8edc82" />
-              <stop offset="0.6" stopColor="#54b45c" />
-              <stop offset="1" stopColor="#35843f" />
-            </linearGradient>
-            <linearGradient
-              id={leafBGrad}
-              x1="113"
-              y1="51"
-              x2="130"
-              y2="33"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0" stopColor="#7fd27a" />
-              <stop offset="0.58" stopColor="#4ba854" />
-              <stop offset="1" stopColor="#2f7a3a" />
-            </linearGradient>
-          </defs>
-
-          {/* Ground shadow */}
-          <ellipse
-            className="dp-companion-shadow"
-            cx="110"
-            cy="199"
-            rx="50"
-            ry="8.5"
-            fill="#191a1d"
-            opacity="0.16"
-          />
+          {/* Ground shadow — shifts opposite the robot and breathes with the float */}
+          <g className="dp-companion-shadow-anchor">
+            <ellipse
+              className="dp-companion-shadow"
+              cx="120"
+              cy="222"
+              rx="60"
+              ry="7.5"
+              fill="#000000"
+              opacity="0.32"
+            />
+          </g>
 
           <g className="dp-companion-float">
-            {/* Swaying leaf sprout */}
-            <g className="dp-companion-sprout">
-              <path
-                d="M110 70 C109 61 110.5 53 114 45"
-                stroke="#3d8a48"
-                strokeWidth="4.6"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <path
-                d="M111.5 58 C102 59 92.5 53 89 43.5 C99.5 41 109.5 47 111.5 58 Z"
-                fill={`url(#${leafAGrad})`}
-              />
-              <path
-                d="M113 52 C120.5 49.5 127.5 43 130 33 C120 32.5 113 39 113 52 Z"
-                fill={`url(#${leafBGrad})`}
-              />
-              <path
-                d="M108 55 C102 52 97 47.5 94.5 43"
-                stroke="#ffffff"
-                strokeOpacity="0.32"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <path
-                d="M116 48 C121 44.5 124.5 40.5 126.5 36"
-                stroke="#ffffff"
-                strokeOpacity="0.28"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                fill="none"
-              />
-            </g>
-
-            {/* Tiny feet */}
-            <rect
-              x="74"
-              y="164"
-              width="24"
-              height="22"
-              rx="11"
-              fill={`url(#${footGrad})`}
-            />
-            <rect
-              x="122"
-              y="164"
-              width="24"
-              height="22"
-              rx="11"
-              fill={`url(#${footGrad})`}
-            />
-            <rect
-              x="79"
-              y="168"
-              width="12"
-              height="5"
-              rx="2.5"
-              fill="#ffffff"
-              opacity="0.25"
-            />
-            <rect
-              x="127"
-              y="168"
-              width="12"
-              height="5"
-              rx="2.5"
-              fill="#ffffff"
-              opacity="0.25"
-            />
-
-            {/* Warm cream ceramic cube body */}
-            <rect
-              x="46"
-              y="62"
-              width="128"
-              height="116"
-              rx="32"
-              fill={`url(#${bodyGrad})`}
-              stroke="#c8ad88"
-              strokeOpacity="0.55"
-              strokeWidth="1.6"
-            />
-            <rect
-              x="46"
-              y="62"
-              width="128"
-              height="116"
-              rx="32"
-              fill={`url(#${shadeGrad})`}
-            />
-            <rect
-              x="52"
-              y="68"
-              width="116"
-              height="34"
-              rx="22"
-              fill={`url(#${topGrad})`}
-            />
-            <rect
-              x="48.4"
-              y="64.4"
-              width="123.2"
-              height="111.2"
-              rx="29.8"
-              fill="none"
-              stroke="#ffffff"
-              strokeOpacity="0.55"
-              strokeWidth="1.4"
-            />
-
-            {/* Subtle glowing circuit traces */}
-            <g
-              className="dp-companion-circuits"
-              fill="none"
-              stroke="#d9531e"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path
-                d="M60 108 H70 L76 102 H84"
-                strokeWidth="2.2"
-                strokeOpacity="0.78"
-              />
-              <circle
-                cx="85.5"
-                cy="102"
-                r="2.6"
-                fill="#d9531e"
-                stroke="none"
-              />
-              <path
-                d="M59 140 H68 L74 146 H82"
-                strokeWidth="2"
-                strokeOpacity="0.62"
-              />
-              <circle
-                cx="83.5"
-                cy="146"
-                r="2.2"
-                fill="#d9531e"
-                stroke="none"
-                opacity="0.75"
-              />
-              <path
-                d="M160 96 H151 L145 102 H139"
-                strokeWidth="2"
-                strokeOpacity="0.62"
-              />
-              <circle
-                cx="137.5"
-                cy="102"
-                r="2.2"
-                fill="#d9531e"
-                stroke="none"
-              />
-              <path
-                d="M161 134 H152 L147 139 H141"
-                strokeWidth="2.2"
-                strokeOpacity="0.74"
-              />
-              <circle
-                cx="139.5"
-                cy="139"
-                r="2.5"
-                fill="#d9531e"
-                stroke="none"
-              />
-              <path
-                d="M96 83 H103 L106.5 79.5 H113.5 L117 83 H124"
-                strokeWidth="1.8"
-                strokeOpacity="0.5"
-              />
-              <circle
-                cx="94.5"
-                cy="83"
-                r="1.8"
-                fill="#d9531e"
-                stroke="none"
-                opacity="0.62"
-              />
-            </g>
-
-            {/* Cheeks */}
-            <ellipse cx="66" cy="136" rx="8.5" ry="4.6" fill="#e0795c" opacity="0.32" />
-            <ellipse cx="154" cy="136" rx="8.5" ry="4.6" fill="#e0795c" opacity="0.32" />
-
-            {/* Eyes with glossy cursor-tracking pupils */}
-            <g className="dp-companion-eyes">
-              <g className="dp-companion-eye">
-                <ellipse
-                  cx="88"
-                  cy="117"
-                  rx="15.5"
-                  ry="16.5"
-                  fill={`url(#${eyeGrad})`}
-                  stroke="#c9b08d"
-                  strokeOpacity="0.6"
-                  strokeWidth="1.4"
+            {/* Whole robot tilts toward the cursor as one unit */}
+            <g className="dp-companion-face">
+              {/* Wiggly antenna with ball tip — sways from its base */}
+              <g className="dp-companion-antenna">
+                <circle cx="35.5" cy="16" r="5.4" fill="#f7f4ef" />
+                <path
+                  d="M35.5 21.5 C34.4 25 36.8 27.2 38.8 29.8 C41.2 32.8 39.4 35.4 38.4 37.8 C37.4 40.6 39.6 43.2 40.6 45.6 C41.5 47.8 42 50 43.4 52.2"
+                  fill="none"
+                  stroke="#f7f4ef"
+                  strokeWidth="4.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
-                <g ref={pupilLeftRef} className="dp-companion-pupil">
-                  <circle cx="88" cy="117" r="7.6" fill="#191a1d" />
-                  <circle cx="85.5" cy="114.2" r="2.6" fill="#ffffff" />
-                  <circle
-                    cx="90.6"
-                    cy="120.4"
-                    r="1.2"
-                    fill="#ffffff"
-                    opacity="0.75"
-                  />
-                </g>
+                <rect
+                  x="33"
+                  y="52"
+                  width="26"
+                  height="8.4"
+                  rx="3.4"
+                  fill="#f7f4ef"
+                  transform="rotate(-23 46 56.2)"
+                />
               </g>
-              <g className="dp-companion-eye">
-                <ellipse
-                  cx="132"
-                  cy="117"
-                  rx="15.5"
-                  ry="16.5"
-                  fill={`url(#${eyeGrad})`}
-                  stroke="#c9b08d"
-                  strokeOpacity="0.6"
-                  strokeWidth="1.4"
-                />
-                <g ref={pupilRightRef} className="dp-companion-pupil">
-                  <circle cx="132" cy="117" r="7.6" fill="#191a1d" />
-                  <circle cx="129.5" cy="114.2" r="2.6" fill="#ffffff" />
-                  <circle
-                    cx="134.6"
-                    cy="120.4"
-                    r="1.2"
-                    fill="#ffffff"
-                    opacity="0.75"
-                  />
+
+              {/* Side ear caps */}
+              <rect x="8" y="106" width="15" height="38" rx="4.5" fill="#f7f4ef" />
+              <rect x="217" y="106" width="15" height="38" rx="4.5" fill="#f7f4ef" />
+
+              {/* Chamfered octagonal head frame */}
+              <path
+                className="dp-companion-frame"
+                d="M84.5 77.5 H155.5 L199.5 109.5 V154.5 L155.5 186.5 H84.5 L40.5 154.5 V109.5 Z"
+                fill="none"
+                stroke="#f7f4ef"
+                strokeWidth="15"
+                strokeLinejoin="round"
+              />
+
+              {/* Face: big X-marked blob eye + small square eye */}
+              <g className="dp-companion-eyes">
+                <g className="dp-companion-eye">
+                  <g ref={pupilLeftRef} className="dp-companion-pupil">
+                    <path
+                      d="M84 114 H101 Q116 114 116 128 V136.5 Q116 143 123.5 143 H128 Q135 143 135 150.5 V163 Q135 178.5 120 178.5 H83 Q65 178.5 65 160.5 V132 Q65 114 84 114 Z"
+                      fill="#f7f4ef"
+                    />
+                    <path
+                      d="M86.5 138.5 L106.5 158 M106.5 138.5 L86.5 158"
+                      fill="none"
+                      stroke="#0b0c0e"
+                      strokeWidth="5.4"
+                      strokeLinecap="round"
+                    />
+                  </g>
+                </g>
+                <g className="dp-companion-eye">
+                  <g ref={pupilRightRef} className="dp-companion-pupil">
+                    <rect
+                      x="154.5"
+                      y="137.5"
+                      width="13.5"
+                      height="17"
+                      rx="2.4"
+                      fill="#f7f4ef"
+                      transform="rotate(-5 161.2 146)"
+                    />
+                  </g>
                 </g>
               </g>
             </g>
-
-            {/* Mouth: friendly smile, tiny "o" while peeking away */}
-            <path
-              className="dp-companion-mouth--smile"
-              d="M101 139 Q110 147.5 119 139"
-              fill="none"
-              stroke="#191a1d"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            <ellipse
-              className="dp-companion-mouth--o"
-              cx="110"
-              cy="142"
-              rx="3.6"
-              ry="4.2"
-              fill="#191a1d"
-            />
           </g>
         </svg>
       </div>
@@ -582,7 +432,7 @@ export function AuthCompanionHero({
       {variant === 'hero' ? (
         <div className="dp-companion-tag">
           <span className="dp-companion-tag-dot" aria-hidden="true" />
-          <span>Lv.1 · Sprout Cube</span>
+          <span>DevPulse · Bot</span>
         </div>
       ) : null}
     </div>

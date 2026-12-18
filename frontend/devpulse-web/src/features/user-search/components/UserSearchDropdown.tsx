@@ -1,9 +1,13 @@
 import {
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Search } from 'lucide-react';
 import { UserAvatar } from '@/features/settings/components/UserAvatar';
@@ -34,9 +38,12 @@ export function UserSearchDropdown() {
   const navigate = useNavigate();
   const location = useLocation();
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [dropdownStyle, setDropdownStyle] = useState<CSSProperties>({});
 
   const {
     results,
@@ -61,6 +68,47 @@ export function UserSearchDropdown() {
     setActiveIndex(-1);
   };
 
+  /**
+   * The dropdown is portaled to document.body so it is never trapped inside
+   * the header's stacking context (the header uses backdrop-filter). Position
+   * it with viewport-fixed coordinates anchored to the search input.
+   */
+  const updateDropdownPosition = useCallback(() => {
+    const anchor = inputRef.current ?? containerRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const gap = 8;
+    const viewportMargin = 8;
+    const viewportWidth = window.innerWidth;
+    const maxWidth = Math.max(0, viewportWidth - viewportMargin * 2);
+    const measuredWidth =
+      dropdownRef.current?.offsetWidth || Math.min(22 * 16, maxWidth);
+    const width = Math.min(measuredWidth, maxWidth);
+    const left = Math.min(
+      Math.max(viewportMargin, rect.left),
+      Math.max(viewportMargin, viewportWidth - viewportMargin - width),
+    );
+    setDropdownStyle({ left, top: rect.bottom + gap });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!showDropdown) return undefined;
+
+    updateDropdownPosition();
+    const handleReflow = () => updateDropdownPosition();
+    window.addEventListener('resize', handleReflow);
+    window.addEventListener('scroll', handleReflow, true);
+    window.visualViewport?.addEventListener('resize', handleReflow);
+    window.visualViewport?.addEventListener('scroll', handleReflow);
+
+    return () => {
+      window.removeEventListener('resize', handleReflow);
+      window.removeEventListener('scroll', handleReflow, true);
+      window.visualViewport?.removeEventListener('resize', handleReflow);
+      window.visualViewport?.removeEventListener('scroll', handleReflow);
+    };
+  }, [showDropdown, updateDropdownPosition]);
+
   useEffect(() => {
     closeDropdown();
     // Close whenever navigation happens (result click, route change, etc.).
@@ -76,7 +124,12 @@ export function UserSearchDropdown() {
 
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       const target = event.target as Node | null;
-      if (target && containerRef.current && !containerRef.current.contains(target)) {
+      if (
+        target &&
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        !dropdownRef.current?.contains(target)
+      ) {
         closeDropdown();
       }
     };
@@ -164,6 +217,7 @@ export function UserSearchDropdown() {
       className="relative flex min-w-0 flex-1 items-center max-w-64 sm:max-w-80"
       onBlur={(event) => {
         const nextFocus = event.relatedTarget as Node | null;
+        if (nextFocus && dropdownRef.current?.contains(nextFocus)) return;
         if (!nextFocus || !event.currentTarget.contains(nextFocus)) {
           closeDropdown();
         }
@@ -176,6 +230,7 @@ export function UserSearchDropdown() {
         search
       </span>
       <input
+        ref={inputRef}
         id="global-header-search"
         name="globalSearch"
         type="search"
@@ -200,11 +255,14 @@ export function UserSearchDropdown() {
         className="h-9 w-full min-w-0 flex-1 max-w-64 rounded-full border border-border bg-light-surface-subtle pl-9 pr-4 text-[12.5px] text-primary-text placeholder:text-secondary-text focus:border-primary-text focus:outline-none sm:max-w-80"
       />
 
-      {showDropdown && (
+      {showDropdown &&
+        createPortal(
         <div
+          ref={dropdownRef}
           id="global-user-search-results"
           onMouseDown={(event) => event.preventDefault()}
-          className="absolute left-0 top-full z-50 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-light-surface text-primary-text shadow-xl"
+          style={dropdownStyle}
+          className="fixed z-[65] w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-light-surface text-primary-text shadow-xl"
         >
           {!hasSearchableTerm && (
             <div className="flex items-start gap-2 px-3.5 py-3">
@@ -343,7 +401,8 @@ export function UserSearchDropdown() {
                 )}
               </>
             )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

@@ -28,6 +28,7 @@ import { UserSearchDropdown } from '@/features/user-search';
 import { WelcomeBonusModal } from '@/shared/components/WelcomeBonusModal';
 import { getSupabaseClient } from '@/shared/lib/supabase';
 import { TopProgressBar } from '@/shared/ui/TopProgressBar';
+import { Logo } from '@/shared/components/Logo';
 import { cn } from '@/utils/cn';
 import { env } from '@/utils/env';
 
@@ -397,15 +398,8 @@ export function AppLayout() {
         <ArenaSnowfall />
         <div>
           {/* Brand */}
-          <div className="mb-3.5 flex items-center gap-2.5 px-2">
-            <img
-              src="/logo.svg"
-              alt=""
-              className="h-7 w-7 shrink-0 rounded-lg ring-1 ring-white/15"
-            />
-            <span className="text-[15px] font-bold tracking-tight text-white">
-              {env.appName}
-            </span>
+          <div className="mb-3.5 flex items-center px-2">
+            <Logo height={26} surface="dark" />
           </div>
 
           {/* Primary Navigation — exactly five links. */}
