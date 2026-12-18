@@ -18,9 +18,9 @@ import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
 import { markAuthMethod } from '@/features/auth/lib/auth-method';
 import {
   CompanionBot,
-  SKILL_SUGGESTIONS,
   useUserSettings,
 } from '@/features/settings';
+import { CORE_TECH_STACKS } from '@/shared/constants/tech-stacks';
 import {
   PasswordChecklist,
   PASSWORD_RULE_MESSAGE,
@@ -272,7 +272,7 @@ export function ProfileSetupOnboarding({
   const skillOptions = useMemo(() => {
     const seen = new Set<string>();
     const options: string[] = [];
-    for (const skill of [...SKILL_SUGGESTIONS, ...(profile?.skills ?? [])]) {
+    for (const skill of [...CORE_TECH_STACKS, ...(profile?.skills ?? [])]) {
       const key = skill.trim().toLowerCase();
       if (!key || seen.has(key)) continue;
       seen.add(key);

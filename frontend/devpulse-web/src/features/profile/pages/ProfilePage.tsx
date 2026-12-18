@@ -47,9 +47,9 @@ import {
 import { deleteSavedResumeEverywhere } from '@/features/settings/lib/settings-service';
 import {
   HOME_CITY_SUGGESTIONS,
-  SKILL_SUGGESTIONS,
   type QuickMailTone,
 } from '@/features/settings/types';
+import { CORE_TECH_STACKS } from '@/shared/constants/tech-stacks';
 import { cn } from '@/utils/cn';
 import { CardListSkeleton, PageSkeleton } from '@/shared/ui/LoadingState';
 import { ResumeBuilder } from '@/features/career-hub/components/ResumeBuilder';
@@ -987,7 +987,7 @@ function CoreTechStackCard({ index }: { index: number }) {
     applySkills(currentSkills.filter((item) => item !== skill));
   };
 
-  const suggestions = SKILL_SUGGESTIONS.filter(
+  const suggestions = CORE_TECH_STACKS.filter(
     (suggestion) =>
       !currentSkills.some(
         (skill) => skill.toLowerCase() === suggestion.toLowerCase(),

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MapPin, X } from 'lucide-react';
+import { ChevronDown, MapPin, X } from 'lucide-react';
+import {
+  CORE_TECH_STACKS,
+  FEATURED_TECH_STACKS,
+} from '@/shared/constants/tech-stacks';
 import {
   INDIA_PLACES,
   type IndiaPlace,
@@ -16,7 +20,6 @@ import {
 import {
   EXPERIENCE_OPTIONS,
   type MapFilterState,
-  TECH_STACK_OPTIONS,
   WORK_MODE_OPTIONS,
 } from '../../types/filter';
 import type { ExperienceLevel, WorkMode } from '../../types/job';
@@ -158,6 +161,7 @@ export function FilterPanel({
   }>({ query: '', results: [] });
   const [locationFocused, setLocationFocused] = useState(focusSearch);
   const [showAllHubs, setShowAllHubs] = useState(false);
+  const [showAllStacks, setShowAllStacks] = useState(false);
   const locationBoxRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -244,6 +248,16 @@ export function FilterPanel({
       showAllHubs || idx < QUICK_HUB_PREVIEW_LIMIT || isQuickHubSelected(place),
   );
   const hasHiddenQuickHubs = QUICK_HUB_CHIPS.length > QUICK_HUB_PREVIEW_LIMIT;
+
+  const baseTechStacks = showAllStacks
+    ? CORE_TECH_STACKS
+    : FEATURED_TECH_STACKS;
+  const visibleTechStacks = [
+    ...baseTechStacks,
+    ...filters.techStacks.filter(
+      (selected) => !baseTechStacks.includes(selected),
+    ),
+  ];
 
   const handlePickPlace = (place: Pick<IndiaPlace, 'name' | 'lat' | 'lng'>) => {
     const display =
@@ -676,11 +690,18 @@ export function FilterPanel({
 
         {/* Tech Stack */}
         <div>
-          <span className="block text-xs font-semibold text-[var(--jm-text-primary)] mb-2.5">
-            Tech Stack
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {TECH_STACK_OPTIONS.map((stack) => {
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <span className="block text-xs font-semibold text-[var(--jm-text-primary)]">
+              Tech Stack
+            </span>
+            {filters.techStacks.length > 0 && (
+              <span className="text-[11px] font-medium text-[var(--jm-text-muted)] tabular-nums">
+                {filters.techStacks.length} selected
+              </span>
+            )}
+          </div>
+          <div id="jm-tech-stack-options" className="flex flex-wrap gap-1.5">
+            {visibleTechStacks.map((stack) => {
               const active = filters.techStacks.includes(stack);
               return (
                 <button
@@ -699,6 +720,23 @@ export function FilterPanel({
               );
             })}
           </div>
+          <button
+            type="button"
+            onClick={() => setShowAllStacks((prev) => !prev)}
+            aria-expanded={showAllStacks}
+            aria-controls="jm-tech-stack-options"
+            className="mt-2 inline-flex items-center gap-1 rounded-lg px-1 py-1 text-xs font-semibold text-[var(--jm-accent-text)] hover:underline cursor-pointer"
+          >
+            {showAllStacks
+              ? 'Show fewer stacks'
+              : `Show all ${CORE_TECH_STACKS.length} stacks`}
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                showAllStacks ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
         </div>
 
         {/* Experience Level */}

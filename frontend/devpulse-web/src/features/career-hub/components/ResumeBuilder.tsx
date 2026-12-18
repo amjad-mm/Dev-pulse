@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Download, FileText, Plus, Trash2, X } from 'lucide-react';
+import { CORE_TECH_STACKS } from '@/shared/constants/tech-stacks';
 
 export interface ResumeEducationItem {
   id: string;
@@ -368,6 +369,26 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
     setDraft((prev) => ({ ...prev, [key]: value }));
   };
 
+  const selectedSkillKeys = useMemo(
+    () => new Set(skillsList.map((skill) => skill.toLowerCase())),
+    [skillsList],
+  );
+
+  const toggleSkill = (skill: string) => {
+    const key = skill.toLowerCase();
+    setDraft((prev) => {
+      const current = prev.skillsText
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+      const exists = current.some((item) => item.toLowerCase() === key);
+      const next = exists
+        ? current.filter((item) => item.toLowerCase() !== key)
+        : [...current, skill];
+      return { ...prev, skillsText: next.join(', ') };
+    });
+  };
+
   const handleDownloadPdf = () => {
     const win = window.open('', '_blank', 'width=860,height=1040');
     if (!win) return;
@@ -574,6 +595,42 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({
               value={draft.skillsText}
               onChange={(e) => updateField('skillsText', e.target.value)}
             />
+            <div
+              role="group"
+              aria-label="Quick-toggle skills"
+              className="flex flex-wrap gap-1.5 pt-0.5"
+            >
+              {CORE_TECH_STACKS.map((skill) => {
+                const active = selectedSkillKeys.has(skill.toLowerCase());
+                return (
+                  <button
+                    key={skill}
+                    type="button"
+                    onClick={() => toggleSkill(skill)}
+                    aria-pressed={active}
+                    className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer hover:brightness-95"
+                    style={
+                      active
+                        ? {
+                            background: 'var(--dp-accent)',
+                            borderColor: 'var(--dp-accent)',
+                            color: '#fffdf9',
+                          }
+                        : {
+                            background: 'var(--dp-card-bg-solid)',
+                            borderColor: 'var(--dp-inset-border)',
+                            color: 'var(--dp-text-secondary)',
+                          }
+                    }
+                  >
+                    {active && (
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    {skill}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Projects */}
