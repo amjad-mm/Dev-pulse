@@ -154,7 +154,7 @@
   --color-danger-strong: #b91c1c;
 }
 
-/* === 1. CURSOR-TRACKING RICH GLOW PILL BUTTON (ZERO AUTO-SPIN) === */
+/* === 1. AI BUTTON — NEUTRAL REST + BIDIRECTIONAL DIFFUSED HOVER AURA === */
 .ai-mode-btn {
   position: relative;
   display: inline-flex;
@@ -167,7 +167,7 @@
   outline: none;
   isolation: isolate;
   cursor: pointer;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, box-shadow 200ms ease;
 }
 
 .ai-mode-btn:disabled {
@@ -175,53 +175,113 @@
   cursor: not-allowed;
 }
 
-/* Rich outer diffused glow strictly centered on mouse cursor (--mx, --my) */
-.ai-mode-btn .ai-glow-halo {
-  position: absolute;
-  inset: -6px;
-  border-radius: inherit;
-  background: radial-gradient(
-    115px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(66, 133, 244, 0.92) 0%,
-    rgba(234, 67, 53, 0.72) 34%,
-    rgba(251, 188, 5, 0.62) 64%,
-    rgba(52, 168, 83, 0.52) 86%,
-    transparent 100%
-  );
-  filter: blur(11px);
-  opacity: 0;
-  z-index: 0;
-  transition: opacity 200ms ease;
-  pointer-events: none;
+/* Clean neutral / obsidian tactile shell at rest. No pulsing, no rainbow. */
+html .dp-ai-glow.ai-mode-btn {
+  --aura-shift-x: 0px;
+  background-color: #17191f;
+  background-image: linear-gradient(180deg, #23262e 0%, #17191f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.42),
+    0 1px 2px rgba(15, 23, 42, 0.22);
+  overflow: visible;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    background-color 200ms ease;
 }
 
-/* Bold 2.5px localized luminous border rim centered on mouse cursor (--mx, --my) */
-.ai-mode-btn .ai-glow-border {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    95px circle at var(--mx, 50%) var(--my, 50%),
-    #4285f4 0%,
-    #ea4335 34%,
-    #fbbc05 66%,
-    #34a853 88%,
-    transparent 100%
-  );
-  opacity: 0;
-  z-index: 1;
-  transition: opacity 160ms ease;
-  pointer-events: none;
+html .dp-ai-glow.ai-mode-btn[data-active="true"] {
+  background-color: #14161b;
+  background-image: linear-gradient(180deg, #262a33 0%, #14161b 100%);
 }
 
-.ai-mode-btn:not(:disabled):hover .ai-glow-border,
-.ai-mode-btn:not(:disabled):focus-visible .ai-glow-border {
+html[data-theme="dark"] .dp-ai-glow.ai-mode-btn {
+  background-color: #111216;
+  background-image: linear-gradient(180deg, #242731 0%, #111216 100%);
+}
+
+/* Two side-anchored bloom layers: left sapphire/cyan/indigo, right
+   coral/indigo/cyan. Both stay hidden at rest and blur softly outside the
+   pill (~32–44px total spread) only on hover/focus-visible. */
+.dp-ai-glow::before,
+.dp-ai-glow::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  z-index: -1;
+  width: 52%;
+  height: calc(100% + 22px);
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity, transform;
+  transition:
+    opacity 240ms ease,
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dp-ai-glow::before {
+  left: -14px;
+  background:
+    radial-gradient(
+      ellipse 78% 72% at 32% 50%,
+      rgba(59, 130, 246, 0.78) 0%,
+      rgba(6, 182, 212, 0.5) 40%,
+      rgba(139, 92, 246, 0.28) 64%,
+      rgba(139, 92, 246, 0) 80%
+    ),
+    radial-gradient(
+      ellipse 66% 62% at 62% 50%,
+      rgba(6, 182, 212, 0.42) 0%,
+      rgba(6, 182, 212, 0) 72%
+    );
+  filter: blur(18px);
+  transform: translate(calc(-6px + var(--aura-shift-x, 0px)), -50%) scale(0.94);
+}
+
+.dp-ai-glow::after {
+  right: -14px;
+  background:
+    radial-gradient(
+      ellipse 78% 72% at 68% 50%,
+      rgba(249, 115, 22, 0.68) 0%,
+      rgba(139, 92, 246, 0.46) 40%,
+      rgba(6, 182, 212, 0.28) 64%,
+      rgba(6, 182, 212, 0) 80%
+    ),
+    radial-gradient(
+      ellipse 66% 62% at 38% 50%,
+      rgba(139, 92, 246, 0.4) 0%,
+      rgba(139, 92, 246, 0) 72%
+    );
+  filter: blur(26px);
+  transform: translate(calc(6px + var(--aura-shift-x, 0px)), -50%) scale(0.94);
+}
+
+/* Bloom only when cursor glow is enabled and motion is not reduced. */
+html[data-cursor-glow="on"]:not([data-reduce-motion="true"])
+  .dp-ai-glow:not(:disabled):hover::before,
+html[data-cursor-glow="on"]:not([data-reduce-motion="true"])
+  .dp-ai-glow:not(:disabled):focus-visible::before {
   opacity: 1;
+  transform: translate(calc(-6px + var(--aura-shift-x, 0px)), -50%) scale(1);
 }
 
-.ai-mode-btn:not(:disabled):hover .ai-glow-halo,
-.ai-mode-btn:not(:disabled):focus-visible .ai-glow-halo {
-  opacity: 0.85;
+html[data-cursor-glow="on"]:not([data-reduce-motion="true"])
+  .dp-ai-glow:not(:disabled):hover::after,
+html[data-cursor-glow="on"]:not([data-reduce-motion="true"])
+  .dp-ai-glow:not(:disabled):focus-visible::after {
+  opacity: 1;
+  transform: translate(calc(6px + var(--aura-shift-x, 0px)), -50%) scale(1);
+}
+
+html[data-reduce-motion="true"] .dp-ai-glow::before,
+html[data-reduce-motion="true"] .dp-ai-glow::after,
+html[data-cursor-glow="off"] .dp-ai-glow::before,
+html[data-cursor-glow="off"] .dp-ai-glow::after {
+  opacity: 0 !important;
+  transition: none !important;
 }
 
 .ai-mode-btn:not(:disabled):hover {
@@ -232,7 +292,20 @@
   transform: translateY(0);
 }
 
-/* Pure solid #ffffff interior — ZERO color ever leaks inside */
+html[data-reduce-motion="true"] .dp-ai-glow:not(:disabled):hover {
+  transform: none;
+}
+
+/* Keep the neutral tactile shadow even when Career Hub passes .ch-ai-glow. */
+html .dp-ai-glow.ai-mode-btn:not(:disabled):hover,
+html .dp-ai-glow.ai-mode-btn:not(:disabled):focus-visible {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.42),
+    0 2px 6px rgba(15, 23, 42, 0.24);
+}
+
+/* Clean solid interior — no glow leaks inside the button label. */
 .ai-mode-btn-inner {
   position: relative;
   z-index: 2;
@@ -248,6 +321,13 @@
   letter-spacing: -0.01em;
   line-height: 1.1;
   white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="dark"] .dp-ai-glow .ai-mode-btn-inner {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 /* === 2. CURSOR-TRACKING RICH GLOW RESUME BOX (NO INFINITE SPIN) === */

@@ -35,8 +35,16 @@ export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
       const el = btnRef.current;
       if (el) {
         const rect = el.getBoundingClientRect();
-        el.style.setProperty('--mx', `${Math.round(e.clientX - rect.left)}px`);
-        el.style.setProperty('--my', `${Math.round(e.clientY - rect.top)}px`);
+        const width = Math.max(1, rect.width);
+        const x = Math.round(e.clientX - rect.left);
+        const y = Math.round(e.clientY - rect.top);
+        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / width));
+        el.style.setProperty('--mx', `${x}px`);
+        el.style.setProperty('--my', `${y}px`);
+        el.style.setProperty(
+          '--aura-shift-x',
+          `${((ratio - 0.5) * 16).toFixed(2)}px`,
+        );
       }
       onPointerMove?.(e);
     },
@@ -62,11 +70,9 @@ export const HoverNeonAIButton: React.FC<HoverNeonAIButtonProps> = ({
       disabled={disabled || loading}
       data-active={active ? 'true' : 'false'}
       onPointerMove={handlePointerMove}
-      className={`ai-mode-btn ${fullWidth ? 'w-full' : ''} ${cleanClassName}`.trim()}
+      className={`ai-mode-btn dp-ai-glow ${fullWidth ? 'w-full' : ''} ${cleanClassName}`.trim()}
       {...props}
     >
-      <span aria-hidden="true" className="ai-glow-halo" />
-      <span aria-hidden="true" className="ai-glow-border" />
       <span className={`ai-mode-btn-inner ${SIZE_CLASSES[size]}`}>
         {loading ? (
           <span

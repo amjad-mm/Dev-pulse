@@ -4,9 +4,10 @@ import {
 } from './supabase-client';
 
 export interface CareerAiMeta {
-  source: 'live-ai';
+  source: 'live-ai' | 'fallback';
   provider?: string;
   model?: string;
+  warning?: string;
   antiSlopVerified: boolean;
 }
 
@@ -116,6 +117,88 @@ export function resetCareerAiSession(): void {
   edgeUnavailableInSession = false;
 }
 
+const AI_CLIENT_TIMEOUT_MS = 32_000;
+
+type RemoteMetaFields = {
+  source?: unknown;
+  warning?: unknown;
+  provider?: unknown;
+  model?: unknown;
+  meta?: Partial<CareerAiMeta>;
+};
+
+function buildCareerAiMeta(remote: RemoteMetaFields): CareerAiMeta {
+  const nested =
+    remote.meta && typeof remote.meta === 'object'
+      ? (remote.meta as Record<string, unknown>)
+      : null;
+  const rawSource = remote.source ?? nested?.source;
+  const rawWarning = remote.warning ?? nested?.warning;
+  const rawProvider = remote.provider ?? nested?.provider;
+  const rawModel = remote.model ?? nested?.model;
+  const meta: CareerAiMeta = {
+    source: rawSource === 'fallback' ? 'fallback' : 'live-ai',
+    antiSlopVerified: true,
+  };
+  if (typeof rawProvider === 'string' && rawProvider.trim()) {
+    meta.provider = rawProvider.trim();
+  }
+  if (typeof rawModel === 'string' && rawModel.trim()) {
+    meta.model = rawModel.trim();
+  }
+  if (typeof rawWarning === 'string' && rawWarning.trim()) {
+    meta.warning = rawWarning.trim();
+  }
+  return meta;
+}
+
+async function extractInvokeErrorMessage(error: unknown): Promise<string> {
+  if (!error) return '';
+  if (typeof error === 'string') return error.trim();
+  if (typeof error !== 'object') return '';
+  const record = error as {
+    name?: unknown;
+    message?: unknown;
+    context?: unknown;
+  };
+  const context = record.context;
+  if (
+    context &&
+    typeof context === 'object' &&
+    typeof (context as { clone?: unknown }).clone === 'function' &&
+    typeof (context as { text?: unknown }).text === 'function'
+  ) {
+    try {
+      const raw = await (context as Response).clone().text();
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as {
+            error?: unknown;
+            message?: unknown;
+          };
+          if (
+            typeof parsed.error === 'string' &&
+            parsed.error.trim().length > 0
+          ) {
+            return parsed.error.trim();
+          }
+          if (
+            typeof parsed.message === 'string' &&
+            parsed.message.trim().length > 0
+          ) {
+            return parsed.message.trim();
+          }
+        } catch {
+          return raw.slice(0, 300).trim();
+        }
+      }
+    } catch {
+      // Fall through to the SDK error message.
+    }
+  }
+  return typeof record.message === 'string' ? record.message.trim() : '';
+}
+
 async function invokeCareerAiEdge<T>(
   body: Record<string, unknown>,
 ): Promise<T & { meta?: Partial<CareerAiMeta> }> {
@@ -131,13 +214,56 @@ async function invokeCareerAiEdge<T>(
     );
   }
 
-  let res: { data: unknown; error: { name?: string; message?: string } | null };
+  let accessToken = '';
   try {
-    res = await client.functions.invoke('career-ai', { body });
+    const { data: sessionData, error: sessionError } =
+      await client.auth.getSession();
+    if (sessionError) throw sessionError;
+    accessToken = sessionData.session?.access_token ?? '';
   } catch {
+    accessToken = '';
+  }
+  if (!accessToken) {
+    throw new Error('Please sign in to use AI tools.');
+  }
+
+  const timeoutController = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    timeoutController.abort();
+  }, AI_CLIENT_TIMEOUT_MS);
+
+  let res: {
+    data: unknown;
+    error: { name?: string; message?: string; context?: unknown } | null;
+  };
+  try {
+    res = await client.functions.invoke('career-ai', {
+      body,
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: timeoutController.signal,
+    });
+  } catch (error) {
+    clearTimeout(timeoutId);
+    if (timedOut) {
+      throw new Error(
+        'The AI service took too long to respond. Please try again.',
+      );
+    }
     edgeUnavailableInSession = true;
+    const message = await extractInvokeErrorMessage(error);
     throw new Error(
-      'Unable to reach the AI service. Check your connection and try again.',
+      sanitizeAiProviderMentions(
+        message || 'Unable to reach the AI service. Check your connection and try again.',
+      ),
+    );
+  }
+  clearTimeout(timeoutId);
+
+  if (timedOut) {
+    throw new Error(
+      'The AI service took too long to respond. Please try again.',
     );
   }
 
@@ -151,9 +277,10 @@ async function invokeCareerAiEdge<T>(
         'Unable to reach the AI service. Check your connection and try again.',
       );
     }
+    const message = await extractInvokeErrorMessage(res.error);
     throw new Error(
       sanitizeAiProviderMentions(
-        res.error.message || 'The AI service returned an error. Please try again.',
+        message || 'The AI service returned an error. Please try again.',
       ),
     );
   }
@@ -167,6 +294,9 @@ async function invokeCareerAiEdge<T>(
       sanitizeAiProviderMentions((data as { error: string }).error),
     );
   }
+
+  // A completed edge call proves the service is reachable again.
+  edgeUnavailableInSession = false;
 
   return data as T & { meta?: Partial<CareerAiMeta> };
 }
@@ -214,10 +344,7 @@ export async function runResumeAnalysis(
     recommendations: Array.isArray(remote.recommendations)
       ? remote.recommendations.map(String).filter(Boolean).slice(0, 4)
       : [],
-    meta: {
-      source: 'live-ai',
-      antiSlopVerified: true,
-    },
+    meta: buildCareerAiMeta(remote),
   };
 }
 
@@ -252,10 +379,7 @@ export async function runTailorCV(
 
   return {
     bullets: cleanBullets,
-    meta: {
-      source: 'live-ai',
-      antiSlopVerified: true,
-    },
+    meta: buildCareerAiMeta(remote),
   };
 }
 
@@ -290,10 +414,7 @@ export async function runDraftHrEmail(
     subject,
     body,
     tone,
-    meta: {
-      source: 'live-ai',
-      antiSlopVerified: true,
-    },
+    meta: buildCareerAiMeta(remote),
   };
 }
 
@@ -338,9 +459,6 @@ export async function runInterviewPrep(
       Math.max(50, Math.round(remote.skillMatchPct ?? 88)),
     ),
     questions: cleanQ,
-    meta: {
-      source: 'live-ai',
-      antiSlopVerified: true,
-    },
+    meta: buildCareerAiMeta(remote),
   };
 }

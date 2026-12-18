@@ -28,6 +28,7 @@ export const INTERESTED_PLACES_STORAGE_KEY = 'devpulse_interested_places_v1';
 // `devpulse_ai_key_v1:<provider>` and is never copied into settings or Supabase.
 export const AI_MODE_STORAGE_KEY = 'devpulse_ai_mode_v1';
 export const AI_PROVIDER_STORAGE_KEY = 'devpulse_ai_provider_v1';
+export const AI_MODEL_STORAGE_PREFIX = 'devpulse_ai_model_v1:';
 export const AI_KEY_STORAGE_PREFIX = 'devpulse_ai_key_v1:';
 export const AI_SETTINGS_CHANGED_EVENT = 'devpulse:ai-settings-changed';
 
@@ -141,6 +142,7 @@ export interface AiProviderOption {
   label: string;
   shortLabel: string;
   defaultModel: string;
+  models: readonly string[];
 }
 
 export const AI_PROVIDER_OPTIONS: ReadonlyArray<AiProviderOption> = [
@@ -148,21 +150,54 @@ export const AI_PROVIDER_OPTIONS: ReadonlyArray<AiProviderOption> = [
     id: 'gemini',
     label: 'Google Gemini',
     shortLabel: 'Gemini',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-3.5-flash-lite',
+    models: [
+      'gemini-3.5-flash-lite',
+      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+    ],
   },
   {
     id: 'groq',
     label: 'Groq',
     shortLabel: 'Groq',
-    defaultModel: 'llama-3.3-70b-versatile',
+    defaultModel: 'openai/gpt-oss-120b',
+    models: [
+      'openai/gpt-oss-120b',
+      'openai/gpt-oss-20b',
+      'qwen/qwen3.8-27b',
+      'llama-3.3-70b-versatile',
+    ],
   },
   {
     id: 'nvidia',
     label: 'NVIDIA NIM',
     shortLabel: 'NVIDIA',
-    defaultModel: 'meta/llama-3.3-70b-instruct',
+    defaultModel: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    models: [
+      'nvidia/nemotron-3.5-lightning-30b-a3b',
+      'deepseek-ai/deepseek-v4.1-flash',
+      'nvidia/nemotron-3.5-super-vl-120b-a12b',
+      'minimaxai/minimax-m3.1-flash',
+    ],
   },
 ];
+
+/** Saved EOL model IDs that auto-migrate to the provider default on load. */
+const RETIRED_AI_MODELS: ReadonlySet<string> = new Set([
+  'meta/llama-3.3-70b-instruct',
+  'gemini-2.5-flash',
+]);
+
+const AI_MODEL_ID_RE = /^[A-Za-z0-9/_.:-]{1,120}$/;
+
+export function isValidAiModelId(value: string): boolean {
+  return AI_MODEL_ID_RE.test(value.trim());
+}
+
+export function isRetiredAiModel(value: string): boolean {
+  return RETIRED_AI_MODELS.has(value.trim());
+}
 
 export interface AiEngineSettings {
   mode: AiEngineMode;
@@ -191,8 +226,8 @@ export const DEFAULT_LEARNING_HUB_SETTINGS: LearningHubSettings = {
 
 /**
  * Normalizes provider strings, including legacy saved values. Unknown or
- * retired providers (for example the old "openrouter" option) fall back to
- * Google Gemini so existing records always resolve to a supported engine.
+ * retired provider IDs fall back to Google Gemini so existing records always
+ * resolve to a supported engine.
  */
 export function normalizeAiProvider(
   value: unknown,
@@ -261,6 +296,12 @@ export function getAiProviderDefaultModel(
   return getAiProviderOption(provider).defaultModel;
 }
 
+export function getAiProviderModels(
+  provider: AiEngineProvider,
+): readonly string[] {
+  return getAiProviderOption(provider).models;
+}
+
 export function readAiKey(provider: AiEngineProvider | string): string {
   const normalized = normalizeAiProvider(provider);
   return (readStorage(`${AI_KEY_STORAGE_PREFIX}${normalized}`) ?? '').trim();
@@ -288,6 +329,55 @@ export function writeAiKey(
 }
 
 /**
+ * Reads the saved model for a provider. Any saved EOL model (for example
+ * `meta/llama-3.3-70b-instruct` or `gemini-2.5-flash`) or malformed stored ID
+ * is auto-migrated to the provider's current default immediately.
+ */
+export function readAiModel(provider: AiEngineProvider | string): string {
+  const normalized = normalizeAiProvider(provider);
+  const storageKey = `${AI_MODEL_STORAGE_PREFIX}${normalized}`;
+  const defaultModel = getAiProviderDefaultModel(normalized);
+  const stored = (readStorage(storageKey) ?? '').trim();
+  if (!stored) return defaultModel;
+  if (RETIRED_AI_MODELS.has(stored) || !isValidAiModelId(stored)) {
+    writeStorage(storageKey, defaultModel);
+    return defaultModel;
+  }
+  return stored;
+}
+
+/**
+ * Persists a provider model choice. Empty values, retired/EOL models, and
+ * malformed IDs fall back to the provider default.
+ */
+export function writeAiModel(
+  provider: AiEngineProvider | string,
+  model: string,
+): string {
+  const normalized = normalizeAiProvider(provider);
+  const defaultModel = getAiProviderDefaultModel(normalized);
+  const candidate = model.trim();
+  const next =
+    !candidate || RETIRED_AI_MODELS.has(candidate) || !isValidAiModelId(candidate)
+      ? defaultModel
+      : candidate;
+  writeStorage(
+    `${AI_MODEL_STORAGE_PREFIX}${normalized}`,
+    next === defaultModel ? null : next,
+  );
+  notifyAiSettingsChanged();
+  return next;
+}
+
+/** Removes the saved key and any custom model for a provider from this browser. */
+export function deleteAiKey(provider: AiEngineProvider | string): void {
+  const normalized = normalizeAiProvider(provider);
+  writeStorage(`${AI_KEY_STORAGE_PREFIX}${normalized}`, null);
+  writeStorage(`${AI_MODEL_STORAGE_PREFIX}${normalized}`, null);
+  notifyAiSettingsChanged();
+}
+
+/**
  * Reads the device-local AI engine preference (mode + provider only).
  * API keys live under their own legacy key prefix and are fetched separately.
  */
@@ -307,6 +397,10 @@ export function readAiSettings(): AiEngineSettings {
       storedProvider,
       DEFAULT_AI_ENGINE_SETTINGS.provider,
     );
+  }
+  // Auto-migrate any saved EOL model IDs to current defaults on load.
+  for (const option of AI_PROVIDER_OPTIONS) {
+    readAiModel(option.id);
   }
   return { mode, provider };
 }

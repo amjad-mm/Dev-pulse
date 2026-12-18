@@ -11,12 +11,14 @@ const CLOUDFLARE_PREVIEW_ORIGIN_RE =
   /^https:\/\/[a-z0-9-]+\.devpulse-web\.pages\.dev$/;
 
 const MAX_BODY_BYTES = 64 * 1024;
-const GEMINI_TIMEOUT_MS = 30_000;
-const GROQ_TIMEOUT_MS = 30_000;
-const NVIDIA_TIMEOUT_MS = 45_000;
+const CHAT_TIMEOUT_MS = 25_000;
 const VERIFY_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_TOKENS = 1400;
 const MAX_MAX_TOKENS = 4096;
+
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 25;
+const userRateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 type ProviderId = "gemini" | "groq" | "nvidia";
 type ProxyMode = "chat" | "verify";
@@ -34,10 +36,35 @@ const SUPPORTED_PROVIDERS: ReadonlySet<ProviderId> = new Set([
 ]);
 
 const DEFAULT_MODELS: Record<ProviderId, string> = {
-  gemini: "gemini-2.5-flash",
-  groq: "llama-3.3-70b-versatile",
-  nvidia: "meta/llama-3.3-70b-instruct",
+  gemini: "gemini-3.5-flash-lite",
+  groq: "openai/gpt-oss-120b",
+  nvidia: "nvidia/nemotron-3.5-lightning-30b-a3b",
 };
+
+const ACTIVE_MODELS: Record<ProviderId, readonly string[]> = {
+  gemini: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"],
+  groq: [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b",
+    "llama-3.3-70b-versatile",
+  ],
+  nvidia: [
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "deepseek-ai/deepseek-v4.1-flash",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "minimaxai/minimax-m3.1-flash",
+  ],
+};
+
+// Retired/EOL model IDs are migrated to the provider's current default instead
+// of being forwarded upstream.
+const RETIRED_MODELS: ReadonlySet<string> = new Set([
+  "meta/llama-3.3-70b-instruct",
+  "gemini-2.5-flash",
+]);
+
+const MODEL_ID_RE = /^[A-Za-z0-9/_.:-]{1,120}$/;
 
 const PROVIDER_LABELS: Record<ProviderId, string> = {
   gemini: "Google Gemini",
@@ -144,6 +171,83 @@ function clampNumber(
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
   return Math.min(max, Math.max(min, value));
 }
+
+function checkUserRateLimit(userId: string): {
+  allowed: boolean;
+  retryAfterSec: number;
+} {
+  const now = Date.now();
+  if (userRateBuckets.size > 500) {
+    for (const [key, entry] of userRateBuckets.entries()) {
+      if (entry.resetAt <= now) userRateBuckets.delete(key);
+    }
+  }
+
+  const existing = userRateBuckets.get(userId);
+  if (!existing || existing.resetAt <= now) {
+    userRateBuckets.set(userId, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+
+  if (existing.count >= RATE_LIMIT_MAX_REQUESTS) {
+    const retryAfterSec = Math.max(
+      1,
+      Math.ceil((existing.resetAt - now) / 1000),
+    );
+    return { allowed: false, retryAfterSec };
+  }
+
+  existing.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+/**
+ * Resolves and strictly sanitizes the requested model ID. Only safe model-ID
+ * characters are accepted, unknown custom IDs stay allowed, and retired/EOL
+ * IDs are migrated to the provider's current default.
+ */
+function resolveModel(raw: unknown, provider: ProviderId): string {
+  const defaultModel = DEFAULT_MODELS[provider];
+  if (typeof raw !== "string" || !raw.trim()) return defaultModel;
+  const candidate = raw.trim();
+  if (!MODEL_ID_RE.test(candidate)) {
+    throw new ProxyError(
+      "Invalid model ID. Use letters, numbers, / - _ . : only (max 120 characters).",
+      400,
+    );
+  }
+  if (RETIRED_MODELS.has(candidate)) {
+    return ACTIVE_MODELS[provider].includes(defaultModel)
+      ? defaultModel
+      : (ACTIVE_MODELS[provider][0] ?? defaultModel);
+  }
+  return candidate;
+}
+
+/** Strict AbortController-based upstream fetch timeout. */
+async function fetchWithTimeout(
+  input: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(1, timeoutMs));
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function retiredModelError(provider: ProviderId, model: string): ProxyError {
+  return new ProxyError(
+    `${PROVIDER_LABELS[provider]} model "${model}" is retired. Pick another model in Settings → AI Engine.`,
+    410,
+  );
+}
+
+const RETIRED_MESSAGE_RE =
+  /\b(retired|deprecated|decommissioned|no longer (?:available|supported))\b/i;
 
 function stripReasoningTags(text: string): string {
   return text
@@ -276,20 +380,23 @@ async function callOpenAiCompatible(
 
   let res: Response;
   try {
-    res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+    res = await fetchWithTimeout(
+      endpoint,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature,
+          max_tokens: maxTokens,
+        }),
       },
-      signal: AbortSignal.timeout(timeoutMs),
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature,
-        max_tokens: maxTokens,
-      }),
-    });
+      timeoutMs,
+    );
   } catch (error) {
     const timedOut =
       error instanceof Error &&
@@ -303,7 +410,18 @@ async function callOpenAiCompatible(
   }
 
   if (!res.ok) {
+    if (res.status === 410) {
+      try {
+        await res.body?.cancel();
+      } catch {
+        // The upstream error body is not surfaced for retired models.
+      }
+      throw retiredModelError(provider, model);
+    }
     const message = await readProviderError(res, apiKey, provider);
+    if (RETIRED_MESSAGE_RE.test(message)) {
+      throw retiredModelError(provider, model);
+    }
     throw new ProxyError(message, 502);
   }
 
@@ -359,14 +477,14 @@ async function callGemini(
 
   let res: Response;
   try {
-    res = await fetch(
+    res = await fetchWithTimeout(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(timeoutMs),
         body: JSON.stringify(body),
       },
+      timeoutMs,
     );
   } catch (error) {
     const timedOut =
@@ -381,7 +499,18 @@ async function callGemini(
   }
 
   if (!res.ok) {
+    if (res.status === 410) {
+      try {
+        await res.body?.cancel();
+      } catch {
+        // The upstream error body is not surfaced for retired models.
+      }
+      throw retiredModelError("gemini", model);
+    }
     const message = await readProviderError(res, apiKey, "gemini");
+    if (RETIRED_MESSAGE_RE.test(message)) {
+      throw retiredModelError("gemini", model);
+    }
     throw new ProxyError(message, 502);
   }
 
@@ -511,6 +640,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // Verify the caller's Supabase session JWT before touching any provider.
+  let userId = "";
   try {
     const userClient = createClient(supabaseUrl, supabaseAnonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -525,11 +655,26 @@ Deno.serve(async (req: Request) => {
         corsHeaders,
       );
     }
+    userId = userData.user.id;
   } catch {
     return jsonResponse(
       { ok: false, error: "Invalid or expired session." },
       401,
       corsHeaders,
+    );
+  }
+
+  // Per-user in-memory rate limit: 25 requests/min per authenticated user.
+  const rate = checkUserRateLimit(userId);
+  if (!rate.allowed) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "Too many requests. Please wait a moment and try again.",
+      },
+      429,
+      corsHeaders,
+      { "Retry-After": String(rate.retryAfterSec) },
     );
   }
 
@@ -612,10 +757,22 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  const model =
-    typeof body.model === "string" && body.model.trim()
-      ? body.model.trim().slice(0, 160)
-      : DEFAULT_MODELS[provider];
+  let model: string;
+  try {
+    model = resolveModel(body.model, provider);
+  } catch (error) {
+    return jsonResponse(
+      {
+        ok: false,
+        error:
+          error instanceof ProxyError
+            ? error.message
+            : "Invalid model ID.",
+      },
+      error instanceof ProxyError ? error.status : 400,
+      corsHeaders,
+    );
+  }
 
   if (mode === "verify") {
     try {
@@ -636,7 +793,11 @@ Deno.serve(async (req: Request) => {
         error instanceof ProxyError
           ? redactKey(error.message, apiKey)
           : `${PROVIDER_LABELS[provider]} key verification failed.`;
-      return jsonResponse({ ok: false, error: message }, 200, corsHeaders);
+      // Retired models get an explicit HTTP 410 so clients can prompt the user
+      // to pick another model in Settings → AI Engine.
+      const status =
+        error instanceof ProxyError && error.status === 410 ? 410 : 200;
+      return jsonResponse({ ok: false, error: message }, status, corsHeaders);
     }
   }
 
@@ -653,12 +814,6 @@ Deno.serve(async (req: Request) => {
   const maxTokens = Math.round(
     clampNumber(body.maxTokens, 1, MAX_MAX_TOKENS, DEFAULT_MAX_TOKENS),
   );
-  const timeoutMs =
-    provider === "gemini"
-      ? GEMINI_TIMEOUT_MS
-      : provider === "groq"
-        ? GROQ_TIMEOUT_MS
-        : NVIDIA_TIMEOUT_MS;
 
   try {
     const text = await callProvider(
@@ -669,7 +824,7 @@ Deno.serve(async (req: Request) => {
       prompt.conversation,
       temperature,
       maxTokens,
-      timeoutMs,
+      CHAT_TIMEOUT_MS,
       true,
     );
     return jsonResponse({ ok: true, text, provider, model }, 200, corsHeaders);
@@ -678,6 +833,8 @@ Deno.serve(async (req: Request) => {
       error instanceof ProxyError
         ? redactKey(error.message, apiKey)
         : `${PROVIDER_LABELS[provider]} request failed.`;
-    return jsonResponse({ ok: false, error: message }, 502, corsHeaders);
+    const status =
+      error instanceof ProxyError && error.status === 410 ? 410 : 502;
+    return jsonResponse({ ok: false, error: message }, status, corsHeaders);
   }
 });
