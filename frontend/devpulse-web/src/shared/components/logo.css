@@ -1,0 +1,43 @@
+/* ============================================================================
+   Official DevPulse logo lockup (supplied asset, transparency preserved).
+   Dark surfaces get a light backing plaque so the charcoal wordmark remains
+   legible without recoloring the artwork.
+   ============================================================================ */
+
+.dp-brand-logo {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background-color: transparent;
+  transition:
+    background-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.dp-brand-logo img {
+  display: block;
+  width: auto;
+  height: var(--dp-logo-height, 28px);
+  max-width: none;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dp-brand-logo--on-dark,
+[data-theme='dark'] .dp-brand-logo,
+.dark .dp-brand-logo {
+  background-color: #f7f4ef;
+  box-shadow:
+    0 8px 18px -10px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-brand-logo {
+    transition: none;
+  }
+}

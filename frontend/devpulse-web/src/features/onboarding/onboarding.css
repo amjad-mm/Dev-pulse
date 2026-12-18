@@ -80,13 +80,6 @@
   line-height: 1;
 }
 
-.dp-onboarding-logo {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  flex-shrink: 0;
-}
-
 /* -------------------------------- stage ---------------------------------- */
 
 .dp-onboarding-stage {

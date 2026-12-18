@@ -1,5 +1,5 @@
 /* ============================================================================
-   AuthCompanionHero — sculpted Lv.1 Circuit Sprout Cube
+   AuthCompanionHero — DevPulse robot
    ============================================================================ */
 
 .dp-companion {
@@ -15,11 +15,33 @@
 
 .dp-companion--hero {
   width: min(76%, clamp(212px, 24vw, 316px));
+  --dp-motion-scale: 1;
 }
 
 .dp-companion--compact {
   width: var(--dp-companion-size, 112px);
   gap: 0;
+  --dp-motion-scale: 0.55;
+}
+
+/* Compact robots sit on light auth cards, so carry the reference's dark
+   obsidian backdrop with them to keep the white robot legible. */
+.dp-companion--compact .dp-companion-stage {
+  border-radius: 31%;
+  background:
+    radial-gradient(
+      circle at 50% 46%,
+      rgba(232, 99, 43, 0.32),
+      transparent 64%
+    ),
+    linear-gradient(160deg, #1c1d21 0%, #101114 68%, #0b0c0e 100%);
+  box-shadow:
+    0 12px 24px -12px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.dp-companion--compact .dp-companion-svg {
+  width: 84%;
 }
 
 .dp-companion-stage {
@@ -29,6 +51,8 @@
   justify-content: center;
   width: 100%;
   aspect-ratio: 1 / 1;
+  perspective: 900px;
+  perspective-origin: 50% 45%;
 }
 
 .dp-companion-aura {
@@ -38,10 +62,9 @@
   border-radius: 9999px;
   background: radial-gradient(
     circle at 50% 48%,
-    rgba(255, 246, 230, 0.62) 0%,
-    rgba(217, 83, 30, 0.2) 42%,
-    rgba(74, 160, 84, 0.12) 66%,
-    transparent 76%
+    rgba(255, 250, 242, 0.55) 0%,
+    rgba(217, 83, 30, 0.22) 44%,
+    transparent 74%
   );
   filter: blur(10px);
   pointer-events: none;
@@ -53,10 +76,9 @@
 .dark .dp-companion-aura {
   background: radial-gradient(
     circle at 50% 48%,
-    rgba(255, 246, 230, 0.24) 0%,
-    rgba(232, 99, 43, 0.24) 42%,
-    rgba(74, 160, 84, 0.14) 66%,
-    transparent 76%
+    rgba(255, 246, 230, 0.2) 0%,
+    rgba(232, 99, 43, 0.24) 44%,
+    transparent 74%
   );
 }
 
@@ -67,6 +89,67 @@
   width: 100%;
   height: auto;
   overflow: visible;
+  transform: rotateX(calc(var(--dp-tilt-x, 0deg) * var(--dp-motion-scale, 1)))
+    rotateY(calc(var(--dp-tilt-y, 0deg) * var(--dp-motion-scale, 1)))
+    translate3d(
+      calc(var(--dp-shift-x, 0px) * var(--dp-motion-scale, 1)),
+      calc(var(--dp-shift-y, 0px) * var(--dp-motion-scale, 1)),
+      0
+    );
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 0 12px rgba(255, 246, 232, 0.2))
+    drop-shadow(0 0 26px rgba(232, 99, 43, 0.14));
+  will-change: transform;
+}
+
+/* The whole robot leans toward the cursor as one unit. */
+.dp-companion-face {
+  transform-box: view-box;
+  transform-origin: 120px 132px;
+  transform: rotate(calc(var(--dp-head-tilt, 0deg) * var(--dp-motion-scale, 1)))
+    translate(
+      calc(var(--dp-head-shift-x, 0px) * var(--dp-motion-scale, 1)),
+      calc(var(--dp-head-shift-y, 0px) * var(--dp-motion-scale, 1))
+    );
+  will-change: transform;
+}
+
+/* The shadow drifts opposite the mascot to sell depth without moving the floor. */
+.dp-companion-shadow-anchor {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translateX(
+    calc(var(--dp-shadow-x, 0px) * var(--dp-motion-scale, 1))
+  );
+  will-change: transform;
+}
+
+/* Soft cursor-following spotlight across the left auth panel. */
+.auth-hero-spotlight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  width: clamp(360px, 44vw, 620px);
+  aspect-ratio: 1 / 1;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle closest-side,
+    rgba(255, 172, 118, 0.22) 0%,
+    rgba(232, 99, 43, 0.13) 38%,
+    rgba(232, 99, 43, 0) 72%
+  );
+  transform: translate3d(var(--dp-spot-x, 0px), var(--dp-spot-y, 0px), 0)
+    translate(-50%, -50%);
+  transition: opacity 600ms ease;
+  will-change: transform, opacity;
+  mix-blend-mode: screen;
+}
+
+aside[data-pointer-active='true'] > .auth-hero-spotlight {
+  opacity: 1;
 }
 
 .dp-companion-tag {
@@ -119,12 +202,12 @@
 @keyframes dp-companion-shadow {
   0%,
   100% {
-    opacity: 0.16;
+    opacity: 0.32;
     transform: scaleX(1);
   }
   50% {
-    opacity: 0.08;
-    transform: scaleX(0.84);
+    opacity: 0.16;
+    transform: scaleX(0.86);
   }
 }
 
@@ -132,6 +215,7 @@
   animation: dp-companion-shadow 6.2s ease-in-out infinite;
   transform-box: fill-box;
   transform-origin: center;
+  filter: blur(5px);
 }
 
 @keyframes dp-companion-sway {
@@ -144,10 +228,10 @@
   }
 }
 
-.dp-companion-sprout {
+.dp-companion-antenna {
   animation: dp-companion-sway 4.6s ease-in-out infinite;
   transform-box: view-box;
-  transform-origin: 110px 68px;
+  transform-origin: 46px 56px;
 }
 
 @keyframes dp-companion-blink {
@@ -186,39 +270,6 @@
   will-change: transform;
 }
 
-.dp-companion-mouth--smile {
-  opacity: 1;
-  transition: opacity 160ms ease;
-}
-
-.dp-companion-mouth--o {
-  opacity: 0;
-  transition: opacity 160ms ease;
-}
-
-.dp-companion[data-look="away"] .dp-companion-mouth--smile {
-  opacity: 0;
-}
-
-.dp-companion[data-look="away"] .dp-companion-mouth--o {
-  opacity: 1;
-}
-
-@keyframes dp-companion-circuit-pulse {
-  0%,
-  100% {
-    opacity: 0.68;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.dp-companion-circuits {
-  animation: dp-companion-circuit-pulse 4.4s ease-in-out infinite;
-  filter: drop-shadow(0 0 3px rgba(217, 83, 30, 0.55));
-}
-
 @keyframes dp-companion-aura {
   0%,
   100% {
@@ -243,16 +294,13 @@
 
 [data-reduce-motion="true"] .dp-companion-float,
 [data-reduce-motion="true"] .dp-companion-shadow,
-[data-reduce-motion="true"] .dp-companion-sprout,
+[data-reduce-motion="true"] .dp-companion-antenna,
 [data-reduce-motion="true"] .dp-companion-eye,
-[data-reduce-motion="true"] .dp-companion-aura,
-[data-reduce-motion="true"] .dp-companion-circuits {
+[data-reduce-motion="true"] .dp-companion-aura {
   animation: none !important;
 }
 
-[data-reduce-motion="true"] .dp-companion-eyes,
-[data-reduce-motion="true"] .dp-companion-mouth--smile,
-[data-reduce-motion="true"] .dp-companion-mouth--o {
+[data-reduce-motion="true"] .dp-companion-eyes {
   transition: none !important;
 }
 
@@ -260,19 +308,43 @@
   will-change: auto;
 }
 
+[data-reduce-motion="true"] .dp-companion-svg,
+[data-reduce-motion="true"] .dp-companion-face,
+[data-reduce-motion="true"] .dp-companion-shadow-anchor {
+  transform: none;
+}
+
+[data-reduce-motion="true"] .auth-hero-spotlight {
+  display: none;
+}
+
+/* Touch devices keep the idle animation but drop cursor tracking entirely. */
+@media (hover: none), (pointer: coarse) {
+  .auth-hero-spotlight {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dp-companion-float,
   .dp-companion-shadow,
-  .dp-companion-sprout,
+  .dp-companion-antenna,
   .dp-companion-eye,
-  .dp-companion-aura,
-  .dp-companion-circuits {
+  .dp-companion-aura {
     animation: none !important;
   }
 
-  .dp-companion-eyes,
-  .dp-companion-mouth--smile,
-  .dp-companion-mouth--o {
+  .dp-companion-eyes {
     transition: none !important;
+  }
+
+  .dp-companion-svg,
+  .dp-companion-face,
+  .dp-companion-shadow-anchor {
+    transform: none;
+  }
+
+  .auth-hero-spotlight {
+    display: none;
   }
 }
