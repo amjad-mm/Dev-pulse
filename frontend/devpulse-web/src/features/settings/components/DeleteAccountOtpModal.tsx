@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  Eye,
+  EyeOff,
   Loader2,
   Mail,
   ShieldCheck,
@@ -28,8 +30,6 @@ type DeleteMode = 'password' | 'otp';
 
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 60;
-const OTP_FALLBACK_LABEL =
-  'Signed up with Google/GitHub or forgot password? Verify with email code';
 
 function maskEmail(email: string): string {
   const [local, domain] = email.split('@');
@@ -77,13 +77,19 @@ export function DeleteAccountOtpModal({
 }: DeleteAccountOtpModalProps) {
   const navigate = useNavigate();
   const { pushToast } = useDevPulse();
-  const { signOut } = useAuth();
-  const [mode, setMode] = useState<DeleteMode>('password');
+  const { signOut, signInProvider, signupMethod } = useAuth();
+  const isOAuthOnlyUser =
+    (signInProvider === 'google' || signInProvider === 'github') &&
+    signupMethod !== 'password';
+  const defaultMode: DeleteMode = isOAuthOnlyUser ? 'otp' : 'password';
+  const [mode, setMode] = useState<DeleteMode>(defaultMode);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [digits, setDigits] = useState<string[]>(() =>
     Array.from({ length: OTP_LENGTH }, () => ''),
   );
   const [sending, setSending] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,13 +102,15 @@ export function DeleteAccountOtpModal({
 
   useEffect(() => {
     if (!open) return;
-    setMode('password');
+    setMode(defaultMode);
     setPassword('');
+    setShowPassword(false);
     setDigits(Array.from({ length: OTP_LENGTH }, () => ''));
     setError(null);
     setNotice(null);
     setResendIn(0);
     setSending(false);
+    setOtpSent(false);
     setSubmitting(false);
     setVerifying(false);
     const timer = window.setTimeout(() => passwordRef.current?.focus(), 40);
@@ -118,10 +126,17 @@ export function DeleteAccountOtpModal({
   }, [resendIn]);
 
   useEffect(() => {
-    if (!open || mode !== 'otp') return;
-    const timer = window.setTimeout(() => inputsRef.current[0]?.focus(), 40);
-    return () => window.clearTimeout(timer);
-  }, [open, mode]);
+    if (!open) return;
+    if (mode === 'password') {
+      const timer = window.setTimeout(() => passwordRef.current?.focus(), 40);
+      return () => window.clearTimeout(timer);
+    }
+    if (otpSent) {
+      const timer = window.setTimeout(() => inputsRef.current[0]?.focus(), 40);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [open, mode, otpSent]);
 
   useEffect(() => {
     if (!open) return;
@@ -131,6 +146,9 @@ export function DeleteAccountOtpModal({
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose, busy]);
+
+  // Keep defaultMode dependency explicit for modal reopen reset.
+  void defaultMode;
 
   const completeDeletion = async () => {
     clearDeviceLocalCache();
@@ -168,6 +186,7 @@ export function DeleteAccountOtpModal({
       });
       if (sendError) throw sendError;
       setMode('otp');
+      setOtpSent(true);
       setDigits(Array.from({ length: OTP_LENGTH }, () => ''));
       setResendIn(RESEND_SECONDS);
       setNotice(`We sent a 6-digit code to ${maskEmail(email)}.`);
@@ -296,13 +315,10 @@ export function DeleteAccountOtpModal({
     if (lastIndex >= 0) inputsRef.current[lastIndex]?.focus();
   };
 
-  const backToPassword = () => {
-    setMode('password');
-    setPassword('');
-    setDigits(Array.from({ length: OTP_LENGTH }, () => ''));
+  const switchMode = (nextMode: DeleteMode) => {
+    if (busy || nextMode === mode) return;
+    setMode(nextMode);
     setError(null);
-    setNotice(null);
-    setResendIn(0);
   };
 
   if (!open) return null;
@@ -356,6 +372,41 @@ export function DeleteAccountOtpModal({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div
+            className="dp-inset mb-4 flex gap-1.5 rounded-full p-1"
+            role="tablist"
+            aria-label="Delete account verification method"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'password'}
+              disabled={busy}
+              onClick={() => switchMode('password')}
+              className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                mode === 'password'
+                  ? 'bg-[var(--dp-accent)] text-white shadow-sm'
+                  : 'text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]'
+              }`}
+            >
+              Password
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'otp'}
+              disabled={busy}
+              onClick={() => switchMode('otp')}
+              className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                mode === 'otp'
+                  ? 'bg-[var(--dp-accent)] text-white shadow-sm'
+                  : 'text-[var(--dp-text-secondary)] hover:text-[var(--dp-text)]'
+              }`}
+            >
+              Email OTP
+            </button>
+          </div>
+
           {mode === 'password' ? (
             <form
               onSubmit={(event) => void handlePasswordSubmit(event)}
@@ -372,21 +423,36 @@ export function DeleteAccountOtpModal({
                 >
                   Password
                 </label>
-                <input
-                  ref={passwordRef}
-                  id="delete-account-password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(event) => {
-                    setPassword(event.target.value);
-                    setError(null);
-                  }}
-                  placeholder="Enter your password"
-                  disabled={submitting}
-                  className="dp-input h-11 w-full px-3.5 text-sm placeholder:text-[var(--dp-text-muted)] disabled:opacity-60"
-                />
+                <div className="relative">
+                  <input
+                    ref={passwordRef}
+                    id="delete-account-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      setError(null);
+                    }}
+                    placeholder="Enter your password"
+                    disabled={submitting}
+                    className="dp-input h-11 w-full px-3.5 pr-11 text-sm placeholder:text-[var(--dp-text-muted)] disabled:opacity-60"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    disabled={submitting}
+                    className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[var(--dp-text-secondary)] transition-colors hover:bg-[var(--dp-inset-bg)] hover:text-[var(--dp-text)] disabled:opacity-50"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-[18px] w-[18px]" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               {errorNotice}
@@ -403,24 +469,31 @@ export function DeleteAccountOtpModal({
                 )}
                 {submitting ? 'Deleting account…' : 'Confirm with Password'}
               </button>
+            </form>
+          ) : !otpSent ? (
+            <div className="space-y-3">
+              <p className="text-sm leading-relaxed text-secondary-text">
+                {email
+                  ? `We will send a 6-digit verification code to ${maskEmail(email)} to permanently delete your account.`
+                  : 'We will send a 6-digit verification code to your account email to permanently delete your account.'}
+              </p>
+
+              {errorNotice}
 
               <button
                 type="button"
                 onClick={() => void requestCode()}
-                disabled={sending || submitting}
-                aria-busy={sending}
-                className="block w-full px-2 py-1 text-center text-xs font-semibold leading-relaxed text-secondary-text underline-offset-2 transition-colors hover:text-primary-text hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={sending || !email}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--dp-danger)] px-4 text-sm font-semibold text-white transition-all duration-150 hover:opacity-90 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {sending ? (
-                  <span className="inline-flex items-center justify-center gap-2">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    {OTP_FALLBACK_LABEL}
-                  </span>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  OTP_FALLBACK_LABEL
+                  <Mail className="h-4 w-4" aria-hidden="true" />
                 )}
+                {sending ? 'Sending code…' : 'Send 6-Digit Code'}
               </button>
-            </form>
+            </div>
           ) : (
             <form onSubmit={handleOtpSubmit} className="space-y-3" noValidate>
               <p className="text-sm leading-relaxed text-secondary-text">
@@ -495,10 +568,10 @@ export function DeleteAccountOtpModal({
                 ) : (
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 )}
-                {verifying ? 'Deleting account…' : 'Verify & Delete Account'}
+                {verifying ? 'Deleting account…' : 'Permanently Delete Account'}
               </button>
 
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-end">
                 <button
                   type="button"
                   onClick={() => void requestCode()}
@@ -510,14 +583,6 @@ export function DeleteAccountOtpModal({
                     : sending
                       ? 'Sending…'
                       : 'Resend code'}
-                </button>
-                <button
-                  type="button"
-                  onClick={backToPassword}
-                  disabled={verifying}
-                  className="text-xs font-medium text-secondary-text hover:text-primary-text disabled:opacity-50"
-                >
-                  Back to password
                 </button>
               </div>
             </form>

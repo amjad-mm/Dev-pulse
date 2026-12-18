@@ -2,38 +2,37 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import {
-  hasPlayedChristmasIntro,
-  markChristmasIntroPlayed,
+  consumePendingChristmasIntro,
+  hasPendingChristmasIntro,
 } from '../utils/introStorage';
 import { ChristmasIntroScene } from './ChristmasIntroScene';
 
 /**
- * Auth-aware, session-scoped gate for the Christmas intro.
+ * Auth-aware, login/signup-triggered gate for the Christmas intro.
  *
- * Mounted only from the authenticated Dashboard route. It waits until Supabase
- * auth is confirmed, plays at most once per browser session via sessionStorage
- * (never localStorage), and unmounts itself once the scene finishes.
+ * Mounted only from the authenticated Dashboard route. Plays only when the
+ * user is authenticated, onboarding is complete, and a fresh login/signup
+ * armed the sessionStorage trigger. Consumes the trigger immediately on start
+ * so page refreshes and route navigation never replay it, while logging out
+ * and logging back in arms it again.
  */
 export function ChristmasIntro() {
-  const { user, loading } = useAuth();
+  const { user, loading, profile, profileReady } = useAuth();
   const authConfirmed = !loading && Boolean(user);
+  const onboardingComplete =
+    profileReady && profile?.onboarding_completed === true;
   const reducedMotion = usePrefersReducedMotion();
 
-  // Decide synchronously when auth is already confirmed so the first paint can
-  // show the scene without an extra flash. If auth settles later, the effect
-  // below makes the same one-time decision.
   const [active, setActive] = useState<boolean>(
-    () => authConfirmed && !hasPlayedChristmasIntro(),
+    () => authConfirmed && onboardingComplete && hasPendingChristmasIntro(),
   );
-  const [evaluated, setEvaluated] = useState<boolean>(authConfirmed);
 
   useEffect(() => {
-    if (evaluated || !authConfirmed) return;
-    setEvaluated(true);
-    if (!hasPlayedChristmasIntro()) {
+    if (active || !authConfirmed || !onboardingComplete) return;
+    if (hasPendingChristmasIntro()) {
       setActive(true);
     }
-  }, [authConfirmed, evaluated]);
+  }, [active, authConfirmed, onboardingComplete]);
 
   const activeRef = useRef(active);
   const startTimeRef = useRef<number | null>(null);
@@ -53,13 +52,13 @@ export function ChristmasIntro() {
     window.dispatchEvent(new CustomEvent('dp:christmas-intro-done'));
   }, [setGlobalIntroActive]);
 
-  // Mark at the start, not only at the end: refreshing or navigating away
-  // mid-intro must not replay it, while a fresh browser session starts over.
+  // Consume at the start, not only at the end: refreshing or navigating away
+  // mid-intro must not replay it.
   useEffect(() => {
     activeRef.current = active;
     if (!active) return undefined;
 
-    markChristmasIntroPlayed();
+    consumePendingChristmasIntro();
     setGlobalIntroActive(true);
     if (startTimeRef.current === null) {
       startTimeRef.current = Date.now();

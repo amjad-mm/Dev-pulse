@@ -18,7 +18,7 @@ import {
 import { useDevPulse } from '@/app/providers/DevPulseContext';
 import { ArenaSnowfall } from '@/features/arena/components/ArenaSnowfall';
 import { useAuth } from '@/features/auth/context/AuthContext';
-import { hasPlayedChristmasIntro } from '@/features/christmas-intro';
+import { hasPendingChristmasIntro } from '@/features/christmas-intro';
 import { useUnreadNotificationCount } from '@/features/notifications/hooks/useNotifications';
 import { AvatarVaultModal } from '@/features/settings/components/AvatarVaultModal';
 import { BottomProfileMenu } from '@/features/settings/components/BottomProfileMenu';
@@ -158,6 +158,7 @@ export function AppLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [welcomeClaiming, setWelcomeClaiming] = useState(false);
   const [welcomeClaimed, setWelcomeClaimed] = useState(false);
   const [welcomeError, setWelcomeError] = useState<string | null>(null);
   const welcomeBonusCheckRef = useRef(0);
@@ -223,19 +224,23 @@ export function AppLayout() {
 
   const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
 
+  const onboardingCompleted = profile?.onboarding_completed === true;
+
   useEffect(() => {
-    if (!userId || !profileReady) {
+    if (!userId || !profileReady || !onboardingCompleted) {
       welcomeBonusCheckRef.current += 1;
       setWelcomeOpen(false);
+      setWelcomeClaiming(false);
       setWelcomeClaimed(false);
       setWelcomeError(null);
       return;
     }
 
     setWelcomeError(null);
+    setWelcomeClaiming(false);
     setWelcomeClaimed(false);
 
-    if (readWelcomeBonusClaimed(userId)) {
+    if (readWelcomeBonusClaimed(userId) || totalXp >= WELCOME_BONUS_XP) {
       setWelcomeClaimed(true);
       setWelcomeOpen(false);
       return;
@@ -246,11 +251,11 @@ export function AppLayout() {
     let openTimer: number | null = null;
     let readyToOpen = false;
     let introStartedDuringCheck = false;
-    let introDoneDuringCheck = false;
-    const introNotPlayedAtStart =
-      location.pathname === '/dashboard' && !hasPlayedChristmasIntro();
+    let introDoneAt: number | null = null;
+    const introPendingAtStart =
+      isChristmasIntroActive() || hasPendingChristmasIntro();
 
-    const tryOpenModal = () => {
+    const tryOpenModal = (delayMs: number) => {
       if (
         cancelled ||
         checkId !== welcomeBonusCheckRef.current ||
@@ -258,12 +263,11 @@ export function AppLayout() {
       ) {
         return;
       }
+      const introDoneDuringCheck = introDoneAt !== null;
       const stillWaitingForIntro =
         isChristmasIntroActive() ||
         (introStartedDuringCheck && !introDoneDuringCheck) ||
-        (introNotPlayedAtStart &&
-          !introDoneDuringCheck &&
-          !hasPlayedChristmasIntro());
+        (introPendingAtStart && !introDoneDuringCheck);
       if (stillWaitingForIntro || openTimer !== null) return;
 
       openTimer = window.setTimeout(() => {
@@ -274,7 +278,7 @@ export function AppLayout() {
         ) {
           setWelcomeOpen(true);
         }
-      }, 350);
+      }, delayMs);
     };
 
     const handleIntroStart = () => {
@@ -286,8 +290,8 @@ export function AppLayout() {
     };
 
     const handleIntroDone = () => {
-      introDoneDuringCheck = true;
-      tryOpenModal();
+      introDoneAt = Date.now();
+      tryOpenModal(2500);
     };
 
     window.addEventListener('dp:christmas-intro-start', handleIntroStart);
@@ -303,71 +307,12 @@ export function AppLayout() {
         return;
       }
 
-      const client = getSupabaseClient();
-      if (!client) {
-        setWelcomeError(
-          'Cloud services are not configured yet. Please try again later.',
-        );
-        readyToOpen = true;
-        tryOpenModal();
-        return;
-      }
-
-      try {
-        for (const step of WELCOME_BONUS_CLAIM_STEPS) {
-          const { error } = await client.rpc('award_activity_xp', {
-            p_action_type: step.actionType,
-            p_reference_id: step.referenceId,
-          });
-          if (error) throw error;
-        }
-
-        const { data, error: ledgerError } = await client
-          .from('activity_logs')
-          .select('reference_id, points')
-          .eq('user_id', userId)
-          .in(
-            'reference_id',
-            WELCOME_BONUS_CLAIM_STEPS.map((step) => step.referenceId),
-          );
-        if (ledgerError) throw ledgerError;
-        const rows = (data ?? []) as Array<{
-          reference_id?: unknown;
-          points?: unknown;
-        }>;
-        const claimedRefs = new Set(
-          rows.map((row) => String(row.reference_id ?? '')),
-        );
-        const totalPoints = rows.reduce((sum, row) => {
-          const points = Number(row.points);
-          return sum + (Number.isFinite(points) ? Math.max(0, points) : 0);
-        }, 0);
-        const allRecorded = WELCOME_BONUS_CLAIM_STEPS.every((step) =>
-          claimedRefs.has(step.referenceId),
-        );
-        if (!allRecorded || totalPoints < WELCOME_BONUS_XP) {
-          throw new Error(
-            'Welcome bonus could not be fully applied. Please try again.',
-          );
-        }
-
-        if (cancelled || checkId !== welcomeBonusCheckRef.current) return;
-        writeWelcomeBonusClaimed(userId);
-        await refreshProfileRef.current();
-        if (cancelled || checkId !== welcomeBonusCheckRef.current) return;
-        setWelcomeClaimed(true);
-        readyToOpen = true;
-        tryOpenModal();
-      } catch (err) {
-        if (cancelled || checkId !== welcomeBonusCheckRef.current) return;
-        setWelcomeError(
-          err instanceof Error && err.message
-            ? err.message
-            : 'Could not apply your welcome bonus. Please try again.',
-        );
-        readyToOpen = true;
-        tryOpenModal();
-      }
+      readyToOpen = true;
+      const remainingIntroDelay =
+        introDoneAt !== null
+          ? Math.max(0, 2500 - (Date.now() - introDoneAt))
+          : 800;
+      tryOpenModal(remainingIntroDelay);
     })();
 
     return () => {
@@ -378,7 +323,71 @@ export function AppLayout() {
         window.clearTimeout(openTimer);
       }
     };
-  }, [location.pathname, profileReady, userId]);
+  }, [onboardingCompleted, profileReady, totalXp, userId]);
+
+  const handleClaimWelcomeBonus = useCallback(async () => {
+    if (!userId || welcomeClaiming || welcomeClaimed) return;
+    const client = getSupabaseClient();
+    if (!client) {
+      setWelcomeError(
+        'Cloud services are not configured yet. Please try again later.',
+      );
+      return;
+    }
+
+    setWelcomeClaiming(true);
+    setWelcomeError(null);
+    try {
+      for (const step of WELCOME_BONUS_CLAIM_STEPS) {
+        const { error } = await client.rpc('award_activity_xp', {
+          p_action_type: step.actionType,
+          p_reference_id: step.referenceId,
+        });
+        if (error) throw error;
+      }
+
+      const { data, error: ledgerError } = await client
+        .from('activity_logs')
+        .select('reference_id, points')
+        .eq('user_id', userId)
+        .in(
+          'reference_id',
+          WELCOME_BONUS_CLAIM_STEPS.map((step) => step.referenceId),
+        );
+      if (ledgerError) throw ledgerError;
+      const rows = (data ?? []) as Array<{
+        reference_id?: unknown;
+        points?: unknown;
+      }>;
+      const claimedRefs = new Set(
+        rows.map((row) => String(row.reference_id ?? '')),
+      );
+      const totalPoints = rows.reduce((sum, row) => {
+        const points = Number(row.points);
+        return sum + (Number.isFinite(points) ? Math.max(0, points) : 0);
+      }, 0);
+      const allRecorded = WELCOME_BONUS_CLAIM_STEPS.every((step) =>
+        claimedRefs.has(step.referenceId),
+      );
+      if (!allRecorded || totalPoints < WELCOME_BONUS_XP) {
+        throw new Error(
+          'Welcome bonus could not be fully applied. Please try again.',
+        );
+      }
+
+      writeWelcomeBonusClaimed(userId);
+      await refreshProfileRef.current();
+      setWelcomeClaimed(true);
+    } catch (err) {
+      setWelcomeError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not apply your welcome bonus. Please try again.',
+      );
+    } finally {
+      setWelcomeClaiming(false);
+    }
+  }, [userId, welcomeClaimed, welcomeClaiming]);
 
   useEffect(() => {
     if (!pendingCompanionUrlRef.current) return;
@@ -701,7 +710,10 @@ export function AppLayout() {
 
       <WelcomeBonusModal
         open={welcomeOpen}
+        claiming={welcomeClaiming}
+        claimed={welcomeClaimed}
         error={welcomeError}
+        onClaim={() => void handleClaimWelcomeBonus()}
         onClose={closeWelcomeBonus}
       />
 

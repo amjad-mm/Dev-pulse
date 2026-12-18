@@ -14,6 +14,7 @@ import {
   LocateFixed,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { armChristmasIntroForLogin } from '@/features/christmas-intro';
 import { friendlyAuthError } from '@/features/auth/lib/auth-errors';
 import { markAuthMethod } from '@/features/auth/lib/auth-method';
 import {
@@ -307,6 +308,7 @@ export function ProfileSetupOnboarding({
     } catch {
       // Settings cache can re-sync on the next visit.
     }
+    armChristmasIntroForLogin();
     onFinished();
   };
 

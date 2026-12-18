@@ -13,6 +13,7 @@ import {
 import { AuthCompanionHero } from '../components/AuthCompanionHero';
 import { EmailOtpScreen } from '../components/EmailOtpScreen';
 import { useAuth } from '../context/AuthContext';
+import { armChristmasIntroForLogin } from '@/features/christmas-intro';
 import { friendlyAuthError } from '../lib/auth-errors';
 import { markAuthMethod, rememberOtpSignin } from '../lib/auth-method';
 import '../auth-otp.css';
@@ -182,6 +183,7 @@ export function LoginPage() {
         return;
       }
       rememberOtpSignin(cleanEmail);
+      armChristmasIntroForLogin();
       navigate(resolveRedirectTarget(), { replace: true });
     } catch (verifyError) {
       setError(friendlyAuthError(verifyError));
@@ -228,6 +230,7 @@ export function LoginPage() {
         return;
       }
       markAuthMethod(cleanEmail, 'password');
+      armChristmasIntroForLogin();
       navigate(resolveRedirectTarget(), { replace: true });
     } catch (signInError) {
       setError(friendlyAuthError(signInError));

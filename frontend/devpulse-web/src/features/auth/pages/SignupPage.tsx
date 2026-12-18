@@ -17,6 +17,7 @@ import {
 import { AuthCompanionHero } from '../components/AuthCompanionHero';
 import { EmailOtpScreen } from '../components/EmailOtpScreen';
 import { useAuth } from '../context/AuthContext';
+import { armChristmasIntroForLogin } from '@/features/christmas-intro';
 import { friendlyAuthError } from '../lib/auth-errors';
 import { markAuthMethod } from '../lib/auth-method';
 
@@ -212,6 +213,7 @@ export function SignupPage() {
       markAuthMethod(cleanEmail, 'password');
 
       if (data.session) {
+        armChristmasIntroForLogin();
         navigate('/', { replace: true });
         return;
       }
@@ -278,6 +280,7 @@ export function SignupPage() {
       }
 
       markAuthMethod(cleanEmail, 'password');
+      armChristmasIntroForLogin();
       navigate('/', { replace: true });
     } catch (verifyError) {
       setError(friendlyAuthError(verifyError));

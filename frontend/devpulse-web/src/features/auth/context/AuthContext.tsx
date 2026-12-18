@@ -11,6 +11,11 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { getSupabaseClient } from '@/shared/lib/supabase';
+import {
+  armChristmasIntroForOAuth,
+  clearChristmasIntroSession,
+  promoteOAuthChristmasIntroIfPending,
+} from '@/features/christmas-intro';
 import { readAuthMethod } from '../lib/auth-method';
 import type {
   AuthUser,
@@ -254,6 +259,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const applySignedInUser = useCallback(
     (authUser: SupabaseUser) => {
+      promoteOAuthChristmasIntroIfPending();
       rawUserRef.current = authUser;
       const nextId = authUser.id;
       const prevId = userIdRef.current;
@@ -315,6 +321,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore network/storage errors while forcing local sign-out.
     } finally {
+      clearChristmasIntroSession();
       clearAuthState();
       if (
         typeof window !== 'undefined' &&
@@ -525,13 +532,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!client) {
       throw new Error('Cloud services are not configured yet. Please try again later.');
     }
+    armChristmasIntroForOAuth();
     const { error } = await client.auth.signInWithOAuth({
       provider,
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
       },
     });
-    if (error) throw error;
+    if (error) {
+      clearChristmasIntroSession();
+      throw error;
+    }
   }, []);
 
   const signOut = useCallback(
@@ -544,6 +555,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         // Clear the local auth state even if the network sign-out fails.
       } finally {
+        clearChristmasIntroSession();
         clearAuthState();
       }
     },
